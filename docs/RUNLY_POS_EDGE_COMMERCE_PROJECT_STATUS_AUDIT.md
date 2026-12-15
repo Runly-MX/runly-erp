@@ -196,3 +196,7 @@ Búsqueda: mensajes de commit en todas las ramas, `docs/`, rutas de POS (`apps/a
 ## 15. Qué no se hizo
 
 No se ejecutaron `cargo test`, `node --test`, los laboratorios F02-F04 ni F05-B. No se compiló nada. No se aplicó ninguna migración a bases compartidas. No se tocaron Docker Desktop, contenedores ajenos, worktrees, TEMP ni servidores de desarrollo. No hay push, PR ni despliegue.
+
+## 16. Nota de seguimiento (2026-12-14): CP2-D cerrado en laboratorio
+
+Esta nota no altera lo anterior. CP2-D se ejecuto con binarios recompilados (buildId `a9a2b16f39caad5b`, esquema 18): 44 pasos OK, 0 FAIL. Los defectos L1-L5 de la seccion 11 eran del laboratorio y se corrigieron; se encontro ademas un defecto real del producto (doble descuento de cupo tras consolidar) y se corrigio con regresion para piezas y medidos. La discrepancia 2.100 vs 2.950 kg era un carrito abandonado en pantalla mas ese defecto; el motor retiene reservas de carritos abiertos por diseno. Rendimiento release: p95 107.9 ms de F8 a venta confirmada (n=50). Regresiones: `cargo test`, JS, PostgreSQL, laboratorios POS/till/receipt/refund/scale/Ticket Designer/commerce/https, build web y lint en verde; edge-pos-lab solo falla B3-19/S8 (abierto). F05-A sigue sin existir. Commits locales sin push: `d2bde26af`, `ad6ff8b50`, `cf2af42b5`, `fa1bbdc7d` y el de esta documentacion; origen en `29e35e1af`. Detalle: `docs/RUNLY_COMMERCE_F05C0_UNITS_WEIGHTED_SALES.md` seccion 12.

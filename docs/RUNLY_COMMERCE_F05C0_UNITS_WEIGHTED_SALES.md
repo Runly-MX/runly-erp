@@ -137,8 +137,36 @@ Commits locales: CP2-A `0d6ab8cdf`, CP2-B `972084962`, CP2-C `c782d2236`. Sin pu
 Implementado: fila de captura (`ui/pos-quantity.js`) con unidad, precio por unidad, minimo, incremento, disponibilidad e importe previo; el escaneo de un articulo medido no agrega nada; Enter en la fila agrega la linea y no abre cobro; teclado numerico tactil; lectura de bascula en dos pasos ("Leer bascula", "Aplicar peso") con las reglas de `scale::check_for_sale` (autorizada, valida, estable, vigente 3 s, minimo e incremento, un uso por lectura). Comprobante estandar, plantilla, ESC/POS (`receipt.rs`, `receipt_template.rs`, `receipt-layout.js`) y pantalla de cliente muestran cantidad exacta y unidad. Las pruebas Rust cubren el motor y las reglas de peso (9 en `fractional.rs`); los renderizadores tienen sus vectores JS/Rust.
 Falta: ninguna de la interfaz se ejecuto en el binario real. La plantilla incompatible con aviso explicito en la UI no se agrego (se usa el formato estandar).
 
-### CP2-D - Laboratorio integrado y rendimiento: NO EJECUTADO
-`apps/local-runtime/scripts/f05c0-pos-lab.mjs` esta escrito (aprovisionamiento, descarga, escaneo, captura, bascula simulada estable/inestable/caducada, carrito mixto, cupo insuficiente y agotamiento, reinicio, consolidacion con reintento, oraculo independiente, medicion p50/p95 debug y release). Dos corridas quedaron colgadas antes de su primer paso porque el daemon de Docker dejo de responder (`docker ps` sin respuesta); no reinicie Docker Desktop del usuario. Sin esa corrida no hay evidencia de UI, de la prueba de Windows, ni mediciones de rendimiento (300 ms p95 sin medir). Reproducir: con Docker operativo, `cargo build` (target-pos), `node apps/local-runtime/scripts/build-pos.mjs lab`, `node apps/local-runtime/scripts/f05c0-pos-lab.mjs`. El laboratorio nunca ha pasado; es posible que requiera ajustes de selectores.
+### CP2-D - Laboratorio integrado y rendimiento: EJECUTADO, APTO EN LABORATORIO (2026-12-14, commits locales)
+Actualiza el estado anterior ("NO EJECUTADO"). Binario Windows real, debug y release-lab recompilados desde el arbol actual (preflight F04-E: buildId `a9a2b16f39caad5b`, esquema 18; debug sha256 `6227f06b...a228`, release-lab sha256 `91123a90...5300`). Resultado: `F05C0 POS LAB OK`, 44 pasos OK, 0 FAIL.
+
+**Laboratorio.** Reescrito para poder fallar: las esperas lanzan error al vencer, un paso solo pasa con `ok === true`, cada cobro se verifica ("Venta confirmada" mas una venta nueva), los rechazos se leen solo de `#posmsg.bad` y del aviso de la fila, hay lista de pasos obligatorios, controles negativos (H1-H4) y ciclo de vida de reservas (RS1-RS5). Defectos del arnos corregidos: busqueda por prefijo que nunca encontraba el articulo, `qtySource` comparado como cadena (es un objeto), `availableText` sin escala (se compara `availableMilli`), carritos DRAFT abandonados por `clear()`, esperas siempre verdaderas, lectura de peso sin esperar "Aplicar peso" habilitado, copia de la base mientras el motor renombraba el WAL.
+
+**Defectos de producto encontrados y corregidos.**
+1. Doble descuento tras consolidar: `stock_consumption.synced` nunca pasaba a 1, asi que una venta consolidada se restaba del cupo dos veces (el cupo central ya la incluia en `consumed`). Afectaba piezas y medidos. Correccion en `quota_install` (`store/cart.rs`): al instalar un cupo mas nuevo se marcan sincronizadas las ventas ya acusadas por la instancia (el push va antes del pull). Guarda para bases anteriores a la migracion 005 (prueba `a_v4_database_with_carts_upgrades_in_place`, regresion propia detectada y corregida). Regresiones en `tests/fractional.rs` para piezas y medidos (se verifico que fallan sin la correccion).
+2. Un rechazo de bascula quedaba en pantalla despues de una lectura valida (`ui/pos-quantity.js`).
+
+**Politica de reservas (intencional, documentada).** Carrito DRAFT/READY_FOR_PAYMENT retiene su reserva; SUSPENDED la retiene hasta `SUSPEND_HOLD_MS`; `cancel` la libera localmente sin venta, consumo ni outbox y sin devolver cupo a la central; un carrito PAID no se cancela. "Limpiar" en pantalla solo suelta el puntero: el carrito sigue reteniendo hasta cancelarse. Los 2.100 kg observados en la auditoria eran un carrito abandonado en pantalla por el laboratorio mas el doble descuento (defecto 1). No se libera nada asociado a resultado desconocido (`chargeAbandon`/UNKNOWN); ese caso no es reproducible en el laboratorio y queda cubierto solo por pruebas del motor.
+
+**Escenario financiero (oraculo independiente, BigInt).** 25 kg, cupo 5, $89.90/kg, 0.850 kg sin conexion: importe 76.42, cupo restante 4.150, existencia total 24.150, inventario libre central 20, una orden, un pago, un folio, un consumo; el segundo envio no cambia nada.
+
+**Rendimiento (ms; 50 ventas verificadas, 30 lecturas de peso; lab local, simulador MT-SICS, PostgreSQL desechable; solo acciones completadas).**
+| Medicion | debug p50/p95 | release-lab p50/p95 |
+|---|---|---|
+| F8 a "Venta confirmada" | 112.9 / 165.2 | 81.3 / 107.9 |
+| Enter en cobro a confirmada | 27.7 / 37.5 | 17.7 / 31.4 |
+| Captura (Enter a linea) | 27.9 / 41.5 | 20.9 / 49.9 |
+| Vista previa (incluye 120 ms de debounce de la UI) | 144.7 / 151.5 | 136.7 / 142.1 |
+| Actualizacion de carrito | 15.0 / 20.4 | 8.2 / 11.8 |
+| Lectura de peso | 32.0 / 41.9 | 23.0 / 28.3 |
+| Aplicar peso | 35.0 / 48.0 | 29.1 / 35.6 |
+Consolidacion de 50 ventas: 3131 ms (50 ordenes, pasada debug). Objetivo 300 ms p95 desde la interfaz: cumplido.
+
+**Regresiones (secuenciales, 2026-12-14).** OK: `cargo test` completo (sin fallos), vectores JS, verify-f05c0-online, verify-f05c0-autonomous, verify-f05c0-history (8 tablas), f05c0-sqlite-history, pos-lab, till-lab, receipt-lab, refund-lab, scale-lab, ticket-designer-lab, commerce-lab, https-lab, `build:web`, `pnpm lint`. Los fallos iniciales de pos-lab (Q1/Q2), refund-lab (R11c), scale-lab (R1), edge-pos-lab (P3-P12 y B3-*) y verify-f05c0-history eran expectativas viejas frente a los contratos de cantidades exactas (cadenas decimales, `Decimal` de Prisma, lectura de bascula aplicada por el operador, migracion CP2-B en el estado previo); se corrigieron en los laboratorios sin tocar el producto. **edge-pos-lab: queda B3-19/S8 abierto** (el census de WebView2 ve una conexion no loopback del propio WebView2); el resto de edge-pos-lab pasa con cantidades enteras.
+
+**No cubierto.** Compatibilidad con clientes antiguos solo por `verify-f05c0-autonomous` (PostgreSQL), no por el binario. Resultado desconocido no ejercitable en el laboratorio. Edge, contingencia y devoluciones fraccionarias sin conexion siguen bloqueados (CP3/CP4). Sin migraciones nuevas en este bloque. Commits locales (sin push): `d2bde26af`, `ad6ff8b50`, `cf2af42b5`, `fa1bbdc7d`; en GitHub solo hasta `29e35e1af`.
+
+**Dictamen CP2.** Validez del laboratorio: APTO. Reservas de carrito: APTO (comportamiento intencional documentado). POS autonomo fraccionario, bascula simulada, cupos, consolidacion, recuperacion tras reinicio y documentos: APTO en laboratorio. Rendimiento: APTO (release p95 107.9 ms). CP2 completo: CERRADO EN LABORATORIO con el binario Windows real. F05-C0, piloto y produccion siguen sin cerrar (B3-19/S8, hardware y bascula fisicos, CP3, CP4).
 
 ### Coordinacion F05-A
 No se localizo Commerce Analytics: ningun commit ni documento de F05-A del dominio (el unico "F05-A" del historial es de Runly Bump, ajeno). El anexo 46 sigue provisional. Contratos afectados a coordinar: cantidades vendidas por unidad, costo por unidad, inventario.
