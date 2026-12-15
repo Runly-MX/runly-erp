@@ -510,7 +510,7 @@ export function WorkspaceHome() {
                 transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                 className="pointer-events-none absolute -top-[3.25rem] bottom-0 left-0 z-20 w-[18.5rem]"
               >
-                <div className="fluid-glass pointer-events-auto sticky top-4 ml-4 flex h-[calc(var(--shell-viewport-height,100dvh)-7rem)] max-h-full w-[17.5rem] flex-col gap-2 rounded-[1.5rem] p-3">
+                <div className="fluid-glass pointer-events-auto sticky top-4 ml-4 flex h-[calc(var(--shell-viewport-height,100dvh)-5.75rem)] max-h-full w-[17.5rem] flex-col gap-2 rounded-[1.5rem] p-3">
                   <div className="flex items-center justify-between px-1">
                     <p className="text-sm font-semibold">Historial</p>
                     <HistoryButton open onClick={toggleHistory} className="h-8 w-8" />
