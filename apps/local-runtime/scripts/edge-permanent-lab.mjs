@@ -366,6 +366,10 @@ try {
   const recPriv = join(offline, 'recovery.json'), recPub = join(ROOT, 'recovery.pub.json')
   const keygen = cli(['recovery-keygen', '--out', recPriv, '--public', recPub])
   const wrongPriv = join(offline, 'other-recovery.json'); cli(['recovery-keygen', '--out', wrongPriv, '--public', join(ROOT, 'other-recovery.pub.json')])
+  // CP3-D: a measured contingency quota (1.000 kg of KG for register 2) is granted and installed BEFORE the backup, so the backup knows it
+  const kgBefore = (await db.catalogStockBalance.findFirst({ where: { productId: KG.id, outletId: b.outletId } })).quantity
+  const gq = await call('POST', `/edge/terminals/${terminals.t2}/contingency`, { hours: 24, quotas: [{ productId: KG.id, quantity: '1.000', requestId: randomUUID() }] })
+  const pq = await T2.inv('edge_contingency_prepare')
   const backups = join(ROOT, 'backups')
   const backupArgs = ['backup', '--data', dataDir, '--database', E.databaseUrl, '--out', backups, '--recipient', recPub, '--keep', '2']
   const bk = []
@@ -383,10 +387,24 @@ try {
   const lateGrant = await call('POST', `/edge/terminals/${terminals.t1}/contingency`, { hours: 24, quotas: [] })
   const latePrep = await T1.inv('edge_contingency_prepare')
   const post = [await sell(T1, [[BULK.sku, 2]]), await sell(T2, [[EXEMPT.sku, 1]])]
+  // CP3-D: AFTER the backup a fractional sale confirmed by the Edge (0.500 kg, register 1), then the Edge is lost and register 2 sells 0.400 kg
+  // in supervised contingency against the quota the backup knows (it exists only on register 2)
+  const kgSaleA = await sell(T1, [[KG.sku, '0.500']])
+  const crashKg = await level(KG)
   const crashOrders = await db.posOrder.count({ where: { companyId: b.companyId } }), crashBulk = await level(BULK), crashExempt = await level(EXEMPT)
   const crashLeases = await db.posFolioLease.findMany({ select: { id: true, rangeFrom: true, rangeTo: true } })
-  info('late range', `grant=${lateGrant.status}/${lateGrant.body?.code ?? ''} prepare=${why(latePrep)}`)
   await edge.stop()
+  await T2.inv('edge_contingency_status')
+  const actQ = await T2.inv('edge_contingency_activate', { args: { ...sup, declaredCash: '100.00' } })
+  const kgLocal = await (async () => {
+    const c = (await cart(T2, 'create')).v, a = await cart(T2, 'add', { cartId: c.cartId, code: KG.sku, qty: '0.400' })
+    const g = (await cart(T2, 'get', { cartId: c.cartId })).v, p = await cart(T2, 'prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })
+    const attemptId = randomUUID()
+    await till(T2, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
+    const ch = await till(T2, 'charge', { attemptId, payments: [{ method: 'CASH', tendered: '9000.00' }] })
+    return { state: ch.v?.state, saleId: ch.v?.saleId, folio: ch.v?.folio, total: g.totals.totalAmount, added: a.ok }
+  })()
+  info('late range', `grant=${lateGrant.status}/${lateGrant.body?.code ?? ''} prepare=${why(latePrep)}`)
 
   // refusals: damaged backup, another company's backup, wrong recovery key, non-empty targets
   const damagedFile = join(ROOT, 'damaged.rbk'), doc = JSON.parse(readFileSync(last.file, 'utf8'))
@@ -422,9 +440,9 @@ try {
   const rr1 = await T1.inv('identity_renew', { apiUrl: URL_, identifier: ADMIN[0], password: NEW_PASSWORD })
   const rr2 = await T2.inv('identity_renew', { apiUrl: URL_, identifier: ADMIN[0], password: NEW_PASSWORD })
   await T1.sync(URL_); await T2.sync(URL_)
-  const recovered = await until(async () => { await T1.sync(URL_); await T2.sync(URL_); return (await rdb.posOrder.count({ where: { companyId: b.companyId } })) === crashOrders }, 120000, 3000)
+  const recovered = await until(async () => { await T1.sync(URL_); await T2.sync(URL_); return (await rdb.posOrder.count({ where: { companyId: b.companyId } })) >= crashOrders + 1 }, 120000, 3000)
   const rpo = { afterBackup: crashOrders - lostBefore, recovered: (await rdb.posOrder.count({ where: { companyId: b.companyId } })) - lostBefore }
-  metrics.rpo = { ...rpo, lostRegisterOperations: crashOrders - (await rdb.posOrder.count({ where: { companyId: b.companyId } })) }
+  metrics.rpo = { ...rpo, lostRegisterOperations: crashOrders + 1 - (await rdb.posOrder.count({ where: { companyId: b.companyId } })) }
   const rlevel = (p) => rdb.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: b.outletId } }).then((x) => (x ? Number(x.quantity) : null))
   const rLeases = await rdb.posFolioLease.findMany({ select: { id: true, rangeFrom: true, rangeTo: true } })
   const sameLeases = crashLeases.every((l) => rLeases.some((r) => r.id === l.id && r.rangeFrom === l.rangeFrom && r.rangeTo === l.rangeTo))
@@ -444,6 +462,18 @@ try {
   step('D5. a NEW sale during quarantine (register 1, clock 4 minutes behind: its timestamp is BEFORE the restore) is held by sequence (PENDING_VERIFICATION, nothing consumed); the administrator sees both registers reported and closes the recovery (audited); the held sale is then confirmed once and administration works again',
     quarantined.commit?.state === 'PENDING_VERIFICATION' && view?.state === 'RECOVERY_REQUIRED' && view.registers?.filter((r) => r.reported).length === 2 && done.status === 200 && done.body?.data?.state === 'RECOVERED' && released?.v?.state === 'CONFIRMED_EDGE' && adjustAfter.status === 200 && (await rdb.auditLog.count({ where: { action: 'edge.recovery.completed' } })) === 1,
     `held=${quarantined.commit?.state} view=${view?.state} registers=${JSON.stringify(view?.registers?.map((r) => ({ b: r.boundarySeq, req: r.unknown, ok: r.reported })))} done=${done.status} released=${released?.v?.state ?? why(released)} adjust=${adjustAfter.status}`)
+
+  // CP3-D: the register that sold in contingency after the backup returns; its sale is consolidated once against the quota the backup knew
+  const kgIds = [kgSaleA.saleId, kgLocal.saleId].filter(Boolean)
+  const retQ = await until(async () => { const r = await T2.inv('edge_contingency_return'); return r.v?.state === 'EDGE_RESTORED' ? r : null }, 120000, 3000)
+  const kgDone = await until(async () => { await T1.sync(URL_); await T2.sync(URL_); return (await rdb.posOrder.count({ where: { id: { in: kgIds } } })) === 2 }, 120000, 3000)
+  const snap = async () => ({ orders: await rdb.posOrder.count({ where: { companyId: b.companyId } }), mv: await rdb.catalogStockMovement.count({ where: { productId: KG.id, sourceType: 'POS_SALE', sourceId: { in: kgIds } } }), lvl: (await rdb.catalogStockBalance.findFirst({ where: { productId: KG.id, outletId: b.outletId } })).quantity.toFixed(3) })
+  const k1 = await snap(); for (let i = 0; i < 3; i++) { await T1.sync(URL_); await T2.sync(URL_) } const k2 = await snap()
+  const sumQ = (await rdb.catalogStockMovement.findMany({ where: { productId: KG.id, sourceType: 'POS_SALE', sourceId: { in: kgIds } } })).reduce((a, m) => a.plus(m.quantityDelta), new kgBefore.constructor(0))
+  const expectLvl = kgBefore.minus('0.900').toFixed(3)
+  step('D5b [CP3-D fractional]. Edge restored from a backup that predates a fractional sale (0.500 kg, register 1, confirmed by the lost Edge) and a supervised contingency sale (0.400 kg, register 2, quota granted before the backup): both are re-delivered and consolidated exactly once: 2 orders, 2 outflows totalling -0.900 kg, ledger = oracle (initial minus 0.900), repeated syncs change nothing, the contingency folio is preserved',
+    kgSaleA.commit?.state === 'CONFIRMED_EDGE' && kgLocal.state === 'CONFIRMED_LOCAL' && actQ.v?.state === 'CONTINGENCY_ACTIVE' && gq.status === 201 && pq.ok && !!retQ && !!kgDone && k1.mv === 2 && sumQ.toFixed(3) === '-0.900' && k1.lvl === expectLvl && JSON.stringify(k1) === JSON.stringify(k2) && !!kgLocal.folio && (await rdb.posOrder.count({ where: { id: kgLocal.saleId } })) === 1,
+    `sale=${kgSaleA.commit?.state} local=${kgLocal.state}/${kgLocal.folio} act=${actQ.v?.state ?? why(actQ)} ret=${retQ?.v?.state ?? 'none'} done=${!!kgDone} k1=${JSON.stringify(k1)} k2=${JSON.stringify(k2)} sum=${sumQ.toFixed(3)} oracle=${expectLvl} crashKg=${crashKg}`)
 
   // the lost server comes back: its key was retired, so nothing it acknowledges counts any more
   await edge.stop()
