@@ -11,6 +11,9 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 const UNITS = /^(0|[1-9]\d{0,6})$/;
+// F05-C0 CP4: with the exact-v1 contract in the SIGNED envelope a refunded quantity may carry up to three decimals (measured lines); without it only whole pieces exist.
+const EXACT_QTY = /^(0|[1-9]\d{0,6})(\.\d{1,3})?$/;
+const QUANTITY_UNITS = Object.freeze(['PIECE', 'KG', 'L', 'M']);
 export const DISPOSITIONS = Object.freeze(['RESALABLE', 'DAMAGED', 'DEFECTIVE', 'INSPECTION', 'NOT_RECEIVED', 'WRITE_OFF']);
 export const REFUND_REASONS = Object.freeze(['WRONG_PRODUCT', 'DEFECT', 'DAMAGED', 'CAPTURE_ERROR', 'DUPLICATE_PURCHASE', 'DISSATISFIED', 'OTHER']);
 const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
@@ -20,6 +23,7 @@ const same = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, 
 
 /** Pure content checks of a refund or a release (no database). `bad(code, reason)` throws REJECTED_INTEGRITY. */
 export function checkRefundIntegrity(type, p, attachments, bad) {
+  const QTY = type === 'REFUND' && p.quantityContract === 'exact-v1' ? EXACT_QTY : UNITS;
   if (type === 'REFUND_RELEASE') {
     const ids = p.refundIds;
     if (p.contract !== 'runly.refund-release/v1' || p.kind !== 'REFUND_RELEASE' || ![p.releaseId, p.saleId, p.operatorId, p.approvedBy].every((x) => UUID.test(x ?? ''))
@@ -39,8 +43,8 @@ export function checkRefundIntegrity(type, p, attachments, bad) {
   const lines = p.lines;
   if (!Array.isArray(lines) || !lines.length || lines.length > 200 || new Set(lines.map((l) => l.lineId)).size !== lines.length) bad('LINES_INVALID', 'Líneas de devolución inválidas.');
   for (const l of lines) {
-    if (typeof l.lineId !== 'string' || !l.lineId || ![l.quantity, l.soldQuantity, l.returnedBefore].every((x) => UNITS.test(x ?? '')) || Number(l.quantity) < 1
-      || Number(l.returnedBefore) + Number(l.quantity) > Number(l.soldQuantity) || ![l.amount, l.taxAmount, l.netBase].every((x) => MONEY.test(x ?? ''))
+    if (typeof l.lineId !== 'string' || !l.lineId || ![l.quantity, l.soldQuantity, l.returnedBefore].every((x) => QTY.test(x ?? '')) || decimal(l.quantity).lte(0)
+      || decimal(l.returnedBefore).plus(l.quantity).gt(decimal(l.soldQuantity)) || (l.unit !== undefined && !QUANTITY_UNITS.includes(l.unit)) || (l.unit && l.unit !== 'PIECE' && p.quantityContract !== 'exact-v1') || ![l.amount, l.taxAmount, l.netBase].every((x) => MONEY.test(x ?? ''))
       || !decimal(l.amount).minus(l.taxAmount).eq(decimal(l.netBase)) || !DISPOSITIONS.includes(l.disposition)) bad('LINES_INVALID', 'Línea de devolución inválida.');
   }
   const t = p.totals ?? {};
@@ -55,7 +59,7 @@ export function checkRefundIntegrity(type, p, attachments, bad) {
     || r.folio?.text !== p.folio.text || r.totals?.totalAmount !== t.totalAmount) bad('RECEIPT_HASH', 'El comprobante no corresponde a la devolución.');
 }
 
-export function createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject, sharedStock = false }) {
+export function createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject, sharedStock = false, exactShared = () => false }) {
   const documents = createPosReceiptDocuments();
   const authorityConflict = (reason) => reconcile('REFUND_AUTHORITY_CONFLICT', reason, 'GRAVE');
 
@@ -112,6 +116,12 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
       const line = order.lines.find((x) => x.sourceLineId === l.lineId);
       if (!line) reconcile('REFUND_LINE_UNKNOWN', 'La devolución cita una línea que la venta no tiene.', 'GRAVE');
       if (!decimal(line.quantity).eq(decimal(l.soldQuantity))) reconcile('REFUND_MISMATCH', 'La cantidad vendida de la línea no coincide con la instancia.', 'GRAVE');
+      // CP4: a measured line (kg, L, m) is refunded only under the signed exact-v1 contract, by an instance mode whose ledger speaks exact quantities; a stated unit must be the sale line's.
+      if (line.quantityUnit !== 'PIECE') {
+        if (p.quantityContract !== 'exact-v1') reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `La devolución de ${line.sku ?? line.productName} (peso, volumen o longitud) no declara el contrato de cantidades exactas.`, 'GRAVE');
+        if (sharedStock && !exactShared()) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `Este modo aún no admite devolver ${line.sku ?? line.productName} por peso, volumen o longitud.`, 'GRAVE');
+      } else if (!/^\d+$/.test(l.quantity)) reconcile('REFUND_MISMATCH', 'Una línea por pieza no admite cantidades fraccionarias.', 'GRAVE');
+      if (l.unit !== undefined && l.unit !== line.quantityUnit) reconcile('REFUND_MISMATCH', 'La unidad de la devolución no es la de la venta.', 'GRAVE');
       const back = decimal(line.returnedQuantity);
       if (sharedStock) {
         // Two registers may refund the same sale: the Edge's own count decides, the loser is told to look the sale up again.
@@ -147,7 +157,7 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
       // Resalable goods go back to the outlet's ledger (never to the device quota); the rest leave no stock movement.
       let stockRestored = false;
       if (l.disposition === 'RESALABLE' && line.productId) {
-        try { stockRestored = await stock.reverse(tx, order, line, Number(l.quantity), p.refundId, p.operatorId); } catch (err) {
+        try { stockRestored = await stock.reverse(tx, order, line, l.quantity, p.refundId, p.operatorId); } catch (err) {
           if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${line.sku ?? line.productName}: ${err.message}`);
           throw err;
         }

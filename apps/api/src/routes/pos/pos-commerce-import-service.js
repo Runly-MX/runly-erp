@@ -293,7 +293,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     if (!lease || lease.deviceId !== device.id || n < lease.rangeFrom || n > lease.rangeTo) reconcile('LEASE_INVALID', 'El folio está fuera de los rangos otorgados al dispositivo.', 'GRAVE');
     return { series, lease, n };
   }
-  const refunds = createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject, sharedStock });
+  const refunds = createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject, sharedStock, exactShared });
 
   async function applySale(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;

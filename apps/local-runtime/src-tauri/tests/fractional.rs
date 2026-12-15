@@ -130,21 +130,6 @@ fn mixed_cart_sells_piece_kilogram_litre_and_metre_with_exact_totals() {
 }
 
 #[test]
-fn offline_refunds_of_a_fractional_sale_stay_blocked_and_history_still_reads() {
-    let mut s = setup("refund", "5");
-    let c = new_cart(&mut s, 1);
-    add(&mut s, &c, 1, "KGS", Some("0.850")).unwrap();
-    let sale = pay(&mut s, &c, 1, "100.00").unwrap();
-    let policy = json!({ "version": 1, "windowDays": 30, "maxAmount": "5000.00", "nonReturnableProductIds": [], "supervisor": "ALWAYS", "cashLimit": "EXPECTED_CASH" });
-    let q = s.refund_quote(&who("u1"), sale["saleId"].as_str(), None, &policy, 40).unwrap();
-    let att = s.refund_begin(&who("u1"), &id(77), sale["saleId"].as_str().unwrap(), 40).unwrap()["attemptId"].as_str().unwrap().to_string();
-    let req = json!({ "lines": [{ "lineId": q["lines"][0]["lineId"], "qty": 1, "disposition": "RESALABLE" }], "reason": { "code": "OTHER", "text": "x" } });
-    assert_eq!(s.refund_confirm(&who("u1"), &actor("u1"), &att, &req, Some("sup"), &policy, &json!({ "cashierName": "Ana", "approverName": "Sara" }), 41).unwrap_err(), "FRACTIONAL_REFUND_NOT_AVAILABLE");
-    let l = &q["lines"][0];
-    assert_eq!((l["returnable"].clone(), l["reason"].clone(), l["availableQty"].clone()), (json!(false), json!("FRACTIONAL_REFUND_NOT_AVAILABLE"), json!(0)));
-}
-
-#[test]
 fn hundreds_of_small_sales_never_drift() {
     let mut s = setup("many", "5");
     let mut sold = 0i64;

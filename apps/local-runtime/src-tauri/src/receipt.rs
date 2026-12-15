@@ -242,7 +242,7 @@ pub(crate) fn model_refund(r: &Value, o: &DocOpts) -> Model {
     let p = &r["presentation"];
     let items = r["lines"].as_array().map(|a| a.iter().map(|l| {
         let sn = &l["snapshot"];
-        Item { quantity: s(&l["quantity"]), unit: String::new(), name: s(&sn["name"]), variant: opt(&sn["variantLabel"]), sku: opt(&sn["sku"]), unit_price: s(&sn["unitPrice"]),
+        Item { quantity: s(&l["quantity"]), unit: s(&l["unit"]), name: s(&sn["name"]), variant: opt(&sn["variantLabel"]), sku: opt(&sn["sku"]), unit_price: s(&sn["unitPrice"]),
             discount: "0.00".into(), tax_rate: s(&sn["tax"]["rate"]), tax: s(&l["taxAmount"]), total: s(&l["amount"]) }
     }).collect()).unwrap_or_default();
     let payments = r["payments"].as_array().map(|a| a.iter().map(|x| Pay {

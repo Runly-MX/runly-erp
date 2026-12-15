@@ -60,15 +60,15 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
         amount: value, currency, operatorId, approvedBy: null, reason, refMovementId: null, localAt: at });
     },
     /** F02-E2 cash refund of an earlier sale op (same shapes as apps/local-runtime refund.rs). picks: [{ line: index, qty, disposition }] */
-    refund(saleOp, picks, { approver, at = Date.now(), reason = { code: 'DEFECT', label: 'Producto defectuoso', text: null }, folioNumber = null, returnedBefore = null } = {}) {
+    refund(saleOp, picks, { approver, at = Date.now(), reason = { code: 'DEFECT', label: 'Producto defectuoso', text: null }, folioNumber = null, returnedBefore = null, exact = false } = {}) {
       const sale = saleOp.payload, refundId = randomUUID(), opId = randomUUID(), number = folioNumber ?? ++folio;
       const text = `${series.code}-${String(number).padStart(8, '0')}`, back = returnedBefore ? { ...returnedBefore } : (returned.get(sale.saleId) ?? {}); // returnedBefore (F03-B): the Edge's live count, for sales another register made
-      const lines = picks.map(({ line, qty, disposition = 'RESALABLE' }) => {
-        const l = sale.lines[line], before = back[l.lineId] ?? 0;
-        const a = refundLineAmounts({ quantity: l.quantity, totalAmount: l.totalAmount, taxAmount: l.taxAmount, returnedQty: String(before), qty: String(qty) });
-        back[l.lineId] = before + qty;
-        return { lineId: l.lineId, itemId: l.snapshot.itemId, productId: l.snapshot.productId, variantId: l.snapshot.variantId, quantity: String(qty), soldQuantity: String(Number(l.quantity)),
-          returnedBefore: String(before), ...a, disposition, snapshot: l.snapshot };
+      const lines = picks.map(({ line, qty, disposition = 'RESALABLE', unit = null }) => {
+        const l = sale.lines[line], before = new Decimal(back[l.lineId] ?? 0); // measured lines (pick.unit) carry exact decimal strings and their unit
+        const a = refundLineAmounts({ quantity: l.quantity, totalAmount: l.totalAmount, taxAmount: l.taxAmount, returnedQty: before.toString(), qty: String(qty) });
+        back[l.lineId] = before.plus(qty).toString();
+        return { lineId: l.lineId, itemId: l.snapshot.itemId, productId: l.snapshot.productId, variantId: l.snapshot.variantId, quantity: String(qty), soldQuantity: new Decimal(l.quantity).toString(),
+          returnedBefore: before.toString(), ...(unit ? { unit } : {}), ...a, disposition, snapshot: l.snapshot };
       });
       returned.set(sale.saleId, back);
       const tot = (k) => fmt(lines.reduce((s, l) => s + minor(l[k]), 0));
@@ -79,7 +79,7 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
         cashier: { id: operatorId, name: 'Cajera' }, approver: { id: approver, name: 'Supervisora' }, issuedAt: at, localTime: '2026-12-06 11:00', currency, header: { businessName: 'Tienda Sintética' }, presentation: {},
         profileVersion: 1, reason, lines, totals, payments, notice: 'Comprobante de devolución. No es un CFDI.' });
       const env = seal({ contract: 'runly.refund/v1', kind: 'REFUND', opId, refundId, saleId: sale.saleId, saleOpId: saleOp.opId, saleFolio: sale.folio.text, deviceId: device.id, companyId, outletId, terminalId,
-        operatorId, approvedBy: approver, sessionId: session.id, seriesId: series.seriesId, leaseId: lease.leaseId, seq: seq + 1, grantSerial: device.grantSerial, refundPolicyVersion: 1, restoreEpoch: 0,
+        operatorId, approvedBy: approver, sessionId: session.id, seriesId: series.seriesId, leaseId: lease.leaseId, seq: seq + 1, grantSerial: device.grantSerial, refundPolicyVersion: 1, restoreEpoch: 0, ...(exact ? { quantityContract: 'exact-v1' } : {}),
         folio: folioOut, seriesGeneration: 1, localAt: at, clockHighWater: at, dependsOn: [session.id, sale.saleId], attemptId: randomUUID(), reason,
         lines: lines.map(({ snapshot, ...l }) => l), totals, payments, receiptHash: receipt.integrity.payloadHash, quotaEffect: 'NONE' });
       session.refunds += minor(totals.totalAmount); session.refundsCount += 1;

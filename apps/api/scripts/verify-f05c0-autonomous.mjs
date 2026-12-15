@@ -9,7 +9,7 @@ import { createStudioStack, command } from '../../../scripts/fixtures/studio/sup
 
 const keep = process.argv.includes('--keep');
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const DEFAULT = ['apps/api/src/routes/pos/__tests__/pos-fractional-sync-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-quota-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-commerce-sync-postgres.test.js',
+const DEFAULT = ['apps/api/src/routes/pos/__tests__/pos-fractional-sync-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-fractional-refunds-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-quota-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-commerce-sync-postgres.test.js',
   'apps/api/src/routes/pos/__tests__/pos-commerce-refunds-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-commercial-postgres.test.js', 'apps/api/scripts/f05c0-online-journey.test.mjs'];
 const suites = only.length ? only : DEFAULT;
 const stack = await createStudioStack({ apiImage: 'runly-studio-verify:api-51e005589bad' });

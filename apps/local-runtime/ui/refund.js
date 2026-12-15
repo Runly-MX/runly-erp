@@ -15,7 +15,12 @@
     REFUND_NOT_FOUND: 'Devolucion no encontrada', HANDOVER_ALREADY_RECORDED: 'La entrega del efectivo ya se registro', UNRESOLVED_REFUND: 'Hay una devolucion interrumpida sin resolver',
     UNRESOLVED_REFUND_HANDOVER: 'Falta registrar la entrega del efectivo de una devolucion', NON_RETURNABLE: 'Ese articulo no admite devolucion', ATTEMPT_UNKNOWN: 'Devolucion no iniciada', SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona',
   })
-  const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 'Defectuoso'], ['INSPECTION', 'En revision'], ['NOT_RECEIVED', 'No recibido'], ['WRITE_OFF', 'Baja']]
+  // F05-C0 CP4: a measured line (kg, L, m) is refunded in exact decimals (up to three), sent as text; a piece line stays a whole number.
+const UNIT_LABEL = { KG: 'kg', L: 'L', M: 'm' }
+const unitOf = (l) => (l.measured ? ` ${UNIT_LABEL[l.unit] ?? l.unit}` : '')
+const qtyValid = (x) => { const v = x.qty.value.trim(); return (x.l.measured ? /^\d+(\.\d{1,3})?$/ : /^\d+$/).test(v) && Number(v) > 0 }
+const qtyArg = (x) => (x.l.measured ? x.qty.value.trim() : Number(x.qty.value))
+const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 'Defectuoso'], ['INSPECTION', 'En revision'], ['NOT_RECEIVED', 'No recibido'], ['WRITE_OFF', 'Baja']]
   const REASONS = [['WRONG_PRODUCT', 'Producto incorrecto'], ['DEFECT', 'Defecto'], ['DAMAGED', 'Producto danado'], ['CAPTURE_ERROR', 'Error de captura'], ['DUPLICATE_PURCHASE', 'Compra duplicada'], ['DISSATISFIED', 'Insatisfaccion'], ['OTHER', 'Otro motivo documentado']]
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
   const btn = (text, onclick, secondary = false) => el('button', { type: 'button', textContent: text, onclick, className: secondary ? 'secondary' : '' })
@@ -88,10 +93,10 @@
     const rows = []
     const ul = el('ul')
     for (const l of r.lines) {
-      const qty = el('input', { inputMode: 'numeric', value: '0', style: 'width:64px; text-align:center', disabled: !l.returnable }); qty.setAttribute('aria-label', `Piezas a devolver de ${l.name}`)
+      const qty = el('input', { inputMode: l.measured ? 'decimal' : 'numeric', value: '0', style: `width:${l.measured ? 88 : 64}px; text-align:center`, disabled: !l.returnable }); qty.setAttribute('aria-label', l.measured ? `Cantidad a devolver de ${l.name} (${UNIT_LABEL[l.unit] ?? l.unit})` : `Piezas a devolver de ${l.name}`)
       const disp = select(`Destino de ${l.name}`, DISP, 'RESALABLE'); disp.disabled = !l.returnable
-      const all = btn(`Todo (${l.availableQty})`, () => { qty.value = String(l.availableQty); qty.dispatchEvent(new Event('input')); qty.focus() }, true); all.disabled = !l.returnable
-      const info = `${l.name}${l.variantLabel ? ` ${l.variantLabel}` : ''} (${l.sku}) · vendidas ${l.soldQty} · devueltas ${l.returnedQty} · disponibles ${l.availableQty} · ${l.availableAmount}`
+      const all = btn(`Todo (${l.availableQty}${unitOf(l)})`, () => { qty.value = String(l.availableQty); qty.dispatchEvent(new Event('input')); qty.focus() }, true); all.disabled = !l.returnable
+      const info = `${l.name}${l.variantLabel ? ` ${l.variantLabel}` : ''} (${l.sku}) · vendidas ${l.soldQty}${unitOf(l)} · devueltas ${l.returnedQty}${unitOf(l)} · disponibles ${l.availableQty}${unitOf(l)} · ${l.availableAmount}`
       ul.append(el('li', {}, el('span', { className: 'line-name', textContent: l.reason === 'NON_RETURNABLE' ? `${info} · no admite devolucion` : info }), qty, all, disp))
       rows.push({ l, qty, disp })
     }
@@ -104,7 +109,7 @@
       let previewSeq = 0
       const preview = async () => {
         const seq = ++previewSeq; ok.disabled = true
-        const lines = rows.filter((x) => /^\d+$/.test(x.qty.value) && Number(x.qty.value) > 0).map((x) => ({ lineId: x.l.lineId, qty: Number(x.qty.value) }))
+        const lines = rows.filter(qtyValid).map((x) => ({ lineId: x.l.lineId, qty: qtyArg(x) }))
         if (!lines.length) { selectedAmount.textContent = 'Selecciona las piezas para consultar el importe reembolsable.'; return }
         selectedAmount.textContent = 'Consultando importe en Edge…'
         try {
@@ -137,8 +142,8 @@
 
   async function confirm(rows, reason, text, button) {
     if (!panel || panel.busy || button.disabled) return // the first request is the only one in flight
-    const lines = rows.filter((x) => x.l.returnable && /^\d+$/.test(x.qty.value.trim()) && Number(x.qty.value) > 0).map((x) => ({ lineId: x.l.lineId, qty: Number(x.qty.value), disposition: x.disp.value }))
-    if (rows.some((x) => x.qty.value.trim() && !/^\d+$/.test(x.qty.value.trim()))) return P.say(P.ERR.INVALID_QTY, 'bad')
+    const lines = rows.filter((x) => x.l.returnable && qtyValid(x)).map((x) => ({ lineId: x.l.lineId, qty: qtyArg(x), disposition: x.disp.value }))
+    if (rows.some((x) => x.qty.value.trim() && !qtyValid(x) && !/^0+(\.0+)?$/.test(x.qty.value.trim()))) return P.say(P.ERR.INVALID_QTY, 'bad')
     if (!lines.length) return P.say(P.ERR.REFUND_ZERO, 'bad')
     if (reason.value === 'OTHER' && !text.value.trim()) return P.say('Describe el motivo', 'bad')
     panel.busy = true; button.disabled = true
