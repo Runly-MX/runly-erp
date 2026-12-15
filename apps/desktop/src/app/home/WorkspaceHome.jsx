@@ -487,7 +487,7 @@ export function WorkspaceHome() {
         )}
         {!isMobile && (
           // A floating control: it stays at the top while the content scrolls under its glass.
-          <div className="pointer-events-none sticky top-0 z-30 flex shrink-0 justify-center px-4 pt-4">
+          <motion.div initial={false} animate={{ paddingLeft: historyPinned && !isMobile && view === "inicio" && !mirai ? "19.5rem" : "1rem" }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="pointer-events-none sticky top-0 z-30 flex shrink-0 justify-center pr-4 pt-4">
             <HomeViewTabs view={view} onChange={changeView} className="pointer-events-auto" />
             {view === "inicio" && !mirai && !conversing && !(historyPinned && !isMobile) && (
               <div className="pointer-events-auto absolute left-6 top-4"><HistoryButton onClick={toggleHistory} /></div>
@@ -497,7 +497,7 @@ export function WorkspaceHome() {
                 <HomePrefsMenu appCount={availableModules.length} onShowApps={() => changeView("apps")} onClassic={() => setHomeLayout("classic")} />
               </div>
             )}
-          </div>
+          </motion.div>
         )}
         <div className={cn("relative flex flex-1", fullHeight && "min-h-0")}>
           <AnimatePresence initial={false}>
