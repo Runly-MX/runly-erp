@@ -14,3 +14,10 @@ CREATE TABLE print_policy_local(
 -- Authorised copies of one document travel in ONE job (one AUTO job per document stays the idempotency guard): the transport
 -- sends the rendered document `copies` times and the recorded hash/size cover every copy.
 ALTER TABLE print_job ADD COLUMN copies INTEGER NOT NULL DEFAULT 1 CHECK(copies BETWEEN 1 AND 5);
+
+-- R08: an authorised exception keeps the original obligation (the AUTO job and its document) and records who excused it and why.
+-- The job is closed as CANCELLED/EXCEPTION_AUTHORIZED; nothing pretends the paper came out and the sale/refund is untouched.
+CREATE TABLE print_exception_local(
+  job_id TEXT PRIMARY KEY REFERENCES print_job(job_id), company_id TEXT NOT NULL, terminal_id TEXT NOT NULL,
+  doc_kind TEXT NOT NULL, doc_id TEXT, reason TEXT NOT NULL CHECK(length(reason) >= 5), approved_by TEXT NOT NULL, created_at INTEGER NOT NULL
+);

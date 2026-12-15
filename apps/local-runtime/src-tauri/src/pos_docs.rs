@@ -39,6 +39,7 @@ impl Runtime {
             // R08: the printing policy in force on this register (read) and its local administration (Edge-owned only).
             "printPolicy" => ("receipt.read", "read"),
             "printPolicySet" => ("printer.manage", "create"),
+            "printException" => ("print.exception", "create"),
             // F05-B: templates installed on this register; a test print of one needs its own capability.
             "templates" => ("receipt.read", "read"),
             "templateTest" => ("receipt.designTest", "create"),
@@ -66,6 +67,11 @@ impl Runtime {
             "devices" => st.device_hub(&who)?,
             "printerSet" => json!({ "ok": true, "printer": st.printer_set(&who, a, now)? }),
             "printPolicy" => json!({ "ok": true, "policy": st.print_policy_get(&st.conn, &who)? }),
+            "printException" => match st.print_exception(&who, arg(a, "jobId")?, a["reason"].as_str().unwrap_or(""), now) {
+                Ok(j) => json!({ "ok": true, "job": j }),
+                Err(e) if e == "PRINT_NOT_MANDATORY" || e.starts_with("INVALID_TRANSITION") => return Ok(json!({ "ok": false, "reason": e })),
+                Err(e) => return Err(e),
+            },
             "printPolicySet" => {
                 // The UI can only write the local (EDGE_LOCAL) policy; CENTRAL ones come signed inside the grant.
                 let mut c = a.clone(); c["source"] = json!("EDGE_LOCAL");
@@ -136,7 +142,7 @@ impl Runtime {
             }
             _ => unreachable!(),
         };
-        if matches!(action, "printerSet" | "printPolicySet" | "templateTest" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "retry" | "actionResolve" | "scanProfileSave" | "scanProfileDisable") || (action == "enqueue" && a["origin"] == "REPRINT") {
+        if matches!(action, "printerSet" | "printPolicySet" | "printException" | "templateTest" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "retry" | "actionResolve" | "scanProfileSave" | "scanProfileDisable") || (action == "enqueue" && a["origin"] == "REPRINT") {
             let event = if action == "enqueue" { "receipt-reprint".to_string() } else { format!("print-{action}") };
             self.audit(now, &event, Some(&c.user))?;
         }

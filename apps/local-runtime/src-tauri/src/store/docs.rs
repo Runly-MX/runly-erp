@@ -363,10 +363,40 @@ impl Store {
             _ => return Err("INVALID_ARG:outcome".into()),
         };
         if !allowed.contains(&state.as_str()) { return Err(format!("INVALID_TRANSITION:{state}")); }
+        // R08: closing a MANDATORY automatic job without paper is an exception, never an ordinary cancel.
+        if to == "CANCELLED" && self.print_is_mandatory(&j, who)? { return Err("PRINT_MANDATORY_EXCEPTION_REQUIRED".into()); }
         // A test page carries no document: its operator (pos.printer.manage) decides alone.
         if j["docKind"] != "TEST" && (state == "UNKNOWN" || outcome == "NOT_PRINTED") && !who.is_supervisor { return Err("SUPERVISOR_REQUIRED".into()); }
         let err = if outcome == "NOT_PRINTED" { Some("RESOLVED_NOT_PRINTED") } else { None };
         self.conn.execute("UPDATE print_job SET state=?2, resolved_by=?3, error=COALESCE(?4,error), updated_at=?5 WHERE job_id=?1 AND state=?6", params![job, to, who.user, err, now, state]).map_err(db_err)?;
+        self.job_get(who, job)
+    }
+
+    /// True when `j` is an automatic job of a document kind this terminal must print (policy flags; a REFUND document counts
+    /// when either refunds or cancellations are mandatory, since both are REFUND documents on this side).
+    fn print_is_mandatory(&self, j: &Value, who: &Who) -> Result<bool, String> {
+        if j["origin"] != "AUTO" { return Ok(false); }
+        let p = self.print_policy_get(&self.conn, who)?;
+        Ok(match j["docKind"].as_str().unwrap_or("") { "SALE" => p["mandatory"]["SALE"] == json!(true), "REFUND" => p["mandatory"]["REFUND"] == json!(true) || p["mandatory"]["CANCELLATION"] == json!(true), _ => false })
+    }
+
+    /// R08: an authorised exception to a mandatory print. Needs the approver's authority (decided by the caller), a reason of at
+    /// least 5 characters; it is idempotent per job, closes the job without claiming paper and never touches the document.
+    pub fn print_exception(&mut self, who: &Who, job: &str, reason: &str, now: i64) -> Result<Value, String> {
+        let reason = reason.trim();
+        if reason.chars().count() < 5 { return Err("INVALID_ARG:reason".into()); }
+        let j = self.job_get(who, job)?;
+        if !self.print_is_mandatory(&j, who)? { return Err("PRINT_NOT_MANDATORY".into()); }
+        let state = j["state"].as_str().unwrap_or("").to_string();
+        let tx = self.begin()?;
+        let done: i64 = tx.query_row("SELECT COUNT(*) FROM print_exception_local WHERE job_id=?1", [job], |r| r.get(0)).map_err(db_err)?;
+        if done == 0 {
+            if !["QUEUED", "FAILED", "UNKNOWN"].contains(&state.as_str()) { return Err(format!("INVALID_TRANSITION:{state}")); }
+            tx.execute("INSERT INTO print_exception_local(job_id,company_id,terminal_id,doc_kind,doc_id,reason,approved_by,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
+                params![job, who.company, who.terminal, j["docKind"].as_str(), j["docId"].as_str(), reason, who.user, now]).map_err(db_err)?;
+            tx.execute("UPDATE print_job SET state='CANCELLED', error='EXCEPTION_AUTHORIZED', resolved_by=?2, updated_at=?3 WHERE job_id=?1 AND state=?4", params![job, who.user, now, state]).map_err(db_err)?;
+        }
+        tx.commit().map_err(db_err)?;
         self.job_get(who, job)
     }
 

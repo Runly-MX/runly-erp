@@ -37,6 +37,7 @@ export const CAPABILITY_PERMISSION = Object.freeze({
   'pos.receipt.read': 'pos.orders.read',
   // R08: new copies of an issued receipt need their own permission; reading a receipt never grants it.
   'pos.receipt.reprint': 'pos.receipts.reprint',
+  'pos.print.exception': 'pos.print.exception',
   'pos.printer.manage': 'pos.settings.manage',
   'pos.receipt.designTest': 'pos.receiptDesign.testPrint',
   'pos.return.create': 'pos.refunds.create',

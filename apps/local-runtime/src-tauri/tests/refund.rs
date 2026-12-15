@@ -371,6 +371,16 @@ fn a_mandatory_policy_queues_the_authorised_copies_for_a_cancellation_and_centra
     s.conn.execute("UPDATE print_job SET state='SENDING', printer='Primary test printer' WHERE job_id=?1", [&job]).unwrap();
     s.print_finish(&w, &job, &Err("SPOOLER_TIMEOUT".into()), 202).unwrap();
     assert_eq!(state(&s), ("UNKNOWN".into(), "Primary test printer".into()), "an unknown result is never resent to another printer");
+    // R08: a mandatory automatic job cannot be closed as an ordinary cancel; an authorised exception needs a reason, keeps the
+    // obligation (job + document) and is idempotent.
+    s.conn.execute("UPDATE print_job SET state='FAILED' WHERE job_id=?1", [&job]).unwrap();
+    assert_eq!(s.print_resolve(&w, &job, "CANCEL", 210).unwrap_err(), "PRINT_MANDATORY_EXCEPTION_REQUIRED");
+    assert_eq!(s.print_exception(&w, &job, "no", 211).unwrap_err(), "INVALID_ARG:reason");
+    let ex = s.print_exception(&w, &job, "Impresora sin papel, venta urgente", 212).unwrap();
+    assert_eq!(ex["state"], "CANCELLED");
+    assert_eq!(s.print_exception(&w, &job, "otra razon distinta", 213).unwrap()["state"], "CANCELLED");
+    assert_eq!(count(&s, "print_exception_local"), 1, "one exception per job");
+    assert_eq!(count(&s, "refund"), 1, "the cancellation itself is untouched");
     drop(s); let s = open(&d);
     assert_eq!(jobs(&s), (1, 2), "recovered after a restart without another job");
     drop(s); std::fs::remove_dir_all(d).unwrap();

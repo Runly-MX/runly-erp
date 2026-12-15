@@ -37,6 +37,8 @@ export const RUNLY_APPS = Object.freeze({
       'pos.receipt.designTest': MODES.OFFLINE_AUTHORIZED,
       // R08: print NEW copies of an issued receipt (reading one is pos.receipt.read). Never added to an existing grant automatically.
       'pos.receipt.reprint': MODES.OFFLINE_AUTHORIZED,
+      // R08: excuse a mandatory print with a reason (audited). Never added to an existing grant automatically.
+      'pos.print.exception': MODES.OFFLINE_AUTHORIZED,
       // F02-E2: cash refunds of this terminal's own sales (supervisor PIN, policy in the grant). Never added to an existing grant automatically.
       'pos.return.create': MODES.OFFLINE_AUTHORIZED },
   }),

@@ -14,7 +14,7 @@
     PRINTER_REQUIRED: 'Elige una impresora para imprimir automaticamente', SESSION_NOT_CLOSED: 'El corte existe solo para cajas cerradas', SESSION_NOT_FOUND: 'Caja no encontrada', EXPORT_DIR: 'No se pudo preparar la carpeta de exportacion',
     INTERRUPTED_WHILE_SENDING: 'El equipo se cerro mientras se enviaba', OPERATOR_NOT_PRINTED: 'El operador indico que no salio el papel',
     RESOLVED_NOT_PRINTED: 'Un supervisor indico que no salio el papel', RESENT: 'Reenviado como un trabajo nuevo', ALREADY_REPLACED: 'Este trabajo ya se reenvio', RESOLVE_FIRST: 'Primero confirma si salio el papel',
-    SUPERVISOR_REQUIRED: 'Se necesita la autorizacion de un supervisor', APPROVER_NOT_AUTHORIZED: 'El supervisor no tiene ese permiso', APPROVER_PIN: 'PIN de supervisor incorrecto o bloqueado', SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona',
+    SUPERVISOR_REQUIRED: 'Se necesita la autorizacion de un supervisor', EXCEPTION_AUTHORIZED: 'Excepcion autorizada: esta impresion obligatoria no se hizo', PRINT_MANDATORY_EXCEPTION_REQUIRED: 'Impresion obligatoria: solo se omite con una excepcion autorizada', APPROVER_NOT_AUTHORIZED: 'El supervisor no tiene ese permiso', APPROVER_PIN: 'PIN de supervisor incorrecto o bloqueado', SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona',
   })
   const JOB = { QUEUED: ['En cola', 'warn'], SENDING: ['Enviando...', 'warn'], SUBMITTED: ['Enviado a la impresora (no confirmado)', 'ok'], FAILED: ['Fallo la impresion', 'bad'],
     UNKNOWN: ['Resultado desconocido: revisa si salio el papel', 'bad'], CANCELLED: ['Impresion cancelada', ''], PRINTED_CONFIRMED: ['Impresion confirmada por el operador', 'ok'], NONE: ['Sin imprimir', ''] }
@@ -36,9 +36,24 @@
       box.append(row); u.focus()
     })
   }
+  /** R08: a MANDATORY print is only excused with an authorised exception and a written reason (audited, the document stays). */
+  function printException(jobId, box) {
+    return new Promise((resolve) => {
+      const why = el('input', { placeholder: 'Motivo de la excepcion (obligatorio)', style: 'flex:1; min-width:240px' }); why.setAttribute('aria-label', 'Motivo de la excepcion')
+      const row = el('div', { className: 'row' }, el('span', { className: 'sub', textContent: 'Esta impresion es obligatoria. Solo se omite con una excepcion autorizada; la venta no cambia.' }), why,
+        btn('Autorizar excepcion', async () => {
+          if (why.value.trim().length < 5) return P.say('Escribe el motivo (minimo 5 caracteres)', 'bad')
+          const r = await call(() => doc('printException', { jobId, reason: why.value.trim() }), 'Excepcion registrada: la impresion no se hizo y queda auditada')
+          row.remove(); resolve(r)
+        }), btn('Volver', () => { row.remove(); resolve(null) }, true))
+      box.append(row); why.focus()
+    })
+  }
   /** A person's decision about a job. Rust asks for a supervisor when the result was unknown or the paper did not come out. */
   async function resolveJob(jobId, outcome, box, okMsg) {
-    let r = await invoke('pos_doc', { action: 'resolve', args: { jobId, outcome } }).catch((e) => { P.say(P.explain(e), 'bad'); return null })
+    let mandatory = false
+    let r = await invoke('pos_doc', { action: 'resolve', args: { jobId, outcome } }).catch((e) => { if (String(e).includes('PRINT_MANDATORY_EXCEPTION_REQUIRED')) mandatory = true; else P.say(P.explain(e), 'bad'); return null })
+    if (mandatory) return printException(jobId, box)
     if (r?.reason === 'SUPERVISOR_REQUIRED') {
       P.say(P.explain(r), 'warn')
       const approver = await askSupervisor(box); if (!approver) return null
