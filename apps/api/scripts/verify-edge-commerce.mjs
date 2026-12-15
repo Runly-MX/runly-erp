@@ -41,7 +41,7 @@ if (process.argv[1]?.endsWith('verify-edge-commerce.mjs')) {
       await db.catalogStockBalance.create({ data: { companyId: A, productId: p.id, outletId: B.outletA, scope: 'OUTLET', quantity: qty } })
       return p
     }
-    const stockOf = async (p) => (await db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity
+    const stockOf = async (p) => Number((await db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity)
     const line = (p, quantity = '1') => ({ productId: p.id, quantity, unitPrice: '100.00', taxRate: '16', included: true, sku: p.name, name: p.name })
     const Pbulk = await product('Granel', 50), Plast = await product('Ultima', 1), Pref = await product('Devolver', 10), Pdmg = await product('Danado', 10), Pperf = await product('Rendimiento', 5000)
     const terminals = []
@@ -84,7 +84,7 @@ if (process.argv[1]?.endsWith('verify-edge-commerce.mjs')) {
 
     const inv = async (R) => (await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/inventory', device: R.d, instanceId: inst })).body
     const [i1, i2] = [await inv(R1), await inv(R2)]
-    const seen = (i, p) => i?.items?.find((x) => x.productId === p.id)?.sellable
+    const seen = (i, p) => Number(i?.items?.find((x) => x.productId === p.id)?.sellable)
     step('C3. both registers see the same shared availability of the outlet', seen(i1, Pbulk) === 50 && seen(i2, Pbulk) === 50 && seen(i1, Plast) === 1 && i1.items.length === i2.items.length, `${seen(i1, Pbulk)} ${seen(i2, Pbulk)}`)
 
     // ---- independent cash sessions + concurrent sales ----

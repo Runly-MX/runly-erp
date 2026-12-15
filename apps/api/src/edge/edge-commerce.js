@@ -79,12 +79,12 @@ export function createEdgeCommerceDeviceRouter({ prisma, projection }) {
 }
 
 /** Administrator routes. `admin` is the Edge's session middleware; `scope` = { companyId, outletId }. */
-export function createEdgeCommerceAdminRouter({ prisma, admin, scope, audit, devices, commercialAuthority, mayManageFolios, mayReserve = () => ({ ok: false, code: 'NOT_EDGE_AUTHORITY' }) }) {
+export function createEdgeCommerceAdminRouter({ prisma, exactShared = false, admin, scope, audit, devices, commercialAuthority, mayManageFolios, mayReserve = () => ({ ok: false, code: 'NOT_EDGE_AUTHORITY' }) }) {
   const app = new Hono()
   const reads=createEdgeWorkspaceReads({prisma})
   app.onError((err,c)=>{if(err.status&&err.code)return c.json({error:err.message,code:err.code},err.status);console.error('[edge/admin]',err.message);return c.json({error:'Error interno'},500)})
   const folios = createPosFolioService({ prisma })
-  const importer=createPosCommerceImportService({prisma,sign:devices.sign,instanceId:devices.instanceId,sharedStock:true,commercialAuthority})
+  const importer=createPosCommerceImportService({prisma,sign:devices.sign,instanceId:devices.instanceId,sharedStock:true,exactShared,commercialAuthority})
   const reconciliation=createPosCommerceReconciliationService({prisma,importer})
   const recovery=createPosCommerceRecoveryService({prisma,devices,importer})
   const ownInbox=async(id)=>{

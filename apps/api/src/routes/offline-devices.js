@@ -60,7 +60,7 @@ export function createOfflineDevicesRouter({ prisma, getUserContext, resolveTena
 
 // F01-E: device-authenticated read of the cashier catalog projection. NO user session (the device proves possession
 // of its provisioned key); mount it without the user auth middleware.
-export function createOfflineDeviceSyncRouter({ prisma, service, projection, supabaseAdmin, now, sharedStock = false, commercialAuthority = null, commerceHold = null, leaseReattest = null, restoreReconcile = null, signGrant = null }) {
+export function createOfflineDeviceSyncRouter({ prisma, service, projection, supabaseAdmin, now, sharedStock = false, exactShared = false, commercialAuthority = null, commerceHold = null, leaseReattest = null, restoreReconcile = null, signGrant = null }) {
   const app = new Hono()
   const devices = service ?? createOfflineDeviceService({ prisma })
   const catalog = projection ?? createOfflineCatalogProjectionService({ prisma, instanceId: devices.instanceId, supabaseAdmin, ...(now ? { now } : {}) })
@@ -70,7 +70,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       const device = await catalog.authenticate({
         deviceId: c.req.header('x-runly-device'), timestamp: c.req.header('x-runly-timestamp'), proof: c.req.header('x-runly-proof'), signed: Buffer.from(u.pathname + u.search),
       })
-      return c.json(await catalog.page({ device, cursor: u.searchParams.get('cursor'), limit: u.searchParams.get('limit'), exact: c.req.header('x-runly-quantity') === 'exact-v1' }))
+      return c.json(await catalog.page({ device, cursor: u.searchParams.get('cursor'), limit: u.searchParams.get('limit'), exact: c.req.header('x-runly-quantity') === 'exact-v1' && (!sharedStock || exactShared) }))
     } catch (err) {
       if (err instanceof OfflineDeviceError) return c.json({ error: err.message, code: err.code }, err.status)
       if (err?.status && err?.code) return c.json({ error: err.message, code: err.code }, err.status)
@@ -116,7 +116,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
   const COMMERCE_CAPS = ['pos.sale.create', 'pos.session.open']
   const MAX_SYNC_BYTES = 16 * 1024 * 1024
   const clock = now ?? (() => Date.now())
-  const importer = createPosCommerceImportService({ prisma, sign: devices.sign, instanceId: devices.instanceId, now: clock, sharedStock, commercialAuthority })
+  const importer = createPosCommerceImportService({ prisma, sign: devices.sign, instanceId: devices.instanceId, now: clock, sharedStock, exactShared, commercialAuthority })
   const recovery = createPosCommerceRecoveryService({ prisma, devices, importer, now: clock })
   // Same proof as every sync route; a REVOKED device may still prove possession, but only the recovery route accepts it.
   async function proven(c, raw, { allowRevoked = false } = {}) {

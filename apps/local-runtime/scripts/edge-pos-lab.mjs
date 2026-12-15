@@ -100,6 +100,8 @@ try {
   // Shared-stock products (tracked) at outlet A: a bulk item and a single last unit.
   const track = async (sku, qty) => { const id = B.ids.simple[sku.n]; await B.db.catalogProduct.update({ where: { id }, data: { trackStock: true, stock: qty } }); await B.db.catalogStockBalance.create({ data: { companyId: A, productId: id, outletId: B.outletA, scope: 'OUTLET', quantity: qty } }); return { id, ...(await B.db.catalogProduct.findUnique({ where: { id }, select: { sku: true, price: true } })) } }
   const BULK = await track({ n: 10 }, 50), LAST = await track({ n: 11 }, 1), PRICED = await track({ n: 12 }, 20)
+  // CP3-A: a measured (kg) item at 1.000 kg in the shared ledger.
+  const KILO = await track({ n: 13 }, '1.000'); await B.db.catalogProduct.update({ where: { id: KILO.id }, data: { quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.050', price: '89.90' } })
   const stockOf = async (p) => Number((await B.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity)
   const other = await B.db.company.create({ data: { id: await B.uuid(), name: 'Otra empresa', slug: `otra-${Date.now()}` } })
   // From here on the central instance answers nothing: everything the terminals do goes through the Edge.
@@ -288,6 +290,25 @@ try {
   metrics.uiEnterToEdgeConfirmedMs = Math.round(performance.now() - t0)
   step('P12. real UI scan, F8, cash and double Enter confirm exactly one sale through Edge', !!done && (await orders(BULK)) === 4 && (await stockOf(BULK)) === 44, `${(done ?? '').slice(0, 120)} orders=${await orders(BULK)}`)
 
+  // ---- CP3-A: two REAL registers ask 0.600 kg of the last 1.000 kg at the same time ----
+  const capRow = (t) => t.page.locator('[data-scan-sensitive] input[aria-label^="Cantidad de"]')
+  const uiPrepareKg = async (t, qty) => {
+    await t.page.evaluate(() => { window.runlyRefund?.close(); window.runlyPos.clear(); return window.runly.refresh() })
+    await t.page.locator('#scan').fill(KILO.sku); await t.page.locator('#scan').press('Enter')
+    await capRow(t).waitFor({ timeout: 8000 }); await capRow(t).fill(qty); await capRow(t).press('Enter')
+    await until(async () => (await t.page.evaluate(() => document.querySelectorAll('#lines li').length)) > 0 ? true : null, 8000)
+    await t.page.keyboard.press('F8'); await t.page.locator('#chargebox input.cash').waitFor({ timeout: 15000 }); await t.page.locator('#chargebox input.cash').fill('500')
+  }
+  await Promise.all([uiPrepareKg(T1, '0.600'), uiPrepareKg(T2, '0.600')])
+  const kgRace = await Promise.all([uiPay(T1), uiPay(T2)])
+  const kgSales = await Promise.all([T1, T2].map(lastSale))
+  const kgVerdicts = kgSales.map((x) => x.v?.state).sort(), kgLoser = kgSales.find((x) => x.v?.state === 'VOIDED')
+  const kgOrders = await B.db.posOrder.findMany({ where: { companyId: A, lines: { some: { productId: KILO.id } } }, include: { payments: true, receipts: true } })
+  const kgLine = kgOrders[0] && await B.db.posOrderLine.findFirst({ where: { orderId: kgOrders[0].id } })
+  step('CP3-A1. two REAL registers ask 0.600 kg of 1.000 kg at once: exactly one sale is CONFIRMED_EDGE, the other VOIDED with INSUFFICIENT_STOCK; 0.400 kg remain; one order, one payment, one folio; the line is 0.600 KG x 89.90 = 53.94',
+    kgRace.every(Boolean) && kgVerdicts.join() === 'CONFIRMED_EDGE,VOIDED' && kgLoser?.v?.code === 'INSUFFICIENT_STOCK' && kgOrders.length === 1 && kgOrders[0].payments.length === 1 && kgOrders[0].receipts.length === 1
+      && Number(kgLine?.quantity) === 0.6 && kgLine?.quantityUnit === 'KG' && Number(kgOrders[0].totalAmount) === 53.94 && Math.abs((await stockOf(KILO)) - 0.4) < 1e-9, `${kgVerdicts} ${kgLoser?.v?.code} orders=${kgOrders.length} stock=${await stockOf(KILO)}`)
+  await T1.page.getByRole('button', { name: 'Entendido', exact: true }).click().catch(() => {}); await T2.page.getByRole('button', { name: 'Entendido', exact: true }).click().catch(() => {})
   // ---- B3 P0 checkpoint: sale in register 1 UI, partial return in register 2 UI ----
   const original = await B.db.posOrder.findFirst({ where: { companyId: A, terminalId: terminals.t1 }, orderBy: { paidAt: 'desc' }, include: { lines: true, receipts: true } })
   const saleFolio = original.receipts.find((r) => r.kind === 'SALE').folioText

@@ -375,8 +375,8 @@ impl Store {
             }
             let rule = item_rule(&item);
             let measured = rule.0 != "PIECE";
-            // CP3: no shared ledger, Edge delegation or contingency quota speaks decimals yet, so a measured item is sold on the terminal quota only.
-            if measured && (super::edge_mode() || super::contingency()) { return Err("FRACTIONAL_NOT_AVAILABLE_IN_MODE".into()); }
+            // CP3-A: a shared (permanent) Edge ledger speaks decimals; contingency quotas do not yet (CP3-C).
+            if measured && super::contingency() { return Err("FRACTIONAL_NOT_AVAILABLE_IN_MODE".into()); }
             let text = match (&qty, measured) {
                 (Some(t), _) => t.as_str(),
                 (None, false) => "1",

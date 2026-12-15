@@ -114,7 +114,7 @@ export function checkPolicy(device, type, p, { channel, reviewed, nowMs }) {
 // every sale consumes the ledger inside its inbox transaction (the second sale of the last unit is refused with
 // INSUFFICIENT_STOCK and applies nothing), and every sale carries refund authority 'EDGE', so any terminal of the same
 // outlet may refund it once. Without it (central instance) behaviour is unchanged.
-export function createPosCommerceImportService({ prisma, sign, instanceId, now = () => Date.now(), sharedStock = false, commercialAuthority = null }) {
+export function createPosCommerceImportService({ prisma, sign, instanceId, now = () => Date.now(), sharedStock = false, exactShared = false, commercialAuthority = null }) {
   const commands = createPosCommandService({ prisma });
   const folios = createPosFolioService({ prisma });
   const stock = createCatalogCommerceStock({ prisma });
@@ -133,10 +133,11 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     if (!may(device, p.operatorId, 'pos.sale.create')) reject('REJECTED_AUTH', 'OPERATOR_NOT_AUTHORIZED', 'El operador no tiene permiso de venta en este dispositivo.');
     if (p.lines.some((l) => decimal(l.discountAmount ?? '0').gt(0)) && !may(device, p.operatorId, 'pos.discount.apply')) reject('REJECTED_AUTH', 'DISCOUNT_NOT_AUTHORIZED', 'El operador no puede aplicar descuentos.');
     const ids = [...new Set(p.lines.map((l) => l.snapshot.productId))];
-    const projected = await sellables.project(device.companyId, device.branchId, ids);
+    const projected = await sellables.project(device.companyId, device.branchId, ids, { exact: p.quantityContract === 'exact-v1' });
     const rows = new Map(projected.products.flatMap((x) => x.rows).map((r) => [r.id, r]));
     for (const l of p.lines) {
       const s = l.snapshot, row = rows.get(s.itemId);
+      if (row?.unavailableReason === 'UNIT_NOT_SUPPORTED_OFFLINE') reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${s.sku} se vende por peso, volumen o longitud y esta caja aún no lo admite.`, 'GRAVE');
       if (!row || (!row.available && row.unavailableReason !== 'OUT_OF_STOCK_AT_OUTLET')) reconcile('ITEM_UNAVAILABLE', `El artículo ${s.sku} ya no está disponible en esta sucursal.`, 'REVIEW');
       if (!decimal(row.price).eq(decimal(s.unitPrice)) || row.currency !== s.currency) reconcile('PRICE_CHANGED', `El precio de ${s.sku} cambió en el Edge: revisa el carrito.`, 'REVIEW');
       if (!decimal(row.tax.rate).eq(decimal(s.tax.rate)) || Boolean(row.tax.included) !== Boolean(s.tax.included)) reconcile('TAX_CHANGED', `El impuesto de ${s.sku} cambió en el Edge: revisa el carrito.`, 'REVIEW');
@@ -303,7 +304,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     if (measured.length) {
       const label = measured[0].sku ?? measured[0].name;
       if (p.quantityContract !== 'exact-v1') reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y esta caja aún no lo admite.`, 'GRAVE');
-      if (device.edgeOrigin || p.contingency || sharedStock) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y este modo aún no lo admite.`, 'GRAVE');
+      // CP3-A: a permanent Edge (shared ledger, Decimal stock moves) sells measured items; its hybrid central side (delegations) and contingency stay blocked until CP3-B/C.
+      if (device.edgeOrigin || p.contingency || (sharedStock && !exactShared)) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y este modo aún no lo admite.`, 'GRAVE');
       for (const l of p.lines) {
         const u = units.get(l.snapshot.productId);
         if (u.quantityUnit === 'PIECE') continue;

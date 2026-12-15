@@ -173,3 +173,12 @@ No se localizo Commerce Analytics: ningun commit ni documento de F05-A del domin
 
 ### Bloqueos vigentes
 Devoluciones fraccionarias sin conexion (CP4), Edge y contingencia fraccionarios (CP3), conversion entre unidad base y comercial, plantilla incompatible con aviso en pantalla, CP0 residual de Ticket Designer, certificacion fisica y metrologica. Produccion y piloto: NO APTO.
+
+## 13. CP3 - Edge fraccionario (inicio 2026-12-14, commits locales)
+
+### CP3-A - Edge permanente e inventario compartido: APTO EN LABORATORIO
+**Cambios.** `cart.rs`: un registro bajo Edge ya puede agregar artículos medidos (la contingencia sigue bloqueada, CP3-C). `pos-commerce-import-service.js`: el Edge permanente (`exactShared`, solo topología `EDGE_PERMANENT`) aplica ventas medidas con el mismo motor y movimientos `Decimal` del libro; la autorización del Edge proyecta con `exact` cuando la operación firmada declara `exact-v1`; una caja sin ese contrato recibe `UNIT_NOT_SUPPORTED_OFFLINE` (antes `ITEM_UNAVAILABLE`). El Edge híbrido y la central siguen rechazando medidos (CP3-B): el catálogo que sirve un Edge híbrido no los marca vendibles. Sin migraciones.
+
+**Evidencia (ejecución).** `verify-edge-fractional.mjs` (Edge real HTTPS, PostgreSQL desechable, dos cajas sintéticas): PASS en A0-A10: 1.000 kg con dos solicitudes de 0.600 kg simultáneas deja una venta, un pago, un folio, un movimiento y 0.400 kg; el perdedor no deja filas; reintento idempotente; carrito mixto kg+L+m+pieza consume 0.150/2.500/3.200/2; mínimo e incremento; agotamiento exacto y exceso rechazado; reinicio del Edge conserva existencias. `edge-pos-lab.mjs` paso CP3-A1 con dos procesos reales de Runly POS release-lab sobre un mismo Edge: CONFIRMED_EDGE + VOIDED INSUFFICIENT_STOCK, 0.400 kg, 0.600 KG x 89.90 = 53.94. Prueba Rust `tests/fractional_edge.rs`. `verify-edge-commerce.mjs` (enteros) PASS tras normalizar sus comparaciones a `Number` (defecto de arnés por Decimal, no del producto). edge-pos-lab: solo B3-19/S8 sigue fallando (abierto).
+
+**No cubierto en CP3-A.** Lectura de báscula y cancelación de carrito bajo Edge desde la interfaz, litro y metro desde la interfaz real, documentos fraccionarios bajo Edge, rendimiento release Edge, compatibilidad con un binario anterior real.

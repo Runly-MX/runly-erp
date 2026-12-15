@@ -176,7 +176,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   })
   const projection = createOfflineCatalogProjectionService({ prisma, instanceId: service.instanceId, now })
   app.route('/', createEdgeCommerceDeviceRouter({ prisma, projection }))
-  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, projection, now, sharedStock: true, commercialAuthority, commerceHold: recovery.hold, leaseReattest: (device, leases) => recovery.reattest(device, leases), restoreReconcile: recovery.reconcile, signGrant: createGrantSigner(edge) }))
+  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, projection, now, sharedStock: true, exactShared: topology === 'EDGE_PERMANENT', commercialAuthority, commerceHold: recovery.hold, leaseReattest: (device, leases) => recovery.reattest(device, leases), restoreReconcile: recovery.reconcile, signGrant: createGrantSigner(edge) }))
   app.route('/', createOfflineDevicesRouter({ prisma, service, getUserContext, resolveTenantContext }))
 
   // ---- administration ----
@@ -245,7 +245,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     return c.json({ data: { id: after.id, price: String(after.price), enabled: after.enabled, priceVersion: after.priceVersion } })
   })
   // Shared commercial state for the establishment's administrator (inventory, sales, cash sessions, folio series).
-  app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>topology==='EDGE_HYBRID'?{ok:false,code:'CENTRAL_AUTHORITY'}:edgeMay({topology,resource:'folios',op:'reserve',delegation:null}),mayReserve:()=>edgeMay({topology,resource:'inventory',op:'reserve',delegation:delegationNow()}) }))
+  app.route('/', createEdgeCommerceAdminRouter({ prisma, exactShared: topology === 'EDGE_PERMANENT', admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>topology==='EDGE_HYBRID'?{ok:false,code:'CENTRAL_AUTHORITY'}:edgeMay({topology,resource:'folios',op:'reserve',delegation:null}),mayReserve:()=>edgeMay({topology,resource:'inventory',op:'reserve',delegation:delegationNow()}) }))
   app.route('/', createEdgeLocalAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, topology, delegation: delegationNow, audit }))
   app.route('/', createEdgeRecoveryRouter({ prisma, admin, recovery, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit }))
   app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))
