@@ -487,7 +487,7 @@ export function WorkspaceHome() {
         )}
         {!isMobile && (
           // A floating control: it stays at the top while the content scrolls under its glass.
-          <motion.div initial={false} animate={{ paddingLeft: historyPinned && !isMobile && view === "inicio" && !mirai ? "19.5rem" : "1rem" }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="pointer-events-none sticky top-0 z-30 flex shrink-0 justify-center pr-4 pt-4">
+          <motion.div className="pointer-events-none sticky top-0 z-30 flex shrink-0 justify-center px-4 pt-4">
             <HomeViewTabs view={view} onChange={changeView} className="pointer-events-auto" />
             {view === "inicio" && !mirai && !conversing && !(historyPinned && !isMobile) && (
               <div className="pointer-events-auto absolute left-6 top-4"><HistoryButton onClick={toggleHistory} /></div>
@@ -504,13 +504,13 @@ export function WorkspaceHome() {
             {!isMobile && historyPinned && view === "inicio" && !mirai && (
               <motion.aside
                 key="history"
-                initial={{ width: 0, opacity: 0 }}
-                animate={{ width: "18.5rem", opacity: 1 }}
-                exit={{ width: 0, opacity: 0 }}
+                initial={{ x: -24, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: -24, opacity: 0 }}
                 transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                className="z-20 shrink-0 self-stretch overflow-hidden [contain:size]"
+                className="pointer-events-none absolute inset-y-0 left-0 z-20 w-[18.5rem]"
               >
-                <div className="fluid-glass sticky top-20 ml-4 mr-1 flex h-[calc(var(--shell-viewport-height,100dvh)-7rem)] max-h-full w-[17.5rem] flex-col gap-2 rounded-[1.5rem] p-3">
+                <div className="fluid-glass pointer-events-auto sticky top-20 ml-4 flex h-[calc(var(--shell-viewport-height,100dvh)-7rem)] max-h-full w-[17.5rem] flex-col gap-2 rounded-[1.5rem] p-3">
                   <div className="flex items-center justify-between px-1">
                     <p className="text-sm font-semibold">Historial</p>
                     <HistoryButton open onClick={toggleHistory} className="h-8 w-8" />
