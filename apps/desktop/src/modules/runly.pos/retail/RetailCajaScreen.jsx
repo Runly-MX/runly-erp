@@ -16,6 +16,7 @@ import PosQuickSetup from './components/PosQuickSetup.jsx'
 import QuickSaleDialog from './components/QuickSaleDialog.jsx'
 import PosOperationBar, { useOnline } from './components/PosOperationBar.jsx'
 import ReceiptDialog from './components/ReceiptDialog.jsx'
+import PrintObligationsBanner from './components/PrintObligationsBanner.jsx'
 import SaleCompletePanel from './components/SaleCompletePanel.jsx'
 import SellablePanel from './components/SellablePanel.jsx'
 import SessionOpenPanel from './components/SessionOpenPanel.jsx'
@@ -331,6 +332,7 @@ export function RetailCajaView({ device = null }) {
           onSignOut={device?.onSignOut}
         />
       )}
+      {ready && session && <PrintObligationsBanner token={token} outletId={outlet.id} terminalId={terminal.id} canException={Boolean(userProfile?.isAdmin || userProfile?.permissions?.includes('pos.print.exception'))} onOpenReceipt={(receiptId) => setDialog({ kind: 'receipt', receiptId })} />}
       {tickets.banner}
       {tickets.dialog}
       {cita && (
