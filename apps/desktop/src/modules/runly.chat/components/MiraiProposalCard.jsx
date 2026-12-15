@@ -22,7 +22,7 @@ const STATUS = {
   unconfirmed: "Sin confirmar",
 };
 
-export function MiraiProposalCard({ proposalId, conversationId }) {
+export function MiraiProposalCard({ proposalId, conversationId, className = "mt-2" }) {
   const navigate = useNavigate();
   const { data: proposal, isLoading, isError } = useMiraiProposal(proposalId);
   const decide = useDecideMiraiProposal(proposalId, { conversationId });
@@ -31,6 +31,9 @@ export function MiraiProposalCard({ proposalId, conversationId }) {
   if (isLoading) return <Skeleton className="mt-2 h-24 w-full max-w-sm rounded-xl" />;
   if (isError || !proposal) return null;
 
+  const all = proposal.preview?.fields ?? [];
+  const subject = all.filter((f) => f.subject);
+  const changes = all.filter((f) => !f.subject);
   const pending = proposal.status === "pending";
   async function run(decision) {
     try {
@@ -43,7 +46,7 @@ export function MiraiProposalCard({ proposalId, conversationId }) {
   return (
     <div
       className={[
-        "mt-2 w-full max-w-sm rounded-xl border bg-[hsl(var(--card))] p-3 text-sm text-[hsl(var(--foreground))]",
+        className, "w-full max-w-md rounded-xl border bg-[hsl(var(--card))] p-3 text-sm text-[hsl(var(--foreground))]",
         proposal.destructive ? "border-[hsl(var(--destructive))]" : "border-[hsl(var(--border))]",
       ].join(" ")}
     >
@@ -53,9 +56,19 @@ export function MiraiProposalCard({ proposalId, conversationId }) {
           {STATUS[proposal.status] ?? proposal.status}
         </Badge>
       </div>
+      {subject.length > 0 && (
+        <dl className="mb-2 space-y-0.5 rounded-lg bg-[hsl(var(--foreground)/0.05)] px-3 py-2">
+          {subject.map((field, i) => (
+            <div key={`${field.label}-${i}`} className="grid grid-cols-[7.5rem_1fr] gap-2">
+              <dt className="text-xs text-[hsl(var(--muted-foreground))]">{field.label}</dt>
+              <dd className={["min-w-0 wrap-anywhere", i === 0 ? "font-medium" : "text-xs"].join(" ")}>{String(field.value ?? "")}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <dl className="space-y-1">
-        {(proposal.preview?.fields ?? []).map((field, i) => (
-          <div key={`${field.label}-${i}`} className="grid grid-cols-[6.5rem_1fr] gap-2">
+        {changes.map((field, i) => (
+          <div key={`${field.label}-${i}`} className="grid grid-cols-[7.5rem_1fr] gap-2">
             <dt className="text-[hsl(var(--muted-foreground))]">{field.label}</dt>
             <dd className="min-w-0 wrap-anywhere">
               {field.before != null && (

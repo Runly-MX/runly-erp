@@ -13,6 +13,7 @@ import { createMcpAccess } from "../../mcp/access.js";
 import { createInventoryService } from "../../services/inventory-service.js";
 import { createInventoryAccess } from "../../services/inventory-access.js";
 import { canWriteArea } from "../../services/inventory-scope.js";
+import { itemSubject } from "../../services/capabilities/inventory-actions.js";
 import { createCommentsService } from "../../services/comments-service.js";
 import { createFilesService } from "../../services/files-service.js";
 import { createFilesFolders } from "../../services/files/folders.js";
@@ -161,7 +162,7 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
       if (v != null && def.fieldType === "select" && Array.isArray(def.options) && !def.options.map(String).includes(v)) return { error: `Valor no permitido para "${def.label}". Opciones: ${def.options.join(", ")}.` };
       const before = (await prisma.invCustomFieldValue.findFirst({ where: { itemId, fieldId: def.id }, select: { value: true } }))?.value ?? null;
       if (before === v) return { error: "El campo ya tiene ese valor." };
-      return { input: { itemId, fieldId: def.id, value: v }, targetId: itemId, preview: { title: "Campo personalizado", fields: [{ label: "Equipo", value: item.name }, { label: def.label, before: before ?? "(vacio)", value: v ?? "(vacio)" }] } };
+      return { input: { itemId, fieldId: def.id, value: v }, targetId: itemId, preview: { title: "Campo personalizado", fields: [...itemSubject(item), { label: def.label, before: before ?? "(vacio)", value: v ?? "(vacio)" }] } };
     },
     async run({ itemId, fieldId, value }, ctx) {
       await writableItem(ctx, itemId);
@@ -176,7 +177,7 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
     async plan(a, ctx) {
       const item = await writableItem(ctx, a.itemId), person = await employee(ctx, a);
       if (await prisma.invAssignment.findFirst({ where: { itemId: a.itemId, returnedAt: null }, select: { id: true } })) return { error: "El equipo ya esta asignado. Registra primero su devolucion." };
-      return { input: { itemId: a.itemId, employeeId: person.id, notes: a.notes ?? null }, targetId: a.itemId, preview: { title: "Asignar equipo", fields: [{ label: "Equipo", value: item.name }, { label: "Responsable", value: fullName(person) }, ...(a.notes ? [{ label: "Notas", value: a.notes }] : [])] } };
+      return { input: { itemId: a.itemId, employeeId: person.id, notes: a.notes ?? null }, targetId: a.itemId, preview: { title: "Asignar equipo", fields: [...itemSubject(item), { label: "Responsable", value: fullName(person) }, ...(a.notes ? [{ label: "Notas", value: a.notes }] : [])] } };
     },
     async run({ itemId, employeeId, notes }, ctx) {
       await writableItem(ctx, itemId);
@@ -192,7 +193,7 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
       const item = await writableItem(ctx, a.itemId);
       const open = await prisma.invAssignment.findFirst({ where: { itemId: a.itemId, returnedAt: null }, include: { employee: { select: { firstName: true, lastName: true } } } });
       if (!open) return { error: "El equipo no esta asignado." };
-      return { input: { itemId: a.itemId, notes: a.notes ?? null }, targetId: a.itemId, preview: { title: "Devolver equipo", fields: [{ label: "Equipo", value: item.name }, { label: "Responsable actual", value: fullName(open.employee ?? { firstName: "", lastName: "" }) }] } };
+      return { input: { itemId: a.itemId, notes: a.notes ?? null }, targetId: a.itemId, preview: { title: "Devolver equipo", fields: [...itemSubject(item), { label: "Responsable actual", value: fullName(open.employee ?? { firstName: "", lastName: "" }) }] } };
     },
     async run({ itemId, notes }, ctx) {
       await writableItem(ctx, itemId);
@@ -205,7 +206,7 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
     schema: z.strictObject({ itemId: uuid, comment: text(2000).regex(/^(?!.*(?:@\[|<@))[\s\S]*$/, "Sin menciones") }),
     async plan(a, ctx) {
       const item = await writableItem(ctx, a.itemId);
-      return { input: a, targetId: a.itemId, preview: { title: "Comentar equipo", fields: [{ label: "Equipo", value: item.name }, { label: "Comentario", value: a.comment }] } };
+      return { input: a, targetId: a.itemId, preview: { title: "Comentar equipo", fields: [...itemSubject(item), { label: "Comentario", value: a.comment }] } };
     },
     async run({ itemId, comment: body }, ctx) {
       const row = await comments.createComment("InvItem", itemId, ctx.actorAuthUserId, body, ctx.companyId);
@@ -221,7 +222,7 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
       const file = await visibleFile(ctx, a.fileId);
       if (!file) return { error: "No encontre ese archivo o no tienes acceso." };
       if (await prisma.invItemFile.findFirst({ where: { itemId: a.itemId, fileAssetId: a.fileId }, select: { id: true } })) return { error: "Ese archivo ya esta relacionado con el equipo." };
-      return { input: a, targetId: a.itemId, preview: { title: "Adjuntar evidencia", fields: [{ label: "Equipo", value: item.name }, { label: "Archivo", value: file.originalName ?? a.fileId }] } };
+      return { input: a, targetId: a.itemId, preview: { title: "Adjuntar evidencia", fields: [...itemSubject(item), { label: "Archivo", value: file.originalName ?? a.fileId }] } };
     },
     async run({ itemId, fileId, label }, ctx) {
       await writableItem(ctx, itemId);
@@ -339,8 +340,9 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
     },
   });
 
+  const vehicleSubject = (v) => [{ label: "Vehiculo", value: v.plate }, [v.brand, v.modelName, v.year].filter(Boolean).join(" ") && { label: "Modelo", value: [v.brand, v.modelName, v.year].filter(Boolean).join(" ") }, v.color && { label: "Color", value: v.color }].filter(Boolean).map((f) => ({ ...f, subject: true }));
   async function vehicle(ctx, { vehicleId, plate }) {
-    const row = await prisma.fleetVehicle.findFirst({ where: { companyId: ctx.companyId, enabled: true, ...(vehicleId ? { id: vehicleId } : { plate: { equals: plate ?? "", mode: "insensitive" } }) }, select: { id: true, plate: true } });
+    const row = await prisma.fleetVehicle.findFirst({ where: { companyId: ctx.companyId, enabled: true, ...(vehicleId ? { id: vehicleId } : { plate: { equals: plate ?? "", mode: "insensitive" } }) }, select: { id: true, plate: true, brand: true, modelName: true, year: true, color: true } });
     if (!row) throw new Error("No encontre ese vehiculo (usa vehicleId o la placa exacta).");
     return row;
   }
@@ -350,7 +352,7 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
       const v = await vehicle(ctx, a);
       const raw = build.raw(a, v);
       const { data } = await fleet.validate(ctx, "reports", "create", raw, null);
-      return { input: { raw, data }, targetId: v.id, preview: { title: def.label, fields: [{ label: "Vehiculo", value: v.plate }, ...build.fields(a)] } };
+      return { input: { raw, data }, targetId: v.id, preview: { title: def.label, fields: [...vehicleSubject(v), ...build.fields(a)] } };
     },
     async run({ raw }, ctx) {
       const { data } = await fleet.validate(ctx, "reports", "create", raw, null);

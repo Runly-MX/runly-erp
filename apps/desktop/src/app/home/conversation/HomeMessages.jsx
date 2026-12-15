@@ -418,8 +418,8 @@ function HomeProposal({ proposalId, conversationId }) {
   const [open, setOpen] = useState(false);
   const resultSetId = data?.preview?.resultSetId;
   return (
-    <div className="flex w-full max-w-sm flex-col items-start gap-1">
-      <MiraiProposalCard proposalId={proposalId} conversationId={conversationId} />
+    <div className="flex w-full max-w-md flex-col items-start gap-1">
+      <MiraiProposalCard proposalId={proposalId} conversationId={conversationId} className="" />
       {resultSetId && <Button type="button" variant="ghost" size="sm" onClick={() => setOpen((v) => !v)}>{open ? "Ocultar equipos" : "Revisar equipos"}</Button>}
       {resultSetId && open && <div className="w-full"><Suspense fallback={<Fallback />}><ResultSetCard resultSetId={resultSetId} conversationId={conversationId} title="Equipos de la propuesta" /></Suspense></div>}
     </div>
@@ -453,6 +453,7 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai, conversation
           onAskMirai={conv.miraiAvailable ? () => { reply({ excerpt: selected, part: { kind: "text", text: selected }, askMirai: true }); clearSelected(); } : null}
         />
       )}
+      {home.proposalId && !home.restricted && <HomeProposal proposalId={home.proposalId} conversationId={conversationId} />}
       {!home.restricted && (
         <MessageActions
           text={message.body}
@@ -463,7 +464,6 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai, conversation
           onRegenerate={conv?.onRegenerate ? () => conv.onRegenerate(message.id) : null}
         />
       )}
-      {home.proposalId && !home.restricted && <HomeProposal proposalId={home.proposalId} conversationId={conversationId} />}
       {(home.vision ?? []).map((card, i) => <VisionCard key={`${message.id}:v${i}`} card={card} />)}
       {(home.results ?? []).map((r, i) => r.resultSetId?<Suspense key={`${message.id}:${i}`} fallback={<Fallback/>}><ResultSetCard resultSetId={r.resultSetId} conversationId={conversationId} title={r.title} onContinue={onContinueFrom}/></Suspense>:<AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} onRowReference={canReply ? (row) => reply(rowReference(message, "mirai", r.title)(row)) : null} />)}
       {!home.restricted && (home.reconciliations ?? []).map((r) => <Suspense key={`${message.id}:${r.alias}`} fallback={<Fallback/>}><ReconciliationCard block={{ alias: r.alias, conversationId }} /></Suspense>)}

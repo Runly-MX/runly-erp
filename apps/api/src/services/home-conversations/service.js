@@ -5,6 +5,7 @@
 // Results keep the plan and a receipt (counts), never records. Block C: structured memory v2 (memory.js), historical
 // answers seen through the reader's current access (access.js), explicit MirAI turns in the same conversation, and the
 // retention of deleted conversations (restore, permanent deletion, 30-day purge in purge-job.js).
+import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { parseIdentifierQuery } from '@runly/core';
 import { homeMessageSchema, homeTurnSchema, homeConversationPatchSchema, HOME_MESSAGE_VERSION } from '@runly/validators';
@@ -689,6 +690,60 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     return conversationOf(await owned(id, ctx));
   }
 
+  // Read-only share link. Same company only; the reader sees the text as THEIR access allows (accessView) and no cards.
+  async function share(id, ctx) {
+    actor(ctx);
+    await owned(id, ctx);
+    await prisma.$executeRaw`INSERT INTO home_conversation_shares (token, conversation_id, company_id, created_by)
+      VALUES (${randomBytes(24).toString('base64url')}, ${id}::uuid, ${ctx.companyId}::uuid, ${ctx.actorProfileId}::uuid) ON CONFLICT DO NOTHING`;
+    const [row] = await prisma.$queryRaw`SELECT token FROM home_conversation_shares WHERE conversation_id = ${id}::uuid AND revoked_at IS NULL`;
+    return { token: row.token };
+  }
+
+  async function unshare(id, ctx) {
+    actor(ctx);
+    await owned(id, ctx);
+    await prisma.$executeRaw`UPDATE home_conversation_shares SET revoked_at = NOW() WHERE conversation_id = ${id}::uuid AND revoked_at IS NULL`;
+    return { revoked: true };
+  }
+
+  async function sharedView(token, ctx) {
+    actor(ctx);
+    if (!/^[A-Za-z0-9_-]{32,64}$/.test(String(token ?? ''))) throw new HomeConversationError('Enlace no disponible.', 404);
+    const [conv] = await prisma.$queryRaw`SELECT c.id, c.title FROM home_conversation_shares s JOIN chat_conversations c ON c.id = s.conversation_id
+      WHERE s.token = ${token} AND s.revoked_at IS NULL AND s.company_id = ${ctx.companyId}::uuid AND c.company_id = ${ctx.companyId}::uuid AND c.deleted_at IS NULL`;
+    if (!conv) throw new HomeConversationError('Enlace no disponible.', 404);
+    const rows = await prisma.$queryRaw`SELECT m.id, m.client_key, m.sender_type, m.body, m.metadata, m.created_at FROM chat_messages m
+      WHERE m.conversation_id = ${conv.id}::uuid AND m.deleted_at IS NULL AND m.thread_root_id IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 100`;
+    const seen = await accessView(rows.reverse().map(messageOf), await accessOf(ctx));
+    // Text only: no home payload (cards, plans, files). Restricted ones are dropped, not shown to a reader without access.
+    const items = seen.filter((m) => !m.home?.restricted && ['text', 'mirai', 'answer', 'query', 'search', 'result'].includes(m.home?.kind) && m.body)
+      .map((m) => ({ id: m.id, role: m.role, body: m.body, createdAt: m.createdAt }));
+    return { title: conv.title || DEFAULT_TITLE, items };
+  }
+
+  // "Continue": the reader's own new conversation holds a plain-text copy; MirAI runs there with the reader's permissions.
+  async function forkShared(token, ctx) {
+    const view = await sharedView(token, ctx);
+    if (!view.items.length) throw new HomeConversationError('No hay nada que continuar.', 409);
+    const botId = getMirai() ? await getMirai().getOrCreateMiraiProfile({ companyId: ctx.companyId }) : null;
+    const id = await prisma.$transaction(async (tx) => {
+      const [conv] = await tx.$queryRaw`INSERT INTO chat_conversations (type, surface, title, created_by_user_id, company_id, is_public)
+        VALUES ('mirai', 'home', ${view.title.slice(0, 80)}, ${ctx.actorProfileId}::uuid, ${ctx.companyId}::uuid, false) RETURNING id`;
+      await tx.$executeRaw`INSERT INTO chat_conversation_members (conversation_id, user_id, role) VALUES (${conv.id}::uuid, ${ctx.actorProfileId}::uuid, 'owner')`;
+      if (botId) await tx.$executeRaw`INSERT INTO chat_conversation_members (conversation_id, user_id, role) VALUES (${conv.id}::uuid, ${botId}::uuid, 'member')`;
+      let last = null;
+      for (const m of view.items) {
+        const user = m.role === 'user';
+        last = await insertMessage(tx, { conversationId: conv.id, clientKey: `fork_${randomBytes(9).toString('hex')}`, senderType: user ? 'user' : 'assistant', senderId: user ? ctx.actorProfileId : (botId ?? ctx.actorProfileId),
+          body: m.body, home: { v: HOME_MESSAGE_VERSION, origin: user ? 'user' : 'mirai', kind: 'text' } });
+      }
+      await tx.$executeRaw`UPDATE chat_conversations SET last_message_id = ${last.id}::uuid, last_message_at = ${last.created_at}, updated_at = NOW() WHERE id = ${conv.id}::uuid`;
+      return conv.id;
+    });
+    return conversationOf(await owned(id, ctx));
+  }
+
   // Temporary recognitions referenced by the conversation stop being readable at once (the sweep removes them).
   const expireRecognitions = (id, ctx) => prisma.$executeRaw`
     UPDATE runly_content.temp_job SET expires_at = now()
@@ -744,5 +799,5 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     return { body: message.body, results: message.home.results ?? [], createdAt: message.createdAt };
   }
 
-  return { list, get, messages, turn, update, remove, restore, answerOf };
+  return { list, get, messages, turn, update, remove, restore, answerOf, share, unshare, sharedView, forkShared };
 }

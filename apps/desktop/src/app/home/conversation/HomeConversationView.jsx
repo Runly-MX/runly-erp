@@ -9,6 +9,7 @@ import { DURATION, EASE } from "../../../lib/motion";
 import { useStickToBottom } from "../../../lib/useStickToBottom";
 import { HomeComposer } from "../HomeComposer";
 import { HomeConversationContext } from "./context";
+import { ConversationMenu } from "./ConversationMenu";
 import { AssistantMessage, AttachmentsBlock, LiveAnswer, UserMessage } from "./HomeMessages";
 
 // "Grafica de inventario" without a dimension: the choice is asked here and is not stored until a dimension is picked.
@@ -82,6 +83,7 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
           <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" aria-label="Volver a Inicio" onClick={onHome}><ArrowLeft size={15} aria-hidden /> <span className="max-sm:sr-only">Inicio</span></Button>
           <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" onClick={onHistory}><History size={15} aria-hidden /> <span className="max-sm:sr-only">Historial</span></Button>
           <h1 className="min-w-0 flex-1 truncate text-center text-sm font-medium text-[hsl(var(--muted-foreground))]">{conv.conversation?.title ?? "Nueva conversación"}</h1>
+          <ConversationMenu conversation={conv.conversation} />
           <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" onClick={onNew}><MessageSquarePlus size={15} aria-hidden /> <span className="max-sm:sr-only">Nueva</span></Button>
         </motion.header>
 

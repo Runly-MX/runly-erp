@@ -114,6 +114,10 @@ export function createHomeDomain({ request, requestBlob, withAuthHeaders, fetchI
       update: (id, patch, token) => request(`/home/conversations/${id}`, { method: 'PATCH', headers: withAuthHeaders(token), body: JSON.stringify(patch), onlineOnly: true }).then((r) => r.data),
       // permanent: delete for good now (also a conversation already in "Eliminadas"); otherwise it is kept 30 days.
       remove: (id, token, { permanent = false } = {}) => request(`/home/conversations/${id}${permanent ? '?permanent=1' : ''}`, { method: 'DELETE', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
+      share: (id, token) => request(`/home/conversations/${id}/share`, { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
+      unshare: (id, token) => request(`/home/conversations/${id}/share`, { method: 'DELETE', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
+      shared: (shareToken, token) => request(`/home/shared/${shareToken}`, { headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
+      continueShared: (shareToken, token) => request(`/home/shared/${shareToken}/continue`, { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
       restore: (id, token) => request(`/home/conversations/${id}/restore`, { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
       // Block E4: PDF of a MirAI answer (its text + the figures computed again with current permissions).
       report: (id, messageId, token) => file(`/home/conversations/${id}/messages/${messageId}/report`, {}, token),

@@ -99,6 +99,11 @@ export function createHomeConversationsRouter({ prisma, requireActiveCompany, ge
   // ?permanent=1 deletes for good at once (also a conversation already deleted); otherwise it waits 30 days.
   app.delete('/home/conversations/:id', requireActiveCompany, (c) => handle(c, async () => c.json({ data: await service.remove(c.req.param('id'), ctxOf(c), { permanent: c.req.query('permanent') === '1' }) })));
 
+  app.post('/home/conversations/:id/share', requireActiveCompany, (c) => handle(c, async () => c.json({ data: await service.share(c.req.param('id'), ctxOf(c)) })));
+  app.delete('/home/conversations/:id/share', requireActiveCompany, (c) => handle(c, async () => c.json({ data: await service.unshare(c.req.param('id'), ctxOf(c)) })));
+  app.get('/home/shared/:token', requireActiveCompany, (c) => handle(c, async () => c.json({ data: await service.sharedView(c.req.param('token'), ctxOf(c)) })));
+  app.post('/home/shared/:token/continue', requireActiveCompany, (c) => handle(c, async () => c.json({ data: await service.forkShared(c.req.param('token'), ctxOf(c)) }, 201)));
+
   app.post('/home/conversations/:id/restore', requireActiveCompany, (c) => handle(c, async () => c.json({ data: await service.restore(c.req.param('id'), ctxOf(c)) })));
 
   // Block E4: "Descargar informe" of a MirAI answer. Typed blocks only: MirAI's stored text labeled as generated, then

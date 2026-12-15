@@ -39,6 +39,15 @@ const deleteArgs = z.object({ itemId: z.string().min(1) }).strict();
 
 const prepareCreateDef = INVENTORY_ACTION_TOOLS.find((t) => t.function.name === 'inventory_prepare_create').function;
 
+// Identity rows of the record a card is about (marked subject: the card shows them apart from the changes).
+export const itemSubject = (item) => [
+  { label: 'Equipo', value: item.name },
+  item.serialNumber ? { label: 'Serie', value: item.serialNumber } : null,
+  item.assetTag ? { label: 'Número de activo', value: item.assetTag } : null,
+  item.model ? { label: 'Modelo', value: item.model } : null,
+  item.locationName ? { label: 'Ubicación', value: item.locationName } : null,
+].filter(Boolean).map((f) => ({ ...f, subject: true }));
+
 export function createInventoryMiraiActions({ prisma, inventoryService }) {
   const chatActions = createInventoryChatActions({ prisma });
   const catalog = createInventoryCatalogService({ prisma });
@@ -148,7 +157,7 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
       if (found.error) return { error: found.error };
       const { item } = found;
       const data = {};
-      const fields = [{ label: 'Equipo', value: item.name }];
+      const fields = itemSubject(item);
 
       if (a.name !== undefined && a.name !== item.name) { data.name = a.name; fields.push({ label: 'Nombre', before: item.name, value: a.name }); }
       if (a.status !== undefined && a.status !== item.status) { data.status = a.status; fields.push({ label: 'Estado', before: item.status, value: a.status }); }
@@ -230,11 +239,7 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
         targetId: item.id,
         preview: {
           title: 'Eliminar equipo',
-          fields: [
-            { label: 'Equipo', value: item.name },
-            item.assetTag ? { label: 'Número de activo', value: item.assetTag } : null,
-            item.serialNumber ? { label: 'Serie', value: item.serialNumber } : null,
-          ].filter(Boolean),
+          fields: itemSubject(item),
         },
       };
     },
