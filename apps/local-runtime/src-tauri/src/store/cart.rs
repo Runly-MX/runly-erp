@@ -121,7 +121,9 @@ impl Store {
             // A newer quota row carries the instance's own consumed total, which already includes every sale of this terminal the instance
             // acknowledged (the push runs before the quota pull): those units must stop counting as "sold here, not known yet", or each
             // consolidated sale would be subtracted twice. Sales not yet acknowledged keep counting locally.
-            if changed > 0 {
+            // A v4 store (before 005_till) has no consumption table yet.
+            let has_consumption: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_consumption')", [], |r| r.get(0)).map_err(db_err)?;
+            if changed > 0 && has_consumption {
                 tx.execute("UPDATE stock_consumption SET synced=1 WHERE company_id=?1 AND item_id=?2 AND synced=0 AND sale_id IN (SELECT s.sale_id FROM sale s JOIN outbox o ON o.op_id=s.op_id WHERE o.state='ACKNOWLEDGED')", params![company, item]).map_err(db_err)?;
             }
         }
