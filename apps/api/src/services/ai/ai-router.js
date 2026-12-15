@@ -16,6 +16,7 @@ import { currentAiRuntime, currentCompanyId } from "./ai-runtime.js";
 import { estimateRequest, normalizeUsage } from "./ai-usage.js";
 import { compactRequest } from './context-admission.js';
 import { createOperationBudget, resolveContextProfile } from './context-builder.js';
+import { logAi } from './ai-log.js';
 import { abortReason, AiStopError, providerStopReason, reasonOf, stopDiagnostic } from './ai-stop.js';
 import { privacyAllows } from './ai-route-plan.js';
 import { candidateCapabilities, contextPolicy, evaluateCandidate, recoveryDecision, requestRequirements, targetDiagnostic } from './adaptive-routing.js';
@@ -170,6 +171,9 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
           previousFailure = response.ok ? { failure: 'network' } : { stop: stopDiagnostic(providerStopReason(response.status), { origin: 'provider', stage: 'transport' }) };
           return response;
         };
+        const logFailure = (err, stopReason, extra) => logAi('ai.call.failed', { operationId: op.id, task, provider: target.provider, gateway: target.gateway, model: target.model,
+          stage: err?.stop?.stage, stopReason, failure: err?.failure, status: err?.status, finishReason: err?.finishReason, attempt: op.routing.attempts,
+          outputTokens: err?.usage?.completion_tokens ?? err?.usage?.output_tokens, inputTokens: err?.usage?.prompt_tokens ?? err?.usage?.input_tokens, ...extra });
         const attemptShared = { ...shared, fetchImpl: trackedFetch };
         try {
           if (!decision.admitted) throw new AiStopError(decision.stopReason, decision);
@@ -182,7 +186,7 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
           if (!result.streamed && !String(result.message?.content ?? '').trim() && !result.message?.tool_calls?.length) {
             const cut = result.payload?.choices?.[0]?.finish_reason === 'length';
             throw Object.assign(new AiClientError(cut ? 'La respuesta se cortó en el límite de salida antes de producir texto.' : 'El modelo respondió vacío.', { status: 502, failure: 'invalid' }),
-              { usage: result.usage, route: result.route, stop: stopDiagnostic(cut ? 'output_limit' : 'invalid_response', { origin: 'provider', stage: 'chat', provider: target.provider, task }) });
+              { usage: result.usage, route: result.route, finishReason: result.payload?.choices?.[0]?.finish_reason ?? null, stop: stopDiagnostic(cut ? 'output_limit' : 'invalid_response', { origin: 'provider', stage: 'chat', provider: target.provider, task }) });
           }
           ticket?.finish({ usage: result.usage, responseKind: result.message?.tool_calls?.length ? 'tool_calls' : 'answer' });
           op.stop = stopDiagnostic(result.payload?.choices?.[0]?.finish_reason === 'length' ? 'output_limit' : 'completed', { task, provider: target.provider, stage: 'chat', origin: 'provider' });
@@ -190,6 +194,7 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
             throw Object.assign(new AiClientError("Ollama devolvio una respuesta invalida.", { status: 502, failure: "invalid", stopReason: 'provider_unavailable' }), result.streamed ? { partial: result.message?.content ?? "" } : {});
           }
           noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, true, cfg);
+          if (fallbackFrom) logAi('ai.call.recovered', { operationId: op.id, task, provider: target.provider, gateway: target.gateway, model: target.model, fallback: 'used', nextTarget: fallbackFrom, attempt: op.routing.attempts }, 'info');
           op.selection.selected = targetDiagnostic(target);
           op.selection.outcome = op.stop.stopReason;
           op.selection.mode = fallbackFrom ? 'recovery' : i ? 'capability' : op.selection.mode;
@@ -224,10 +229,12 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
           if (!next || !(recovery.allowed || preflight && !routePlan.pin && !op.unknownHistory)
             || op.routing.attempts >= operationLimit || op.routing.attempts - callStart >= callLimit) {
             diagnostic({ decision: 'recovery_denied', stopReason, reason: recovery.reason });
+            logFailure(err, stopReason, { fallback: 'none', fallbackReason: !next ? 'no_next_target' : recovery.allowed || preflight ? 'attempt_limit' : recovery.reason });
             if (err instanceof BudgetError) break;
             throw withRoute(err, fallbackFrom);
           }
           if (stopReason === 'context_window' && !preflight) op.routing.contextRecoveries++;
+          logFailure(err, stopReason, { fallback: 'next', nextTarget: next.paid ? `gateway:${next.gateway}` : next.provider });
           if (op.routing.attempts > attemptsBeforeTarget || err instanceof BudgetError) fallbackFrom = target.paid ? `gateway:${target.gateway}` : target.provider;
         }
       }

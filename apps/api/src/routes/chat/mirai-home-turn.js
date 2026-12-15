@@ -12,6 +12,7 @@ import { semanticsHint, refersToMine, serialInText, needsErpData, hasDataEvidenc
 import { buildContext, clampToolResultFor, createOperationBudget, resolveContextProfile, CONTEXT_PROFILES } from "../../services/ai/context-builder.js";
 import { createAiMeter, estimateRequest, IMAGE_TOKENS, runUsageColumns } from "../../services/ai/ai-usage.js";
 import { abortReason, AiStopError, reasonOf, stopDiagnostic, stopText } from '../../services/ai/ai-stop.js';
+import { logAi } from '../../services/ai/ai-log.js';
 import { DATA_CLASSES } from '../../services/ai/context-admission.js';
 import { contextPolicy } from '../../services/ai/adaptive-routing.js';
 import { partialResultText } from '../../services/result-sets/index.js';
@@ -175,7 +176,7 @@ export function createMiraiHomeTurn({
     const direct = moduleTools?.describeAction && writesEnabled(env)
       ? await planAction({ prisma, env, ctx: tctx, userText, runTool, describeAction: moduleTools.describeAction, ensureConversation: ctx.ensureConversation ?? null,
         propose: (a) => moduleTools.toolset.run("propose_action", a, tctx),
-        callModel: (messages) => callGroqRaw({ task: "mirai_chat", messages, jsonMode: true, maxTokens: 900, reasoningEffort: 'low', signal, meter }) }).catch(() => null) : null;
+        callModel: (messages) => callGroqRaw({ task: "mirai_chat", messages, jsonMode: true, maxTokens: 900, reasoningEffort: 'low', signal, meter }) }).catch((err) => { logAi('mirai.planner.failed', { operationId: meter.operation.id, surface: 'home', task: 'mirai_chat', stopReason: reasonOf(err), failure: err?.name }); return null; }) : null;
     if (direct) toolLog.push({ name: "plan_action", ok: !direct.error || direct.error === "clarify", preexecuted: true });
     const c = direct ? { route: "chat", ms: 0, mode: "direct" } : await classifyTurn({ conversationId: null, userText, signal, meter, history: pieces.recent.slice(-4) })
       .catch(err => ({ route: 'chat', mode: 'model', stop: err.stop ?? stopDiagnostic(reasonOf(err)) }));
@@ -300,6 +301,12 @@ export function createMiraiHomeTurn({
         context: report ? { ...report, rounds: budget.rounds, operationSpent: budget.spent, summaryUpto: pieces.summaryUpto ?? null, documents: tctx.documents.length, ...(meter.operation.spendId ? { spendId: meter.operation.spendId } : {}) } : null,
       }),
     };
+    const stopNow = meter.operation.stop;
+    if (stopNow && stopNow.stopReason !== 'completed') {
+      const last = meter.calls?.at(-1);
+      logAi('mirai.turn.incomplete', { operationId: meter.operation.id, surface: 'home', task: 'mirai_chat', provider: last?.provider ?? stopNow.provider, model: last?.model, stage: stopNow.stage,
+        stopReason: stopNow.stopReason, route, attempts: meter.operation.routing?.attempts, ms: Date.now() - started });
+    }
     return {
       vision: (tctx.visionCards ?? []).slice(0, 2),
       stop: meter.operation.stop,
@@ -311,7 +318,7 @@ export function createMiraiHomeTurn({
   async function recordRun(run, { conversationId = null, triggerMessageId = null, cancelled = false } = {}) {
     try {
       await prisma.chatMiraiRun.create({ data: { ...run, conversationId, triggerMessageId, ...(cancelled ? { cancelled: true, error: "cancelled" } : {}) } });
-    } catch { /* audit is best-effort */ }
+    } catch (err) { logAi('mirai.run.audit_failed', { failure: err?.code ?? err?.name }); /* audit is best-effort */ }
   }
 
   return { homeTurn, recordRun, homeTools };

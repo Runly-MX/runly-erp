@@ -79,3 +79,21 @@ test("a gateway request without an explicit effort asks the reasoning model for 
     fetchImpl: async (_u, o) => { sent = JSON.parse(o.body); return { ok: true, status: 200, headers: new Map(), json: async () => ({ model: "m", choices: [{ message: { content: "ok" } }] }), text: async () => "" }; } });
   assert.deepEqual(sent.reasoning, { effort: "low", exclude: true });
 });
+
+test("a failed gateway call logs one safe JSON line with the cause and why there was no fallback (no prompt, no key)", async () => {
+  const { createAiRouter } = await import("../ai-router.js");
+  const lines = [], orig = console.warn;
+  console.warn = (l) => lines.push(l);
+  try {
+    const body = { model: "m", choices: [{ message: { content: "" }, finish_reason: "length" }], usage: { prompt_tokens: 10, completion_tokens: 1152 } };
+    const router = createAiRouter({ env: { GROQ_API_KEY: "SECRET-KEY" }, fetchImpl: async () => ({ ok: true, status: 200, headers: new Map(), json: async () => body, text: async () => "" }) });
+    await assert.rejects(router.runTask({ task: "mirai_classify", messages: [{ role: "user", content: "PRIVATE-PROMPT" }] }));
+  } finally { console.warn = orig; }
+  const log = lines.map((l) => JSON.parse(l)).find((l) => l.event === "ai.call.failed");
+  assert.equal(log.stopReason, "output_limit");
+  assert.equal(log.finishReason, "length");
+  assert.equal(log.fallback, "none");
+  assert.equal(log.fallbackReason, "no_next_target");
+  assert.equal(log.outputTokens, 1152);
+  assert.ok(!lines.join("").includes("SECRET-KEY") && !lines.join("").includes("PRIVATE-PROMPT"));
+});
