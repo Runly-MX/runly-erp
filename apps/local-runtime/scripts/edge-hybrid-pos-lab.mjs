@@ -378,6 +378,12 @@ try {
   const cli = (args, input) => { try { return runEdgeCli(args, input) } catch (e) { const l = String(e.stderr ?? e.stdout ?? e.message).trim().split('\n').pop(); try { return JSON.parse(l) } catch { return { ok: false, code: 'CLI', error: l } } } }
   const recPriv = join(ROOT, 'recovery-offline', 'recovery.json'), recPub = join(ROOT, 'recovery.pub.json'); mkdirSync(join(ROOT, 'recovery-offline'))
   cli(['recovery-keygen', '--out', recPriv, '--public', recPub])
+  // CP3-D: a measured contingency quota (0.600 kg, register 2) granted and installed BEFORE the backup (the backup knows it)
+  const rk0 = { deleg: await B.db.edgeStockDelegation.findFirst({ where: { productId: KILO.id } }), total: await centralD(KILO), orders: await B.db.posOrder.count({ where: { lines: { some: { productId: KILO.id } } } }), mv: await B.db.catalogStockMovement.count({ where: { productId: KILO.id, sourceType: 'POS_SALE' } }) }
+  // register 2's Edge folio window (1000) is spent by the earlier scenarios (SERIES_EXHAUSTED is the product's answer): the central administrator delegates another range, then the Edge pulls it
+  const more = await C.call('POST', `/edge-central/admin/edges/${inst}/folios`, { terminalId: terminals.t2, code: 'HB', size: 1000, requestId: await B.uuid() }); await sync()
+  const gq = await adminCall('POST', `/edge/terminals/${terminals.t2}/contingency`, { hours: 24, quotas: [{ productId: KILO.id, quantity: '0.600', requestId: randomUUID() }] })
+  const pq = await T2.inv('edge_contingency_prepare')
   const bk = cli(['backup', '--data', dataDir, '--database', E.databaseUrl, '--out', join(ROOT, 'backups'), '--recipient', recPub])
   await T1.sync(URL_)
   const postSale = await sell(T1, [[BULK.sku, 2]])
@@ -385,10 +391,23 @@ try {
   const hx5 = await T1.waitPhase('CONFIRMED')
   step('HX5. display recovery after the Edge returned from contingency: the same single window follows the first Edge sale (CONFIRMED_EDGE with its change)',
     postSale.commit?.state === 'CONFIRMED_EDGE' && !!hx5 && hx5.text.includes(postSale.commit?.sale?.change ?? '-') && (await T1.customers()) === 1, JSON.stringify(hx5 || await T1.customer()).slice(0, 200))
+  const kSaleA = await sell(T1, [[KILO.sku, '0.350']]); await sync() // AFTER the backup: a fractional Edge sale that reaches the central before the loss
   const centralOrdersAtLoss = await B.db.posOrder.count({ where: { companyId: A } }), consumedAtLoss = Number((await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed)
   step('HD1. encrypted backup of the hybrid Edge; a sale made after it reaches the central before the server is lost',
     bk.ok && postSale.commit?.state === 'CONFIRMED_EDGE' && consumedAtLoss === total + 2, `backup=${bk.ok ? bk.bytes : why(bk)} sale=${postSale.commit?.state} ${why(postSale.commitRaw ?? postSale.charge ?? postSale.prepared ?? {})} consumed=${consumedAtLoss}`)
   await edge.stop()
+  // CP3-D: with the Edge lost, register 2 sells 0.400 kg in supervised contingency against the quota the backup knows
+  let lastAct = null, lastSt = null
+  const actQ = await until(async () => { lastSt = await T2.inv('edge_contingency_status'); const r = lastAct = await T2.inv('edge_contingency_activate', { args: { approver: { userId: B.users.supervisor, pin: PIN.supervisor }, declaredCash: '100.00' } }); return r.v?.state === 'CONTINGENCY_ACTIVE' ? r : null }, 60000, 2500) ?? { v: { state: 'NOT_ACTIVATED' } }
+  if (actQ.v?.state === 'NOT_ACTIVATED') console.log('INFO HD3b activation', `grant=${gq.status}/${JSON.stringify(gq.body).slice(0, 200)} prepare=${JSON.stringify(pq.v ?? pq).slice(0, 500)} status=${JSON.stringify(lastSt?.v ?? lastSt).slice(0, 300)} act=${why(lastAct)}`)
+  const kLocal = await (async () => {
+    const c = (await cart(T2, 'create')).v; await cart(T2, 'add', { cartId: c.cartId, code: KILO.sku, qty: '0.300' })
+    const g = (await cart(T2, 'get', { cartId: c.cartId })).v, p = await cart(T2, 'prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })
+    const attemptId = randomUUID()
+    await till(T2, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
+    const ch = await till(T2, 'charge', { attemptId, payments: [{ method: 'CASH', tendered: '9000.00' }] })
+    return { state: ch.v?.state, saleId: ch.v?.saleId, folio: ch.v?.folio }
+  })()
   psql('f01e', 'CREATE DATABASE edge_new')
   const newDir = join(ROOT, 'edge-data-new'), newUrl = E.databaseUrl.replace(/\/[^/]+$/, '/edge_new')
   const tR = performance.now()
@@ -406,13 +425,23 @@ try {
 
   const rdb = new (E.db.constructor)({ adapter: new (await import('@prisma/adapter-pg')).PrismaPg({ connectionString: newUrl }) })
   const ren1 = await T1.inv('identity_renew', { apiUrl: URL_, identifier: EDGE_ADMIN[0], password: EDGE_ADMIN[1] }); await T2.inv('identity_renew', { apiUrl: URL_, identifier: EDGE_ADMIN[0], password: EDGE_ADMIN[1] })
-  const redelivered = await until(async () => { await T1.sync(URL_); await T2.sync(URL_); return (await rdb.posOrder.count({ where: { companyId: A } })) === eo + 1 }, 120000, 3000)
+  const redelivered = await until(async () => { await T1.sync(URL_); await T2.sync(URL_); return (await rdb.posOrder.count({ where: { companyId: A } })) >= eo + 3 }, 120000, 3000)
   await adminCall('POST', '/edge/admin/recovery/complete')
   const final2 = await sync()
   const centralOrders2 = await B.db.posOrder.count({ where: { companyId: A } }), consumed2 = Number((await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed)
   step('HD3. registers renew (trust moves to the new key) and re-deliver the post-backup sale; the restored Edge re-sends it to the central, which applies nothing twice (same orders, same consumption); recovery closed',
-    !!redelivered && final2?.pendingEvents === 0 && centralOrders2 === centralOrdersAtLoss && consumed2 === consumedAtLoss,
+    !!redelivered && final2?.pendingEvents === 0 && centralOrders2 === centralOrdersAtLoss + 1 && consumed2 === consumedAtLoss,
     `renew=${why(ren1)} push=${why(await T1.sync(URL_))} edgeOrders=${await rdb.posOrder.count({ where: { companyId: A } })}/${eo + 1} central=${centralOrders2}/${centralOrdersAtLoss} consumed=${consumed2}/${consumedAtLoss} pending=${final2?.pendingEvents} err=${final2?.lastError}`)
+
+  // CP3-D: the register that sold in contingency returns; central oracle for the two fractional sales made after the backup
+  const retQ = await until(async () => { const r = await T2.inv('edge_contingency_return'); return r.v?.state === 'EDGE_RESTORED' ? r : null }, 120000, 3000)
+  const csnap = async () => { const d = await B.db.edgeStockDelegation.findFirst({ where: { productId: KILO.id } }); return { consumed: new Decimal(d.consumed).minus(rk0.deleg.consumed).toFixed(3), total: (await centralD(KILO)).toFixed(3), orders: (await B.db.posOrder.count({ where: { lines: { some: { productId: KILO.id } } } })) - rk0.orders, mv: (await B.db.catalogStockMovement.count({ where: { productId: KILO.id, sourceType: 'POS_SALE' } })) - rk0.mv } }
+  const kc1 = await until(async () => { await T2.sync(URL_); await sync(); const c = await csnap(); return c.orders === 2 ? c : null }, 120000, 3000)
+  for (let i = 0; i < 3; i++) { await T1.sync(URL_); await T2.sync(URL_); await sync() }
+  const kc2 = await csnap()
+  step('HD3b [CP3-D fractional]. hybrid Edge restored from a backup older than a fractional Edge sale (0.350 kg, register 1, already at the central) and a supervised contingency sale (0.300 kg, register 2, quota granted before the backup): the central ends with exactly 2 orders, 2 outflows, delegation consumed +0.650 kg and central stock -0.650 kg versus the oracle; repeated syncs change nothing',
+    kSaleA.commit?.state === 'CONFIRMED_EDGE' && kLocal.state === 'CONFIRMED_LOCAL' && actQ.v?.state === 'CONTINGENCY_ACTIVE' && gq.status === 201 && pq.ok && !!retQ && !!kc1 && kc2.orders === 2 && kc2.mv === 2 && kc2.consumed === '0.650' && kc2.total === rk0.total.minus('0.650').toFixed(3) && JSON.stringify(kc1) === JSON.stringify(kc2),
+    `sale=${kSaleA.commit?.state} local=${kLocal.state}/${kLocal.folio} act=${actQ.v?.state ?? why(actQ)} ret=${retQ?.v?.state ?? 'none'} kc1=${JSON.stringify(kc1)} kc2=${JSON.stringify(kc2)} oracleTotal=${rk0.total.minus('0.650').toFixed(3)}`)
 
   const oldEdge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
   const oldToken = await adminLogin(oldEdge.url, ca, ...EDGE_ADMIN)
