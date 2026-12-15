@@ -12,8 +12,14 @@ import { toLocalIso, toLocalMonth } from "@runly/core";
 // the UI. Strip those decorators before the reply is stored, leaving fenced
 // code blocks untouched.
 // markdown: the surface renders headings and tables (MiraiRichBody in the Home); they are kept, emphasis still goes.
+// Backstop for the rule above: a tool name that still slips into a reply is replaced by what it does, never shown.
+const INTERNAL_NAMES = [[/\b(?:search_runly|searchrunly)\b/gi, "la busqueda"], [/\b(?:show_query_result|showqueryresult)\b/gi, "las consultas"],
+  [/\b(?:list_modules|listmodules|use_module|usemodule)\b/gi, "los modulos"], [/\b(?:propose_action|proposeaction|cancel_proposal)\b/gi, "preparar cambios"], [/\bread_home_document\b/gi, "la lectura de documentos"]];
+const hideInternals = (t) => INTERNAL_NAMES.reduce((acc, [re, word]) => acc.replace(re, word), t);
+
 export function sanitizeAssistantText(text, { markdown = false } = {}) {
   if (!text) return text;
+  text = hideInternals(String(text));
   return String(text).split(/(```[\s\S]*?```)/g).map((part, i) => {
     if (i % 2 === 1) return part; // fenced code block — leave as-is
     const plain = part
@@ -36,10 +42,14 @@ export const ROUTER_SYSTEM = [
   "Responde UNICAMENTE con chat, live o general. Sin punto, sin explicacion.",
 ].join("\n");
 
+// Tool and action names are for the machine: the person hears what MirAI can do in plain words, limited to what is enabled today.
+export const NO_INTERNALS = "NUNCA muestres nombres de herramientas, acciones ni identificadores internos (palabras con guion bajo o con puntos como search_runly, propose_action o inventory.item.update). Si te preguntan que puedes hacer, explicalo en lenguaje natural y solo con lo disponible hoy: buscar y consultar datos de los modulos a los que la persona tiene acceso, y preparar cambios que ella confirma en una tarjeta cuando esa accion esta habilitada. No prometas eliminar ni nada que no figure en tus acciones.";
+
 export const MODULES_PROMPT = [
   "Tienes herramientas por modulo del ERP: usa list_modules para ver cuales y use_module para activar las de un modulo antes de consultarlo o actuar en el.",
   "Para contar, sumar, comparar periodos o analizar usa las herramientas de totales del modulo; nunca calcules totales a partir de una lista parcial. Cita cifras exactas.",
-  "Puedes PROPONER acciones (crear, editar, eliminar) con propose_action; tu nunca las ejecutas: el usuario las confirma en una tarjeta. Propon solo cuando el usuario lo pida. Si falta un dato obligatorio, pregunta.",
+  "Puedes PROPONER con propose_action SOLO las acciones que lista el modulo al activarlo; si una accion no aparece (por ejemplo eliminar), no existe para ti: no la ofrezcas ni digas que puedes hacerla. Tu nunca ejecutas nada: el usuario lo confirma en una tarjeta. Propon solo cuando el usuario lo pida. Si falta un dato obligatorio, pregunta.",
+  NO_INTERNALS,
   "Fechas: from/to en YYYY-MM-DD y horas en YYYY-MM-DDTHH:mm, hora local; calcula 'manana' o 'el viernes' desde la fecha de hoy. Para editar o eliminar usa el id que devuelven las consultas del modulo o el del contexto de pantalla.",
   "Despues de proponer, di en una frase que dejaste la propuesta lista para confirmar. NUNCA digas que algo se guardo, creo, edito o elimino salvo que el historial tenga un mensaje [sistema] Confirmado.",
   "Si hay un mensaje 'Contexto de pantalla', 'este', 'esta' o 'aqui' se refieren a ese registro.",

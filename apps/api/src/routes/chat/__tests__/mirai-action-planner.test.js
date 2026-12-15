@@ -121,3 +121,45 @@ test('"que" opens a wish ("que la tarea quede en alta"), not a question, when an
   assert.equal(isQuestion('¿Qué ubicación tiene?'), true);
   assert.equal(isQuestion('que ubicacion tiene el xmals19212'), true);
 });
+
+// Replies as different models phrase them (simulated). Each row: what the model answers per call -> what the person gets.
+const KEYS = ['name', 'status', 'location', 'serialNumber', 'assetTag', 'notes', 'model', 'purchaseDate', 'warrantyExpiry', 'customField'];
+const withKeys = (over = {}) => base({ describeAction: async (_c, key) => ({ accion: key, idParam: 'itemId', paramKeys: ['itemId', ...KEYS] }), ...over });
+const sequence = (log, ...replies) => async () => ({ content: replies[Math.min(log.model++, replies.length - 1)] });
+const GOOD = '{"accion":"proponer","entidad":0,"args":{"customField":{"field":"Sub ubicación","value":"T1"}}}';
+
+for (const [name, first] of [
+  ['empty args (small reasoning model)', '{"accion":"proponer","entidad":0,"args":{}}'],
+  ['only the record id', '{"accion":"proponer","entidad":0,"args":{"itemId":"i1"}}'],
+  ['invented parameter names', '{"accion":"proponer","entidad":0,"args":{"campo_personalizado":"Sub ubicación","valor":"T1"}}'],
+]) {
+  test(`planner: ${name} -> one repair pass, then the normal proposal`, async () => {
+    const t = withKeys(); t.args.callModel = sequence(t.log, first, GOOD);
+    const out = await planAction(t.args);
+    assert.equal(out.proposalId, 'p1'); assert.equal(t.log.model, 2);
+    assert.deepEqual(t.log.proposed[0].args, { customField: { field: 'Sub ubicación', value: 'T1' }, itemId: 'i1' });
+  });
+}
+test('planner: still no usable parameters after the repair -> asks what to change, never "no indicaste ningun cambio"', async () => {
+  const t = withKeys(); t.args.callModel = sequence(t.log, '{"accion":"proponer","entidad":0,"args":{}}');
+  const out = await planAction(t.args);
+  assert.equal(out.error, 'clarify'); assert.match(out.text, /¿Qué quieres cambiar/); assert.equal(t.log.proposed.length, 0); assert.equal(t.log.model, 2);
+});
+test('planner: the repair may turn into a clarification question', async () => {
+  const t = withKeys(); t.args.callModel = sequence(t.log, '{"accion":"proponer","entidad":0,"args":{}}', '{"accion":"aclarar","pregunta":"¿En que campo?"}');
+  assert.equal((await planAction(t.args)).text, '¿En que campo?');
+});
+test('planner: fenced JSON and a complete plan cost exactly one call (other model styles)', async () => {
+  const t = withKeys(); t.args.callModel = sequence(t.log, '```json\n' + GOOD + '\n```');
+  assert.equal((await planAction(t.args)).proposalId, 'p1'); assert.equal(t.log.model, 1);
+});
+test('planner: parameters the action does not have are dropped before reaching the proposal service', async () => {
+  const t = withKeys(); t.args.callModel = sequence(t.log, '{"accion":"proponer","entidad":0,"args":{"customField":{"field":"Sub ubicación","value":"T1"},"delete":true,"foo":1}}');
+  await planAction(t.args);
+  assert.deepEqual(Object.keys(t.log.proposed[0].args).sort(), ['customField', 'itemId']);
+});
+test('planner: "already so" from the action is said as such, not as a failure', async () => {
+  const t = withKeys({ propose: async () => ({ error: 'Sin cambios: «Sub ubicación» ya es T1.' }) });
+  const out = await planAction(t.args);
+  assert.match(out.text, /^Sin cambios: «Sub ubicación» ya es T1\. No hay nada que modificar/); assert.doesNotMatch(out.text, /No pude preparar/);
+});

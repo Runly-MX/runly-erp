@@ -203,7 +203,23 @@ test('inventory.item.update: no changes -> error, not an empty proposal', async 
   const inventoryService = { getItem: async () => ROW };
   const { actions } = actionsFor({ inventoryService });
   const out = await actions['inventory.item.update'].prepare({ itemId: ITEM, name: 'Laptop' }, actx);
-  assert.match(out.error, /ningun cambio/i);
+  assert.match(out.error, /sin cambios/i);
+});
+
+test('inventory.item.update: tells apart "already so", "nothing said" and an unknown field', async () => {
+  const inventoryService = { getItem: async () => ROW };
+  const { actions, prisma } = actionsFor({ inventoryService });
+  prisma.invCustomField.findMany = async () => [{ id: 'f1', label: 'Sub ubicación', fieldKey: 'sub_ubicacion', fieldType: 'text', options: null }];
+  prisma.invItem.findFirst = async () => ({ customValues: [{ fieldId: 'f1', value: 'T1' }] });
+  const same = await actions['inventory.item.update'].prepare({ itemId: ITEM, customField: { field: 'sububicaicon', value: 'T1' } }, actx);
+  assert.match(same.error, /Sin cambios.*Sub ubicación.*ya es T1/i);
+  const nothing = await actions['inventory.item.update'].prepare({ itemId: ITEM }, actx);
+  assert.match(nothing.error, /Falta indicar/i);
+  assert.doesNotMatch(nothing.error, /No indicaste/i);
+  const unknown = await actions['inventory.item.update'].prepare({ itemId: ITEM, customField: { field: 'Zona roja', value: 'A' } }, actx);
+  assert.match(unknown.error, /No existe el campo personalizado/);
+  const changed = await actions['inventory.item.update'].prepare({ itemId: ITEM, customField: { field: 'sub ubicacion', value: 'T2' } }, actx);
+  assert.ok(changed.preview.fields.some((f) => f.label === 'Sub ubicación' && f.before === 'T1' && f.value === 'T2'));
 });
 
 test('inventory.item.update: execute calls inventoryService.updateItem', async () => {

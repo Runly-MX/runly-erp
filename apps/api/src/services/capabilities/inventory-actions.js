@@ -159,6 +159,7 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
       if (found.error) return { error: found.error };
       const { item } = found;
       const data = {};
+      const same = []; // what was asked but is already so: reported as such, never as "you indicated no change"
       const fields = itemSubject(item);
 
       if (a.name !== undefined && a.name !== item.name) { data.name = a.name; fields.push({ label: 'Nombre', before: item.name, value: a.name }); }
@@ -201,10 +202,15 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
           const row = await prisma.invItem.findFirst({ where: { id: item.id, companyId: actx.companyId }, select: { customValues: { select: { fieldId: true, value: true } } } });
           const current = row?.customValues?.find((c) => c.fieldId === f.id)?.value ?? null;
           if (current !== value) { data.customValues = [{ fieldId: f.id, value }]; fields.push({ label: f.label, before: current ?? '(vacio)', value: value ?? '(vacio)' }); }
+          else same.push(`«${f.label}» ya es ${value ?? '(vacio)'}`);
         }
       }
 
-      if (!Object.keys(data).length) return { error: 'No indicaste ningun cambio respecto al equipo actual.' };
+      if (!Object.keys(data).length) {
+        const given = Object.keys(a).some((k) => k !== 'itemId' && a[k] !== undefined);
+        if (same.length || given) return { error: `Sin cambios: ${same.length ? same.join('; ') : 'el equipo ya tiene esos datos'}.` };
+        return { error: 'Falta indicar que cambiar: nombre, estado, ubicacion, serie, numero de activo, notas, modelo, fechas o un campo personalizado.' };
+      }
       return { input: { itemId: item.id, data }, targetId: item.id, preview: { title: 'Editar equipo', ...itemMeta(item), fields } };
     },
     async execute(input, actx) {
