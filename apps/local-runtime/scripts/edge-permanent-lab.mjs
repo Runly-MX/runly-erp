@@ -385,7 +385,7 @@ try {
   // operations AFTER the backup: they exist only on the registers once the server is lost. F03-E: register 1 also gets a
   // NEW folio range after the backup (its exclusive contingency lease; the grant itself carries no stock and the Edge
   // answers it 400, which does not matter here), which the restored Edge cannot know.
-  const lateGrant = await call('POST', `/edge/terminals/${terminals.t1}/contingency`, { hours: 24, quotas: [] })
+  const lateGrant = await call('POST', `/edge/terminals/${terminals.t1}/contingency`, { hours: 24, quotas: [{ productId: KG.id, quantity: '0.600', requestId: randomUUID() }] }) // CP4 final: a FRACTIONAL quota granted AFTER the backup
   const latePrep = await T1.inv('edge_contingency_prepare')
   const post = [await sell(T1, [[BULK.sku, 2]]), await sell(T2, [[EXEMPT.sku, 1]])]
   // CP3-D: AFTER the backup a fractional sale confirmed by the Edge (0.500 kg, register 1), then the Edge is lost and register 2 sells 0.400 kg
@@ -397,14 +397,21 @@ try {
   await edge.stop()
   await T2.inv('edge_contingency_status')
   const actQ = await T2.inv('edge_contingency_activate', { args: { ...sup, declaredCash: '100.00' } })
-  const kgLocal = await (async () => {
-    const c = (await cart(T2, 'create')).v, a = await cart(T2, 'add', { cartId: c.cartId, code: KG.sku, qty: '0.400' })
-    const g = (await cart(T2, 'get', { cartId: c.cartId })).v, p = await cart(T2, 'prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })
+  const contSale = async (T, qty) => {
+    const c = (await cart(T, 'create')).v, a = await cart(T, 'add', { cartId: c.cartId, code: KG.sku, qty })
+    if (!a.ok) { await cart(T, 'cancel', { cartId: c.cartId }); return { state: 'REFUSED', added: false, code: a.v?.code ?? a.code } } // the quota refuses the line itself
+    const g = (await cart(T, 'get', { cartId: c.cartId })).v, p = await cart(T, 'prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })
     const attemptId = randomUUID()
-    await till(T2, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
-    const ch = await till(T2, 'charge', { attemptId, payments: [{ method: 'CASH', tendered: '9000.00' }] })
+    await till(T, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
+    const ch = await till(T, 'charge', { attemptId, payments: [{ method: 'CASH', tendered: '9000.00' }] })
     return { state: ch.v?.state, saleId: ch.v?.saleId, folio: ch.v?.folio, total: g.totals.totalAmount, added: a.ok }
-  })()
+  }
+  const kgLocal = await contSale(T2, '0.400')
+  // CP4 final: register 1 sells 0.250 kg in contingency against the quota granted AFTER the backup (it exists only on the register), then 0.400 kg more is refused by the quota
+  const actLate = await T1.inv('edge_contingency_activate', { args: { ...sup, declaredCash: '100.00' } })
+  const kgLate = await contSale(T1, '0.250')
+  const kgLateOver = await contSale(T1, '0.400')
+  info('late quota', `grant=${lateGrant.status}/${JSON.stringify(lateGrant.body).slice(0,200)} act=${why(actLate)} late=${JSON.stringify(kgLate)} over=${JSON.stringify(kgLateOver)}`)
   info('late range', `grant=${lateGrant.status}/${lateGrant.body?.code ?? ''} prepare=${why(latePrep)}`)
 
   // refusals: damaged backup, another company's backup, wrong recovery key, non-empty targets
@@ -475,6 +482,16 @@ try {
   step('D5b [CP3-D fractional]. Edge restored from a backup that predates a fractional sale (0.500 kg, register 1, confirmed by the lost Edge) and a supervised contingency sale (0.400 kg, register 2, quota granted before the backup): both are re-delivered and consolidated exactly once: 2 orders, 2 outflows totalling -0.900 kg, ledger = oracle (initial minus 0.900), repeated syncs change nothing, the contingency folio is preserved',
     kgSaleA.commit?.state === 'CONFIRMED_EDGE' && kgLocal.state === 'CONFIRMED_LOCAL' && actQ.v?.state === 'CONTINGENCY_ACTIVE' && gq.status === 201 && pq.ok && !!retQ && !!kgDone && k1.mv === 2 && sumQ.toFixed(3) === '-0.900' && k1.lvl === expectLvl && JSON.stringify(k1) === JSON.stringify(k2) && !!kgLocal.folio && (await rdb.posOrder.count({ where: { id: kgLocal.saleId } })) === 1,
     `sale=${kgSaleA.commit?.state} local=${kgLocal.state}/${kgLocal.folio} act=${actQ.v?.state ?? why(actQ)} ret=${retQ?.v?.state ?? 'none'} done=${!!kgDone} k1=${JSON.stringify(k1)} k2=${JSON.stringify(k2)} sum=${sumQ.toFixed(3)} oracle=${expectLvl} crashKg=${crashKg}`)
+
+  // CP4 final: a quota granted AFTER the backup is unknown to the restored Edge. The register's 0.250 kg contingency sale against it must NOT
+  // consume stock or be accepted: the Edge holds it in reconciliation (QUOTA_EXCEEDED), the ledger stays at the oracle and the register stays RECONCILING
+  const lateCommit = await T1.inv('edge_sale_commit', { saleId: kgLate.saleId })
+  const lateRet = await T1.inv('edge_contingency_return')
+  const lateOrders = await rdb.posOrder.count({ where: { id: kgLate.saleId } })
+  const lateLvl = (await rdb.catalogStockBalance.findFirst({ where: { productId: KG.id, outletId: b.outletId } })).quantity.toFixed(3)
+  step('D5c [CP4 recovery]. fractional quota granted AFTER the backup (0.600 kg, register 1): the register sells 0.250 kg in contingency (CONFIRMED_LOCAL) and the line above the quota is refused; after restoring the OLDER backup the Edge does not know that quota, so it HOLDS the sale (IN_RECONCILIATION, QUOTA_EXCEEDED) instead of consuming stock or inventing authority: no order, ledger still at the oracle, the register remains RECONCILING. Safe but NOT automatically recoverable: the quota must be re-granted by the administrator (documented limit)',
+    kgLate.state === 'CONFIRMED_LOCAL' && actLate.v?.state === 'CONTINGENCY_ACTIVE' && kgLateOver.state === 'REFUSED' && lateCommit.v?.state === 'IN_RECONCILIATION' && lateCommit.v?.code === 'QUOTA_EXCEEDED' && lateOrders === 0 && lateLvl === expectLvl && lateRet.v?.state === 'RECONCILING',
+    `late=${kgLate.state}/${kgLate.folio} over=${kgLateOver.state}/${kgLateOver.code ?? ''} commit=${lateCommit.v?.state}/${lateCommit.v?.code} orders=${lateOrders} ledger=${lateLvl}/${expectLvl} return=${lateRet.v?.state}`)
 
   // the lost server comes back: its key was retired, so nothing it acknowledges counts any more
   await edge.stop()
