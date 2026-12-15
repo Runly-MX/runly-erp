@@ -183,8 +183,9 @@ fn v5_and_v6_stores_with_data_upgrade_to_v7_and_their_operations_are_deliverable
         for c in ["adapter TEXT NOT NULL DEFAULT 'WINDOWS_GDI'", "profile TEXT NOT NULL DEFAULT 'generic-80'", "alias TEXT"] { s.conn.execute(&format!("ALTER TABLE printer_config ADD COLUMN {c}"), []).unwrap(); }
         // And the v17 template tables the sale reads its template reference from (F05-B).
         s.conn.execute_batch(include_str!("../src/store/sql/017_receipt_templates.sql")).unwrap();
+        s.conn.execute_batch("CREATE TABLE print_policy_local(company_id TEXT, terminal_id TEXT, version INTEGER, mandatory_sale INTEGER, mandatory_cancellation INTEGER, mandatory_refund INTEGER, copies INTEGER, primary_printer TEXT, fallback_printer TEXT, source TEXT, updated_at INTEGER, updated_by TEXT)").unwrap(); // R08 table the sale reads, lent like the others
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sell(&mut s, 1, 10)));
-        s.conn.execute_batch("DROP TABLE receipt_template_active; DROP TABLE receipt_template_version;").unwrap();
+        s.conn.execute_batch("DROP TABLE receipt_template_active; DROP TABLE receipt_template_version; DROP TABLE print_policy_local;").unwrap();
         for c in ["adapter", "profile", "alias"] { s.conn.execute(&format!("ALTER TABLE printer_config DROP COLUMN {c}"), []).unwrap(); }
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN purpose", []).unwrap();
         unlend_exact(&s);

@@ -271,7 +271,7 @@ impl Store {
         let got = self.journal_append(&tx, actor, &Op { op_id: &op_id, op_type: "commerce.refund.commit", contract_version: 2, payload: env }, now)?;
         if got != seq { return Err("SEQ_MISMATCH".into()); }
         fault("refund_journal")?;
-        if let Some(printer) = self.auto_printer(&tx, who)? { self.job_insert(&tx, who, "REFUND", Some(&refund_id), "AUTO", Some(&printer), None, now)?; }
+        self.auto_jobs(&tx, who, "REFUND", if cancel { "CANCELLATION" } else { "REFUND" }, &refund_id, now)?;
         self.drawer_intent(&tx, who, "REFUND", &refund_id, now)?;
         fault("refund_precommit")?;
         tx.commit().map_err(db_err)?;

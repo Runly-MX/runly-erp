@@ -174,6 +174,62 @@ impl Store {
         Ok(if c["mode"] == "AUTO" { c["printer"].as_str().map(String::from) } else { None })
     }
 
+    // ---- R08: mandatory printing policy of this terminal (offline copy) -----------------------------------------------
+    pub fn print_policy_get(&self, conn: &Connection, who: &Who) -> Result<Value, String> {
+        let row = conn.query_row("SELECT version,mandatory_sale,mandatory_cancellation,mandatory_refund,copies,primary_printer,fallback_printer,source FROM print_policy_local WHERE company_id=?1 AND terminal_id=?2", [who.company, who.terminal],
+            |r| Ok(json!({ "version": r.get::<_, i64>(0)?, "mandatory": { "SALE": r.get::<_, i64>(1)? == 1, "CANCELLATION": r.get::<_, i64>(2)? == 1, "REFUND": r.get::<_, i64>(3)? == 1 }, "copies": r.get::<_, i64>(4)?, "primaryPrinter": r.get::<_, Option<String>>(5)?, "fallbackPrinter": r.get::<_, Option<String>>(6)?, "source": r.get::<_, String>(7)? }))).optional().map_err(db_err)?;
+        Ok(row.unwrap_or_else(|| json!({ "version": 0, "mandatory": { "SALE": false, "CANCELLATION": false, "REFUND": false }, "copies": 1, "primaryPrinter": null, "fallbackPrinter": null, "source": null })))
+    }
+
+    /// Stores the effective policy. CENTRAL policies are monotonic (an older or equal version is ignored, never lowered);
+    /// EDGE_LOCAL ones use the optimistic `version` like the printer configuration. An obligation is never removed by absence.
+    pub fn print_policy_set(&mut self, who: &Who, c: &Value, now: i64) -> Result<Value, String> {
+        let source = c["source"].as_str().filter(|s| matches!(*s, "CENTRAL" | "EDGE_LOCAL")).ok_or("INVALID_ARG:source")?;
+        let copies = c["copies"].as_i64().unwrap_or(1);
+        if !(1..=5).contains(&copies) { return Err("INVALID_ARG:copies".into()); }
+        let flag = |k: &str| c["mandatory"][k].as_bool().unwrap_or(false) as i64;
+        let tx = self.begin()?;
+        let cur = self.print_policy_get(&tx, who)?;
+        let current = cur["version"].as_i64().unwrap_or(0);
+        let next = if source == "CENTRAL" {
+            let v = c["version"].as_i64().ok_or("INVALID_ARG:version")?;
+            if v <= current { drop(tx); return Ok(cur); }
+            v
+        } else {
+            if cur["source"] == "CENTRAL" { return Err("POLICY_OWNED_BY_CENTRAL".into()); }
+            if c["version"].as_i64() != Some(current) { return Err("VERSION_CONFLICT".into()); }
+            current + 1
+        };
+        tx.execute("INSERT INTO print_policy_local(company_id,terminal_id,version,mandatory_sale,mandatory_cancellation,mandatory_refund,copies,primary_printer,fallback_printer,source,updated_at,updated_by) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) \
+            ON CONFLICT(company_id,terminal_id) DO UPDATE SET version=excluded.version,mandatory_sale=excluded.mandatory_sale,mandatory_cancellation=excluded.mandatory_cancellation,mandatory_refund=excluded.mandatory_refund,copies=excluded.copies,primary_printer=excluded.primary_printer,fallback_printer=excluded.fallback_printer,source=excluded.source,updated_at=excluded.updated_at,updated_by=excluded.updated_by",
+            params![who.company, who.terminal, next, flag("SALE"), flag("CANCELLATION"), flag("REFUND"), copies, c["primaryPrinter"].as_str(), c["fallbackPrinter"].as_str(), source, now, who.user]).map_err(db_err)?;
+        let out = self.print_policy_get(&tx, who)?;
+        tx.commit().map_err(db_err)?;
+        Ok(out)
+    }
+
+    /// The printers of the AUTO jobs of one document, one entry per authorised copy. A mandatory kind always yields its
+    /// copies (to the primary printer, else the configured one, else unassigned: the obligation exists even then);
+    /// otherwise the old behaviour, one job when this terminal prints automatically. The fallback printer is never used
+    /// here: it only applies after a CONFIRMED failure, never after an unknown result.
+    pub fn auto_plan(&self, conn: &Connection, who: &Who, policy_kind: &str) -> Result<Option<(Option<String>, i64)>, String> {
+        let p = self.print_policy_get(conn, who)?;
+        if p["mandatory"][policy_kind] == json!(true) {
+            let printer = p["primaryPrinter"].as_str().map(String::from).or_else(|| self.printer_get(conn, who).ok().and_then(|c| c["printer"].as_str().map(String::from)));
+            return Ok(Some((printer, p["copies"].as_i64().unwrap_or(1))));
+        }
+        Ok(self.auto_printer(conn, who)?.map(|pr| (Some(pr), 1)))
+    }
+
+    /// Creates the AUTO jobs a document owes (policy kind SALE | REFUND | CANCELLATION).
+    pub fn auto_jobs(&self, conn: &Connection, who: &Who, kind: &str, policy_kind: &str, doc: &str, now: i64) -> Result<(), String> {
+        if let Some((printer, copies)) = self.auto_plan(conn, who, policy_kind)? {
+            let id = self.job_insert(conn, who, kind, Some(doc), "AUTO", printer.as_deref(), None, now)?;
+            if copies > 1 { conn.execute("UPDATE print_job SET copies=?2 WHERE job_id=?1", params![id, copies]).map_err(db_err)?; }
+        }
+        Ok(())
+    }
+
     // ---- print queue --------------------------------------------------------------------------------------------
     /// A new job. It is a copy when it is a reprint, or when any earlier job of the same document may already have
     /// produced paper (SENDING/SUBMITTED/UNKNOWN/PRINTED_CONFIRMED): two "originals" are never printed.
@@ -235,6 +291,7 @@ impl Store {
         let columns = route.columns;
         let cfg = json!({ "adapter": route.adapter, "profile": route.profile, "paper": route.paper, "marginMm": route.margin });
         let (lines, title) = self.doc_lines(&tx, who, j["docKind"].as_str().unwrap_or(""), j["docId"].as_str(), j["copy"] == json!(true), j["note"].as_str(), columns, &printer)?;
+        let copies: usize = tx.query_row("SELECT copies FROM print_job WHERE job_id=?1", [job], |r| r.get::<_, i64>(0)).map_err(db_err)?.clamp(1, 5) as usize;
         let logo_png = match lines.iter().find(|l| matches!(l, Line::Logo { .. })) {
             Some(Line::Logo { logo }) => tx.query_row("SELECT png FROM brand_asset WHERE sha256=?1", [logo], |r| r.get::<_, Vec<u8>>(0)).optional().map_err(db_err)?,
             _ => None,
@@ -246,7 +303,8 @@ impl Store {
             let prof = escpos::profile(cfg["profile"].as_str().unwrap_or("")).ok_or("PROFILE_UNKNOWN")?;
             let logo = logo_png.as_deref().and_then(|p| mono_logo(p).ok());
             let elems = if j["docKind"] == "TEST" { escpos::test_page(&lines) } else { escpos::from_lines(&lines, logo) };
-            Some(escpos::render(prof, &elems)?.bytes)
+            let one = escpos::render(prof, &elems)?.bytes;
+            Some(one.repeat(copies))
         } else { None };
         let (sha, len) = bytes.as_ref().map_or((None, None), |b| (Some(hex(digest::digest(&digest::SHA256, b).as_ref())), Some(b.len() as i64)));
         tx.execute("UPDATE print_job SET state='SENDING', printer=?2, attempts=attempts+1, error=NULL, updated_at=?3, adapter=?4, payload_sha=?5, payload_bytes=?6 WHERE job_id=?1", params![job, printer, now, adapter, sha, len]).map_err(db_err)?;

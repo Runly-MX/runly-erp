@@ -213,7 +213,7 @@ impl Store {
         if got != seq { return Err("SEQ_MISMATCH".into()); }
         // F02-D: the auto-print INTENT commits with the sale (recoverable after a crash); printing happens afterwards.
         // Under an Edge nothing is printed before the Edge confirms (edge_resolve inserts the job then).
-        if !super::edge_mode() { if let Some(printer) = self.auto_printer(&tx, who)? { self.job_insert(&tx, who, "SALE", Some(&sale_id), "AUTO", Some(&printer), None, now)?; } }
+        if !super::edge_mode() { self.auto_jobs(&tx, who, "SALE", "SALE", &sale_id, now)?; }
         // F04-B: the drawer pulse is an INTENT too. Under an Edge it waits for the Edge's confirmation (edge_resolve), except in a
         // contingency, where the local session is the authority for the cash it takes.
         if !super::edge_mode() || contingency.is_some() { self.drawer_intent(&tx, who, "SALE", &sale_id, now)?; }
@@ -238,10 +238,8 @@ impl Store {
         let ack: Option<(String, Option<String>, Option<String>)> = tx.query_row("SELECT state,reason_code,reason FROM commerce_ack WHERE op_id=?1", [&op_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(db_err)?;
         let voided: bool = tx.query_row("SELECT COUNT(*) FROM sale_void WHERE sale_id=?1", [sale_id], |r| r.get::<_, i64>(0)).map_err(db_err)? > 0;
         let out = if voided { json!({ "state": "VOIDED" }) } else if ostate == "ACKNOWLEDGED" {
-            if let Some(printer) = self.auto_printer(&tx, who)? {
-                let has: i64 = tx.query_row("SELECT COUNT(*) FROM print_job WHERE doc_id=?1 AND origin='AUTO'", [sale_id], |r| r.get(0)).map_err(db_err)?;
-                if has == 0 { self.job_insert(&tx, who, "SALE", Some(sale_id), "AUTO", Some(&printer), None, now)?; }
-            }
+            let has: i64 = tx.query_row("SELECT COUNT(*) FROM print_job WHERE doc_id=?1 AND origin='AUTO'", [sale_id], |r| r.get(0)).map_err(db_err)?;
+            if has == 0 { self.auto_jobs(&tx, who, "SALE", "SALE", sale_id, now)?; }
             self.drawer_intent(&tx, who, "SALE", sale_id, now)?;
             json!({ "state": "CONFIRMED_EDGE" })
         } else if let Some((st, code, reason)) = ack.clone().filter(|a| a.0 != "APPLIED" && a.0 != "DUPLICATE" && a.0 != "WAITING_DEPENDENCY") .filter(|_| tx.query_row("SELECT COUNT(*) FROM contingency_sale WHERE sale_id=?1", [sale_id], |r| r.get::<_, i64>(0)).unwrap_or(0) > 0) {

@@ -243,7 +243,7 @@ impl Store {
                 if confirmed {
                     let r = self.edge_refund_receipt(&tx,who,&id,false)?;
                     self.add_movement(&tx,who.company,&session,"REFUND_OUT",&op,&json!({ "amount": r["totals"]["totalAmount"], "refundId": id, "saleId": r["saleId"], "folio": r["folio"]["text"], "by": r["cashier"]["id"] }),now)?;
-                    if let Some(printer) = self.auto_printer(&tx,who)? { self.job_insert(&tx,who,"REFUND",Some(&id),"AUTO",Some(&printer),None,now)?; }
+                    self.auto_jobs(&tx,who,"REFUND",if r["cancellation"] == json!(true) { "CANCELLATION" } else { "REFUND" },&id,now)?;
                     self.drawer_intent(&tx,who,"REFUND",&id,now)?;
                     super::sale::fault("edge_refund_result")?;
                 }

@@ -257,8 +257,9 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
         let h = s.cart_prepare(&w, &id(8), &id(6), "33.33", 13).unwrap()["preparedHash"].as_str().unwrap().to_string();
         s.charge_begin(&w, &id(5), &id(8), &h, 20).unwrap();
         s.conn.execute_batch(include_str!("../src/store/sql/017_receipt_templates.sql")).unwrap(); // lent for the sale (F05-B), dropped below
+        s.conn.execute_batch("CREATE TABLE print_policy_local(company_id TEXT, terminal_id TEXT, version INTEGER, mandatory_sale INTEGER, mandatory_cancellation INTEGER, mandatory_refund INTEGER, copies INTEGER, primary_printer TEXT, fallback_printer TEXT, source TEXT, updated_at INTEGER, updated_by TEXT)").unwrap(); // lent for the sale (R08), dropped below
         let _ = s.charge_confirm(&w, &actor("u1"), &id(5), &json!([{ "method": "CASH", "tendered": "33.33" }]), &json!({}), 1, 21);
-        s.conn.execute_batch("DROP TABLE receipt_template_active; DROP TABLE receipt_template_version;").unwrap();
+        s.conn.execute_batch("DROP TABLE receipt_template_active; DROP TABLE receipt_template_version; DROP TABLE print_policy_local;").unwrap();
         s.job_enqueue(&who("u1"), "TEST", None, "TEST", None, 22).unwrap();
         for c in ["adapter", "profile", "alias"] { s.conn.execute(&format!("ALTER TABLE printer_config DROP COLUMN {c}"), []).unwrap(); }
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN purpose", []).unwrap();
@@ -340,4 +341,25 @@ fn a_cancellation_is_refused_after_a_refund_or_when_it_does_not_cover_every_line
     let e = refund(&mut s, 312, &sid, &cancel_req(&sale), 102).unwrap_err();
     assert_eq!(e, "CANCEL_AFTER_REFUND");
     assert_eq!(count(&s, "refund"), 1, "only the plain refund exists");
+}
+
+#[test]
+fn a_mandatory_policy_queues_the_authorised_copies_for_a_cancellation_and_central_is_monotonic() {
+    let d = dir("print-policy"); let mut s = setup(&d, 500);
+    let w = who("u1");
+    let pol = |source: &str, version: i64, copies: i64| json!({ "source": source, "version": version, "copies": copies, "mandatory": { "SALE": false, "CANCELLATION": true, "REFUND": false }, "primaryPrinter": "Primary test printer", "fallbackPrinter": "Fallback test printer" });
+    assert_eq!(s.print_policy_set(&w, &pol("CENTRAL", 3, 2), 50).unwrap()["version"], 3);
+    // An older central version never lowers the obligation; the edge cannot override a central policy.
+    assert_eq!(s.print_policy_set(&w, &pol("CENTRAL", 2, 1), 51).unwrap()["copies"], 2);
+    assert_eq!(s.print_policy_set(&w, &pol("EDGE_LOCAL", 3, 1), 52).unwrap_err(), "POLICY_OWNED_BY_CENTRAL");
+    assert!(s.print_policy_set(&w, &pol("CENTRAL", 4, 9), 53).is_err(), "copies are bounded 1..5");
+    let sale = sell(&mut s, 1, &[("SKU-A", 3)]);
+    let sid = sale["saleId"].as_str().unwrap().to_string();
+    let jobs = |s: &Store| -> (i64, i64) { (s.conn.query_row("SELECT COUNT(*) FROM print_job WHERE origin='AUTO' AND doc_kind='REFUND'", [], |r| r.get(0)).unwrap(), s.conn.query_row("SELECT COALESCE(SUM(copies),0) FROM print_job WHERE printer='Primary test printer'", [], |r| r.get(0)).unwrap()) };
+    assert_eq!(jobs(&s), (0, 0), "a sale is not mandatory under this policy and the terminal is not in AUTO mode");
+    refund(&mut s, 300, &sid, &cancel_req(&sale), 100).unwrap();
+    assert_eq!(jobs(&s), (1, 2), "one idempotent AUTO job carrying the two authorised copies, to the primary printer, never the fallback");
+    drop(s); let s = open(&d);
+    assert_eq!(jobs(&s), (1, 2), "recovered after a restart without another job");
+    drop(s); std::fs::remove_dir_all(d).unwrap();
 }

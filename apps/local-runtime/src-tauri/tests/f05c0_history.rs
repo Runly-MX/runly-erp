@@ -59,12 +59,12 @@ fn history_lab_upgrade_preserves_everything_and_is_atomic() {
     }
     // ... and the retry with the real migration succeeds on that same file.
     let s = Store::open(&broken.join("store.db"), &MASTER).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 18);
+    assert_eq!(s.schema_version().unwrap(), 19);
     drop(s);
 
     // 2. The real upgrade.
     let mut s = Store::open(&dir.join("store.db"), &MASTER).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 18);
+    assert_eq!(s.schema_version().unwrap(), 19);
     assert!(dir.join("store.pre-v17").exists(), "the pre-upgrade snapshot is kept");
     assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     assert_preserved(before, &dump_all(&s.conn));
