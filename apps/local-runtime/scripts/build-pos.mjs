@@ -57,7 +57,7 @@ const targetDir = join(TAURI_DIR, lab ? 'target-pos-lab' : 'target-pos-product')
 makeUi(join(ROOT, uiDir))
 const config = {
   ...base, version, build: { frontendDist: `../${uiDir}` },
-  ...(lab ? { productName: 'Runly POS LAB', identifier: 'mx.runly.pos.lab', app: { windows: [{ ...base.app.windows[0], title: 'Runly POS LAB - no usar en un establecimiento' }] } } : {}),
+  ...(lab ? { productName: 'Runly POS LAB', identifier: 'mx.runly.pos.lab', app: { windows: [{ ...base.app.windows[0], title: 'Runly POS LAB - no usar en un establecimiento', maximized: false, center: false, focus: false, alwaysOnBottom: true }] } } : {}),
 }
 const configFile = join(targetDir, `tauri.pos.${variant}.gen.json`)
 mkdirSync(targetDir, { recursive: true })
