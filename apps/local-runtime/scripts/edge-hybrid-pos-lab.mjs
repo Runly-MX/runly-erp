@@ -5,6 +5,7 @@
 // sale once (including a lost reply after its commit). Loopback only; synthetic keys and data.
 //
 // Run (after node scripts/build-pos.mjs lab):  node apps/local-runtime/scripts/edge-hybrid-pos-lab.mjs     LAB_KEEP=1 keeps the run dir
+import { claimLabRoot } from './lab-owner.mjs'
 import { fractionalContingency, fractionalDocs } from './lib/cp3c-fractional.mjs'
 import { spawn, execFileSync, execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -77,7 +78,7 @@ const LAB_APP_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.pos.lab')
 const labAppDirExisted = existsSync(LAB_APP_DIR)
 const metrics = {}
 try {
-  mkdirSync(ROOT, { recursive: true }); mkdirSync(EVIDENCE, { recursive: true })
+  mkdirSync(ROOT, { recursive: true }); mkdirSync(EVIDENCE, { recursive: true }); claimLabRoot(EVIDENCE, { owner: RUN, purpose: 'lab evidence (kept, never auto-removed)', ttlMs: 30 * 24 * 3600000 })
   process.env.RUNLY_LAB_SESSION = RUN
   writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-hybrid-pos-lab.mjs', run: RUN, pid: process.pid, project: 'runly', purpose: 'F03-C hybrid native integration', createdAt: new Date().toISOString(), expires: new Date(Date.now() + 3600000).toISOString() }))
   B = await startRealBackend({ products: 300 })

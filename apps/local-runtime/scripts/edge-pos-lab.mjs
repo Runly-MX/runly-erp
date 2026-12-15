@@ -12,6 +12,7 @@
 // real network is never touched.
 //
 // Run (after node scripts/build-pos.mjs lab):  node apps/local-runtime/scripts/edge-lab.mjs     LAB_KEEP=1 keeps the run dir
+import { claimLabRoot } from './lab-owner.mjs'
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
@@ -83,7 +84,7 @@ const labAppDirExisted = existsSync(LAB_APP_DIR)
 const metrics = {}
 try {
   mkdirSync(ROOT, { recursive: true })
-  mkdirSync(EVIDENCE, { recursive: true })
+  mkdirSync(EVIDENCE, { recursive: true }); claimLabRoot(EVIDENCE, { owner: RUN, purpose: 'lab evidence (kept, never auto-removed)', ttlMs: 30 * 24 * 3600000 })
   process.env.RUNLY_LAB_SESSION = RUN
   writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-pos-lab.mjs', run: RUN, pid: process.pid, project:'runly',commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),purpose:'F03-B3 native integration',createdAt: new Date().toISOString(),expires:new Date(Date.now()+3600000).toISOString() }))
   B = await startRealBackend({ products: 300 })

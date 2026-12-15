@@ -8,6 +8,7 @@
 // Loopback only; synthetic keys and data. Not a physical LAN.
 //
 // Run (after node scripts/build-pos.mjs lab):  node apps/local-runtime/scripts/edge-permanent-lab.mjs     LAB_KEEP=1 keeps the run dir
+import { claimLabRoot } from './lab-owner.mjs'
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
@@ -71,7 +72,7 @@ const LAB_APP_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.pos.lab')
 const labAppDirExisted = existsSync(LAB_APP_DIR)
 const metrics = {}
 try {
-  mkdirSync(ROOT, { recursive: true }); mkdirSync(EVIDENCE, { recursive: true })
+  mkdirSync(ROOT, { recursive: true }); mkdirSync(EVIDENCE, { recursive: true }); claimLabRoot(EVIDENCE, { owner: RUN, purpose: 'lab evidence (kept, never auto-removed)', ttlMs: 30 * 24 * 3600000 })
   process.env.RUNLY_LAB_SESSION = RUN
   writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-permanent-lab.mjs', run: RUN, pid: process.pid, project: 'runly', purpose: 'F03-D permanent Edge from scratch', createdAt: new Date().toISOString(), expires: new Date(Date.now() + 3600000).toISOString() }))
   E = await startRealBackend({ empty: true }); E.sql(projection())
