@@ -260,7 +260,8 @@ try {
   step('F1. the receipt of the fractional sale shows the exact quantity (0.85 kg x 89.90), its unit and the amount 76.42 before any sync', /0\.85 kg x 89\.90\s+76\.42/.test(rcpt), rcpt.split('\n').filter((l) => /Frijol|kg|76\.4|TOTAL/i.test(l)).join(' | '))
   await login(B.users.supervisor, PIN.supervisor)
   const rq = await T('refundQuote', { saleId: kgSaleId }); const rqText = JSON.stringify(rq.v ?? rq.e)
-  step('F2. offline refund of the fractional sale stays blocked (CP4): the quote marks the line not returnable with FRACTIONAL_REFUND_NOT_AVAILABLE', /FRACTIONAL_REFUND_NOT_AVAILABLE/.test(rqText) && !/"returnable":true/.test(rqText), rqText.slice(0, 200))
+  const rl0 = rq.v?.lines?.[0]
+  step('F2. offline refund of the fractional sale is available since CP4: the quote shows the measured line as returnable with exact quantities (0.850 kg, 76.42)', rl0?.returnable === true && rl0?.availableQty === '0.850' && rl0?.availableAmount === '76.42' && !/FRACTIONAL_REFUND_NOT_AVAILABLE/.test(rqText), rqText.slice(0, 200))
   await login(B.users.cashier, PIN.cashier)
   B.faults.offline = false
   await sync(); const s2 = await sync()
@@ -274,7 +275,8 @@ try {
   B.faults.offline = true
   const rcpt2 = (await D('preview', { kind: 'SALE', id: kgSaleId, paper: 80 })).v?.lines?.filter((l) => !l.logo).map((l) => l.t).join('\n') ?? ''
   step('F6. the receipt is identical after the sale was consolidated (documents are not rewritten by sync)', rcpt2 === rcpt && rcpt.length > 0)
-  step('G1. fractional offline refunds, Edge and contingency stay blocked: covered by F2 on the binary and by tests/fractional.rs + cart.rs rules on the engine (FRACTIONAL_NOT_AVAILABLE_IN_MODE needs an Edge or contingency process, not available to this lab)', /FRACTIONAL_REFUND_NOT_AVAILABLE/.test(rqText))
+  const g1 = await T('refundBegin', { attemptId: crypto.randomUUID(), saleId: kgSaleId }); const g1r = g1.ok ? await T('refund', { attemptId: g1.v.attemptId, lines: [{ lineId: rl0.lineId, qty: '0.851', disposition: 'RESALABLE' }], reason: { code: 'DEFECT', text: null }, approver: { userId: B.users.supervisor, pin: PIN.supervisor } }) : g1
+  step('G1. an excess refund (0.851 of 0.850 kg) is refused by the runtime with nothing recorded (contingency and Edge refund gates are covered by tests/fractional_refund.rs and the Edge verifiers)', g1r.ok === false && /REFUND_EXCEEDS_QUANTITY/.test(JSON.stringify(g1r)), JSON.stringify(g1r).slice(0, 160))
 
   // ---- E. litre, metre, mixed cart; refusal and exact exhaustion ----
   await scan(got.PZ.sku); await scan(got.LT.sku); await addQty('2.5'); await scan(got.MT.sku); await addQty('3.75'); await scan(got.KG.sku); await addQty('1.200')
