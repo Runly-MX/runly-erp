@@ -12,7 +12,7 @@ export async function edgeFaultProxy({targetUrl,caCertPem,caKeyPem,edgeId}){
   setTarget(targetUrl)
   const tls=issueServerCert({caCertPem,caKeyPem,edgeId,names:['localhost','127.0.0.1']})
   // refuseRefund: the refund push never reaches the Edge (as if it went down between the sale read and the push).
-  const fault={dropNextRefund:0,refuseRefund:0,deviceId:null,dropped:[],refused:[],denied:[]}
+  const fault={dropNextRefund:0,refuseRefund:0,refuseSale:0,dropSaleReply:0,saleDropped:[],saleRefused:[],deviceId:null,dropped:[],refused:[],denied:[]}
   const deny=httpServer((req,res)=>{let host='unknown';try{host=new URL(req.url).hostname}catch{/* origin form */}fault.denied.push({method:req.method,host});res.writeHead(403);res.end()})
   deny.on('connect',(req,socket)=>{fault.denied.push({method:'CONNECT',host:String(req.url).split(':')[0].slice(0,200)});socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')})
   const gateway=httpsServer({key:tls.keyPem,cert:tls.chainPem,minVersion:'TLSv1.2'},async(req,res)=>{
@@ -21,6 +21,8 @@ export async function edgeFaultProxy({targetUrl,caCertPem,caKeyPem,edgeId}){
     try{
       for await(const chunk of req){size+=chunk.length;if(size>32*1024*1024)throw new Error('LAB_PROXY_BODY_LIMIT');chunks.push(chunk)}
       const body=Buffer.concat(chunks)
+      // CP3-D: a sale batch that never reaches the Edge (cut BEFORE the commit).
+      if(fault.refuseSale>0){let sales=[];try{sales=JSON.parse(body).ops?.filter((o)=>o.opType==='commerce.sale.commit').map((o)=>o.opId)??[]}catch{/* not a commerce batch */}if(sales.length){fault.refuseSale--;fault.saleRefused.push(sales);res.destroy();return}}
       if(fault.refuseRefund>0&&req.headers['x-runly-device']===fault.deviceId){
         let ids=[];try{ids=JSON.parse(body).ops?.filter((o)=>o.opType==='commerce.refund.commit').map((o)=>o.opId)??[]}catch{/* not a commerce batch */}
         if(ids.length){fault.refuseRefund--;fault.refused.push({deviceId:fault.deviceId,operationIds:ids});res.destroy();return}
@@ -32,6 +34,8 @@ export async function edgeFaultProxy({targetUrl,caCertPem,caKeyPem,edgeId}){
           const out=Buffer.concat(parts);let refunded=[];let applied=[]
           try{refunded=JSON.parse(body).ops?.filter((o)=>o.opType==='commerce.refund.commit').map((o)=>o.opId)??[];applied=JSON.parse(out).acks?.filter((a)=>a.state==='APPLIED').map((a)=>a.opId)??[]}catch{/* non-commercial request */}
           if(fault.dropNextRefund>0&&req.headers['x-runly-device']===fault.deviceId&&refunded.some((id)=>applied.includes(id))){fault.dropNextRefund--;fault.dropped.push({deviceId:fault.deviceId,operationIds:refunded});res.destroy();return}
+          // CP3-D: the Edge COMMITTED the sale and the reply is lost on the way back (commit confirmed, answer unknown).
+          if(fault.dropSaleReply>0){let sold=[],ok=[];try{sold=JSON.parse(body).ops?.filter((o)=>o.opType==='commerce.sale.commit').map((o)=>o.opId)??[];ok=JSON.parse(out).acks?.filter((a)=>a.state==='APPLIED').map((a)=>a.opId)??[]}catch{/* not a commerce batch */}if(sold.some((id)=>ok.includes(id))){fault.dropSaleReply--;fault.saleDropped.push(sold);res.destroy();return}}
           res.writeHead(reply.statusCode,reply.headers);res.end(out)
         })
         reply.on('error',()=>res.destroy())
