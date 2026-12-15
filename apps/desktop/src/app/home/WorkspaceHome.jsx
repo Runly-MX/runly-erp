@@ -508,9 +508,9 @@ export function WorkspaceHome() {
                 animate={{ width: "18.5rem", opacity: 1 }}
                 exit={{ width: 0, opacity: 0 }}
                 transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                className={cn("z-20 shrink-0 overflow-hidden", fullHeight ? "my-4 self-stretch" : "sticky top-20 h-[calc(var(--shell-viewport-height,100dvh)-7rem)]")}
+                className="z-20 shrink-0 self-stretch overflow-hidden [contain:size]"
               >
-                <div className="fluid-glass ml-4 mr-1 flex h-full w-[17.5rem] flex-col gap-2 rounded-[1.5rem] p-3">
+                <div className="fluid-glass sticky top-20 ml-4 mr-1 flex h-[calc(var(--shell-viewport-height,100dvh)-7rem)] max-h-full w-[17.5rem] flex-col gap-2 rounded-[1.5rem] p-3">
                   <div className="flex items-center justify-between px-1">
                     <p className="text-sm font-semibold">Historial</p>
                     <HistoryButton open onClick={toggleHistory} className="h-8 w-8" />
