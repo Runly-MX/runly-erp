@@ -584,6 +584,19 @@ try {
   step('CP4-C3. both REAL registers refund 0.400 kg at once with 0.550 kg left: exactly one is confirmed by the Edge; returned 0.700 kg, stock 24.850, two refunds ($26.97 and the cumulative share of 0.700 kg)',
     refs2.length === 2 && Number(lineNow.returnedQuantity) === 0.7 && Math.abs((await kgStock()) - 24.85) < 1e-9 && [c1.confirmed, c2.confirmed].filter(Boolean).length === 1 && refs2.reduce((a, r) => a + Math.round(Number(r.amount) * 100), 0) === Math.round((7642 * 700) / 850), `${c1.confirmed}/${c2.confirmed} refunds=${refs2.map((r) => r.amount)} returned=${lineNow.returnedQuantity} stock=${await kgStock()} | ${c1.text} | ${c2.text}`)
   await T1.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {}); await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  // The losing register's intent is a RECONCILE (not a definitive verdict): one unresolved refund blocks that register until an administrator decides, exactly as in B3-15.
+  const kgLost=await B.db.posCommerceInbox.findFirst({where:{companyId:A,opType:'REFUND',state:'RECONCILE',payload:{path:['saleId'],equals:kgOrder.id}}})
+  await adminPage.locator('[data-view=incidents]').click()
+  await adminPage.locator('#wb tr').filter({hasText:kgLost.opId}).getByRole('button',{name:'Rechazar',exact:true}).click()
+  await adminPage.locator('#confirmReason').fill('La otra caja ya devolvio esa cantidad; no se entrego efectivo en esta caja')
+  await adminPage.locator('#confirmAction button[value=ok]').click()
+  await until(async()=>(await B.db.posCommerceInbox.findUnique({where:{id:kgLost.id}})).state==='RESOLVED')
+  const kgLoserReg=kgLost.terminalId===terminals.t1?T1:T2
+  await kgLoserReg.page.locator('#edgeConfirmations').click()
+  const kgLoserRegRow=kgLoserReg.page.locator('#edgeWorkspaceBody li').filter({hasText:kgLost.payload.attemptId})
+  await kgLoserRegRow.getByRole('button',{name:'Consultar resultado original',exact:true}).click()
+  const kgRejected=await until(async()=>(await kgLoserRegRow.textContent()).includes('Rechazada por Edge'))
+  step('CP4-C3b. the losing register learns the definitive rejection from the Edge after the administrator decides, with no refund, cash or stock effect, and can operate again',!!kgRejected&&(await B.db.posRefund.count({where:{orderId:kgOrder.id}}))===2&&Math.abs((await kgStock())-24.85)<1e-9)
   // the register whose 0.400 kg was refused keeps an unresolved losing intent (resolved by the supervised flow of B3-15); the remaining 0.150 kg is refunded from the register that has none
   const kgWinner = c1.confirmed ? T1 : T2
   const u3 = await uiRefundKg(kgWinner, '0.150')
