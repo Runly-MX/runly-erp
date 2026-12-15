@@ -160,9 +160,13 @@ export function createEdgeCommerceAdminRouter({ prisma, exactShared = false, adm
     const hours = Number(b.hours ?? 24)
     if (!Array.isArray(b.quotas) || !b.quotas.length || b.quotas.length > 200 || !Number.isFinite(hours) || hours < 1 || hours > 168) return c.json({ error: 'Cupos y vigencia (1 a 168 horas) requeridos.', code: 'VALIDATION_ERROR' }, 400)
     const quotas = createPosQuotaService({ prisma }), out = []
+    // CP3-C: a measured (kg, L, m) contingency quota is granted only while this Edge's ledger speaks exact quantities end to end (a permanent Edge, or a hybrid one whose central proved exact-v1); never because a client asked for it.
+    const exactOk = typeof exactShared === 'function' ? exactShared() : Boolean(exactShared)
     for (const q of b.quotas) {
       if (!UUID.test(q?.productId ?? '') || !UUID.test(q?.requestId ?? '')) return c.json({ error: 'Producto y solicitud requeridos.', code: 'VALIDATION_ERROR' }, 400)
-      out.push(await quotas.assign({ companyId: scope.companyId, actorId: c.get('actorId'), outletId: scope.outletId, terminalId: terminal.id, productId: q.productId, variantId: q.variantId ?? null, quantity: Number(q.quantity), requestId: q.requestId, expiresAt: new Date(Date.now() + hours * 3600_000) }))
+      const unit = (await prisma.catalogProduct.findFirst({ where: { id: q.productId, companyId: scope.companyId }, select: { quantityUnit: true } }))?.quantityUnit ?? 'PIECE'
+      if (unit !== 'PIECE' && !exactOk) return c.json({ error: 'Este Edge aún no admite cupos de contingencia por peso, volumen o longitud.', code: 'UNIT_NOT_SUPPORTED_OFFLINE' }, 409)
+      out.push(await quotas.assign({ companyId: scope.companyId, actorId: c.get('actorId'), outletId: scope.outletId, terminalId: terminal.id, productId: q.productId, variantId: q.variantId ?? null, quantity: String(q.quantity), requestId: q.requestId, expiresAt: new Date(Date.now() + hours * 3600_000) }))
     }
     await audit('edge.contingency.granted', c.get('actorId'), { terminalId: terminal.id, items: out.length, hours })
     return c.json({ data: out }, 201)

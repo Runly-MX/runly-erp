@@ -49,7 +49,7 @@ fn grant(rt: &Rt<'_>, company: &str) -> Result<Value, String> {
     // F04-E: only this terminal's series (a previous terminal's lease is evidence, not a grant for this one).
     if let (Some(t), Some(list)) = (r.pos_terminal()?, folio["series"].as_array_mut()) { list.retain(|s| s["terminalId"] == t.as_str()); }
     let lease_left: i64 = folio["series"].as_array().into_iter().flatten().filter(|s| s["status"] == "ACTIVE").map(|s| s["contingencyRemaining"].as_i64().unwrap_or(0)).sum();
-    let live = quotas["quotas"].as_array().into_iter().flatten().filter(|q| q["expired"] != json!(true) && q["available"].as_i64().unwrap_or(0) > 0).count();
+    let live = quotas["quotas"].as_array().into_iter().flatten().filter(|q| q["expired"] != json!(true) && q["available"].as_f64().unwrap_or(0.0) > 0.0).count();
     let restore_blocked = folio["series"].as_array().into_iter().flatten().flat_map(|s| s["leases"].as_array().cloned().unwrap_or_default()).any(|l| l["purpose"] == "CONTINGENCY" && l["status"] == "ACTIVE" && l["usable"] == json!(false));
     Ok(json!({ "quotas": live, "leaseRemaining": lease_left, "valid": live > 0 && lease_left > 0, "recoveryRequired": restore_blocked }))
 }
@@ -81,7 +81,7 @@ pub async fn edge_contingency_prepare(window: WebviewWindow, rt: Rt<'_>) -> Resu
     let path = "/offline-devices/sync/stock-quotas";
     let t = now();
     let proof = lock(&rt)?.sign_sync(&instance, &device, t, path.as_bytes())?;
-    let r = http.get(format!("{base}{path}")).header("x-runly-device", &device).header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).send().await.map_err(|e| crate::net::reason(&e).to_string())?;
+    let r = http.get(format!("{base}{path}")).header("x-runly-device", &device).header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).header("x-runly-quantity", "exact-v1").send().await.map_err(|e| crate::net::reason(&e).to_string())?; // CP3-C: without the contract the Edge withholds measured (kg, L, m) quotas
     if !r.status().is_success() { return Err(crate::net::answer_reason(r).await); }
     let list = r.json::<Value>().await.map_err(|_| "BAD_RESPONSE")?["quotas"].as_array().cloned().unwrap_or_default();
     let quotas = lock(&rt)?.store_mut()?.quota_install(&company, &terminal, &list, now())?;

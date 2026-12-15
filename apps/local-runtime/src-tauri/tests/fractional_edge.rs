@@ -1,4 +1,4 @@
-//! F05-C0 CP3-A: under a shared (permanent) Edge the register sells measured items; contingency stays blocked until CP3-C.
+//! F05-C0 CP3-A: under a shared (permanent) Edge the register sells measured items; contingency sells them only against an exact quota (CP3-C).
 //! Own test binary: EDGE_MODE and CONTINGENCY are process-wide.
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::Store;
@@ -15,7 +15,7 @@ fn row(id: &str, unit: &str, min: &str, step: &str) -> Value {
 }
 
 #[test]
-fn an_edge_register_adds_measured_items_without_a_quota_and_contingency_still_refuses_them() {
+fn an_edge_register_adds_measured_items_without_a_quota_and_contingency_needs_an_exact_quota() {
     let d = std::env::temp_dir().join(format!("runly-cp3a-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap();
     let mut s = Store::open(&d.join("store.db"), &MASTER).unwrap();
@@ -33,10 +33,18 @@ fn an_edge_register_adds_measured_items_without_a_quota_and_contingency_still_re
     let cart = s.cart_add_qty(&w, &c, &id(201), Some("KG"), None, Some("0.600"), 12).expect("a measured item is added under a shared Edge");
     assert_eq!(cart["lines"][0]["qtyMilli"], json!(600));
     s.cart_add_qty(&w, &c, &id(202), Some("PZ"), None, None, 13).expect("a piece still adds");
-    // Contingency (the Edge is lost): fractional stays blocked until CP3-C.
+    // CP3-C: contingency (the Edge is lost) sells measured items against the exact quota the Edge reserved, never without one.
     runly_local_runtime_lib::store::EDGE_MODE.store(false, Relaxed);
     runly_local_runtime_lib::store::CONTINGENCY.store(true, Relaxed);
-    let err = s.cart_add_qty(&w, &c, &id(203), Some("KG"), None, Some("0.100"), 14).unwrap_err();
-    assert_eq!(err, "FRACTIONAL_NOT_AVAILABLE_IN_MODE");
+    let c2 = id(2);
+    s.cart_create(&w, &id(101), &c2, 14).unwrap(); // a cart that started under the Edge is not carried into the contingency
+    let none = s.cart_add_qty(&w, &c2, &id(203), Some("KG"), None, Some("0.100"), 14).unwrap_err();
+    assert!(none.starts_with("NO_VALID_QUOTA"), "no quota, no fractional sale in contingency: {none}");
+    s.quota_install("co", "t1", &[json!({ "terminalId": "t1", "assignmentId": "a1", "itemId": "KG", "assigned": "2.150", "consumedKnown": "0", "version": 1, "expiresAt": null })], 15).unwrap();
+    let ok = s.cart_add_qty(&w, &c2, &id(204), Some("KG"), None, Some("0.850"), 16);
+    assert!(ok.is_ok(), "within the 2.150 kg quota: {ok:?}");
+    // the first cart still holds 0.600 kg of the quota (an open cart keeps its reservation) and this one 0.850: 0.701 more is refused, 0.700 is the exact remainder
+    assert!(s.cart_add_qty(&w, &c2, &id(205), Some("KG"), None, Some("0.701"), 17).is_err(), "above the quota is refused");
+    let rest = s.cart_add_qty(&w, &c2, &id(206), Some("KG"), None, Some("0.700"), 18); assert!(rest.is_ok(), "the exact remainder sells: {rest:?}");
     runly_local_runtime_lib::store::CONTINGENCY.store(false, Relaxed);
 }

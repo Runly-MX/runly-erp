@@ -305,8 +305,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     if (measured.length) {
       const label = measured[0].sku ?? measured[0].name;
       if (p.quantityContract !== 'exact-v1') reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y esta caja aún no lo admite.`, 'GRAVE');
-      // CP3-A: a permanent Edge (shared ledger, Decimal stock moves) sells measured items; its hybrid central side (delegations) and contingency stay blocked until CP3-B/C.
-      if (p.contingency || (sharedStock && !exactShared())) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y este modo aún no lo admite.`, 'GRAVE');
+      // CP3-A: a permanent Edge (shared ledger, Decimal stock moves) sells measured items; CP3-C: a contingency sale of a measured item consumes the exact quota the Edge granted (grant gated by exactShared).
+      if (sharedStock && !exactShared()) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y este modo aún no lo admite.`, 'GRAVE');
       for (const l of p.lines) {
         const u = units.get(l.snapshot.productId);
         if (u.quantityUnit === 'PIECE') continue;
