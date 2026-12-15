@@ -21,3 +21,11 @@ CREATE TABLE print_exception_local(
   job_id TEXT PRIMARY KEY REFERENCES print_job(job_id), company_id TEXT NOT NULL, terminal_id TEXT NOT NULL,
   doc_kind TEXT NOT NULL, doc_id TEXT, reason TEXT NOT NULL CHECK(length(reason) >= 5), approved_by TEXT NOT NULL, created_at INTEGER NOT NULL
 );
+
+-- R08: result of EACH authorised copy of a logical job. A retry of a partly sent job sends only the copies not SUBMITTED yet;
+-- an UNKNOWN copy keeps the job UNKNOWN until a person decides (never resent automatically).
+CREATE TABLE print_job_copy(
+  job_id TEXT NOT NULL REFERENCES print_job(job_id), copy_no INTEGER NOT NULL CHECK(copy_no BETWEEN 1 AND 5),
+  state TEXT NOT NULL CHECK(state IN ('SUBMITTED','FAILED','UNKNOWN')), spool_job INTEGER, error TEXT, updated_at INTEGER NOT NULL,
+  PRIMARY KEY(job_id, copy_no)
+);

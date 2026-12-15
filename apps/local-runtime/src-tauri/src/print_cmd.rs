@@ -22,17 +22,25 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             let job = a["jobId"].as_str().filter(|j| crate::runtime::is_uuid(j)).ok_or("INVALID_ARG:jobId")?.to_string();
             let task = match lock(&rt)?.doc_claim(&job, now())? { Ok(t) => t, Err(denied) => return Ok(denied) };
             let output = crate::print::lab_output_dir().map(|d| d.join(format!("{job}.pdf")));
-            let t2 = task.clone();
+            // R08: every authorised copy is its own spooler job with its own result; a retry sends only the copies not yet SUBMITTED.
+            let (copies, done) = lock(&rt)?.doc_copy_plan(&job)?;
+            let mut outcome: Result<i64, String> = Ok(0); // nothing left to send: every copy was already SUBMITTED
+            for copy_no in (done + 1)..=copies.max(1) {
+              let t2 = task.clone();
             // F02-E: a hung spooler must not freeze the till. After the timeout the job becomes UNKNOWN (it may still
             // print) and is never resent automatically; the detached thread finishes or dies on its own.
-            let outcome = tauri::async_runtime::spawn_blocking(move || {
+              let output = output.clone();
+              outcome = tauri::async_runtime::spawn_blocking(move || {
                 let (tx, rx) = std::sync::mpsc::channel();
                 std::thread::spawn(move || {
                     if cfg!(debug_assertions) { if let Some(ms) = std::env::var("RUNLY_LR_PRINT_HANG_MS").ok().and_then(|v| v.parse::<u64>().ok()) { std::thread::sleep(std::time::Duration::from_millis(ms)); } }
                     let _ = tx.send(crate::print::print(&t2, output.as_deref()));
                 });
                 rx.recv_timeout(spooler_timeout()).unwrap_or_else(|_| Err("SPOOLER_TIMEOUT".to_string()))
-            }).await.map_err(|_| "PRINT_THREAD".to_string())?;
+              }).await.map_err(|_| "PRINT_THREAD".to_string())?;
+              lock(&rt)?.doc_copy_done(&job, copy_no, &outcome, now())?;
+              if outcome.is_err() { break; }
+            }
             let spooler = match &outcome { Ok(id) => { let (p, id) = (task.printer.clone(), *id); blocking(Box::new(move || Ok(crate::print::job_status(&p, id)))).await.unwrap_or(Value::Null) } Err(_) => Value::Null };
             let rec = lock(&rt)?.doc_finish(&job, &outcome, now())?;
             Ok(json!({ "ok": outcome.is_ok(), "job": rec, "error": outcome.err(), "spooler": spooler }))

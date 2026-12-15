@@ -359,8 +359,16 @@ fn a_mandatory_policy_queues_the_authorised_copies_for_a_cancellation_and_centra
     assert_eq!(jobs(&s), (0, 0), "a sale is not mandatory under this policy and the terminal is not in AUTO mode");
     refund(&mut s, 300, &sid, &cancel_req(&sale), 100).unwrap();
     assert_eq!(jobs(&s), (1, 2), "one idempotent AUTO job carrying the two authorised copies, to the primary printer, never the fallback");
-    // A CONFIRMED failure moves the job once to the alternate printer; a failure there stays FAILED; an uncertain result never moves it.
     let job: String = s.conn.query_row("SELECT job_id FROM print_job WHERE origin='AUTO'", [], |r| r.get(0)).unwrap();
+    // Each authorised copy has its own result: after copy 1 went and copy 2 failed, a retry only owes copy 2.
+    assert_eq!(s.print_copy_plan(&w, &job).unwrap(), (2, 0));
+    s.print_copy_record(&w, &job, 1, &Ok(7), 150).unwrap();
+    s.print_copy_record(&w, &job, 2, &Err("PRINTER_OFFLINE".into()), 151).unwrap();
+    assert_eq!(s.print_copy_plan(&w, &job).unwrap(), (2, 1), "copy 1 is never sent again");
+    s.print_copy_record(&w, &job, 2, &Err("SPOOLER_TIMEOUT".into()), 152).unwrap();
+    let c2: String = s.conn.query_row("SELECT state FROM print_job_copy WHERE job_id=?1 AND copy_no=2", [&job], |r| r.get(0)).unwrap();
+    assert_eq!(c2, "UNKNOWN", "an uncertain copy is never confused with a failed one");
+    // A CONFIRMED failure moves the job once to the alternate printer; a failure there stays FAILED; an uncertain result never moves it.
     let state = |s: &Store| -> (String, String) { s.conn.query_row("SELECT state, printer FROM print_job WHERE job_id=?1", [&job], |r| Ok((r.get(0)?, r.get(1)?))).unwrap() };
     s.conn.execute("UPDATE print_job SET state='SENDING' WHERE job_id=?1", [&job]).unwrap();
     s.print_finish(&w, &job, &Err("PRINTER_OFFLINE".into()), 200).unwrap();

@@ -205,6 +205,20 @@ impl Runtime {
         Ok(Ok(task))
     }
 
+    /// R08: (copies, copies already SUBMITTED) of a claimed job, and the record of each copy's own result.
+    pub fn doc_copy_plan(&mut self, job: &str) -> Result<(i64, i64), String> {
+        let id = self.identity()?; let claims = self.claims(&id).ok_or("NOT_PROVISIONED")?;
+        let (company, terminal) = (id.company_id.clone().ok_or("NOT_PROVISIONED")?, claims["terminalId"].as_str().ok_or("NO_TERMINAL")?.to_string());
+        let who = Who { company: &company, outlet: "", terminal: &terminal, user: "", can_discount: false, is_supervisor: false };
+        self.store_mut()?.print_copy_plan(&who, job)
+    }
+    pub fn doc_copy_done(&mut self, job: &str, copy_no: i64, outcome: &Result<i64, String>, now: i64) -> Result<(), String> {
+        let id = self.identity()?; let claims = self.claims(&id).ok_or("NOT_PROVISIONED")?;
+        let (company, terminal) = (id.company_id.clone().ok_or("NOT_PROVISIONED")?, claims["terminalId"].as_str().ok_or("NO_TERMINAL")?.to_string());
+        let who = Who { company: &company, outlet: "", terminal: &terminal, user: "", can_discount: false, is_supervisor: false };
+        self.store_mut()?.print_copy_record(&who, job, copy_no, outcome, now)
+    }
+
     /// Records what the spooler said. Authorization was checked at claim time; the job id binds it to this terminal.
     pub fn doc_finish(&mut self, job: &str, outcome: &Result<i64, String>, now: i64) -> Result<Value, String> {
         let id = self.identity()?;

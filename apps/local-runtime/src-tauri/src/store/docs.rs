@@ -291,7 +291,6 @@ impl Store {
         let columns = route.columns;
         let cfg = json!({ "adapter": route.adapter, "profile": route.profile, "paper": route.paper, "marginMm": route.margin });
         let (lines, title) = self.doc_lines(&tx, who, j["docKind"].as_str().unwrap_or(""), j["docId"].as_str(), j["copy"] == json!(true), j["note"].as_str(), columns, &printer)?;
-        let copies: usize = tx.query_row("SELECT copies FROM print_job WHERE job_id=?1", [job], |r| r.get::<_, i64>(0)).map_err(db_err)?.clamp(1, 5) as usize;
         let logo_png = match lines.iter().find(|l| matches!(l, Line::Logo { .. })) {
             Some(Line::Logo { logo }) => tx.query_row("SELECT png FROM brand_asset WHERE sha256=?1", [logo], |r| r.get::<_, Vec<u8>>(0)).optional().map_err(db_err)?,
             _ => None,
@@ -303,8 +302,7 @@ impl Store {
             let prof = escpos::profile(cfg["profile"].as_str().unwrap_or("")).ok_or("PROFILE_UNKNOWN")?;
             let logo = logo_png.as_deref().and_then(|p| mono_logo(p).ok());
             let elems = if j["docKind"] == "TEST" { escpos::test_page(&lines) } else { escpos::from_lines(&lines, logo) };
-            let one = escpos::render(prof, &elems)?.bytes;
-            Some(one.repeat(copies))
+            Some(escpos::render(prof, &elems)?.bytes)
         } else { None };
         let (sha, len) = bytes.as_ref().map_or((None, None), |b| (Some(hex(digest::digest(&digest::SHA256, b).as_ref())), Some(b.len() as i64)));
         tx.execute("UPDATE print_job SET state='SENDING', printer=?2, attempts=attempts+1, error=NULL, updated_at=?3, adapter=?4, payload_sha=?5, payload_bytes=?6 WHERE job_id=?1", params![job, printer, now, adapter, sha, len]).map_err(db_err)?;
@@ -370,6 +368,25 @@ impl Store {
         let err = if outcome == "NOT_PRINTED" { Some("RESOLVED_NOT_PRINTED") } else { None };
         self.conn.execute("UPDATE print_job SET state=?2, resolved_by=?3, error=COALESCE(?4,error), updated_at=?5 WHERE job_id=?1 AND state=?6", params![job, to, who.user, err, now, state]).map_err(db_err)?;
         self.job_get(who, job)
+    }
+
+    /// (authorised copies, copies already SUBMITTED) of a job of this terminal: a retry sends only the rest.
+    pub fn print_copy_plan(&self, who: &Who, job: &str) -> Result<(i64, i64), String> {
+        let copies: i64 = self.conn.query_row("SELECT copies FROM print_job WHERE job_id=?1 AND company_id=?2 AND terminal_id=?3", params![job, who.company, who.terminal], |r| r.get(0)).map_err(db_err)?;
+        let done: i64 = self.conn.query_row("SELECT COUNT(*) FROM print_job_copy WHERE job_id=?1 AND state='SUBMITTED'", [job], |r| r.get(0)).map_err(db_err)?;
+        Ok((copies, done))
+    }
+
+    /// Records the result of one copy (idempotent per copy number).
+    pub fn print_copy_record(&mut self, who: &Who, job: &str, copy_no: i64, outcome: &Result<i64, String>, now: i64) -> Result<(), String> {
+        self.print_copy_plan(who, job)?; // the job must belong to this terminal
+        let (state, spool, err) = match outcome {
+            Ok(id) => ("SUBMITTED", Some(*id), None),
+            Err(c) if c == "SPOOLER_TIMEOUT" || crate::transport::is_uncertain(c) => ("UNKNOWN", None, Some(c.clone())),
+            Err(c) => ("FAILED", None, Some(c.chars().take(120).collect::<String>())),
+        };
+        self.conn.execute("INSERT INTO print_job_copy(job_id,copy_no,state,spool_job,error,updated_at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(job_id,copy_no) DO UPDATE SET state=excluded.state,spool_job=excluded.spool_job,error=excluded.error,updated_at=excluded.updated_at", params![job, copy_no, state, spool, err, now]).map_err(db_err)?;
+        Ok(())
     }
 
     /// True when `j` is an automatic job of a document kind this terminal must print (policy flags; a REFUND document counts
