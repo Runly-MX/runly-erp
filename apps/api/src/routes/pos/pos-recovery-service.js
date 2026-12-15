@@ -59,7 +59,7 @@ export function createPosRecoveryService({ prisma }) {
         takeOrders:Boolean(outlet&&['RESTAURANT','HYBRID'].includes(outlet.mode)&&allowed('pos.orders.create','pos.comandas.create','pos.caja.operate')),
         charge: allowed('pos.payments.create','pos.caja.operate')||tableCharge,tableCharge,
         openSession: allowed('pos.sessions.manage','pos.caja.operate'), closeSession: allowed('pos.sessions.manage','pos.caja.close'),
-        refund: allowed('pos.refunds.create'), cancelSale: allowed('pos.sales.cancel'), discount: allowed('pos.discounts.apply'),
+        refund: allowed('pos.refunds.create'), cancelSale: allowed('pos.sales.cancel'), reprint: allowed('pos.receipts.reprint'), discount: allowed('pos.discounts.apply'),
         kitchenOperate: allowed('pos.stations.manage','pos.cocina.operate'), floorPlanner: allowed('pos.floor.manage','pos.admin.update'),
       }, contractVersion: 'pos-recovery-v1', activation: { phase: 4, trackedStockSales: true, retailBackendReady: true, retailUiReady: true,restaurantBackendReady:true,restaurantUiReady:false },
     });

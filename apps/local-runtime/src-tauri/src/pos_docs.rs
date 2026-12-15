@@ -43,6 +43,8 @@ impl Runtime {
             "templates" => ("receipt.read", "read"),
             "templateTest" => ("receipt.designTest", "create"),
             "reassign" | "retry" | "actionResolve" => ("receipt.read", "create"),
+            // R08: a reprint is its own capability (reading a receipt never grants new copies); the first, automatic print is not an enqueue.
+            "enqueue" if a["origin"] == "REPRINT" => ("receipt.reprint", "create"),
             "enqueue" => (Self::doc_cap(kind), "create"),
             "resolve" => ("receipt.read", "create"),
             "closes" => ("session.close", "read"),

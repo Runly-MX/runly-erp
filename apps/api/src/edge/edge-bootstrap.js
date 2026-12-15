@@ -9,8 +9,8 @@ const OPERATE = ['pos.access', 'pos.terminal.use', 'pos.orders.create', 'pos.ord
 export const EDGE_ROLES = Object.freeze({
   cashier: { key: 'edge-cashier', name: 'Cajero', permissions: OPERATE },
   // identity.devices.provision is what the register maps to device.recover: the supervisor approvals (PIN) at the till.
-  supervisor: { key: 'edge-supervisor', name: 'Supervisor', permissions: [...OPERATE, 'pos.discounts.apply', 'pos.caja.close', 'pos.cash.manage', 'pos.refunds.create', 'pos.orders.cancel', 'identity.devices.provision'] },
-  admin: { key: 'edge-admin', name: 'Administrador', permissions: [...OPERATE, 'pos.discounts.apply', 'pos.caja.close', 'pos.cash.manage', 'pos.refunds.create', 'pos.orders.cancel', 'pos.settings.manage', 'pos.admin.read', 'pos.admin.update', 'identity.access', 'identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke'] },
+  supervisor: { key: 'edge-supervisor', name: 'Supervisor', permissions: [...OPERATE, 'pos.receipts.reprint', 'pos.discounts.apply', 'pos.caja.close', 'pos.cash.manage', 'pos.refunds.create', 'pos.orders.cancel', 'identity.devices.provision'] },
+  admin: { key: 'edge-admin', name: 'Administrador', permissions: [...OPERATE, 'pos.receipts.reprint', 'pos.discounts.apply', 'pos.caja.close', 'pos.cash.manage', 'pos.refunds.create', 'pos.orders.cancel', 'pos.settings.manage', 'pos.admin.read', 'pos.admin.update', 'identity.access', 'identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke'] },
 })
 
 const text = (v, field, max = 120) => {

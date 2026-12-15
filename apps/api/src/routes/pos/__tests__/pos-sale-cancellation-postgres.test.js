@@ -14,7 +14,7 @@ describe('R06: commercial cancellation of a confirmed sale',{skip:!url},()=>{
   let db,peer;let sequence=0;
   const key=()=>`r06-${Date.now()}-${++sequence}`;
   const uuid=async()=>(await db.$queryRaw`SELECT uuidv7()::text AS id`)[0].id;
-  const grants='pos.caja.operate,pos.caja.close,pos.orders.cancel,pos.refunds.create,pos.sales.cancel';
+  const grants='pos.caja.operate,pos.caja.close,pos.orders.cancel,pos.refunds.create,pos.sales.cancel,pos.receipts.reprint';
   before(()=>{db=new PrismaClient({adapter:new PrismaPg({connectionString:url})});peer=new PrismaClient({adapter:new PrismaPg({connectionString:url})});});
   after(async()=>{await db?.$disconnect();await peer?.$disconnect();});
   function router(f,prisma=db){
@@ -80,6 +80,10 @@ describe('R06: commercial cancellation of a confirmed sale',{skip:!url},()=>{
     assert.match(text,/VENTA CANCELADA/);assert.match(text,/\*\*\* CANCELADO \*\*\*/);assert.ok(text.includes(rows[0].folioText??`#${rows[0].receiptNumber}`));assert.match(text,/Cliente se arrepinti/);
     const reprint=(await f.client.commerce.createPrintJob(a.data.receiptId,{transport:'BLUETOOTH',reason:'Copia solicitada'},'token',options())).data;
     assert.equal(reprint.copy,true);assert.match(Buffer.from(reprint.payload.dataBase64,'base64').toString('ascii'),/COPIA/);
+    // R08: reading a receipt is not enough to print a new copy; the permission is its own.
+    const reader=client(f,f.app,{'X-Test-Permissions':'pos.caja.operate,pos.orders.read'});
+    await assert.rejects(reader.commerce.createPrintJob(a.data.receiptId,{transport:'BLUETOOTH',reason:'Otra copia'},'token',options()),{code:'FORBIDDEN'});
+    assert.equal(await db.posPrintJob.count({where:{receiptId:a.data.receiptId}}),2,'the refused reprint created no job');
   });
 
   it('refuses a second cancellation, concurrent attempts leave exactly one, and a sale with a prior refund keeps the refund flow',async()=>{

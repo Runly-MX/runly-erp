@@ -33,6 +33,8 @@ export function createPosReceiptService({prisma}) {
       const {value,order}=await receipt(tx,ctx.companyId,id);
       if(!await tx.posOutlet.findFirst({where:{id:order.outletId,companyId:ctx.companyId}}))fail('RECONCILIATION_REQUIRED','La sucursal histórica del comprobante requiere conciliación.');
       const copy=value.kind==='REPRINT'||(await tx.posPrintJob.count({where:{companyId:ctx.companyId,receiptId:id}}))>0;
+      // R08: the first print is the order's own; every later one is a reprint and needs pos.receipts.reprint (reading is not enough).
+      if(copy&&ctx.canReprint===false)fail('FORBIDDEN','No tienes permiso para reimprimir comprobantes.',403);
       const payload=documents.render(documents.document(value),input.transport,copy);
       const job=await tx.posPrintJob.create({data:{companyId:ctx.companyId,receiptId:id,outletId:order.outletId,createdById:ctx.actorId,
         transport:input.transport,copy,reason:input.reason,payload}});

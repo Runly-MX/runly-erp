@@ -14,7 +14,7 @@ describe('R08: mandatory printing policy, obligations and exceptions',{skip:!url
   let db,peer;let sequence=0;
   const key=()=>`r08-${Date.now()}-${++sequence}`;
   const uuid=async()=>(await db.$queryRaw`SELECT uuidv7()::text AS id`)[0].id;
-  const grants='pos.caja.operate,pos.caja.close,pos.orders.cancel,pos.refunds.create,pos.sales.cancel,pos.settings.manage';
+  const grants='pos.caja.operate,pos.caja.close,pos.orders.cancel,pos.refunds.create,pos.sales.cancel,pos.settings.manage,pos.receipts.reprint';
   before(()=>{db=new PrismaClient({adapter:new PrismaPg({connectionString:url})});peer=new PrismaClient({adapter:new PrismaPg({connectionString:url})});});
   after(async()=>{await db?.$disconnect();await peer?.$disconnect();});
   function router(f,prisma=db){

@@ -1368,6 +1368,12 @@ export const PERMISSION_CATALOG = {
     groupKey: "pos",
     order: 71,
   },
+  "pos.receipts.reprint": {
+    displayNameEs: "Reimprimir comprobantes POS",
+    descriptionEs: "Permite imprimir nuevas copias de un comprobante ya emitido. Consultarlo no concede este permiso.",
+    groupKey: "pos",
+    order: 71,
+  },
   "pos.discounts.apply": {
     displayNameEs: "Autorizar descuentos POS",
     descriptionEs: "Permite aplicar descuentos auditados por línea.",
