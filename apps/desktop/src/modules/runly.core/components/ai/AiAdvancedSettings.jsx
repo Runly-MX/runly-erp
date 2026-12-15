@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { runly } from "../../../../lib/runly.js";
 import { useAiSettingsForm, VARIANT_LABEL } from "./useAiAdmin.js";
 
+// Requirements as the administrator reads them (the router still works with the technical names).
+const NEEDS = { tools: "herramientas", structured: "respuesta estructurada", vision: "imágenes", streaming: "respuesta en vivo", multimodal: "contenido mixto", reasoning: "razonamiento" };
 const CLASSES = [
   ["general", "Texto general"], ["business", "Datos de la empresa (inventario, registros)"], ["financial", "Información financiera"],
   ["documents", "Documentos"], ["images", "Imágenes"], ["transcripts", "Transcripciones de llamadas"],
@@ -43,15 +45,25 @@ export function AiAdvancedSettings({ data, token, onData, api = runly.aiAdmin, c
   return (
     <div className="space-y-4">
       <SectionCard title="Rutas por funcionalidad" icon={Route} description="Se aplican con el perfil Personalizado. Automático usa el perfil; un modelo elegido aquí debe estar autorizado abajo.">
-        <div className="space-y-3">
+        <div className="divide-y divide-[hsl(var(--border))]">
           {(data.diagnostics?.tasks ?? []).map(({key:task,label,pin,needs}) => {
             const t = form.advanced.tasks?.[task] ?? { provider: "auto", model: null };
+            const off = form.profile !== "custom";
+            const needText = Object.keys(needs).filter(k=>needs[k]).map(k=>NEEDS[k]??k);
             return (
-              <div key={task} className="grid gap-2 sm:grid-cols-[1fr_180px_220px] sm:items-end">
-                <div className="text-sm pb-2"><p className="font-medium">{label}</p><p className="text-xs text-[hsl(var(--muted-foreground))]">{pin?`${pin.variable} fuerza Groq; cambiar requiere infraestructura.`:Object.keys(needs).filter(k=>needs[k]).join(', ')||'Sin requisito adicional'}</p></div>
-                <SelectField label="Proveedor" value={t.provider} onValueChange={(v) => set(`advanced.tasks.${task}`, { ...t, provider: v })} disabled={form.profile !== "custom"}
-                  options={[{ value: "auto", label: "Automático" }, { value: "groq", label: "Groq" }, { value: "ollama", label: "Ollama" }, { value: "gateway", label: "Gateway" }]} />
-                <div className="space-y-2"><SelectField label="Modelo del Gateway" value={t.model ?? "auto"} onValueChange={(v) => set(`advanced.tasks.${task}`, { ...t, model: v === "auto" ? null : v })} disabled={form.profile !== "custom"} options={modelOptions.map(o=>({...o,disabled:o.value!=='auto'&&Object.entries(needs).some(([k,v])=>v&&models.find(m=>m.key===o.value)?.[k]!==true)}))} /><SwitchField id={`pin-${task}`} label="Fijar destino sin fallback" checked={t.pinned===true} disabled={form.profile!=="custom"} onChange={v=>set(`advanced.tasks.${task}`,{...t,pinned:v})}/></div>
+              <div key={task} className="grid gap-x-6 gap-y-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{label}</p>
+                  <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">{pin?`${pin.variable} fuerza Groq; cambiar requiere infraestructura.`:needText.length?`Necesita: ${needText.join(', ')}`:'Sin requisitos especiales'}</p>
+                </div>
+                <div className="min-w-0 space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <SelectField label="Proveedor" value={t.provider} onValueChange={(v) => set(`advanced.tasks.${task}`, { ...t, provider: v })} disabled={off}
+                      options={[{ value: "auto", label: "Automático" }, { value: "groq", label: "Groq" }, { value: "ollama", label: "Ollama" }, { value: "gateway", label: "Gateway" }]} />
+                    <SelectField label="Modelo del Gateway" value={t.model ?? "auto"} onValueChange={(v) => set(`advanced.tasks.${task}`, { ...t, model: v === "auto" ? null : v })} disabled={off} options={modelOptions.map(o=>({...o,disabled:o.value!=='auto'&&Object.entries(needs).some(([k,v])=>v&&models.find(m=>m.key===o.value)?.[k]!==true)}))} />
+                  </div>
+                  <SwitchField id={`pin-${task}`} label="Fijar destino sin respaldo" checked={t.pinned===true} disabled={off} onChange={v=>set(`advanced.tasks.${task}`,{...t,pinned:v})}/>
+                </div>
               </div>
             );
           })}
