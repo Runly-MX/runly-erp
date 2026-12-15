@@ -1364,13 +1364,13 @@ export const PERMISSION_CATALOG = {
   },
   "pos.print.exception": {
     displayNameEs: "Autorizar excepciones de impresión POS",
-    descriptionEs: "Permite registrar, con motivo y auditoría, que un comprobante de impresión obligatoria no se imprimirá.",
+    descriptionEs: "Permite registrar, con motivo y auditoría, que un comprobante de impresión obligatoria no se imprimirá. No se asigna a ningún rol automáticamente; las cajas sin conexión lo reciben al reemitir su concesión.",
     groupKey: "pos",
     order: 71,
   },
   "pos.receipts.reprint": {
     displayNameEs: "Reimprimir comprobantes POS",
-    descriptionEs: "Permite imprimir nuevas copias de un comprobante ya emitido. Consultarlo no concede este permiso.",
+    descriptionEs: "Permite imprimir nuevas copias de un comprobante ya emitido. Consultarlo no concede este permiso. No se asigna a ningún rol automáticamente: asígnalo explícitamente y vuelve a emitir las concesiones de las cajas sin conexión para que lo reciban.",
     groupKey: "pos",
     order: 71,
   },

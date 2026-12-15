@@ -185,8 +185,10 @@
     }
     if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(j.state)) acts.push(btn('Cancelar', async () => { if (await resolveJob(j.jobId, 'CANCEL', $('tillform'), 'Impresion cancelada')) jobs() }, true))
     if (j.state === 'CANCELLED' && j.error === 'RESOLVED_NOT_PRINTED' && !j.replacedBy) acts.push(btn('Reenviar', async () => { await resendJob(j.jobId, where); jobs() }, true))
-    const what = { SALE: 'Comprobante', CASH_CLOSE: 'Corte', TEST: 'Prueba' }[j.docKind] ?? j.docKind
-    return el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${what}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}${j.replacedBy ? ' · Ya reenviado como trabajo nuevo' : ''}` }), where, el('span', { className: 'row' }, ...acts))
+    const what = { SALE: 'Comprobante', REFUND: 'Devolucion / cancelacion', CASH_CLOSE: 'Corte', TEST: 'Prueba' }[j.docKind] ?? j.docKind
+    const sent = (j.copyResults ?? []).filter((c) => c.state === 'SUBMITTED').length
+    const copiesText = j.copies > 1 ? ` · Ejemplares enviados al spooler: ${sent} de ${j.copies}${(j.copyResults ?? []).some((c) => c.state === 'UNKNOWN') ? ' (uno con resultado incierto)' : ''}` : ''
+    return el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${what}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${copiesText}${j.error ? ` · ${P.explain(j.error)}` : ''}${j.replacedBy ? ' · Ya reenviado como trabajo nuevo' : ''}` }), where, el('span', { className: 'row' }, ...acts))
   }
   async function jobs() {
     const r = await call(() => doc('jobs', { limit: 50 })); if (!r) return

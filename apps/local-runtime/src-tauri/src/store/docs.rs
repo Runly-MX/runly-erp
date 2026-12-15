@@ -273,6 +273,12 @@ impl Store {
                 "adapter": r.get::<_, Option<String>>(17)?, "payloadBytes": r.get::<_, Option<i64>>(18)?, "deviceId": r.get::<_, Option<String>>(19)?, "replacedBy": r.get::<_, Option<String>>(20)? }))))
             .optional().map_err(db_err)?.ok_or_else(|| "JOB_NOT_FOUND".to_string())?;
         if let (Some(b), Some(m)) = (&v.0, &v.1) { v.2["note"] = self.open_json(&format!("print-note|{}|{}", who.company, job), b, m)?; }
+        // R08: how many copies the policy asks for and what happened to each one (never a physical confirmation).
+        let mut stmt = conn.prepare("SELECT copy_no,state FROM print_job_copy WHERE job_id=?1 ORDER BY copy_no").map_err(db_err)?;
+        let results: Vec<Value> = stmt.query_map([job], |r| Ok(json!({ "copy": r.get::<_, i64>(0)?, "state": r.get::<_, String>(1)? }))).map_err(db_err)?.filter_map(Result::ok).collect();
+        let copies: i64 = conn.query_row("SELECT copies FROM print_job WHERE job_id=?1", [job], |r| r.get(0)).map_err(db_err)?;
+        v.2["copies"] = json!(copies);
+        v.2["copyResults"] = json!(results);
         Ok(v.2)
     }
     pub fn job_get(&self, who: &Who, job: &str) -> Result<Value, String> { self.job_row(&self.conn, who, job) }
