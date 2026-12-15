@@ -11,7 +11,7 @@
     REFUND_EXCEEDS_QUANTITY: 'La cantidad excede lo pendiente de devolver', REFUND_EXCEEDS_AMOUNT: 'El importe excede lo cobrado en la venta', REFUND_LIMIT_EXCEEDED: 'El importe supera el maximo permitido sin conexion',
     REFUND_WINDOW_EXPIRED: 'La venta esta fuera del plazo de devolucion', REFUND_POLICY_MISSING: 'Esta terminal no tiene politica de devoluciones: conectate con la instancia',
     REFUND_AUTHORITY_RELEASED: 'Esta venta ya se libero a la instancia: devuelvela desde el ERP', SALE_IN_CONFLICT: 'La venta esta en conciliacion: no se puede devolver', LINE_NOT_IN_SALE: 'La linea no pertenece a la venta',
-    REFUND_ZERO: 'Indica al menos una pieza a devolver', INVALID_DISPOSITION: 'Indica el destino de la mercancia', INVALID_REASON: 'Elige el motivo', INVALID_QTY: 'Cantidad invalida (piezas enteras)', DUPLICATE_LINE: 'Linea repetida',
+    CANCEL_NOT_FULL: 'La cancelacion debe cubrir todas las piezas de la venta', CANCEL_AFTER_REFUND: 'Una venta con devoluciones previas no se puede cancelar completa', REFUND_ZERO: 'Indica al menos una pieza a devolver', INVALID_DISPOSITION: 'Indica el destino de la mercancia', INVALID_REASON: 'Elige el motivo', INVALID_QTY: 'Cantidad invalida (piezas enteras)', DUPLICATE_LINE: 'Linea repetida',
     REFUND_NOT_FOUND: 'Devolucion no encontrada', HANDOVER_ALREADY_RECORDED: 'La entrega del efectivo ya se registro', UNRESOLVED_REFUND: 'Hay una devolucion interrumpida sin resolver',
     UNRESOLVED_REFUND_HANDOVER: 'Falta registrar la entrega del efectivo de una devolucion', NON_RETURNABLE: 'Ese articulo no admite devolucion', ATTEMPT_UNKNOWN: 'Devolucion no iniciada', SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona',
   })
@@ -125,7 +125,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
     }
     b.append(ul, el('div', { className: 'row' }, el('strong', { textContent: 'Motivo' }), reason, text),
       selectedAmount,
-      el('div', { className: 'row' }, ok, btn('Cancelar (Esc)', close, true), ...(edge() ? [] : [btn('Liberar a la instancia', () => release(r), true)])),
+      el('div', { className: 'row' }, ok, btn('Cancelar venta completa', () => { panel.cancel = true; for (const x of rows) if (x.l.returnable) { x.qty.value = String(x.l.availableQty); x.qty.dispatchEvent(new Event('input')) } P.say('Se devolverá toda la venta como CANCELACIÓN (conserva el folio de la venta)', 'ok') }, true), btn('Cerrar (Esc)', close, true), ...(edge() ? [] : [btn('Liberar a la instancia', () => release(r), true)])),
       el('div', { className: 'sub', textContent: 'El importe lo calcula la terminal con el reparto de la venta original. Liberar entrega a la instancia las devoluciones futuras de esta venta.' }))
     // HID scanner guard: a burst of keys + Enter in a quantity field is a scan, never a confirmation.
     let last = 0, fast = 0
@@ -150,7 +150,8 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
     const approver = await supervisor(box())
     if (!approver) { panel.busy = false; button.disabled = false; return }
     let r = null
-    const args = { attemptId: panel.attemptId, lines, reason: { code: reason.value, text: text.value.trim() || null }, approver }
+    const cancellation = panel.cancel === true && rows.every((x) => x.l.returnable && x.qty.value.trim() === String(x.l.availableQty))
+    const args = { ...(cancellation ? { cancellation: true } : {}), attemptId: panel.attemptId, lines, reason: { code: reason.value, text: text.value.trim() || null }, approver }
     try {
       if (edge()) {
         r = await edgeCall('confirm', { ...args, saleId: panel.saleId, quoteHash: panel.quoteHash })
