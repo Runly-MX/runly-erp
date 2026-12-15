@@ -292,8 +292,14 @@ fn template_history_is_immutable_and_distribution_is_atomic() {
     let mut other = setup(&d2);
     other.profile_install("co", &with(entry("Diseno uno", 1), None), 10).unwrap();
     let o1 = sell(&mut other, 1, 1, 1_798_204_980_000).unwrap();
-    other.conn.execute_batch("DROP TRIGGER receipt_template_version_no_delete; DELETE FROM receipt_template_active; DELETE FROM receipt_template_version;").unwrap();
+    other.conn.execute_batch("CREATE TEMP TABLE keep AS SELECT * FROM receipt_template_version; DROP TRIGGER receipt_template_version_no_delete; DELETE FROM receipt_template_active; DELETE FROM receipt_template_version;").unwrap();
     let (fallback, _) = other.doc_lines(&other.conn, &w, "SALE", Some(o1["saleId"].as_str().unwrap()), false, None, 48, "P").unwrap();
     assert!(text(&fallback).contains("Formato estandar") && !text(&fallback).contains("Diseno"));
     assert!(text(&fallback).contains(o1["receipt"]["folio"]["text"].as_str().unwrap()));
+    assert!(text(&fallback).contains("original no esta"), "a MISSING design says it is missing");
+    // F05-C0 CP3-D: the design IS here but is the wrong document type: standard format with its own, accurate notice.
+    other.conn.execute_batch("UPDATE keep SET body = json_set(body, '$.documentType', 'REFUND'); INSERT INTO receipt_template_version SELECT * FROM keep;").unwrap();
+    let (incompatible, _) = other.doc_lines(&other.conn, &w, "SALE", Some(o1["saleId"].as_str().unwrap()), false, None, 48, "P").unwrap();
+    assert!(text(&incompatible).contains("no es compatible") && !text(&incompatible).contains("original no esta") && !text(&incompatible).contains("Diseno"));
+    assert!(text(&incompatible).contains(o1["receipt"]["folio"]["text"].as_str().unwrap()), "amounts and folio always come from the snapshot");
 }

@@ -13,6 +13,8 @@ use serde_json::{json, Value};
 const DOCS: [&str; 3] = ["SALE", "REFUND", "CASH_CLOSE"];
 /// Printed when a document names a template version this device does not hold (never a silent modern template).
 pub const FALLBACK_NOTE: &str = "Formato estandar: el diseno original no esta en este equipo.";
+/// F05-C0 CP3-D: the design IS here but cannot lay out this document (wrong type or does not validate): the paper says that, not "missing".
+pub const INCOMPATIBLE_NOTE: &str = "Formato estandar: el diseno no es compatible con este documento.";
 
 impl Store {
     /// Installs `templates` ({ SALE|REFUND|CASH_CLOSE: null | { templateId, name, version, sha256, scope, body } }) inside
@@ -103,7 +105,8 @@ impl Store {
         let (mut lines, err) = layout_doc(kind, snapshot, o, columns, body.as_ref());
         if body.is_none() || err.is_some() {
             let w = columns.clamp(crate::receipt::MIN_COLUMNS, crate::receipt::MAX_COLUMNS);
-            lines.extend(crate::receipt::wrap(FALLBACK_NOTE, w).into_iter().map(|t| Line::Text { t: crate::receipt::center(&t, w), b: 0 }));
+            let note = if body.is_some() { INCOMPATIBLE_NOTE } else { FALLBACK_NOTE };
+            lines.extend(crate::receipt::wrap(note, w).into_iter().map(|t| Line::Text { t: crate::receipt::center(&t, w), b: 0 }));
         }
         Ok(lines)
     }
