@@ -40,6 +40,9 @@ import "./home-fluid.css";
 // chunk: it used to unmount the Inicio and show an empty skeleton until the download finished.
 let loadedConversationView = null;
 const SharedConversationDialog = lazy(() => import("./conversation/SharedConversationDialog"));
+const HISTORY_PREF = "runly.home.history";
+// Open by default on desktop (like a chat app); the person's choice is kept.
+const readHistoryPref = () => { try { return localStorage.getItem(HISTORY_PREF) !== "0"; } catch { return true; } };
 const loadConversationView = () => import("./conversation/HomeConversationView").then((m) => { loadedConversationView = m.default; return m; });
 const loadHistory = () => import("./conversation/HomeHistory").then((m) => ({ default: m.HomeHistory }));
 const HomeConversationView = lazy(loadConversationView);
@@ -236,6 +239,7 @@ export function WorkspaceHome() {
   const fullHeight = conversing && view === "inicio";
   useEffect(() => { wasConversing.current = conversing; }, [conversing]);
   const [historySheet, setHistorySheet] = useState(false);
+  const [historyPinned, setHistoryPinned] = useState(readHistoryPref);
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const { data: sources } = useQuery({
@@ -379,7 +383,11 @@ export function WorkspaceHome() {
     openConversation(id);
   }
   function toggleHistory() {
-    setHistorySheet(true);
+    if (isMobile) { setHistorySheet(true); return; }
+    setHistoryPinned((v) => {
+      try { localStorage.setItem(HISTORY_PREF, v ? "0" : "1"); } catch { /* private mode */ }
+      return !v;
+    });
   }
   const sharedToken = params.get("shared");
   const closeShared = () => setParams((prev) => { const next = new URLSearchParams(prev); next.delete("shared"); return next; }, { replace: true });
@@ -481,7 +489,7 @@ export function WorkspaceHome() {
           // A floating control: it stays at the top while the content scrolls under its glass.
           <div className="pointer-events-none sticky top-0 z-30 flex shrink-0 justify-center px-4 pt-4">
             <HomeViewTabs view={view} onChange={changeView} className="pointer-events-auto" />
-            {view === "inicio" && !mirai && !conversing && (
+            {view === "inicio" && !mirai && !conversing && !(historyPinned && !isMobile) && (
               <div className="pointer-events-auto absolute left-6 top-4"><HistoryButton onClick={toggleHistory} /></div>
             )}
             {view === "inicio" && !mirai && (
@@ -492,6 +500,26 @@ export function WorkspaceHome() {
           </div>
         )}
         <div className={cn("relative flex flex-1", fullHeight && "min-h-0")}>
+          <AnimatePresence initial={false}>
+            {!isMobile && historyPinned && view === "inicio" && !mirai && (
+              <motion.aside
+                key="history"
+                initial={{ width: 0, opacity: 0 }}
+                animate={{ width: "18.5rem", opacity: 1 }}
+                exit={{ width: 0, opacity: 0 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                className={cn("z-20 shrink-0 overflow-hidden", fullHeight ? "my-4 self-stretch" : "sticky top-20 h-[calc(var(--shell-viewport-height,100dvh)-7rem)]")}
+              >
+                <div className="fluid-glass ml-4 mr-1 flex h-full w-[17.5rem] flex-col gap-2 rounded-[1.5rem] p-3">
+                  <div className="flex items-center justify-between px-1">
+                    <p className="text-sm font-semibold">Historial</p>
+                    <HistoryButton open onClick={toggleHistory} className="h-8 w-8" />
+                  </div>
+                  <div className="min-h-0 flex-1">{history}</div>
+                </div>
+              </motion.aside>
+            )}
+          </AnimatePresence>
           <div className={cn("relative min-w-0 flex-1", view === "inicio" && "flex flex-col", fullHeight && "min-h-0")}>
           {/* No initial={false} on AnimatePresence: it would also switch off the Inicio entrance inside. */}
           <AnimatePresence mode="wait" custom={direction}>
@@ -530,7 +558,7 @@ export function WorkspaceHome() {
             <SharedConversationDialog token={sharedToken} onClose={closeShared} onContinued={(c) => { closeShared(); pickConversation(c.id); }} />
           </Suspense>
         )}
-        {(
+        {isMobile && (
           <Sheet open={historySheet} onOpenChange={setHistorySheet}>
             <SheetContent side="left" className="safe-top safe-bottom flex w-[86vw] flex-col gap-3 p-4 sm:max-w-sm">
               <SheetTitle>Historial</SheetTitle>
