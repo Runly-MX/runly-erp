@@ -29,6 +29,7 @@ const PIN = { cashier: '735204', supervisor: '482913' }
 const ADMIN = ['dueno@sucursal.test', 'contrasena-larga-de-lab'], NEW_PASSWORD = 'otra-contrasena-de-lab'
 let failed = false, transport
 const step = (name, ok, detail = '') => { checks.push({ name, ok, detail: String(detail) }); if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 320)}` : ''}`) }
+class CompatDone extends Error {}
 const info = (name, detail) => console.log(`INFO ${name} - ${String(detail).slice(0, 600)}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 async function until(fn, ms = 30000, every = 150) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
@@ -42,7 +43,7 @@ if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/bui
 function pos(name, cdp, extraEnv = {}) {
   const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
   t.launch = async () => {
-    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, ...transport.env, ...extraEnv, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${cdp}`, ...(transport.browserArgs ?? [])].join(' ') }, stdio: 'ignore' })
+    t.app = spawn(process.env.LAB_POS_EXE ?? RELEASE_LAB_EXE, [], { env: { ...process.env, ...transport.env, ...extraEnv, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${cdp}`, ...(transport.browserArgs ?? [])].join(' ') }, stdio: 'ignore' })
     await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
     t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
     t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
@@ -179,6 +180,23 @@ try {
   step('P4. registers sell through the Edge: 2 x 25.00 with 16% included (tax 6.90), an exempt item (tax 0.00), folios of each register\'s own series, stock 40 -> 38, and the single last unit goes to exactly one register',
     s1.commit?.state === 'CONFIRMED_EDGE' && s2.commit?.state === 'CONFIRMED_EDGE' && String(o1?.taxAmount) === '6.9' && String(o1?.totalAmount) === '50' && String(o2?.taxAmount) === '0' && String(s1.charge?.v?.folio ?? '').startsWith('EA') && String(s2.charge?.v?.folio ?? '').startsWith('EB') && (await level(BULK)) === 38 && race === 'CONFIRMED_EDGE,VOIDED' && (await level(LAST)) === 0,
     `${s1.commit?.state}/${s2.commit?.state} tax=${o1?.taxAmount}/${o2?.taxAmount} total=${o1?.totalAmount} folios=${s1.charge?.v?.folio},${s2.charge?.v?.folio} stock=${await level(BULK)} race=${race} ${why(s1.commitRaw ?? s1.charge ?? s1.prepared ?? {})}`)
+
+  if (process.env.LAB_COMPAT_OLD) {
+    // CP3-D compatibility: the register is an OLDER release-lab build (pieces only, LAB_POS_EXE) against the NEW Edge; it stops after this block.
+    const KGc = { ...(await product('Frijol granel', 'FRIJOLKG', '89.90', 16)), sku: 'FRIJOLKG' }
+    await db.catalogProduct.update({ where: { id: KGc.id }, data: { quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.010' } })
+    await adjust(KGc, '25.000')
+    await T1.sync(URL_)
+    const refused = (r) => !r.ok || r.v?.ok === false
+    const cc = (await cart(T1, 'create')).v
+    const k1 = await cart(T1, 'add', { cartId: cc.cartId, code: KGc.sku, qty: '1' }), k2 = await cart(T1, 'add', { cartId: cc.cartId, code: KGc.sku, qty: '0.850' })
+    const cart2 = (await cart(T1, 'get', { cartId: cc.cartId })).v
+    const piece = await sell(T1, [[BULK.sku, 1]])
+    const kgOrders = await db.posOrder.count({ where: { companyId: b.companyId, lines: { some: { productId: KGc.id } } } })
+    step(`CMP1 [old register ${process.env.LAB_POS_EXE ? 'LAB_POS_EXE' : 'current'}]. an OLD register (pieces only) against the NEW Edge: the measured item is NOT sellable (adding it as 1 piece or 0.850 is refused, the cart holds no line of it), whole-piece sales still work (CONFIRMED_EDGE), the 25.000 kg are untouched and no order contains kg`,
+      refused(k1) && refused(k2) && (cart2?.lines?.length ?? 0) === 0 && piece.commit?.state === 'CONFIRMED_EDGE' && (await level(KGc)) === 25 && kgOrders === 0, `k1=${why(k1)} k2=${why(k2)} lines=${cart2?.lines?.length} piece=${piece.commit?.state} kg=${await level(KGc)} orders=${kgOrders}`)
+    throw new CompatDone()
+  }
 
   // ---- PT1. F05-B: receipt designs administered on the PERMANENT Edge (no central anywhere) ----
   const posDoc = (t, a, x) => t.ev(([a, x]) => window.__TAURI_INTERNALS__.invoke('pos_doc', { action: a, args: x ?? {} }).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
@@ -442,7 +460,7 @@ try {
   console.log(`METRICS ${JSON.stringify(metrics)}`)
   writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))
 } catch (err) {
-  step('lab aborted', false, err?.stack ?? err)
+  if (!(err instanceof CompatDone)) step('lab aborted', false, err?.stack ?? err)
 } finally {
   if (existsSync(EVIDENCE)) writeFileSync(join(EVIDENCE, 'checks.json'), JSON.stringify(checks, null, 2))
   await T1.kill().catch(() => {}); await T2.kill().catch(() => {})
