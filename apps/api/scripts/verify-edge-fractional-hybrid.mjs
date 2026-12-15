@@ -138,6 +138,20 @@ try {
   const s8 = await sync(), d4 = await deleg(Pkg)
   step('B9. exact exhaustion at the Edge (6.650 kg) consolidates once: delegation held 0.000, central total 17.500, Edge 0.000',
     ack(pr, rest)?.state === 'APPLIED' && s8?.lastError === null && new D(d4.assigned).minus(d4.consumed).minus(d4.released).plus(d4.returned).eq('0') && (await bal(db, Pkg)).eq('17.5') && (await bal(E.db, Pkg)).eq('0'), `${ack(pr, rest)?.state} central=${await bal(db, Pkg)} err=${s8?.lastError}`)
+  // ---- CP4-C: a fractional refund under the hybrid Edge, consolidated to the central ----
+  const rf = R1.term.refund(sale, [{ line: 0, qty: '0.300', unit: 'KG' }], { approver: B.users.supervisor, exact: true })
+  C.faults.offline = true
+  const prf = await push(R1, [rf])
+  const edgeAfter = await bal(E.db, Pkg)
+  step('B10. the central DISCONNECTED: the register refunds 0.300 kg ($26.97) of its 0.850 kg sale on the hybrid Edge: APPLIED, the Edge ledger takes the 0.300 kg back (0.000 -> 0.300), the central is untouched (17.500)',
+    ack(prf, rf)?.state === 'APPLIED' && rf.payload.totals.totalAmount === '26.97' && edgeAfter.eq('0.3') && (await bal(db, Pkg)).eq('17.5'), `${ack(prf, rf)?.state}/${ack(prf, rf)?.reasonCode} edge=${edgeAfter} central=${await bal(db, Pkg)}`)
+  C.faults.offline = false
+  const s9 = await sync(), s10 = await sync(), s11 = await sync()
+  const d5 = await deleg(Pkg), ordR = await db.posOrder.findUnique({ where: { id: sale.payload.saleId }, include: { lines: true } }), refs = await db.posRefund.count({ where: { orderId: sale.payload.saleId } })
+  const held5 = new D(d5.assigned).minus(d5.consumed).minus(d5.released).plus(d5.returned)
+  step('B11. consolidation (central back, three syncs): ONE refund of 26.97, the line returned 0.300, the delegation records returned 0.300 (held 0.300, never credited twice), central total 17.800 and free central stock still 17.500 (the unit stays at the Edge)',
+    [s9, s10, s11].every((x) => x?.lastError === null) && refs === 1 && ordR.refundedAmount.toFixed(2) === '26.97' && new D(ordR.lines[0].returnedQuantity.toString()).eq('0.3') && new D(d5.returned).eq('0.3') && held5.eq('0.3')
+      && (await bal(db, Pkg)).eq('17.8') && (await bal(db, Pkg)).minus(held5).eq('17.5') && (await bal(E.db, Pkg)).eq('0.3'), `refs=${refs} returned=${d5.returned} held=${held5} central=${await bal(db, Pkg)} edge=${await bal(E.db, Pkg)} err=${[s9, s10, s11].map((x) => x?.lastError)}`)
 } catch (e) { failed = true; console.log('LAB ERROR', e?.stack ?? e) } finally {
   C?.close?.(); await edge?.stop?.().catch(() => {}); await E?.stop?.().catch(() => {}); await B?.stop?.().catch(() => {}); rmSync(work, { recursive: true, force: true })
 }
