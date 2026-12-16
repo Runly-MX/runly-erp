@@ -48,7 +48,18 @@ impl Store {
                 }
             }
         }
-        Ok(json!({ "installed": true }))
+        // Absent historical versions (a restored copy): each is verified like an active one and only INSERTed; one bad entry is skipped, never activated.
+        let mut recovered = 0;
+        for h in map.get("history").and_then(Value::as_array).into_iter().flatten().take(200) {
+            let (body, sha, doc) = (&h["body"], h["sha256"].as_str().unwrap_or(""), h["documentType"].as_str().unwrap_or(""));
+            let meta = h["templateId"].as_str().is_some_and(|x| !x.is_empty() && x.len() <= 64) && h["version"].as_i64().is_some();
+            if !DOCS.contains(&doc) || !meta || sha_hex(body) != sha || body["documentType"] != doc || validate(body).is_err() { continue; }
+            let name: String = h["name"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(80).collect();
+            let n = conn.execute("INSERT OR IGNORE INTO receipt_template_version(company_id,sha256,template_id,version,document_type,name,body,installed_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
+                params![company, sha, h["templateId"].as_str(), h["version"].as_i64(), doc, name, body.to_string(), now]).map_err(db_err)?;
+            recovered += n;
+        }
+        Ok(json!({ "installed": true, "recovered": recovered }))
     }
 
     /// Reference a NEW document of `doc` records ({ templateId, version, sha256, name }) or null (layout v1).

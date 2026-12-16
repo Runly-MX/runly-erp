@@ -179,6 +179,10 @@ export function createPosReceiptTemplateService({ prisma }) {
       const v = t && await db.posReceiptTemplateVersion.findFirst({ where: { templateId: t.id, ...(a.pinnedVersion != null ? { version: a.pinnedVersion } : {}) }, orderBy: { version: 'desc' } });
       out[documentType] = v ? { templateId: t.id, name: t.name, version: v.version, sha256: v.sha256, scope: a.scope, body: v.body } : null;
     }
+    // Recovery of absent historical versions: the register verifies each hash and inserts what it lacks (never activates it), so a restored copy can reprint old documents faithfully.
+    // shortcut: the 60 newest versions (published or superseded) of this company; raise it or page it if a company keeps more printable history than that.
+    const past = await db.posReceiptTemplateVersion.findMany({ where: { companyId }, orderBy: { publishedAt: 'desc' }, take: 60, include: { template: { select: { name: true } } } });
+    out.history = past.map((v) => ({ templateId: v.templateId, name: v.template.name, version: v.version, sha256: v.sha256, documentType: v.documentType, body: v.body }));
     return out;
   }
 

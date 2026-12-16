@@ -7,6 +7,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createPosReceiptProfileService, validateLogoPng } from '../pos-receipt-profile-service.js';
 import { createPosReceiptDocuments } from '../pos-receipt-documents.js';
+import { createPosReceiptTemplateService } from '../pos-receipt-template-service.js';
 
 const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
 if (url && (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname) || new URL(url).pathname !== '/commerce_test')) throw new Error('Usa commerce_test local desechable.');
@@ -43,6 +44,26 @@ describe('F02-D receipt profile on PostgreSQL', { skip: !url }, () => {
     const terminal = await db.posTerminal.create({ data: { companyId: company.id, outletId: outlet.id, name: 'Caja 1' } });
     return { company, actor, outlet, terminal };
   }
+
+  it('the register profile carries every published template version as history (recovery of absent historical versions), company-scoped', async () => {
+    const f = await tenant(), other = await tenant(), t = createPosReceiptTemplateService({ prisma: db }), p = createPosReceiptProfileService({ prisma: db });
+    const mk = async (fx, text) => {
+      const made = await t.create({ companyId: fx.company.id, actorId: fx.actor.id, input: { name: 'Venta', documentType: 'SALE', paper: 80, design: 'clasico' } });
+      let cur = await t.get({ companyId: fx.company.id, id: made.id });
+      await t.publish({ companyId: fx.company.id, actorId: fx.actor.id, id: made.id, draftRevision: cur.draftRevision });
+      cur = await t.get({ companyId: fx.company.id, id: made.id });
+      await t.update({ companyId: fx.company.id, actorId: fx.actor.id, id: made.id, input: { draftRevision: cur.draftRevision, draftBody: { ...cur.draftBody, blocks: [...cur.draftBody.blocks, { id: 'x1', type: 'text', props: { text } }] } } });
+      cur = await t.get({ companyId: fx.company.id, id: made.id });
+      await t.publish({ companyId: fx.company.id, actorId: fx.actor.id, id: made.id, draftRevision: cur.draftRevision });
+    };
+    await mk(f, 'segunda'); await mk(other, 'ajena');
+    const dev = await p.forDevice({ companyId: f.company.id, outletId: f.outlet.id, terminalId: f.terminal.id });
+    const h = dev.profile.templates.history;
+    assert.equal(h.length, 2); assert.deepEqual(h.map((x) => x.version).sort(), [1, 2]);
+    assert.ok(h.every((x) => /^[0-9a-f]{64}$/.test(x.sha256) && x.documentType === 'SALE' && x.body?.schema), 'hash, type and body travel with each version');
+    assert.equal(new Set(h.map((x) => x.sha256)).size, 2);
+    assert.ok(!JSON.stringify(h).includes('ajena'), 'another company never leaks');
+  });
 
   it('defaults to the company name, versions every save, refuses a stale version and audits the change', async () => {
     const f = await tenant(), svc = createPosReceiptProfileService({ prisma: db });

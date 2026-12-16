@@ -302,4 +302,16 @@ fn template_history_is_immutable_and_distribution_is_atomic() {
     let (incompatible, _) = other.doc_lines(&other.conn, &w, "SALE", Some(o1["saleId"].as_str().unwrap()), false, None, 48, "P").unwrap();
     assert!(text(&incompatible).contains("no es compatible") && !text(&incompatible).contains("original no esta") && !text(&incompatible).contains("Diseno"));
     assert!(text(&incompatible).contains(o1["receipt"]["folio"]["text"].as_str().unwrap()), "amounts and folio always come from the snapshot");
+    // CP0 recovery: the instance sends its history; a tampered entry is skipped, the genuine one returns the original design WITHOUT activating it.
+    other.conn.execute_batch("DROP TRIGGER IF EXISTS receipt_template_version_no_delete; DELETE FROM receipt_template_active; DELETE FROM receipt_template_version;").unwrap();
+    let mut good = entry("Diseno uno", 1); good["documentType"] = json!("SALE");
+    let mut bad = good.clone(); bad["body"]["blocks"][1]["props"]["text"] = json!("Otro");
+    let mut p = with(Value::Null, None); p["templates"]["history"] = json!([bad]);
+    assert_eq!(other.profile_install("co", &p, 20).unwrap()["templates"]["recovered"], json!(0));
+    assert!(text(&other.doc_lines(&other.conn, &w, "SALE", Some(o1["saleId"].as_str().unwrap()), false, None, 48, "P").unwrap().0).contains("original no esta"));
+    p["templates"]["history"] = json!([bad, good]);
+    assert_eq!(other.profile_install("co", &p, 21).unwrap()["templates"]["recovered"], json!(1));
+    let (back, _) = other.doc_lines(&other.conn, &w, "SALE", Some(o1["saleId"].as_str().unwrap()), false, None, 48, "P").unwrap();
+    assert!(text(&back).contains("Diseno uno") && !text(&back).contains("original no esta"), "{}", text(&back));
+    assert_eq!(other.conn.query_row::<i64, _, _>("SELECT count(*) FROM receipt_template_active", [], |r| r.get(0)).unwrap(), 0, "recovery never activates a version");
 }
