@@ -51,3 +51,7 @@ PostgreSQL oracle per block, shared JS/Rust vectors for block 2, real-stack UI j
 ## 7. Scope brought in by the owner (2026-12-16), not yet built
 
 Customers with history and special prices, points and loyalty, quotes, layaway with deposits, customer credit / receivables (no accounts-receivable module exists since 2026-05-28: it needs either a minimal ledger on contacts or the existing ledger), restaurant gaps (tables, comandas, KDS, modifiers and splits already exist: only gaps found by inspection), fiscal integration through the existing capabilities. Rule: reuse contacts, ledger, files and documents; no second CRM or accounting system. Each is a vertical (contract, backend, UI, tests) built after blocks 3-4 and recorded here when done.
+
+## 8. As built (2026-12-16)
+
+Blocks 3 (catalog import/export) and 4 (scheduled reports through the existing automations) are built, plus customers, credit book, points, quotes, layaways and the restaurant table transfer. Details, limits and what was not run are in continuity 18.19.
