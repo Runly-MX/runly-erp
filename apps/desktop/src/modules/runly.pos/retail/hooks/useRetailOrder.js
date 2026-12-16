@@ -25,6 +25,7 @@ export function useRetailOrder({token,userId,companyId,outletId,terminalId,sessi
       const options={idempotencyKey:step.key}
       if(step.action==='createOrder')return runly.commerce.createOrder(step.body,token,options)
       if(step.action==='addLine')return runly.commerce.addLine(step.orderId,step.body,token,options)
+      if(step.action==='orderCustomer')return runly.commerce.orderCustomer(step.orderId,step.body,token,options)
       return runly.commerce[step.action](step.orderId,step.lineId,step.body,token,options)
     }}),[journalKey,userId,companyId,sessionId,terminalId,token,setOrder])
   useEffect(()=>{
@@ -68,6 +69,7 @@ export function useRetailOrder({token,userId,companyId,outletId,terminalId,sessi
     addCustom:({name,unitPrice})=>start(`Agregando ${name}`,(o)=>[...(!o?[create()]:[]),{action:'addLine',input:{customItem:{name,unitPrice},quantity:'1'}}]),
     setQuantity:(line,quantity)=>start('Actualizando cantidad',()=>[{action:'updateLine',lineId:line.id,input:{quantity:String(quantity)}}]),
     removeLine:(line)=>start('Quitando art\u00edculo',()=>[{action:'deleteLine',lineId:line.id,input:{}}]),
+    setCustomer:(contactId)=>start('Asignando cliente',(o)=>[...(!o?[create()]:[]),{action:'orderCustomer',input:{contactId}}]),
     discountLine:(line,amount,reason)=>start('Aplicando descuento',()=>[{action:'discount',lineId:line.id,input:{amount,reason}}]),
     clear:()=>start('Vaciando venta',(o)=>(o?.lines??[]).filter((l)=>!l.voided).map((l)=>({action:'deleteLine',lineId:l.id,input:{}}))),
     retry:()=>run('Recuperando operaci\u00f3n',null,true),dismissFailure:()=>setFailure(null),

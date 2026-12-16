@@ -68,7 +68,7 @@ describe('F05-C customers, credit book and points on PostgreSQL', { skip: !url }
     assert.equal(await db.posCashMovement.count({ where: { companyId: f.company.id, kind: 'IN' } }), 1);
     assert.equal(await db.posOrder.count({ where: { companyId: f.company.id, status: 'PAID' } }), 1, 'an abono creates no order');
     await assert.rejects(cust.payment(f.company.id, f.actor.id, f.contact.id, { ...body, amount: '60.01' }, 'abono-key-0002'), (e) => e.code === 'OVERPAYMENT');
-    await assert.rejects(cust.payment(f.company.id, f.actor.id, f.contact.id, { ...body, sessionId: undefined }, 'abono-key-0003'), /caja/);
+    await assert.rejects(cust.payment(f.company.id, '00000000-0000-4000-8000-000000000099', f.contact.id, { ...body, sessionId: undefined }, 'abono-key-0003'), /caja/); // a collector without an open session
     const st = await cust.statement(f.company.id, f.contact.id);
     assert.deepEqual(st.entries.map((e) => [e.kind, e.amount, e.balance]), [['CHARGE', '100.00', '100.00'], ['PAYMENT', '-40.00', '60.00']]);
     assert.equal(st.overdue, '0.00');

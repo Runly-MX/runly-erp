@@ -404,6 +404,9 @@ const SCREEN_MAP = {
   "runly.pos:/pos/stations": lazy(
     () => import("../modules/runly.pos/screens/PosStationsScreen.jsx"),
   ),
+  "runly.pos:/pos/clientes": lazy(
+    () => import("../modules/runly.pos/screens/PosCustomersScreen.jsx"),
+  ),
   "runly.pos:/pos/analitica": lazy(
     () => import("../modules/runly.pos/screens/PosAnalyticsScreen.jsx"),
   ),

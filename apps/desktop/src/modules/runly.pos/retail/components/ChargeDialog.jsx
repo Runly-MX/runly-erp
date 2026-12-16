@@ -1,13 +1,13 @@
 // apps/desktop/src/modules/runly.pos/retail/components/ChargeDialog.jsx
 import { useState } from 'react'
 import { Button, CurrencyField, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, TextField, cn } from '@runly/ui'
-import { Banknote, CreditCard, Landmark, Loader2 } from 'lucide-react'
+import { Banknote, CreditCard, Landmark, Loader2, Star, Wallet } from 'lucide-react'
 import { runly } from '../../../../lib/runly.js'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
 import { usePosCommand } from '../hooks/usePosCommand.js'
 import { changePreview, formatMoney, tenderSuggestions, toMoneyString } from '../lib/retailRules.js'
 
-const KIND_ICON = { CASH: Banknote, CARD: CreditCard, TRANSFER: Landmark }
+const KIND_ICON = { CASH: Banknote, CARD: CreditCard, TRANSFER: Landmark, CREDIT: Wallet, POINTS: Star }
 
 // C3 payment. "Importe a aplicar" (amount) and "Efectivo recibido"
 // (tenderedAmount) are separate controls; change shown while typing is a
@@ -17,7 +17,8 @@ const KIND_ICON = { CASH: Banknote, CARD: CreditCard, TRANSFER: Landmark }
 // Restaurant splits pass allocations (+ the amount they add up to): the amount
 // is then locked and the server attributes the payment to those lines.
 export default function ChargeDialog({ order, sessionId, token, methods, onPaid, onPartial, onClose, onConflict, allocations, fixedAmount, title }) {
-  const usable = methods.filter((m) => ['CASH', 'CARD', 'TRANSFER'].includes(m.kind))
+  // Credit and points only exist for an order with a customer (the server refuses them otherwise).
+  const usable = methods.filter((m) => ['CASH', 'CARD', 'TRANSFER'].includes(m.kind) || (order.customerId && ['CREDIT', 'POINTS'].includes(m.kind)))
   const [methodId, setMethodId] = useState(() => (usable.find((m) => m.kind === 'CASH') ?? usable[0])?.id ?? null)
   const [amount, setAmount] = useState(Number(fixedAmount ?? order.remainingAmount))
   const [tendered, setTendered] = useState(Number(fixedAmount ?? order.remainingAmount))

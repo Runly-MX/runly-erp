@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button, ConfirmDialog, CurrencyField, NumberStepper, TextField } from '@runly/ui'
 import { BadgePercent, Loader2, ShoppingCart, Trash2, Zap } from 'lucide-react'
+import CustomerPicker from './CustomerPicker.jsx'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
 import FormDialog from '../../../runly.catalog/components/FormDialog.jsx'
 import { activeLines, formatMoney, formatQuantity, itemCount, grossPrice, productInitials, toMoneyString } from '../lib/retailRules.js'
@@ -33,6 +34,7 @@ export default function CartPanel({ sale, currency, canDiscount, onCharge, compa
         </div>
       )}
 
+      {!compact && <CustomerPicker sale={sale} />}
       <div className="min-h-0 flex-1 overflow-y-auto px-4">
         {failure && (
           <CommandFailureAlert

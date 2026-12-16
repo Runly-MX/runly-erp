@@ -107,8 +107,9 @@ export function createPosCustomerService({ prisma }) {
       if (method.requiresReference && !body.reference) throw bad('VALIDATION_ERROR', 'El método requiere referencia.', 400);
       let sessionId = null;
       if (method.kind === 'CASH') {
-        const s = await tx.posSession.findFirst({ where: { id: must(body.sessionId, 'Un abono en efectivo requiere la caja abierta.'), companyId, status: 'OPEN' } });
-        if (!s) throw bad('VALIDATION_ERROR', 'La caja indicada no está abierta.', 400);
+        // Cash enters the open session the collector holds (or the one named); without one the abono is refused.
+        const s = await tx.posSession.findFirst({ where: { companyId, status: 'OPEN', ...(body.sessionId ? { id: must(body.sessionId, 'Caja inválida.') } : { openedById: actorId }) }, orderBy: { openedAt: 'desc' } });
+        if (!s) throw bad('VALIDATION_ERROR', 'Un abono en efectivo requiere una caja abierta a tu nombre.', 400);
         sessionId = s.id;
         await tx.posCashMovement.create({ data: { companyId, sessionId, kind: 'IN', amount: amount(v), reason: `Abono de cliente ${contactId}`.slice(0, 200), createdById: actorId } });
       }

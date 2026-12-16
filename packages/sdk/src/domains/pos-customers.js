@@ -1,0 +1,14 @@
+// F05-C customers, credit book (receivables) and points. Online only: balances are the server's books.
+export function createPosCustomersDomain({ request, withAuthHeaders, toQueryString }) {
+  const call = (path, token, init = {}) => request(path, { ...init, headers: withAuthHeaders(token, init.headers), onlineOnly: true });
+  const body = (method, data, headers) => ({ method, headers, body: JSON.stringify(data) });
+  return {
+    list: (query, token) => call(`/pos/customers${toQueryString(query)}`, token),
+    saveProfile: (contactId, data, token) => call(`/pos/customers/${encodeURIComponent(contactId)}/profile`, token, body('PUT', data)),
+    statement: (contactId, query, token) => call(`/pos/customers/${encodeURIComponent(contactId)}/statement${toQueryString(query)}`, token),
+    history: (contactId, token) => call(`/pos/customers/${encodeURIComponent(contactId)}/history`, token),
+    pay: (contactId, data, token, idempotencyKey) => call(`/pos/customers/${encodeURIComponent(contactId)}/payments`, token, body('POST', data, { 'Idempotency-Key': idempotencyKey })),
+    loyaltySettings: (token) => call('/pos/loyalty/settings', token),
+    saveLoyaltySettings: (data, token) => call('/pos/loyalty/settings', token, body('PUT', data)),
+  };
+}
