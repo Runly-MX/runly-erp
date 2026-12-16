@@ -65,6 +65,23 @@ describe('F02-D receipt profile on PostgreSQL', { skip: !url }, () => {
     assert.ok(!JSON.stringify(h).includes('ajena'), 'another company never leaks');
   });
 
+  it('a specific version older than the 60 distributed ones is returned when the register asks for its hash, scoped to its company', async () => {
+    const f = await tenant(), other = await tenant(), t = createPosReceiptTemplateService({ prisma: db }), p = createPosReceiptProfileService({ prisma: db });
+    const made = await t.create({ companyId: f.company.id, actorId: f.actor.id, input: { name: 'Venta', documentType: 'SALE', paper: 80, design: 'clasico' } });
+    const shas = [];
+    for (let i = 0; i < 62; i++) {
+      let cur = await t.get({ companyId: f.company.id, id: made.id });
+      if (i > 0) { await t.update({ companyId: f.company.id, actorId: f.actor.id, id: made.id, input: { draftRevision: cur.draftRevision, draftBody: { ...cur.draftBody, blocks: [...cur.draftBody.blocks.filter((x) => x.id !== 'x'), { id: 'x', type: 'text', props: { text: `v${i}` } }] } } }); cur = await t.get({ companyId: f.company.id, id: made.id }); }
+      shas.push((await t.publish({ companyId: f.company.id, actorId: f.actor.id, id: made.id, draftRevision: cur.draftRevision })).published.sha256);
+    }
+    const dev = (need) => p.forDevice({ companyId: f.company.id, outletId: f.outlet.id, terminalId: f.terminal.id, need }).then((x) => x.profile.templates.history);
+    assert.equal((await dev([])).length, 60); assert.ok(!(await dev([])).some((v) => v.sha256 === shas[0]), 'the oldest is outside the distributed 60');
+    const asked = await dev([shas[0], 'zz', shas[1]]);
+    assert.equal(asked.length, 62); assert.ok(asked.some((v) => v.sha256 === shas[0]) && asked.some((v) => v.version === 1));
+    const foreign = await p.forDevice({ companyId: other.company.id, outletId: other.outlet.id, terminalId: other.terminal.id, need: [shas[0]] });
+    assert.equal(foreign.profile.templates.history.length, 0, 'another company never obtains it');
+  });
+
   it('defaults to the company name, versions every save, refuses a stale version and audits the change', async () => {
     const f = await tenant(), svc = createPosReceiptProfileService({ prisma: db });
     const d = await svc.get({ companyId: f.company.id });

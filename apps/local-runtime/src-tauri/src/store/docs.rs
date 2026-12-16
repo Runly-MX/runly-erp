@@ -472,6 +472,25 @@ impl Store {
         Ok(json!({ "ok": true, "jobs": jobs }))
     }
 
+    /// Template versions referenced by this terminal's stored documents (newest first) that this device does not hold, e.g. after a restore. At most `limit`.
+    pub fn missing_template_shas(&self, company: &str, terminal: &str, limit: usize) -> Result<Vec<String>, String> {
+        let mut out: Vec<String> = vec![];
+        for (sql, kind) in [("SELECT sale_id,receipt,receipt_mac FROM sale WHERE company_id=?1 AND terminal_id=?2 ORDER BY created_at DESC LIMIT 400", "receipt"),
+                            ("SELECT refund_id,receipt,receipt_mac FROM refund WHERE company_id=?1 AND terminal_id=?2 ORDER BY created_at DESC LIMIT 200", "refund")] {
+            let mut q = self.conn.prepare(sql).map_err(db_err)?;
+            let rows: Vec<(String, Vec<u8>, String)> = q.query_map([company, terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(db_err)?.filter_map(Result::ok).collect();
+            for (id, b, m) in rows {
+                if out.len() >= limit { return Ok(out); }
+                let Ok(j) = self.open_json(&aad(kind, company, &id), &b, &m) else { continue };
+                let Some(sha) = j["presentation"]["template"]["sha256"].as_str().filter(|x| x.len() == 64 && x.bytes().all(|c| c.is_ascii_hexdigit())) else { continue };
+                if out.iter().any(|x| x == sha) { continue; }
+                let have: i64 = self.conn.query_row("SELECT count(*) FROM receipt_template_version WHERE company_id=?1 AND sha256=?2", params![company, sha], |r| r.get(0)).map_err(db_err)?;
+                if have == 0 { out.push(sha.to_string()); }
+            }
+        }
+        Ok(out)
+    }
+
     // ---- documents ----------------------------------------------------------------------------------------------
     fn sale_row(&self, conn: &Connection, who: &Who, sale: &str) -> Result<(String, Value), String> {
         let (folio, b, m): (String, Vec<u8>, String) = conn.query_row("SELECT folio_text,receipt,receipt_mac FROM sale WHERE sale_id=?1 AND company_id=?2 AND terminal_id=?3", [sale, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))

@@ -130,7 +130,9 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
         }
     } }
     // 1b. F02-D receipt profile (header, messages, validated logo) kept for offline documents
-    let path = "/offline-devices/sync/receipt-profile";
+    // Historical template versions this register's own documents reference but it lacks (a restored copy) are requested by hash; the query is part of the signed path.
+    let need = lock(rt).and_then(|mut r| r.store_mut()?.missing_template_shas(company_id, &ctx, 20)).unwrap_or_default();
+    let path = if need.is_empty() { "/offline-devices/sync/receipt-profile".to_string() } else { format!("/offline-devices/sync/receipt-profile?need={}", need.join(",")) };
     let ts = now();
     if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, path.as_bytes())) {
         match http.get(format!("{base}{path}")).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {

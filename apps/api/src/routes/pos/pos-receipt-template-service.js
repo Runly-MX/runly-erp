@@ -169,7 +169,7 @@ export function createPosReceiptTemplateService({ prisma }) {
   }
 
   /** The version each document type resolves to for a register: terminal > outlet > company > none (layout v1). */
-  async function resolve({ companyId, outletId = null, terminalId = null, db = prisma }) {
+  async function resolve({ companyId, outletId = null, terminalId = null, need = [], db = prisma }) {
     const rows = await db.posReceiptTemplateAssignment.findMany({ where: { companyId, OR: [{ scope: 'COMPANY' }, ...(outletId ? [{ scope: 'OUTLET', scopeId: outletId }] : []), ...(terminalId ? [{ scope: 'TERMINAL', scopeId: terminalId }] : [])] } });
     const out = {};
     for (const documentType of TEMPLATE_DOC_TYPES) {
@@ -182,6 +182,9 @@ export function createPosReceiptTemplateService({ prisma }) {
     // Recovery of absent historical versions: the register verifies each hash and inserts what it lacks (never activates it), so a restored copy can reprint old documents faithfully.
     // shortcut: the 60 newest versions (published or superseded) of this company; raise it or page it if a company keeps more printable history than that.
     const past = await db.posReceiptTemplateVersion.findMany({ where: { companyId }, orderBy: { publishedAt: 'desc' }, take: 60, include: { template: { select: { name: true } } } });
+    // Specific versions a register's own documents reference but it lacks (older than the newest 60): company-scoped, content-addressed, at most 20 per request.
+    const wanted = [...new Set((need ?? []).filter((x) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)))].slice(0, 20).filter((x) => !past.some((v) => v.sha256 === x));
+    if (wanted.length) past.push(...await db.posReceiptTemplateVersion.findMany({ where: { companyId, sha256: { in: wanted } }, include: { template: { select: { name: true } } } }));
     out.history = past.map((v) => ({ templateId: v.templateId, name: v.template.name, version: v.version, sha256: v.sha256, documentType: v.documentType, body: v.body }));
     return out;
   }

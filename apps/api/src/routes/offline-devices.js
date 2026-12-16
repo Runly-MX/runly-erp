@@ -182,7 +182,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
   app.get('/offline-devices/sync/receipt-profile', async (c) => {
     try {
       const device = await deviceFor(c)
-      return c.json(await createPosReceiptProfileService({ prisma }).forDevice({ companyId: device.companyId, outletId: device.branchId, terminalId: device.terminalId }))
+      return c.json(await createPosReceiptProfileService({ prisma }).forDevice({ companyId: device.companyId, outletId: device.branchId, terminalId: device.terminalId, need: (c.req.query('need') ?? '').split(',').filter(Boolean).slice(0, 20) }))
     } catch (err) { return fail(c, err) }
   })
   return app

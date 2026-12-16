@@ -99,7 +99,7 @@ export function createPosReceiptProfileService({ prisma }) {
   }
 
   /** Device view: the profile plus the names the device prints in the header (it has no other source for them offline). */
-  async function forDevice({ companyId, outletId, terminalId }) {
+  async function forDevice({ companyId, outletId, terminalId, need = [] }) {
     const [row, company, outlet, terminal] = await Promise.all([
       prisma.posReceiptProfile.findUnique({ where: { companyId } }),
       prisma.company.findUnique({ where: { id: companyId }, select: { name: true } }),
@@ -107,7 +107,7 @@ export function createPosReceiptProfileService({ prisma }) {
       terminalId ? prisma.posTerminal.findFirst({ where: { id: terminalId, companyId }, select: { name: true } }) : null,
     ]);
     // F05-B: the published template version each document type resolves to for this register (null = layout v1).
-    const templates = await createPosReceiptTemplateService({ prisma }).resolve({ companyId, outletId, terminalId });
+    const templates = await createPosReceiptTemplateService({ prisma }).resolve({ companyId, outletId, terminalId, need });
     return { profile: { ...dto(row, company?.name ?? null), outletName: outlet?.name ?? null, terminalName: terminal?.name ?? null, templates }, serverTime: Date.now() };
   }
 
