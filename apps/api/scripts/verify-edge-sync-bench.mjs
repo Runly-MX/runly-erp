@@ -97,7 +97,7 @@ try {
   }
   const held = await db.edgeStockDelegation.findFirst({ where: { productId: P.id } })
   out.conservation = { consumed: held.consumed, sold: SIZES.reduce((s, n) => s + n + 20, 0) }
-  if (held.consumed !== out.conservation.sold) failed = true
+  if (Number(held.consumed) !== out.conservation.sold) failed = true // consumed is a Decimal since F05-C0
   out.edgeUsageAfter = processUsage(edge.pid, 2000)
 } catch (err) {
   failed = true; console.log(`ERROR ${err?.stack ?? err}`)
