@@ -256,6 +256,34 @@ try {
     const q = (await T('t2', 'refundQuote', { saleId: s.v?.saleId })).v
     const r = await refund('t2', s.v?.saleId, [{ lineId: q?.lines?.[0]?.lineId, qty: 1, disposition: 'RESALABLE' }]); if (r.ok) { refundMs.push(r.ms); await T('t2', 'refundHandover', { refundId: r.v.refundId, outcome: 'DELIVERED' }) }
   }
+  // ---- 15. R06 on the AUTONOMOUS register (no Edge): full cancellation keeps the sale folio, is idempotent, survives a lost response and consolidates once ----
+  const cancelOf = async (saleId, attemptId = randomUUID()) => {
+    const q = (await T('t2', 'refundQuote', { saleId })).v
+    const lines = q.lines.map((l) => ({ lineId: l.lineId, qty: l.availableQty, disposition: 'RESALABLE' }))
+    const b = await T('t2', 'refundBegin', { attemptId, saleId }); if (!b.ok) return b
+    return { ...(await timed('t2', 'refund', { cancellation: true, attemptId, lines, reason: { code: 'CAPTURE_ERROR', text: null }, approver: sup })), attemptId }
+  }
+  const c1 = await sell('t2', [[{ code: P3.sku }, 2]]), c1Folio = c1.v?.receipt?.folio?.text
+  const x1 = await cancelOf(c1.v.saleId), x1b = await cancelOf(c1.v.saleId)
+  const partial = await sell('t2', [[{ code: P3.sku }, 2]]), pq = (await T('t2', 'refundQuote', { saleId: partial.v.saleId })).v
+  const pr = await refund('t2', partial.v.saleId, [{ lineId: pq.lines[0].lineId, qty: 1, disposition: 'RESALABLE' }]); if (pr.ok) await T('t2', 'refundHandover', { refundId: pr.v.refundId, outcome: 'DELIVERED', approver: sup, note: 'Entregado' })
+  const xp = await cancelOf(partial.v.saleId)
+  step('R06A-a. autonomous register: a full cancellation keeps the sale folio and says CANCELADO; a second cancellation and a cancellation after a partial refund are both refused', x1.ok && x1.v?.receipt?.cancellation === true && x1.v?.saleFolio === c1Folio && !x1b.ok && !xp.ok, `${why(x1)} | ${why(x1b)} | ${why(xp)}`)
+  const c2 = await sell('t2', [[{ code: P3.sku }, 1]]); const c2Attempt = randomUUID()
+  await kill('t2'); await launch('t2', { fault: 'refund_postcommit:abort' }); await login('t2')
+  const lost = await cancelOf(c2.v.saleId, c2Attempt)
+  await kill('t2'); await launch('t2'); await login('t2')
+  const pendC = (await T('t2', 'refundPending')).v
+  const handedC = pendC.handovers[0] ? await T('t2', 'refundHandover', { refundId: pendC.handovers[0].refundId, outcome: 'DELIVERED', approver: sup, note: 'El cliente confirma el efectivo' }) : { ok: false }
+  const againC = await cancelOf(c2.v.saleId)
+  const localCancels = (await T('t2', 'refunds', { saleId: c2.v.saleId })).v.refunds
+  step('R06A-b. lost response right after the cancellation commit: after restart exactly ONE cancellation exists, its handover is recorded by a supervisor and a retry creates nothing', !lost.ok && localCancels.length === 1 && handedC.ok && !againC.ok, `lost=${why(lost)} handovers=${pendC.handovers.length} local=${localCancels.length} again=${why(againC)}`)
+  const preOrders = await B.db.posSaleCancellation.count({ where: { companyId: A } })
+  await Promise.all([sync('t1'), sync('t2')]); await sync('t2')
+  const cancels = await B.db.posSaleCancellation.findMany({ where: { companyId: A } })
+  const refundsAfter = await B.db.posRefund.findMany({ where: { companyId: A, orderId: { in: [c1.v.saleId, c2.v.saleId, partial.v.saleId] } }, include: { lines: true } })
+  const oc1 = await B.db.posOrder.findUnique({ where: { id: c1.v.saleId } })
+  step('R06A-c. consolidation is idempotent: each cancelled sale has exactly ONE central cancellation (sale folio kept) and ONE refund, classified as a cancellation and not as a refund twice; the partially refunded sale has none', cancels.length - preOrders === 2 && cancels.filter((x) => x.orderId === c1.v.saleId || x.orderId === c2.v.saleId).length === 2 && refundsAfter.filter((r) => r.orderId === c1.v.saleId).length === 1 && refundsAfter.filter((r) => r.orderId === c2.v.saleId).length === 1 && !cancels.some((x) => x.orderId === partial.v.saleId) && oc1.status === 'REFUNDED', `cancels=${cancels.length}(pre ${preOrders}) refunds=${refundsAfter.length} status=${oc1.status}`)
   out.metrics.binary = EXE.includes('release') ? 'release' : 'debug'
   out.metrics.chargeConfirmMs = { n: saleMs.length, p50: pct(saleMs, 0.5), p95: pct(saleMs, 0.95), max: pct(saleMs, 1) }
   out.metrics.refundConfirmMs = { n: refundMs.length, p50: pct(refundMs, 0.5), p95: pct(refundMs, 0.95), max: pct(refundMs, 1) }
