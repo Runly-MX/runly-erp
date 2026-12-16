@@ -2,11 +2,17 @@
 import { Hono } from 'hono';
 import { CommerceError } from './pos-contracts.js';
 import { createPosCustomerService } from './pos-customer-service.js';
+import { createPosQuoteService } from './pos-quote-service.js';
+import { createPosRecoveryService } from './pos-recovery-service.js';
 import { getActorId, getCompanyId } from './service-helpers.js';
 
 export function createPosCustomerRouter({ prisma, requireAnyPermission }) {
   const app = new Hono();
   const svc = createPosCustomerService({ prisma });
+  const quotes = createPosQuoteService({ prisma, recovery: createPosRecoveryService({ prisma }) });
+  const view = requireAnyPermission(['pos.customers.read', 'pos.orders.read', 'pos.orders.create', 'pos.caja.read', 'pos.caja.operate']);
+  const sell = requireAnyPermission(['pos.orders.create', 'pos.caja.operate', 'pos.comandas.create']);
+  const ctxOf = (c) => ({ companyId: getCompanyId(c), actorId: getActorId(c) });
   const read = requireAnyPermission(['pos.customers.read', 'pos.customers.manage', 'pos.credit.collect']);
   const manage = requireAnyPermission(['pos.customers.manage']);
   const collect = requireAnyPermission(['pos.credit.collect']);
@@ -24,5 +30,13 @@ export function createPosCustomerRouter({ prisma, requireAnyPermission }) {
   app.post('/pos/customers/:id/payments', collect, run(async (c) => svc.payment(getCompanyId(c), getActorId(c), c.req.param('id'), await c.req.json(), c.req.header('Idempotency-Key'))));
   app.get('/pos/loyalty/settings', read, run(async (c) => (await svc.loyaltySetting(prisma, getCompanyId(c))) ?? { enabled: false, earnPer100: '5.00', redeemValue: '0.1000' }));
   app.put('/pos/loyalty/settings', manage, run(async (c) => svc.saveLoyaltySetting(getCompanyId(c), getActorId(c), await c.req.json())));
+  app.get('/pos/quotes', view, run((c) => quotes.list(getCompanyId(c), c.req.query())));
+  app.post('/pos/quotes', sell, run(async (c) => quotes.create(getCompanyId(c), getActorId(c), await c.req.json())));
+  app.post('/pos/quotes/:id/send', sell, run((c) => quotes.setStatus(getCompanyId(c), getActorId(c), c.req.param('id'), 'SENT')));
+  app.post('/pos/quotes/:id/cancel', sell, run((c) => quotes.setStatus(getCompanyId(c), getActorId(c), c.req.param('id'), 'CANCELLED')));
+  app.post('/pos/quotes/:id/convert', sell, run(async (c) => quotes.convert(ctxOf(c), c.req.param('id'), await c.req.json())));
+  app.get('/pos/layaways', view, run((c) => quotes.listLayaways(getCompanyId(c), c.req.query())));
+  app.post('/pos/layaways', sell, run(async (c) => quotes.createLayaway(ctxOf(c), await c.req.json())));
+  app.post('/pos/layaways/:orderId/cancel', sell, run((c) => quotes.cancelLayaway(ctxOf(c), c.req.param('orderId'))));
   return app;
 }

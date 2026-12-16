@@ -52,6 +52,7 @@ export function createPosPaymentService({ commands, store }) {
       ...(fullyPaid ? { status: 'PAID', paidAt: new Date(), stockStatus: 'APPLIED' } : {}),
     });
     if (fullyPaid) await customers.earn(tx, ctx, value);
+    if (fullyPaid) await tx.posLayaway.updateMany({ where: { orderId, companyId: ctx.companyId, status: 'ACTIVE' }, data: { status: 'SETTLED' } });
     if (fullyPaid) await store.releaseTable(tx, value, 'DIRTY');
     const receipt = fullyPaid ? await store.receipt(tx, value, 'SALE') : null;
     const order = await store.dto(tx, ctx.companyId, orderId);

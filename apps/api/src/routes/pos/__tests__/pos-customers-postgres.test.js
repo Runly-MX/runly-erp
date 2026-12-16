@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createPosRecoveryService } from '../pos-recovery-service.js';
 import { createPosCustomerService } from '../pos-customer-service.js';
+import { createPosQuoteService } from '../pos-quote-service.js';
 import { createCatalogPriceRules } from '../../catalog/catalog-price-rules.js';
 
 const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
@@ -133,5 +134,46 @@ describe('F05-C customers, credit book and points on PostgreSQL', { skip: !url }
     const g = await fixture();
     const o3 = await g.run('createOrder', { outletId: g.outlet.id, terminalId: g.terminal.id, sessionId: g.session.id, experience: 'RETAIL', fulfillmentType: 'TAKEAWAY' });
     await assert.rejects(g.run('orderCustomer', { expectedVersion: o3.version, contactId: f.contact.id }, { orderId: o3.id }), (e) => e.code === 'NOT_FOUND');
+  });
+
+  it('quotes: priced snapshot with validity, idempotent conversion into an order, expiry refused', async () => {
+    const f = await fixture();
+    const q = createPosQuoteService({ prisma: db, recovery: svc });
+    await createCatalogPriceRules({ prisma: db }).save(f.company.id, f.actor.id, null, { kind: 'BUY_PAY', name: '2x1', buy: 2, pay: 1 });
+    const quote = await q.create(f.company.id, f.actor.id, { outletId: f.outlet.id, contactId: f.contact.id, validDays: 5, lines: [{ productId: f.product.id, quantity: '3' }] });
+    assert.equal(quote.number, 1); assert.equal(quote.totalAmount, '200.00'); // 3 x 100 with one free unit
+    assert.equal((await q.create(f.company.id, f.actor.id, { outletId: f.outlet.id, lines: [{ productId: f.product.id, quantity: '1' }] })).number, 2);
+    const ctx = f.ctx, body = { terminalId: f.terminal.id, sessionId: f.session.id };
+    const a = await q.convert(ctx, quote.id, body), b = await q.convert(ctx, quote.id, body);
+    assert.equal(a.orderId, b.orderId); assert.equal(a.orderTotal, '200.00'); assert.equal(a.priceChanged, false);
+    assert.equal(await db.posOrder.count({ where: { companyId: f.company.id, customerId: f.contact.id } }), 1);
+    assert.equal((await q.list(f.company.id)).rows.find((r) => r.id === quote.id).status, 'CONVERTED');
+    const old = await db.posQuote.create({ data: { companyId: f.company.id, outletId: f.outlet.id, number: 99, status: 'SENT', validUntil: new Date(Date.now() - 1000), currency: 'MXN', lines: [], totalAmount: 0 } });
+    assert.equal((await q.list(f.company.id)).rows.find((r) => r.id === old.id).status, 'EXPIRED');
+    await assert.rejects(q.convert(ctx, old.id, body), (e) => e.code === 'QUOTE_EXPIRED');
+  });
+
+  it('layaway: advances are ordinary payments, settles at full payment, cancelling needs the advances refunded', async () => {
+    const f = await fixture();
+    const q = createPosQuoteService({ prisma: db, recovery: svc });
+    const future = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    await assert.rejects(q.createLayaway(f.ctx, { orderId: (await f.order('2', null)).id, dueDate: future }), (e) => e.code === 'CUSTOMER_REQUIRED');
+    const o = await f.order('2');
+    await q.createLayaway(f.ctx, { orderId: o.id, dueDate: future });
+    await assert.rejects(q.createLayaway(f.ctx, { orderId: o.id, dueDate: future }), (e) => e.code === 'ALREADY_LAYAWAY');
+    const adv = (await f.pay(o, f.cash, '80.00')).order;
+    assert.equal(adv.status === 'PAID', false);
+    let row = (await q.listLayaways(f.company.id)).rows[0];
+    assert.deepEqual([row.total, row.advanced, row.pending, row.status], ['200.00', '80.00', '120.00', 'ACTIVE']);
+    await assert.rejects(q.cancelLayaway(f.ctx, o.id), (e) => e.code === 'REFUND_ADVANCE_FIRST');
+    const done = (await f.pay(adv, f.cash, '120.00')).order;
+    assert.equal(done.status, 'PAID');
+    assert.equal((await q.listLayaways(f.company.id)).rows[0].status, 'SETTLED');
+    assert.equal(await db.posOrder.count({ where: { companyId: f.company.id, status: 'PAID' } }), 1, 'advances never became separate sales');
+    // a second layaway whose advance is refunded can be cancelled
+    const o2 = await f.order('1'); await q.createLayaway(f.ctx, { orderId: o2.id, dueDate: future });
+    const a2 = (await f.pay(o2, f.cash, '30.00')).order;
+    await f.run('refund', { expectedVersion: a2.version, reason: 'Cancela apartado', sessionId: f.session.id, lines: [], payments: [{ paymentId: a2.payments[0].id, amount: '30.00' }] }, { orderId: a2.id });
+    assert.equal((await q.cancelLayaway(f.ctx, o2.id)).status, 'CANCELLED');
   });
 });
