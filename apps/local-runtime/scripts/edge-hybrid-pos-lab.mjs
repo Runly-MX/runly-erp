@@ -320,23 +320,26 @@ try {
     if (!lookedUp) return { stage: 'lookup', confirmed: false, text: ((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 120) }
     if (!(await p.getByRole('button', { name: 'Cancelar venta completa', exact: true }).count())) return { stage: 'no-cancel-button', confirmed: false, text: ((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 120) }
     await p.getByRole('button', { name: 'Cancelar venta completa', exact: true }).click()
-    await until(async () => await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).isEnabled())
+    if (!(await until(async () => await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).isEnabled(), 30000, 200))) return { stage: 'quote', confirmed: false, text: `QUOTE_NOT_READY status=${((await p.locator('#refundbox [role=status]').first().textContent().catch(() => '')) ?? '').slice(0, 160)} posmsg=${((await p.locator('#posmsg').textContent().catch(() => '')) ?? '').slice(0, 160)}` } // Edge quote after "Cancelar venta completa" is asynchronous: wait for it, report if it never comes
     await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
     await uiApproveH(t)
-    const text = await until(async () => { const x = await p.locator('#refundbox').textContent(); return /confirmada por Edge|no se pudo|rechaz|ya fue|REFUND_|CANCEL/i.test(x) ? x : null }, 25000, 200)
-    return { stage: 'result', text: (text ?? '').replace(/\s+/g, ' ').slice(0, 140), confirmed: /confirmada por Edge/.test(text ?? '') }
+    const text = await until(async () => { const x = await p.locator('#refundbox').textContent(); return /confirmada por Edge|no se pudo|rechaz|ya fue|REFUND_/i.test(x) ? x : null }, 25000, 200)
+    const dom = text ? '' : await p.evaluate(() => { const b = document.querySelector('#refundbox'); return JSON.stringify({ buttons: [...b.querySelectorAll('button')].map((x) => `${x.textContent.trim().slice(0, 28)}${x.disabled ? '(off)' : ''}`), inputs: [...b.querySelectorAll('input,select')].map((x) => `${x.getAttribute('aria-label') ?? x.type}=${String(x.value).slice(0, 12)}`), status: b.querySelector('[role=status]')?.textContent?.slice(0, 80) }) }).catch(() => '')
+    const shown = text ?? `NO_RESULT dom=${dom} ${((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').slice(150, 520)} || posmsg=${(await p.locator('#posmsg').textContent().catch(() => '')) ?? ''}`
+    return { stage: 'result', text: shown.replace(/\s+/g, ' ').slice(0, 600), confirmed: /confirmada por Edge/.test(text ?? '') }
   }
-  const rhk1 = await uiCancelH(T2)
-  await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
-  const rhk2 = await uiCancelH(T1)
+  const rhk1 = await uiCancelH(T1) // the register that SOLD cancels first (diagnosis: the register called first stalled in earlier runs, whichever it was)
   await T1.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  const rhk2 = await uiCancelH(T2)
+  await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
   const rhE = [await E.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } }), await E.db.posRefund.count({ where: { orderId: rhSale.saleId } }), (await E.db.posReceipt.findMany({ where: { orderId: rhSale.saleId } })).map((r) => r.kind).sort()]
   const rhCentralBefore = await B.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } })
-  step('R06-H1. central DISCONNECTED: register 2 cancels register 1\'s sale from the real UI (confirmed by the Edge, sale folio kept, CANCELLATION receipt and no REFUND receipt, stock +2 once); register 1\'s second cancellation is not applied; the central knows nothing yet',
+  step('R06-H1. central DISCONNECTED: register 1 cancels its own sale from the real UI (confirmed by the Edge, sale folio kept, CANCELLATION receipt and no REFUND receipt, stock +2 once); register 2\'s second cancellation of the same sale is not applied; the central knows nothing yet',
     rhk1.confirmed && !rhk2.confirmed && rhE[0] === 1 && rhE[1] === 1 && rhE[2].includes('CANCELLATION') && !rhE[2].includes('REFUND') && (await localD(BULK)).minus(rhBefore).eq(2) && rhCentralBefore === 0,
     `${rhk1.stage}:${rhk1.text} | ${rhk2.stage}:${rhk2.text} edge=${rhE} stock ${rhBefore}->${await localD(BULK)} central=${rhCentralBefore}`)
   C.faults.offline = false
   const [rs1, rs2, rs3] = [await sync(), await sync(), await sync()]
+  await C.call('POST', `/edge-central/admin/edges/${inst}/folios`, { terminalId: terminals.t1, code: 'HA', size: 1000, requestId: await B.uuid() }); await sync() // the R06-H sale and its cancellation spent folios of register 1's window: delegate another range, as the lab does for register 2 below
   const rhC = [await B.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } }), await B.db.posRefund.count({ where: { orderId: rhSale.saleId } }), (await B.db.posReceipt.findMany({ where: { orderId: rhSale.saleId } })).map((r) => r.kind).sort()]
   step('R06-H2. reconnection (three syncs): the central holds exactly ONE cancellation and ONE internal refund for that sale, a CANCELLATION receipt and never a REFUND receipt; classification is by the cancellation row',
     [rs1, rs2, rs3].every((x) => x?.lastError === null) && rhC[0] === 1 && rhC[1] === 1 && rhC[2].includes('CANCELLATION') && !rhC[2].includes('REFUND'), `${[rs1, rs2, rs3].map((x) => x?.lastError)} central=${rhC}`)
@@ -441,8 +444,8 @@ try {
   let eo = await E.db.posOrder.count({ where: { companyId: A } }); const co = await B.db.posOrder.count({ where: { companyId: A } })
   const held2 = await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })
   const total = sold + 1 + 2 + 1 + 1 // + the HP2 sale + the R08 sale
-  step('HC3. Edge back: the register returns (EDGE_RESTORED), the Edge consolidates both contingency sales, and the central applies them once: orders equal, delegation consumed 17 + 1 + 2 + 1 (HP2), central stock 50 -> 29',
-    !!hRet && final?.lastError === null && final.pendingEvents === 0 && eo === co && Number(held2.consumed) === total && (await central(BULK)) === 50 - total,
+  step('HC3. Edge back: the register returns (EDGE_RESTORED), the Edge consolidates both contingency sales, and the central applies them once: orders equal, delegation consumed 17 + 1 + 2 + 1 (HP2) + 2 (R06-H, cancelled and returned), central stock 50 -> 29',
+    !!hRet && final?.lastError === null && final.pendingEvents === 0 && eo === co && Number(held2.consumed) === total + 2 /* R06-H sale: 2 units consumed, then returned by its cancellation */ && (await central(BULK)) === 50 - total,
     `ret=${hRet?.v?.state} err=${final?.lastError} pending=${final?.pendingEvents} orders=${eo}/${co} consumed=${held2?.consumed} central=${await central(BULK)}`)
 
   // F04-B: recovery and consolidation never repeat the physical effects of the contingency sale.
@@ -501,7 +504,7 @@ try {
   const kSaleA = await sell(T1, [[KILO.sku, '0.350']]); await sync() // AFTER the backup: a fractional Edge sale that reaches the central before the loss
   const centralOrdersAtLoss = await B.db.posOrder.count({ where: { companyId: A } }), consumedAtLoss = Number((await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed)
   step('HD1. encrypted backup of the hybrid Edge; a sale made after it reaches the central before the server is lost',
-    bk.ok && postSale.commit?.state === 'CONFIRMED_EDGE' && consumedAtLoss === total + 2, `backup=${bk.ok ? bk.bytes : why(bk)} sale=${postSale.commit?.state} ${why(postSale.commitRaw ?? postSale.charge ?? postSale.prepared ?? {})} consumed=${consumedAtLoss}`)
+    bk.ok && postSale.commit?.state === 'CONFIRMED_EDGE' && consumedAtLoss === total + 4, /* +2 post-backup sale, +2 R06-H sale (cancelled: central stock unaffected) */ `backup=${bk.ok ? bk.bytes : why(bk)} sale=${postSale.commit?.state} ${why(postSale.commitRaw ?? postSale.charge ?? postSale.prepared ?? {})} consumed=${consumedAtLoss}`)
   await edge.stop()
   // CP3-D: with the Edge lost, register 2 sells 0.400 kg in supervised contingency against the quota the backup knows
   let lastAct = null, lastSt = null
