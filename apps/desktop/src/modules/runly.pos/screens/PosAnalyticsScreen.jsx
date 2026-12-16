@@ -14,7 +14,7 @@ import { PRESETS, daysAgoIso, fmtDate, todayIso } from '../analytics/analytics-f
 const ALL = '__all__'
 const initial = () => ({ from: daysAgoIso(29), to: todayIso(), outletId: '', terminalId: '', operatorId: '', categoryId: '', paymentMethodId: '', productId: '' })
 const FILTER_LABELS = { outletId: 'Sucursal', terminalId: 'Terminal', operatorId: 'Operador', categoryId: 'Categoría', paymentMethodId: 'Forma de pago', productId: 'Producto' }
-const EXPORTABLE = { ventas: 'sales', transacciones: 'transactions', devoluciones: 'returns', cancelaciones: 'cancellations', caja: 'cash', inventario: 'inventory' }
+const EXPORTABLE = { ventas: 'sales', transacciones: 'transactions', devoluciones: 'returns', cancelaciones: 'cancellations', caja: 'cash', inventario: 'inventory', mermas: 'waste' }
 
 function ScopeNotice({ scope }) {
   if (!scope) return null
@@ -45,7 +45,7 @@ export default function PosAnalyticsScreen() {
 
   const tabs = useMemo(() => [
     ['resumen', 'Resumen'], ['ventas', 'Ventas'], ['transacciones', 'Transacciones'], ['devoluciones', 'Devoluciones'], ['cancelaciones', 'Cancelaciones'], ['caja', 'Caja'],
-    ...(can('pos.analytics.all') ? [['inventario', 'Inventario']] : []), ...(can('pos.analytics.costs') ? [['rentabilidad', 'Rentabilidad']] : []), ...(can('pos.costs.manage') ? [['costos', 'Costos']] : []),
+    ...(can('pos.analytics.all') ? [['inventario', 'Inventario'], ['mermas', 'Mermas']] : []), ...(can('pos.analytics.costs') ? [['rentabilidad', 'Rentabilidad']] : []), ...(can('pos.costs.manage') ? [['costos', 'Costos']] : []),
   ], [userProfile]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const options = (list, label = (x) => x.name) => [{ value: ALL, label: 'Todas' }, ...list.map((x) => ({ value: x.id ?? x.key, label: label(x) }))]

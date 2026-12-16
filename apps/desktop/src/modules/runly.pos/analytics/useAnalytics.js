@@ -14,7 +14,7 @@ export function useAnalytics(report, filters, enabled = true) {
     select: (res) => res?.data ?? res,
     enabled: Boolean(token) && enabled,
     staleTime: 60 * 1000,
-    placeholderData: (prev) => prev,
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey?.[2] === report ? prev : undefined), // keep the page while filtering/paging the SAME report; never lend another report's rows
   })
 }
 

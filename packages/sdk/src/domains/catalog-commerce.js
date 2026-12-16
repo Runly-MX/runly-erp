@@ -14,6 +14,7 @@ export function createCatalogCommerceDomain({request,withAuthHeaders,toQueryStri
     stockMovements:(id,query,token)=>get(`${product(id)}/stock-movements${toQueryString(query)}`,token),
     allocateStock:(id,data,token,options)=>write(`${product(id)}/stock-allocations`,data,token,options),
     adjustStock:(id,data,token,options)=>write(`${product(id)}/stock-movements`,data,token,options),
+    registerWaste:(id,data,token,options)=>write(`${product(id)}/stock-waste`,data,token,options),
     availability:(id,query,token)=>get(`${product(id)}/pos-availability${toQueryString(query)}`,token),
     setAvailability:(id,data,token,options)=>write(`${product(id)}/pos-availability`,data,token,options,'PUT'),
     commercialTax:(id,token)=>get(`${product(id)}/commercial-tax`,token),

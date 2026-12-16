@@ -2,11 +2,11 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, ConfirmDialog, EmptyState, ErrorState, SectionCard, Skeleton, StatusPill } from '@runly/ui'
-import { ArrowDownToLine, ArrowRightLeft, Boxes, PackageOpen, TriangleAlert, Warehouse } from 'lucide-react'
+import { ArrowDownToLine, ArrowRightLeft, Boxes, PackageOpen, Trash2, TriangleAlert, Warehouse } from 'lucide-react'
 import { runly } from '../../../../lib/runly.js'
 import { classifyCommerceError } from '../../lib/commerceCommand.js'
 import { variantLabel } from '../../lib/catalogRules.js'
-import { StockAdjustDialog, StockAllocateDialog, UNALLOCATED } from './StockDialogs.jsx'
+import { StockAdjustDialog, StockAllocateDialog, StockWasteDialog, UNALLOCATED } from './StockDialogs.jsx'
 import StockMovementsList from './StockMovementsList.jsx'
 
 const th = 'px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]'
@@ -100,6 +100,7 @@ export default function ProductStockTab({ product, token, access, saver, product
                         <Button type="button" variant="outline" size="lg" onClick={() => setDialog({ kind: 'allocate', item, unallocated })}><ArrowRightLeft className="h-4 w-4" aria-hidden="true" /> Asignar</Button>
                       )}
                       <Button type="button" variant="outline" size="lg" className={unallocated > 0 && outlets.length > 0 ? '' : 'col-span-2'} onClick={() => setDialog({ kind: 'adjust', item, location: unallocated < 0 ? UNALLOCATED : '' })}><ArrowDownToLine className="h-4 w-4" aria-hidden="true" /> {unallocated < 0 ? 'Corregir' : 'Ajustar'}</Button>
+                      {outlets.length > 0 && <Button type="button" variant="outline" size="lg" className="col-span-2" onClick={() => setDialog({ kind: 'waste', item })}><Trash2 className="h-4 w-4" aria-hidden="true" /> Registrar merma</Button>}
                     </div>
                   )}
                 </li>
@@ -140,6 +141,11 @@ export default function ProductStockTab({ product, token, access, saver, product
                             <Button type="button" variant="outline" onClick={() => setDialog({ kind: 'adjust', item, location: unallocated < 0 ? UNALLOCATED : '' })}>
                               <ArrowDownToLine className="h-4 w-4" aria-hidden="true" /> {unallocated < 0 ? 'Corregir' : 'Ajustar'}
                             </Button>
+                            {outlets.length > 0 && (
+                              <Button type="button" variant="outline" onClick={() => setDialog({ kind: 'waste', item })}>
+                                <Trash2 className="h-4 w-4" aria-hidden="true" /> Merma
+                              </Button>
+                            )}
                           </div>
                         )}
                       </td>
@@ -175,6 +181,9 @@ export default function ProductStockTab({ product, token, access, saver, product
           unallocated={dialog.unallocated}
           outlets={outlets}
         />
+      )}
+      {dialog?.kind === 'waste' && (
+        <StockWasteDialog open onClose={() => setDialog(null)} productId={productId} token={token} itemLabel={dialog.item.label} variantId={dialog.item.id} outlets={outlets} />
       )}
       {dialog?.kind === 'adjust' && (
         <StockAdjustDialog

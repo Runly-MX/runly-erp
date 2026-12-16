@@ -502,8 +502,41 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
       rows: s.rows.map((r) => ({ key: r.key, label: r.label, netSales: r.netSales, cost: r.cost })) };
   }
 
+  // ---- waste (merma) -------------------------------------------------------------------------------------------
+  // Outflows registered as `WASTE` stock movements (closed reason code). Value = quantity x the cost effective on the movement date, only for
+  // actors with pos.analytics.costs; lines without a known cost are counted apart (never valued as zero).
+  async function waste(companyId, rawFilters, scope, listOpts = {}) {
+    const f = parseFilters(rawFilters);
+    if (!scope.all) throw new PosServiceError('Las mermas requieren acceso a todas las sucursales.', 403);
+    const limit = listOpts.limit ?? f.pageSize, offset = listOpts.limit ? 0 : (f.page - 1) * f.pageSize;
+    const costJoin = scope.costs
+      ? sql`LEFT JOIN LATERAL (SELECT c.unit_cost FROM catalog_product_cost c WHERE c.company_id = sm.company_id AND c.product_id = sm.product_id AND c.variant_id IS NULL
+              AND (c.outlet_id IS NULL OR c.outlet_id = sm.outlet_id) AND c.effective_from <= sm.created_at ORDER BY (c.outlet_id IS NOT NULL) DESC, c.effective_from DESC, c.created_at DESC LIMIT 1) cst ON true`
+      : empty;
+    const base = sql`
+      w AS (SELECT sm.id, sm.created_at, (sm.created_at AT TIME ZONE 'UTC') AT TIME ZONE COALESCE(NULLIF(ou.timezone,''), ${DEFAULT_TZ}) AS local_at, sm.outlet_id, ou.name AS outlet, sm.product_id, p.name AS product, p.sku, p.brand, p.category_id,
+                   p.quantity_unit AS unit, (-sm.quantity_delta) AS qty, sm.reason AS code, sm.note, up.display_name AS who
+                   ${scope.costs ? sql`, cst.unit_cost AS unit_cost, (-sm.quantity_delta) * cst.unit_cost AS value` : sql`, NULL::numeric AS unit_cost, NULL::numeric AS value`}
+            FROM catalog_stock_movement sm JOIN catalog_product p ON p.id = sm.product_id LEFT JOIN pos_outlet ou ON ou.id = sm.outlet_id LEFT JOIN user_profile up ON up.id = sm.user_id ${costJoin}
+            WHERE sm.company_id = ${companyId}::uuid AND sm.source_type = 'WASTE' AND sm.created_at >= ${new Date(`${addDays(f.from, -1)}T00:00:00Z`)} AND sm.created_at < ${new Date(`${addDays(f.to, 2)}T00:00:00Z`)})`;
+    const cond = [sql`local_at >= ${f.from}::date AND local_at < (${f.to}::date + 1)`];
+    if (f.outletId) cond.push(sql`outlet_id = ${f.outletId}::uuid`);
+    if (f.productId) cond.push(sql`product_id = ${f.productId}::uuid`);
+    if (f.categoryId) cond.push(sql`category_id = ${f.categoryId}::uuid`);
+    if (f.brand) cond.push(sql`brand = ${f.brand}`);
+    const rows = await prisma.$queryRaw(sql`WITH ${base} SELECT w.*, COUNT(*) OVER()::int AS n,
+        COALESCE(SUM(value) OVER(), 0)::text AS total_value, (COUNT(*) FILTER (WHERE unit_cost IS NULL) OVER())::int AS uncosted
+      FROM w WHERE ${join(cond, ' AND ')} ORDER BY created_at DESC, id LIMIT ${limit} OFFSET ${offset}`);
+    const first = rows[0];
+    return { contract: CONTRACT, filters: f, scope: await scopeInfo(companyId, scope, f), total: first?.n ?? 0,
+      note: 'Mermas: salidas de existencia con motivo. El valor usa el costo vigente en la fecha de la merma; sin costo no se valora (no se cuenta como cero).',
+      totals: scope.costs ? { value: money(first?.total_value ?? 0), movementsWithoutCost: first?.uncosted ?? 0 } : undefined,
+      rows: rows.map((r) => ({ id: r.id, at: r.created_at, outlet: r.outlet, product: r.product, sku: r.sku, brand: r.brand, unit: r.unit, quantity: decimal(r.qty).toFixed(3), code: r.code, note: r.note, by: r.who,
+        ...(scope.costs ? { unitCost: r.unit_cost == null ? null : decimal(r.unit_cost).toFixed(4), value: r.value == null ? null : money(r.value) } : {}) })) };
+  }
+
   // ---- export --------------------------------------------------------------------------------------------------
-  const TITLES = { sales: 'Ventas', transactions: 'Transacciones', returns: 'Devoluciones', cancellations: 'Cancelaciones', cash: 'Caja', inventory: 'Inventario' };
+  const TITLES = { sales: 'Ventas', transactions: 'Transacciones', returns: 'Devoluciones', cancellations: 'Cancelaciones', cash: 'Caja', inventory: 'Inventario', waste: 'Mermas' };
   async function exportRows(companyId, report, rawFilters, scope) {
     if (!TITLES[report]) throw bad('Reporte invalido.');
     const f = parseFilters(rawFilters);
@@ -514,6 +547,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     else if (report === 'returns') data = await refundDocuments(companyId, rawFilters, scope, 'RETURN', opts);
     else if (report === 'cancellations') data = await refundDocuments(companyId, rawFilters, scope, 'CANCEL', opts);
     else if (report === 'cash') data = await cash(companyId, rawFilters, scope, opts);
+    else if (report === 'waste') data = await waste(companyId, rawFilters, scope, opts);
     else data = await inventory(companyId, rawFilters, scope, opts);
     if (data.rows.length > EXPORT_ROW_CAP) throw bad(`La exportacion excede ${EXPORT_ROW_CAP} filas; reduce el periodo o agrega filtros.`);
     const flat = data.rows.map((r) => Object.fromEntries(Object.entries(r).flatMap(([k, v]) => {
@@ -524,5 +558,5 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
   }
 
   return { overview, sales, transactions, transactionDetail, returns: (c, q, s) => refundDocuments(c, q, s, 'RETURN'), cancellations: (c, q, s) => refundDocuments(c, q, s, 'CANCEL'),
-    cash, inventory, profitability, exportRows, parseFilters };
+    cash, inventory, waste, profitability, exportRows, parseFilters };
 }

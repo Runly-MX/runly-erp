@@ -10,6 +10,7 @@ export function createPosAnalyticsDomain({ request, requestBlob, withAuthHeaders
     cancellations: (query, token) => get('cancellations', query, token),
     cash: (query, token) => get('cash', query, token),
     inventory: (query, token) => get('inventory', query, token),
+    waste: (query, token) => get('waste', query, token),
     profitability: (query, token) => get('profitability', query, token),
     costs: (query, token) => get('costs', query, token),
     setCost: (productId, body, token) => request(`/pos/analytics/costs/${encodeURIComponent(productId)}`, { method: 'PUT', headers: withAuthHeaders(token), body: JSON.stringify(body), onlineOnly: true }),

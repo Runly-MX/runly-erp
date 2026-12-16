@@ -138,5 +138,20 @@ export function createCatalogCommerceStock({ prisma }) {
       } });
   }
 
-  return { item, outlet, lockItems, quantities, checkOrder, sale, reverse, balances, write, move };
+  // Waste (merma): an outflow from an outlet with a closed reason code. It consumes outlet stock (never below zero, never into a terminal quota)
+  // and stays a first-class movement (`WASTE`) so reports can value it with the cost effective on that date.
+  async function waste(ctx, productId, input, key) {
+    return commands.run({ ...ctx, operation: 'catalog.waste', key, input: { productId, ...input }, serialize: json, execute: async (tx) => {
+      const { product } = await item(tx, ctx.companyId, productId, input.variantId, true); await outlet(tx, ctx.companyId, input.outletId);
+      if (!product.trackStock) fail('VALIDATION_ERROR', 'Este artículo no controla existencias.', 400);
+      await lockItems(tx, ctx.companyId, [{ productId, variantId: input.variantId }]);
+      await reconcile(tx, ctx.companyId, productId, input.variantId);
+      const movement = await move(tx, { companyId: ctx.companyId, actorId: ctx.actorId, productId, variantId: input.variantId, outletId: input.outletId, delta: D(input.quantity).neg(),
+        operationKey: `waste:${key}`, sourceType: 'WASTE', sourceId: productId, reason: input.wasteCode, note: input.note });
+      await commands.audit(tx, { ...ctx, moduleKey: 'runly.catalog', entityType: 'CatalogStockMovement', entityId: movement.id, action: 'catalog.stock.waste', after: movement });
+      return { movement: shown(movement) };
+    } });
+  }
+
+  return { item, outlet, lockItems, quantities, checkOrder, sale, reverse, balances, write, waste, move };
 }

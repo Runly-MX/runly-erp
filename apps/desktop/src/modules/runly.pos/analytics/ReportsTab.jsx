@@ -56,6 +56,13 @@ const invCols = (valued) => [
   { key: 'flags', label: 'Estado', render: (r) => (r.low ? <Badge variant="destructive">Stock bajo</Badge> : r.noSales ? <Badge variant="secondary">Sin ventas</Badge> : r.lowRotation ? <Badge variant="outline">Baja rotación</Badge> : 'Normal') },
   ...(valued ? [{ key: 'unitCost', label: 'Costo actual', ...R, render: (r) => (r.unitCost == null ? 'Sin costo' : fmtMoney(r.unitCost)) }, { key: 'value', label: 'Valor', ...R, render: (r) => (r.value == null ? '-' : fmtMoney(r.value)) }] : []),
 ]
+const WASTE_CODES = { EXPIRED: 'Caducidad', DAMAGED: 'Daño o rotura', THEFT: 'Robo o extravío', INTERNAL_USE: 'Consumo interno', OTHER: 'Otro' }
+const wasteCols = (valued) => [
+  { key: 'at', label: 'Fecha', render: (r) => fmtDate(r.at) }, { key: 'outlet', label: 'Sucursal' }, { key: 'product', label: 'Producto' }, { key: 'brand', label: 'Marca', render: (r) => r.brand ?? '-' },
+  { key: 'quantity', label: 'Cantidad', ...R, render: (r) => `${Number(r.quantity)} ${r.unit === 'PIECE' ? 'pz' : r.unit.toLowerCase()}` }, { key: 'code', label: 'Motivo', render: (r) => WASTE_CODES[r.code] ?? r.code },
+  { key: 'note', label: 'Nota', render: (r) => r.note ?? '-' }, { key: 'by', label: 'Registró', render: (r) => r.by ?? '-' },
+  ...(valued ? [{ key: 'unitCost', label: 'Costo', ...R, render: (r) => (r.unitCost == null ? 'Sin costo' : fmtMoney(r.unitCost)) }, { key: 'value', label: 'Valor', ...R, render: (r) => (r.value == null ? '-' : fmtMoney(r.value)) }] : []),
+]
 const profitCols = [
   { key: 'label', label: 'Elemento' }, money('netSales', 'Ingreso neto (sin imp.)'),
   { ...costCell('cost', fmtMoney), label: 'Costo histórico' }, { ...costCell('grossProfit', fmtMoney), label: 'Utilidad bruta' },
@@ -66,7 +73,7 @@ const profitCols = [
 const REPORTS = {
   ventas: { call: 'sales', empty: 'No hay ventas para los filtros elegidos.' },
   transacciones: { call: 'transactions', search: true },
-  devoluciones: { call: 'returns' }, cancelaciones: { call: 'cancellations' }, caja: { call: 'cash' }, inventario: { call: 'inventory', search: true }, rentabilidad: { call: 'profitability' }, costos: { call: 'costs' },
+  devoluciones: { call: 'returns' }, cancelaciones: { call: 'cancellations' }, caja: { call: 'cash' }, inventario: { call: 'inventory', search: true }, rentabilidad: { call: 'profitability' }, mermas: { call: 'waste', empty: 'No hay mermas registradas en el periodo.' }, costos: { call: 'costs' },
 }
 
 export default function ReportsTab({ report, filters }) {
@@ -88,7 +95,7 @@ function ReportsBody({ report, filters }) {
   useEffect(() => setPage(1), [report, group, filters])
   const q = useAnalytics(spec.call, { ...filters, page, pageSize, ...(spec.search ? { search } : {}), ...(report === 'inventario' && invFilter !== 'all' ? { [invFilter]: 'true' } : {}), ...(report === 'ventas' || report === 'rentabilidad' ? { group: report === 'ventas' ? group : (['product', 'category', 'brand', 'outlet'].includes(group) ? group : 'product') } : {}), ...(report === 'transacciones' ? { sort: sort.key, dir: sort.dir } : {}) })
   const data = q.data
-  const columns = { ventas: salesCols(group), transacciones: txCols, devoluciones: docCols(false), cancelaciones: docCols(true), caja: cashCols, inventario: invCols(Boolean(data?.valuation)), rentabilidad: profitCols }[report]
+  const columns = { ventas: salesCols(group), transacciones: txCols, devoluciones: docCols(false), cancelaciones: docCols(true), caja: cashCols, inventario: invCols(Boolean(data?.valuation)), mermas: wasteCols(Boolean(data?.totals)), rentabilidad: profitCols }[report]
   return (
     <div className="flex flex-col gap-3">
       {report === 'ventas' || report === 'rentabilidad' ? (
@@ -101,6 +108,7 @@ function ReportsBody({ report, filters }) {
           {data?.valuation ? <p className="text-sm text-[hsl(var(--muted-foreground))]">Valor actual del inventario: <strong className="text-[hsl(var(--foreground))]">{fmtMoney(data.valuation.totalValue)}</strong>{data.valuation.productsWithoutCost ? ` · ${data.valuation.productsWithoutCost} productos con existencia y sin costo no se valoran` : ''}</p> : null}
         </div>
       ) : null}
+      {report === 'mermas' && data?.totals ? <p className="text-sm text-[hsl(var(--muted-foreground))]">Valor de las mermas del periodo: <strong className="text-[hsl(var(--foreground))]">{fmtMoney(data.totals.value)}</strong>{data.totals.movementsWithoutCost ? ` · ${data.totals.movementsWithoutCost} sin costo no se valoran` : ''}</p> : null}
       <ReportTable columns={columns} rows={data?.rows} total={data?.total ?? 0} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(n) => { setPageSize(n); setPage(1) }}
         loading={q.isLoading || q.isFetching && !data} error={q.error} onRetry={q.refetch} search={spec.search ? text : undefined} onSearch={spec.search ? setText : undefined}
         sort={sort.key} dir={sort.dir} onSort={report === 'transacciones' ? (key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' })) : undefined}

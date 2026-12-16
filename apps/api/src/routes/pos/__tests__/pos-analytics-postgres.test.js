@@ -5,6 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Hono } from 'hono';
 import { createPosAnalyticsRouter } from '../pos-analytics-routes.js';
 import { createEdgeAnalyticsRouter } from '../../../edge/edge-analytics.js';
+import { createCatalogCommerceStock } from '../../catalog/catalog-commerce-stock.js';
 
 // Synthetic ledger with an independently computed oracle (expected numbers are literals worked out by hand, see comments).
 const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
@@ -246,6 +247,27 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     const bf = await put(mgr, '/pos/analytics/costs/backfill', 'POST', { from: '2026-12-01', to: '2026-12-07' }); assert.equal(bf.status, 200);
     const again = (await (await put(mgr, '/pos/analytics/costs/backfill', 'POST', { from: '2026-12-01', to: '2026-12-07' })).json()).data;
     assert.equal(again.stamped, 0, 'repeating the backfill (or a repeated sync) stamps nothing twice');
+  });
+
+  it('waste (merma): closed reason, exits outlet stock exactly once, valued at the cost of its date, hidden values without cost permission', async () => {
+    const co = f.company.id, today = new Date().toLocaleDateString('sv-SE');
+    const cafe = await db.catalogProduct.create({ data: { id: await uuid(), companyId: co, name: 'Cafe', slug: 'cafe', sku: 'CAF', price: 30, currency: 'MXN', trackStock: true, quantityUnit: 'KILOGRAM', stock: 10 } });
+    await db.catalogStockBalance.create({ data: { companyId: co, productId: cafe.id, outletId: f.centro.id, scope: 'OUTLET', quantity: 10 } });
+    await db.catalogProductCost.create({ data: { companyId: co, productId: cafe.id, unitCost: 120, currency: 'MXN', effectiveFrom: at('2026-11-01T00:00:00Z') } });
+    const stock = createCatalogCommerceStock({ prisma: db }), ctx = { companyId: co, actorId: f.boss.id };
+    const input = { outletId: f.centro.id, quantity: '1.500', wasteCode: 'EXPIRED', note: 'Caducado' };
+    await stock.waste(ctx, cafe.id, input, 'waste-key-0000000001');
+    await db.catalogProduct.update({ where: { id: cafe.id }, data: { stock: 8.5 } }); // the aggregate is maintained by a production trigger this schema-only harness lacks
+    await stock.waste(ctx, cafe.id, input, 'waste-key-0000000001'); // the same intent twice exits once
+    await assert.rejects(() => stock.waste(ctx, cafe.id, { ...input, quantity: '99' }, 'waste-key-0000000002'), /existencias suficientes/);
+    const bal = await db.catalogStockBalance.findFirst({ where: { productId: cafe.id } }); assert.equal(bal.quantity.toFixed(3), '8.500');
+    await db.catalogProductCost.create({ data: { companyId: co, productId: cafe.id, unitCost: 500, currency: 'MXN', effectiveFrom: new Date(Date.now() + 86400000) } }); // a later cost never changes the past
+    const mgr = app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.costs' });
+    const r = (await get(mgr, `/pos/analytics/waste?from=${today}&to=${today}`)).body.data;
+    assert.equal(r.total, 1); assert.deepEqual([r.rows[0].product, r.rows[0].quantity, r.rows[0].code, r.rows[0].unitCost, r.rows[0].value, r.totals.value, r.totals.movementsWithoutCost], ['Cafe', '1.500', 'EXPIRED', '120.0000', '180.00', '180.00', 0]);
+    const plain = (await get(app(f), `/pos/analytics/waste?from=${today}&to=${today}`)).body.data; assert.equal(plain.rows[0].value, undefined); assert.equal(plain.totals, undefined);
+    assert.equal((await get(app(f, { perms: 'pos.analytics.read', actor: f.opB.id }), `/pos/analytics/waste?from=${today}&to=${today}`)).status, 403);
+    assert.equal((await get(app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.export' }), `/pos/analytics/export?report=waste&from=${today}&to=${today}&format=csv`)).status, 200);
   });
 
   it('scope reports pending synchronization and rejected operations (partial data is never presented as complete)', async () => {

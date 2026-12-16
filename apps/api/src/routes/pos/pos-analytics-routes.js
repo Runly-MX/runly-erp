@@ -40,6 +40,7 @@ export function createPosAnalyticsRouter({ prisma, requireAnyPermission }) {
   app.get('/pos/analytics/cancellations', guard, run((id, q, s) => svc.cancellations(id, q, s)));
   app.get('/pos/analytics/cash', guard, run((id, q, s) => svc.cash(id, q, s)));
   app.get('/pos/analytics/inventory', guard, run((id, q, s) => svc.inventory(id, q, s)));
+  app.get('/pos/analytics/waste', guard, run((id, q, s) => svc.waste(id, q, s)));
   app.get('/pos/analytics/profitability', requireAnyPermission(['pos.analytics.costs']), run((id, q, s) => svc.profitability(id, q, s)));
 
   // Cost management (pos.costs.manage): history is append-only, brand/minimum stock are analytics-only product fields.

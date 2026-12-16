@@ -4,7 +4,7 @@ import { getActorId,getCompanyId } from '../pos/service-helpers.js';
 import { createCatalogSellablesService } from './catalog-sellables-service.js';
 import { createCatalogCommerceStock } from './catalog-commerce-stock.js';
 import { createCatalogCommerceAdmin } from './catalog-commerce-admin.js';
-import { id,sellablesQuery,outletQuery,scanQuery,stockAdjustment,stockAllocation,availabilityBody,taxBody } from './commerce-contracts.js';
+import { id,sellablesQuery,outletQuery,scanQuery,stockAdjustment,stockAllocation,stockWaste,availabilityBody,taxBody } from './commerce-contracts.js';
 
 export function createCommerceCatalogRoutes({prisma,requirePermission,requireAnyPermission,supabaseAdmin}) {
   const app=new Hono(),sellables=createCatalogSellablesService({prisma,supabaseAdmin}),stock=createCatalogCommerceStock({prisma}),admin=createCatalogCommerceAdmin({prisma});
@@ -45,6 +45,10 @@ export function createCommerceCatalogRoutes({prisma,requirePermission,requireAny
       const input=allocation?parse(stockAllocation,body):parse(stockAdjustment,{...rest,variantId:rest.variantId??variant_id,quantityDelta:rest.quantityDelta??quantity_delta});
       return c.json({data:await stock.write(ctx(c),pid(c),input,c.req.header('Idempotency-Key'),allocation)});
     }));
+  app.post('/catalog/products/:id/stock-waste',any(['catalog.inventory.adjust','catalog.products.update'],'catalog.products.update'),handle(async(c)=>{
+    const key=c.req.header('Idempotency-Key');if(!key)throw new CommerceError('VALIDATION_ERROR','Falta la llave de idempotencia.',400);
+    return c.json({data:await stock.waste(ctx(c),pid(c),parse(stockWaste,await c.req.json()),key)});
+  }));
   app.get('/catalog/products/:id/stock-movements',permission('catalog.products.read'),handle(async(c)=>{
     const q=c.req.query();if(q.variantId)parse(id,q.variantId);if(q.outletId)parse(id,q.outletId);
     return c.json(await admin.movements(getCompanyId(c),pid(c),q));
