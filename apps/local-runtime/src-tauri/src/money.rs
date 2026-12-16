@@ -2,7 +2,7 @@
 //! the shared vectors. No floats anywhere: amounts are cents in i128 and every input is a decimal string.
 const MAX_MINOR: i128 = 100_000_000_000_000; // 10^14, far below i64
 
-fn parse_scaled(text: &str, scale: usize, code: &str) -> Result<i128, String> {
+pub(crate) fn parse_scaled(text: &str, scale: usize, code: &str) -> Result<i128, String> {
     let err = || code.to_string();
     let (whole, frac) = match text.split_once('.') { Some((w, f)) => (w, f), None => (text, "") };
     let ok = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
@@ -14,8 +14,8 @@ fn parse_scaled(text: &str, scale: usize, code: &str) -> Result<i128, String> {
     if v > MAX_MINOR { return Err("AMOUNT_OVERFLOW".into()); }
     Ok(v)
 }
-fn div_round(n: i128, d: i128) -> i128 { (2 * n + d) / (2 * d) }
-fn fmt(v: i128) -> String { let s = format!("{v:03}"); format!("{}.{}", &s[..s.len() - 2], &s[s.len() - 2..]) }
+pub(crate) fn div_round(n: i128, d: i128) -> i128 { (2 * n + d) / (2 * d) }
+pub(crate) fn fmt(v: i128) -> String { let s = format!("{v:03}"); format!("{}.{}", &s[..s.len() - 2], &s[s.len() - 2..]) }
 
 pub struct Line<'a> { pub quantity: &'a str, pub unit_price: &'a str, pub tax_rate: &'a str, pub tax_included: bool, pub discount: &'a str }
 pub struct Totals { pub net_base: String, pub tax_amount: String, pub total_amount: String }

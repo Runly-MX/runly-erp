@@ -16,6 +16,7 @@ pub mod money;
 pub mod net;
 pub mod pos;
 pub mod peripherals_cmd;
+pub mod pricing;
 pub mod pos_docs;
 pub mod quantity;
 pub mod print;
