@@ -147,7 +147,7 @@ export async function fractionalDocs({ mode, step, doc, saleId, folio }) {
   const pv = await doc('preview', { kind: 'SALE', id: saleId }), cp = await doc('preview', { kind: 'SALE', id: saleId, copy: true }), hs = await doc('history', { limit: 500 })
   const t = (x) => JSON.stringify(x?.v?.lines ?? x?.lines ?? [])
   const a = t(pv), b = t(cp)
-  step(`CP3D-DOC [${mode}]. the fractional contingency sale (0.850 kg x 89.90 = 76.42): its receipt preview shows the folio, the exact quantity with its unit and the amount, with no fallback notice; the reprint copy carries the same lines plus its copy mark; the history lists the sale`,
-    pv.ok && cp.ok && a.includes(folio) && /0\.85 kg x 89\.90/.test(a) && a.includes('76.42') && !/no es compatible|original no esta/.test(a) && /0\.85 kg x 89\.90/.test(b) && b.includes('76.42') && b !== a && JSON.stringify(hs).includes(saleId),
-    `ok=${pv.ok}/${cp.ok} folio=${a.includes(folio)} line=${/0\.85 kg x 89\.90/.test(a)} amount=${a.includes('76.42')} copyDiffers=${b !== a} history=${JSON.stringify(hs).includes(saleId)} ${a.slice(0, 200)}`)
+  step(`CP3D-DOC [${mode}]. the fractional contingency sale (0.8500 kg x 89.90 = 76.42): its receipt preview shows the folio, the exact quantity with its unit and the amount, with no fallback notice; the reprint copy carries the same lines plus its copy mark; the history lists the sale`,
+    pv.ok && cp.ok && a.includes(folio) && /0\.850 kg x 89\.90/.test(a) && a.includes('76.42') && !/no es compatible|original no esta/.test(a) && /0\.850 kg x 89\.90/.test(b) && b.includes('76.42') && b !== a && JSON.stringify(hs).includes(saleId),
+    `ok=${pv.ok}/${cp.ok} folio=${a.includes(folio)} line=${/0\.850 kg x 89\.90/.test(a)} amount=${a.includes('76.42')} copyDiffers=${b !== a} history=${JSON.stringify(hs).includes(saleId)} ${a.slice(0, 200)}`)
 }
