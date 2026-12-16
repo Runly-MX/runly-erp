@@ -90,5 +90,29 @@ export function createCatalogPriceRules({ prisma }) {
     }
     return null;
   }
-  return { list, save, remove, ruleSet, preview, verifySale };
+  // Central/restaurant orders: re-evaluates the open lines and returns the line changes (rule discount stacked on the
+  // manual one that was already there). Rule effects are stored in line.pricing so they can be told apart from manual ones.
+  async function repriceLines(db, companyId, outletId, lines, at = new Date()) {
+    const live = lines.filter((l) => l.productId && !l.voided);
+    if (!live.length) return [];
+    const set = await ruleSet(companyId, db);
+    const prev = (l) => parseScaled(String(l.pricing?.ruleDiscount ?? '0'), 2);
+    if (!set.rules.length && !live.some((l) => prev(l) > 0n)) return [];
+    const products = await db.catalogProduct.findMany({ where: { companyId, id: { in: [...new Set(live.map((l) => l.productId))] } }, select: { id: true, categoryId: true } });
+    const cat = new Map(products.map((p) => [p.id, p.categoryId]));
+    const out = priceCart(set, { at: at.toISOString().replace(/\.\d{3}Z$/, 'Z'), outletId }, live.map((l) => ({ lineId: l.id, productId: l.productId, categoryId: cat.get(l.productId) ?? undefined, quantity: String(l.quantity), unitPrice: String(l.unitPrice) })));
+    const changes = [];
+    for (const [i, l] of live.entries()) {
+      const g = (u) => (parseScaled(String(u), 2) * parseScaled(String(l.quantity), 3, 'INVALID_QUANTITY') + 500n) / 1000n;
+      const o = out.lines[i];
+      const rule = g(l.unitPrice) - g(o.unitPrice) + parseScaled(o.discountAmount, 2);
+      const manual = parseScaled(String(l.discountAmount ?? '0'), 2) - prev(l);
+      const next = (manual > 0n ? manual : 0n) + rule, cap = g(l.unitPrice);
+      const discountAmount = formatMinor(next > cap ? cap : next);
+      const pricing = rule > 0n ? { ruleSetVersion: out.ruleSetVersion, appliedRuleIds: o.appliedRuleIds, ruleDiscount: formatMinor(rule), at: at.toISOString() } : null;
+      if (discountAmount !== formatMinor(parseScaled(String(l.discountAmount ?? '0'), 2)) || JSON.stringify(pricing?.appliedRuleIds ?? null) !== JSON.stringify(l.pricing?.appliedRuleIds ?? null)) changes.push({ id: l.id, discountAmount, pricing });
+    }
+    return changes;
+  }
+  return { list, save, remove, ruleSet, preview, verifySale, repriceLines };
 }

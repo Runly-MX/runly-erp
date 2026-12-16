@@ -66,4 +66,22 @@ describe('F05-C price rules (central)', { skip: !url }, () => {
     assert.match(await svc.verifySale(db, c2.id, null, [{ quantity: '1.000', ruleDiscount: '5.00', snapshot: { productId: pa.id, unitPrice: '33.33' } }]), /sin versión/);
     assert.equal(await svc.verifySale(db, c2.id, null, [{ quantity: '1.000', ruleDiscount: '0.00', snapshot: { productId: pa.id, unitPrice: '33.33' } }]), null);
   });
+  it('central order lines: the rule discount stacks on a manual one and disappears with the rule', async () => {
+    const c3 = await db.company.create({ data: { id: await uuid(), name: 'o', slug: `o-${Date.now()}` } });
+    const pa = await db.catalogProduct.create({ data: { id: await uuid(), companyId: c3.id, name: 'P', slug: 'p' + c3.id, sku: 'P', price: 10, currency: 'MXN' } });
+    const r = await svc.save(c3.id, null, null, { kind: 'BUY_PAY', name: '2x1', buy: 2, pay: 1 });
+    const line = { id: 'l1', productId: pa.id, quantity: '5.000', unitPrice: '10.00', discountAmount: '3.00', pricing: null };
+    const [c] = await svc.repriceLines(db, c3.id, null, [line]);
+    assert.equal(c.discountAmount, '23.00'); // 3.00 manual + 2 free units
+    assert.equal(c.pricing.ruleDiscount, '20.00');
+    assert.deepEqual(c.pricing.appliedRuleIds, [r.id]);
+    // unchanged line: nothing to write; quantity change re-evaluates but keeps the manual 3.00
+    assert.deepEqual(await svc.repriceLines(db, c3.id, null, [{ ...line, discountAmount: c.discountAmount, pricing: c.pricing }]), []);
+    const [c2] = await svc.repriceLines(db, c3.id, null, [{ ...line, quantity: '2.000', discountAmount: c.discountAmount, pricing: c.pricing }]);
+    assert.equal(c2.discountAmount, '13.00'); // 3.00 manual + 1 free unit
+    await svc.remove(c3.id, r.id);
+    const [c3r] = await svc.repriceLines(db, c3.id, null, [{ ...line, discountAmount: c.discountAmount, pricing: c.pricing }]);
+    assert.equal(c3r.discountAmount, '3.00'); // only the manual discount remains
+    assert.equal(c3r.pricing, null);
+  });
 });

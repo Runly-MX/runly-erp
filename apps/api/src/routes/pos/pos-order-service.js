@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client';
+import { createCatalogPriceRules } from '../catalog/catalog-price-rules.js';
 import { createUserAccessService } from '../../services/user-access-service.js';
 import { createPosScopeService } from './pos-scope-service.js';
 import {
@@ -78,7 +80,20 @@ async function getDefaultTaxRate(db, companyId) {
   return Number(settings?.defaultTaxRate ?? 0);
 }
 
+// F05-C: rule discounts (lists, promotions, bundles) are re-evaluated on every line change, on top of any manual discount.
+async function applyPriceRules(db, { companyId, orderId }) {
+  const order = await db.posOrder.findFirst({ where: { id: orderId, companyId }, select: { outletId: true } });
+  const lines = await db.posOrderLine.findMany({ where: { orderId } });
+  const changes = await createCatalogPriceRules({ prisma: db }).repriceLines(db, companyId, order?.outletId ?? null, lines);
+  for (const c of changes) {
+    const l = lines.find((x) => x.id === c.id);
+    const amounts = lineAmounts({ quantity: l.quantity, unitPrice: l.unitPrice, discountAmount: c.discountAmount, taxRate: l.taxRate });
+    await db.posOrderLine.update({ where: { id: c.id }, data: { discountAmount: c.discountAmount, pricing: c.pricing ?? Prisma.DbNull, taxAmount: amounts.taxAmount, totalAmount: amounts.totalAmount } });
+  }
+}
+
 async function recalculateOrderTotals(db, { companyId, orderId }) {
+  await applyPriceRules(db, { companyId, orderId });
   const lines = await db.posOrderLine.findMany({ where: { orderId } });
   const subtotalAmount = toMoney(
     lines.reduce(

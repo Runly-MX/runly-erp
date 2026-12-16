@@ -89,6 +89,8 @@ function makePrisma() {
   }
 
   const prisma = {
+    catalogPriceRule: { findMany: async () => [] },
+    catalogPriceRuleSet: { findUnique: async () => null },
     orders,
     lines,
     guests,
