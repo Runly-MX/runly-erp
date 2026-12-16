@@ -307,6 +307,18 @@ try {
   const rA2 = docsOf(rcA).length; const saleT = await uiSale(SK4); sales++; const jT = await settled(saleT.saleId)
   step('U5. the printer does not answer the connection: nothing was sent (no bytes at the receiver), the job is FAILED TCP_CONNECT_TIMEOUT - certain, so it may be retried or moved to the alternate; the sale stands', jT.state === 'FAILED' && jT.error === 'TCP_CONNECT_TIMEOUT' && docsOf(rcA).length === rA2, `${jT.state} ${jT.error}`)
 
+  // R08: the policy's alternate printer takes a job ONLY after a confirmed failure (primary refuses the connection = certain not sent).
+  await kill(); await launch(); await login(B.users.supervisor, PIN.supervisor)
+  const pol0 = (await D('printPolicy', {})).v?.policy
+  const polSet = await D('printPolicySet', { version: pol0?.version ?? 0, mandatory: { SALE: true }, copies: 1, primaryPrinter: 'Caja LAN', fallbackPrinter: 'Cocina LAN' })
+  rcA.close(); await sleep(300)
+  const rB5 = docsOf(rcB).length; const saleF = await uiSale(SK4); sales++
+  const jF = await until(async () => { const j = (await jobsOf(saleF.saleId))[0]; return j && j.printer === 'Cocina LAN' && !['QUEUED', 'SENDING'].includes(j.state) && j }, 25000, 200)
+  await until(async () => docsOf(rcB).length > rB5, 6000, 100)
+  step('R08-D1. primary printer refuses the connection (certain): the mandatory sale job moves ONCE to the alternate and its Device Hub device, the receiver of the alternate holds the document, the sale stands', !!polSet.v?.ok && !!jF && docsOf(rcB).length === rB5 + 1, `${JSON.stringify(polSet.v).slice(0, 120)} | ${jF ? jF.state + ' ' + jF.printer + ' ' + jF.error : 'no job moved: ' + (({ state, printer, error, origin, docKind, deviceId, attempts } = {}) => JSON.stringify({ state, printer, error, origin, docKind, deviceId, attempts }))((await jobsOf(saleF.saleId))[0])}`)
+  rcA = receiver(9101)
+  await D('printPolicySet', { version: (await D('printPolicy', {})).v?.policy?.version ?? 0, mandatory: {}, copies: 1, primaryPrinter: null, fallbackPrinter: null })
+
   // ---- B13. drawer failure modes ----
   await kill(); await launch({ env: { RUNLY_LR_PRINT_FAULT: 'tcp-write-timeout', RUNLY_LR_SPOOLER_TIMEOUT_MS: '20000' } }); await login(B.users.cashier, PIN.cashier)
   const pb = pulsesOf(rcA).length

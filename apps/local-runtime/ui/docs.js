@@ -71,9 +71,11 @@
   let shown = null // { kind, id } of the document on screen (Ctrl+P prints it, Ctrl+E exports it)
 
   /** Sends one job to Windows. The job already exists (QUEUED/FAILED); this never creates a sale or a folio. */
-  async function dispatch(jobId, where) {
+  async function dispatch(jobId, where, again = false) {
     if (where) { where.textContent = ''; where.append(pill('SENDING')) }
     const r = await call(() => printCmd('print', { jobId }))
+    // R08: a confirmed failure moved the job to the policy's alternate printer (QUEUED again, at most once): send it there now.
+    if (r?.job?.state === 'QUEUED' && !again) return dispatch(jobId, where, true)
     const state = r?.job?.state ?? 'FAILED'
     if (where) { where.textContent = ''; where.append(pill(state)); if (r?.error) where.append(el('small', { className: 'bad', textContent: ` ${P.explain(r.error)}` })) }
     if (r?.error) P.say(`No se imprimio: ${P.explain(r.error)}. La venta esta registrada; puedes reintentar.`, 'bad')
