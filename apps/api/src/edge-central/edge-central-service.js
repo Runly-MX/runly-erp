@@ -337,7 +337,7 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
       terminals: await prisma.posTerminal.findMany({ where: { companyId, outletId }, orderBy: { id: 'asc' } }),
       settings: await prisma.posSettings.findFirst({ where: { companyId } }),
       paymentMethods: await prisma.posPaymentMethod.findMany({ where: { companyId }, orderBy: { id: 'asc' } }),
-      receiptProfile: await prisma.posReceiptProfile.findFirst({ where: { companyId } }),
+      receiptProfile: await prisma.posReceiptProfile.findFirst({ where: { companyId } }).then((p) => (p?.logoPng ? { ...p, logoPng: Buffer.from(p.logoPng).toString('base64') } : p)), // the logo travels as base64 (a raw Buffer would serialize as {type,data})
       // F05-B: published templates only (never drafts) with every version, and the assignments; the Edge serves them read-only.
       receiptTemplates: (await prisma.posReceiptTemplate.findMany({ where: { companyId, publishedVersion: { not: null } }, orderBy: { id: 'asc' } })).map((t) => ({ ...t, draftBody: {}, draftRevision: 0 })),
       receiptTemplateVersions: await prisma.posReceiptTemplateVersion.findMany({ where: { companyId }, orderBy: [{ templateId: 'asc' }, { version: 'asc' }] }),

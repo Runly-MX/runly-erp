@@ -325,16 +325,33 @@ try {
     await uiApproveH(t)
     const text = await until(async () => { const x = await p.locator('#refundbox').textContent(); return /confirmada por Edge|no se pudo|rechaz|ya fue|REFUND_/i.test(x) ? x : null }, 25000, 200)
     const dom = text ? '' : await p.evaluate(() => { const b = document.querySelector('#refundbox'); return JSON.stringify({ buttons: [...b.querySelectorAll('button')].map((x) => `${x.textContent.trim().slice(0, 28)}${x.disabled ? '(off)' : ''}`), inputs: [...b.querySelectorAll('input,select')].map((x) => `${x.getAttribute('aria-label') ?? x.type}=${String(x.value).slice(0, 12)}`), status: b.querySelector('[role=status]')?.textContent?.slice(0, 80) }) }).catch(() => '')
-    const shown = text ?? `NO_RESULT dom=${dom} ${((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').slice(150, 520)} || posmsg=${(await p.locator('#posmsg').textContent().catch(() => '')) ?? ''}`
+    const shown = text ?? `NO_RESULT posmsg=${(await p.locator('#posmsg').textContent().catch(() => '')) ?? ''} dom=${dom} ${((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').slice(150, 520)} || posmsg=${(await p.locator('#posmsg').textContent().catch(() => '')) ?? ''}`
     return { stage: 'result', text: shown.replace(/\s+/g, ' ').slice(0, 600), confirmed: /confirmada por Edge/.test(text ?? '') }
   }
-  const rhk1 = await uiCancelH(T1) // the register that SOLD cancels first (diagnosis: the register called first stalled in earlier runs, whichever it was)
-  await T1.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
-  const rhk2 = await uiCancelH(T2)
-  await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  // The loser of CP4H-2 still holds an interrupted refund intent (by design: one unresolved refund blocks that register until it is resolved). It must SAY so inside the panel, not stay silent.
+  const rhLoser = hWinner === T1 ? T2 : T1
+  const rhBlocked = await uiCancelH(rhLoser)
+  const rhPanelSays = await rhLoser.page.locator('#refundbox').textContent().catch(() => '')
+  step('R06-H0. a register holding an interrupted refund is refused a new cancellation EXPLICITLY inside the refund panel (not only in the message bar), and nothing is applied', !rhBlocked.confirmed && /sin resolver/.test(rhPanelSays ?? '') && (await E.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } })) === 0, `${rhBlocked.stage}: ${(rhPanelSays ?? '').replace(/\s+/g, ' ').slice(-170)}`)
+  await rhLoser.page.keyboard.press('Escape').catch(() => {})
+  // The Edge administrator decides the losing refund of CP4H-2 (it needs a person: no cash was handed out on that register), exactly as in edge-pos-lab CP4-C3b.
+  const rhStuck = await E.db.posCommerceInbox.findMany({ where: { opType: 'REFUND', state: 'RECONCILE' } })
+  const rhRejected = []; for (const x of rhStuck) rhRejected.push((await adminCall('POST', `/edge/incidents/${x.id}/resolve`, { action: 'REJECT', note: 'La otra caja ya devolvio esas piezas; no se entrego efectivo en esta caja' })).status)
+  step('R06-H0b. the Edge administrator rejects the losing interrupted refund(s) of CP4H-2 from the incidents API (no script, no manual database edit)', rhRejected.every((x) => x === 200), `incidents=${rhStuck.length} statuses=${rhRejected}`)
+  for (const t of [T1, T2]) { // the administrator-visible way to settle an interrupted intent: ask the Edge for the original result
+    await t.page.locator('#edgeConfirmations').click().catch(() => {}); await sleep(600)
+    const asks = t.page.locator('#edgeWorkspaceBody').getByRole('button', { name: 'Consultar resultado original', exact: true })
+    for (let n = 0; n < 6 && await asks.count(); n++) { await asks.first().click().catch(() => {}); await sleep(1500) }
+    await t.page.keyboard.press('Escape').catch(() => {})
+  }
+  const [rhA, rhB] = [T2, T1] // the register that did NOT sell goes first: a cross-register cancellation must complete
+  const rhk1 = await uiCancelH(rhA) // the register that SOLD cancels first (diagnosis: the register called first stalled in earlier runs, whichever it was)
+  await rhA.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  const rhk2 = await uiCancelH(rhB)
+  await rhB.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
   const rhE = [await E.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } }), await E.db.posRefund.count({ where: { orderId: rhSale.saleId } }), (await E.db.posReceipt.findMany({ where: { orderId: rhSale.saleId } })).map((r) => r.kind).sort()]
   const rhCentralBefore = await B.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } })
-  step('R06-H1. central DISCONNECTED: register 1 cancels its own sale from the real UI (confirmed by the Edge, sale folio kept, CANCELLATION receipt and no REFUND receipt, stock +2 once); register 2\'s second cancellation of the same sale is not applied; the central knows nothing yet',
+  step('R06-H1. central DISCONNECTED: register 2 cancels register 1\'s sale from the real UI (confirmed by the Edge, sale folio kept, CANCELLATION receipt and no REFUND receipt, stock +2 once); register 1\'s second cancellation of the same sale is not applied; the central knows nothing yet',
     rhk1.confirmed && !rhk2.confirmed && rhE[0] === 1 && rhE[1] === 1 && rhE[2].includes('CANCELLATION') && !rhE[2].includes('REFUND') && (await localD(BULK)).minus(rhBefore).eq(2) && rhCentralBefore === 0,
     `${rhk1.stage}:${rhk1.text} | ${rhk2.stage}:${rhk2.text} edge=${rhE} stock ${rhBefore}->${await localD(BULK)} central=${rhCentralBefore}`)
   C.faults.offline = false

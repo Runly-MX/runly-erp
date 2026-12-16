@@ -20,6 +20,14 @@ export async function verifyBundle(b, { trust, edgeId, companyId, outletId }) {
  * Where the Edge leases next and up to which number: the delegated block containing `next`, or the first block after it
  * once `next` ran past the previous one. A gap belongs to someone else: never lease into it.
  */
+/** The profile row as the Edge stores it: the logo arrives as base64 (or, from an older central, as a serialized Buffer). */
+export function reviveProfile(p) {
+  const l = p?.logoPng
+  if (typeof l === 'string') return { ...p, logoPng: Buffer.from(l, 'base64') }
+  if (l?.type === 'Buffer' && Array.isArray(l.data)) return { ...p, logoPng: Buffer.from(l.data) }
+  return p
+}
+
 export function leasableWindow(ranges, next) {
   const sorted = [...ranges].map((r) => ({ from: BigInt(r.from), to: BigInt(r.to) })).sort((a, b) => (a.from < b.from ? -1 : 1))
   const first = sorted.find((r) => r.to >= next)
@@ -53,7 +61,12 @@ export async function applyBundle({ prisma, bundle, folioRanges = [] }) {
     await tx.posTerminal.updateMany({ where: { companyId: c.companyId, outletId: c.outletId, id: { notIn: c.terminals.map((t) => t.id) } }, data: { enabled: false } })
     if (c.settings) await up(tx, 'posSettings', c.settings)
     for (const m of c.paymentMethods) await up(tx, 'posPaymentMethod', m)
-    if (c.receiptProfile) await up(tx, 'posReceiptProfile', c.receiptProfile)
+    if (c.receiptProfile) {
+      const rp = reviveProfile(c.receiptProfile)
+      await up(tx, 'posReceiptProfile', rp)
+      // R04/R05: the Edge keeps every logo it has been given, by hash, so its registers can recover the one a historical receipt used.
+      if (rp.logoPng && rp.logoSha256) await tx.posReceiptLogoAsset.createMany({ data: [{ companyId: rp.companyId, sha256: rp.logoSha256, png: rp.logoPng }], skipDuplicates: true })
+    }
     // F05-B: templates as published centrally. Versions are immutable: insert the missing ones, never rewrite one.
     for (const t of c.receiptTemplates ?? []) await up(tx, 'posReceiptTemplate', t)
     for (const v of c.receiptTemplateVersions ?? []) {

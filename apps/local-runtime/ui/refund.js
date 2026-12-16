@@ -104,6 +104,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
     const text = el('input', { placeholder: 'Detalle del motivo (obligatorio si es otro)', style: 'flex:1; min-width:200px' }); text.setAttribute('aria-label', 'Detalle del motivo')
     const ok = btn('Confirmar devolucion (Enter)', () => confirm(rows, reason, text, ok))
     const selectedAmount = el('div', { className: 'sub', role: 'status', textContent: edge() ? 'Selecciona las piezas para consultar el importe reembolsable.' : '' })
+    panel.note = (msg) => { selectedAmount.textContent = msg } // a refused confirmation is also said INSIDE the panel, never only in the global bar
     if (edge()) {
       ok.disabled = true
       let previewSeq = 0
@@ -156,18 +157,19 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
       if (edge()) {
         r = await edgeCall('confirm', { ...args, saleId: panel.saleId, quoteHash: panel.quoteHash })
         if (r?.state !== 'CONFIRMED_EDGE') {
-          P.say(r?.state === 'REJECTED_EDGE' ? `Devolución rechazada: ${P.explain(r.error)}` : `Devolución pendiente de verificar. No entregues efectivo. ${P.explain(r?.error ?? r)}`, 'warn')
+          const said = r?.state === 'REJECTED_EDGE' ? `Devolución rechazada: ${P.explain(r.error)}` : `Devolución pendiente de verificar. No entregues efectivo. ${P.explain(r?.error ?? r)}`
+          P.say(said, 'warn'); panel?.note?.(said)
           r = null
         }
       } else if (await call('refundBegin', { attemptId: panel.attemptId, saleId: panel.saleId })) {
         r = await till('refund', args)
-        if (r?.ok === false) { P.say(P.explain(r), 'bad'); r = null }
+        if (r?.ok === false) { P.say(P.explain(r), 'bad'); panel?.note?.(`No se realizo la devolucion: ${P.explain(r)}`); r = null }
       }
     } catch (e) {
       // The reply may be lost after the commit: ask the runtime what happened to THIS attempt first.
       const st = await till('refundStatus', { attemptId: panel.attemptId }).catch(() => null)
       if (st?.attemptState === 'CONFIRMED') r = st
-      else P.say(P.explain(e), 'bad')
+      else { P.say(P.explain(e), 'bad'); panel?.note?.(`No se realizo la devolucion: ${P.explain(e)}`) }
     }
     if (panel) { panel.busy = false; button.disabled = false }
     if (r) done(r)
