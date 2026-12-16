@@ -24,6 +24,10 @@ const REPORTS = {
     title: 'Inventario', via: 'runly.inventory:items.search',
     columns: [['Nombre', (r) => r.name], ['Número de activo', (r) => r.assetTag], ['Estado', (r) => STATUS_LABELS[r.status] ?? r.status]],
   },
+  pos_sales_daily: {
+    title: 'Ventas diarias', via: 'runly.pos:sales.daily',
+    columns: [['Fecha', (r) => r.day], ['Transacciones', (r) => r.transactions], ['Ventas brutas', (r) => r.grossSales], ['Descuentos', (r) => r.discounts], ['Ventas netas', (r) => r.netSales], ['Impuestos', (r) => r.tax], ['Total neto', (r) => r.netTotal], ['Ticket promedio', (r) => r.avgTicket]],
+  },
   vehicles: {
     title: 'Vehículos', via: 'runly.fleet:vehicles.search',
     columns: [['Placa', (r) => r.plate], ['Marca', (r) => r.brand], ['Modelo', (r) => r.model], ['Año', (r) => r.year], ['Estado', (r) => STATUS_LABELS[r.status] ?? r.status], ['Conductor', (r) => r.driverName]],
@@ -67,7 +71,7 @@ export function createCommunicationHandlers({ prisma, ServiceError, filesService
     'runly.files:report.generate': async ({ companyId, moduleKey }, args) => {
       const report = REPORTS[args.source]
       const search = searchHandlers[report.via]
-      const result = await search({ companyId, actorAuthId: null, actorId: null }, { search: args.search ?? undefined, limit: MAX_REPORT_ROWS })
+      const result = await search({ companyId, actorAuthId: null, actorId: null }, { search: args.search ?? undefined, period: args.source === 'pos_sales_daily' ? args.search : undefined, limit: MAX_REPORT_ROWS })
       const rows = (result?.items ?? []).slice(0, MAX_REPORT_ROWS)
       const file = await buildReportFile({ source: args.source, format: args.format, rows, name: args.name })
       const asset = await requireFiles().uploadForCompany({

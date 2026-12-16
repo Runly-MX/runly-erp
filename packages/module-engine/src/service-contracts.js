@@ -28,7 +28,8 @@ const ACTION_RESULT = ['id', 'summary', 'link']
 const VEHICLE_STATUSES = ['active', 'maintenance', 'inactive', 'retired']
 const COVERAGE_TYPES = ['basic', 'comprehensive', 'third_party', 'other']
 const DIRECTIONS = ['EXPENSE', 'INCOME']
-export const REPORT_SOURCES = ['contacts', 'items', 'vehicles']
+export const REPORT_SOURCES = ['contacts', 'items', 'vehicles', 'pos_sales_daily']
+export const POS_REPORT_PERIODS = ['yesterday', 'last7', 'last30', 'month']
 
 export const IDEMPOTENCY_ARG = Object.freeze({ idempotencyKey: { type: 'string', max: 200 } })
 
@@ -178,6 +179,12 @@ export const SERVICE_CONTRACTS = Object.freeze({
     label: 'Editar movimientos del libro de cuentas', permission: 'ledger.transactions.update', mutates: true, action: 'ledger.transaction.update',
     args: { transactionId: ID, fecha: DAY, nombre: s(255), referencia: s(255), concepto: s(512), numero: s(64), deposito: NUM(), retiro: NUM(), categoryId: { type: 'uuid' } },
     returns: ACTION_RESULT,
+  },
+  // Scheduled sales report: company-wide, never with costs (unattended runs have no user to authorize them).
+  'runly.pos:sales.daily': {
+    label: 'Ventas diarias de caja', permission: 'pos.analytics.read', mutates: false, system: true,
+    args: { period: { type: 'enum', values: POS_REPORT_PERIODS }, limit: LIMIT },
+    returns: ['items', 'total'], itemReturns: ['day', 'transactions', 'grossSales', 'discounts', 'netSales', 'tax', 'netTotal', 'avgTicket'],
   },
   'runly.fleet:vehicles.search': {
     label: 'Buscar vehículos de la flota', permission: 'fleet.vehicles.read', mutates: false, system: true,

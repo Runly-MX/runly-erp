@@ -46,7 +46,7 @@ const ARG_HINTS = {
 
 // Friendly names for the fixed choices of some arguments.
 const ENUM_LABELS = {
-  source: { contacts: "Contactos", items: "Inventario", vehicles: "Vehículos de la flota" },
+  source: { contacts: "Contactos", items: "Inventario", vehicles: "Vehículos de la flota", pos_sales_daily: "Ventas diarias de caja (período en Buscar: yesterday, last7, last30, month)" },
   format: { csv: "CSV (texto)", xlsx: "Excel (.xlsx)" },
   priority: { low: "Baja", medium: "Media", high: "Alta", critical: "Crítica" },
   scope: { all: "Todos", internal: "Solo de la empresa", external: "Solo externos" },

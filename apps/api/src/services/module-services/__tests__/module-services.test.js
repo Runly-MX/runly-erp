@@ -130,3 +130,11 @@ test('a call fails when the provider module is no longer installed or was disabl
   const api = createModuleServices({ prisma }).forRequest(ctx({ isAdmin: true }), 'custom.crm')
   await assert.rejects(api.call('runly.contacts:contacts.create', { name: 'Ana' }), (error) => error.status === 409 && error.code === 'provider_unavailable')
 })
+
+test('POS scheduled sales report resolves relative periods in the company-local calendar day', async () => {
+  const { periodRange } = await import('../pos-report-services.js')
+  assert.deepEqual(periodRange('yesterday', '2026-12-16'), { from: '2026-12-15', to: '2026-12-15' })
+  assert.deepEqual(periodRange('last7', '2026-12-16'), { from: '2026-12-09', to: '2026-12-15' })
+  assert.deepEqual(periodRange('month', '2026-12-16'), { from: '2026-12-01', to: '2026-12-15' })
+  assert.deepEqual(periodRange('month', '2026-12-01'), { from: '2026-12-01', to: '2026-12-01' })
+})
