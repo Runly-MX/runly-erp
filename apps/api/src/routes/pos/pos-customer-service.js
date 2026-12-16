@@ -29,6 +29,9 @@ export function createPosCustomerService({ prisma }) {
     const r = await db.$queryRaw(sql`SELECT COALESCE(SUM(points), 0)::int AS p FROM pos_loyalty_entry WHERE company_id = ${companyId}::uuid AND contact_id = ${contactId}::uuid`);
     return r[0].p;
   }
+  // A negative balance is a legitimate debt (earned points were already spent when the purchase was refunded), never a rounding artifact:
+  // reversals are cumulative and capped by what was earned, so rounding cannot push the balance below what the customer actually used.
+  const debtOf = (p) => (p < 0 ? -p : 0);
 
   // ---- profiles ----
   async function saveProfile(companyId, actorId, contactId, body = {}) {
@@ -174,7 +177,12 @@ export function createPosCustomerService({ prisma }) {
     const set = await loyaltySetting(tx, ctx.companyId);
     await lockCustomer(tx, ctx.companyId, contactId);
     if (back.gt(0) && set) {
-      await tx.posLoyaltyEntry.create({ data: { companyId: ctx.companyId, contactId, kind: 'REVERSE_REDEEM', points: back.div(set.redeemValue).round().toNumber(), orderId: order.id, refundId: refund.id, createdById: ctx.actorId ?? null, idempotencyKey: `unredeem:${refund.id}` } });
+      // Points paid with come back exactly: partial refunds round per refund, so the closing refund returns whatever is still outstanding.
+      const entries = await tx.posLoyaltyEntry.findMany({ where: { companyId: ctx.companyId, orderId: order.id, kind: { in: ['REDEEM', 'REVERSE_REDEEM'] } } });
+      const outstanding = entries.reduce((t, e) => t - e.points, 0);
+      const closing = D(order.refundedAmount).plus(refund.amount).gte(order.paidAmount);
+      const pts = Math.min(outstanding, closing ? outstanding : back.div(set.redeemValue).round().toNumber());
+      if (pts > 0) await tx.posLoyaltyEntry.create({ data: { companyId: ctx.companyId, contactId, kind: 'REVERSE_REDEEM', points: pts, orderId: order.id, refundId: refund.id, createdById: ctx.actorId ?? null, idempotencyKey: `unredeem:${refund.id}` } });
     }
     const earned = await tx.posLoyaltyEntry.findFirst({ where: { companyId: ctx.companyId, orderId: order.id, kind: 'EARN' } });
     if (earned) {
@@ -191,7 +199,7 @@ export function createPosCustomerService({ prisma }) {
       prisma.posOrder.findMany({ where: { companyId, customerId: contactId, status: { in: ['PAID', 'REFUNDED'] } }, orderBy: { paidAt: 'desc' }, take: 100, select: { id: true, orderNumber: true, paidAt: true, totalAmount: true, refundedAmount: true, status: true, outletId: true } }),
       prisma.posLoyaltyEntry.findMany({ where: { companyId, contactId }, orderBy: { createdAt: 'desc' }, take: 100 }),
     ]);
-    return { orders: orders.map((o) => ({ ...o, totalAmount: D(o.totalAmount).toFixed(2), refundedAmount: D(o.refundedAmount).toFixed(2) })), loyalty, points: await points(prisma, companyId, contactId) };
+    return { orders: orders.map((o) => ({ ...o, totalAmount: D(o.totalAmount).toFixed(2), refundedAmount: D(o.refundedAmount).toFixed(2) })), loyalty, points: await points(prisma, companyId, contactId), pointsDebt: debtOf(await points(prisma, companyId, contactId)) };
   }
   return { saveProfile, profileOf, list, charge, reverse, payment, statement, balance, points, overdueAmount, loyaltySetting, saveLoyaltySetting, redeem, earn, onRefund, history, contactOf };
 }

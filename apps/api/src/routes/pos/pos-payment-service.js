@@ -1,10 +1,12 @@
 import { amount, decimal, fail, json, money, sum } from './pos-contracts.js';
 import {createPosAllocationsService} from './pos-allocations-service.js';
 import { createPosCustomerService } from './pos-customer-service.js';
+import { createLayawayHold } from './pos-layaway-hold.js';
 
 export function createPosPaymentService({ commands, store }) {
   const allocations=createPosAllocationsService({commands,store});
   const customers=createPosCustomerService({prisma:null});
+  const layawayHold=createLayawayHold({commands});
   async function payment(tx, ctx, data, { orderId }) {
     const initial = await store.row(tx, 'posOrder', ctx.companyId, orderId);
     if(initial.experience==='RETAIL'&&!data.sessionId)fail('VALIDATION_ERROR','Tienda requiere una sesión de caja explícita; no utiliza un turno de mesero.',400);
@@ -34,6 +36,7 @@ export function createPosPaymentService({ commands, store }) {
     const tendered = cash ? money(data.tenderedAmount ?? data.amount) : null;
     if (tendered?.lt(applied)) fail('VALIDATION_ERROR', 'El efectivo recibido es menor al pago aplicado.', 400);
     // No capture, including an advance, may bypass the branch-stock gate.
+    await layawayHold.assertHold(tx, value);
     await store.stockGate(tx, value);
     const paidAmount = decimal(value.paidAmount).plus(applied);
     const fullyPaid = paidAmount.minus(value.refundedAmount).eq(value.totalAmount);

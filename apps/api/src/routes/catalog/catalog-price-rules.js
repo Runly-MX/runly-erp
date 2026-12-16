@@ -93,7 +93,8 @@ export function createCatalogPriceRules({ prisma }) {
   // Central/restaurant orders: re-evaluates the open lines and returns the line changes (rule discount stacked on the
   // manual one that was already there). Rule effects are stored in line.pricing so they can be told apart from manual ones.
   async function repriceLines(db, companyId, outletId, lines, at = new Date(), customerId = null) {
-    const live = lines.filter((l) => l.productId && !l.voided);
+    // A line pinned by a quote conversion keeps the quoted price until someone edits it explicitly.
+    const live = lines.filter((l) => l.productId && !l.voided && !l.pricing?.pinned);
     if (!live.length) return [];
     const set = await ruleSet(companyId, db);
     const prev = (l) => parseScaled(String(l.pricing?.ruleDiscount ?? '0'), 2);

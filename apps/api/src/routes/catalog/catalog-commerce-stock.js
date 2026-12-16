@@ -51,7 +51,7 @@ export function createCatalogCommerceStock({ prisma }) {
     const change = D(delta);
     const next = qty(current.quantity).plus(change);
     // Stock assigned to a terminal quota is not the outlet's to commit (F02-B): outflows may not dip into it.
-    if (outletId && change.lt(0) && next.gte(0) && next.lt(await committedQuota(tx, companyId, outletId, productId, variantId))) fail('INSUFFICIENT_STOCK', 'Existencias reservadas para el cupo de una terminal.');
+    if (outletId && change.lt(0) && next.gte(0) && next.lt(await committedQuota(tx, companyId, outletId, productId, variantId, sourceType === 'POS_SALE' ? sourceId : null))) fail('INSUFFICIENT_STOCK', 'Existencias reservadas para el cupo de una terminal o un apartado.');
     if (next.lt(0) && !(outletId == null && sourceType === 'MANUAL_ADJUSTMENT' && change.gt(0))) fail('INSUFFICIENT_STOCK', 'No hay existencias suficientes en esta ubicación.');
     if (change.decimalPlaces() > 3 || next.decimalPlaces() > 3 || next.abs().gt(QUANTITY_MAX)) fail('VALIDATION_ERROR', 'Cantidad fuera de rango o con más de tres decimales.', 400);
     const { product, aggregate } = await item(tx, companyId, productId, variantId, false);
@@ -81,7 +81,7 @@ export function createCatalogCommerceStock({ prisma }) {
     for (const line of totals.values()) {
       await reconcile(tx, value.companyId, line.productId, line.variantId);
       const current = await balance(tx, value.companyId, line.productId, line.variantId, value.outletId);
-      if (qty(current?.quantity).minus(value.outletId ? await committedQuota(tx, value.companyId, value.outletId, line.productId, line.variantId) : 0).lt(line.quantity)) fail('INSUFFICIENT_STOCK', 'No hay existencias suficientes en esta sucursal.');
+      if (qty(current?.quantity).minus(value.outletId ? await committedQuota(tx, value.companyId, value.outletId, line.productId, line.variantId, value.id) : 0).lt(line.quantity)) fail('INSUFFICIENT_STOCK', 'No hay existencias suficientes en esta sucursal.');
     }
   }
 

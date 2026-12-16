@@ -120,6 +120,7 @@ describe('F05-C customers, credit book and points on PostgreSQL', { skip: !url }
     assert.equal(await cust.points(db, f.company.id, f.contact.id), -1 + 0, 'all 10 earned points reversed (9 - 10)');
     const h = await cust.history(f.company.id, f.contact.id);
     assert.ok(h.orders.length >= 1);
+    assert.equal(h.pointsDebt, 1, 'the 1-point deficit is a legitimate debt: those points were already spent');
   });
 
   it('the customer price group reprices the order, other companies cannot assign a foreign contact', async () => {
@@ -175,5 +176,80 @@ describe('F05-C customers, credit book and points on PostgreSQL', { skip: !url }
     const a2 = (await f.pay(o2, f.cash, '30.00')).order;
     await f.run('refund', { expectedVersion: a2.version, reason: 'Cancela apartado', sessionId: f.session.id, lines: [], payments: [{ paymentId: a2.payments[0].id, amount: '30.00' }] }, { orderId: a2.id });
     assert.equal((await q.cancelLayaway(f.ctx, o2.id)).status, 'CANCELLED');
+  });
+  it('points paid with come back exactly across uneven partial refunds, and the earned reversal nets to zero', async () => {
+    const f = await fixture();
+    await cust.saveLoyaltySetting(f.company.id, f.actor.id, { enabled: true, earnPer100: '5', redeemValue: '0.10' });
+    await f.pay(await f.order('2'), f.cash, '200.00'); // +10 points
+    const o = await f.order('3');
+    const withPoints = (await f.pay(o, f.pts, '1.00')).order; // -10 points
+    const paid = (await f.pay(withPoints, f.cash, '299.00')).order; // +14 points
+    assert.equal(await cust.points(db, f.company.id, f.contact.id), 14);
+    const ptsPay = paid.payments.find((p) => p.paymentMethodId === f.pts.id), cashPay = paid.payments.find((p) => p.paymentMethodId === f.cash.id);
+    let cur = paid;
+    for (const [pts, cash] of [['0.33', '99.67'], ['0.33', '99.67'], ['0.34', '99.66']]) {
+      cur = (await f.run('refund', { expectedVersion: cur.version, reason: 'Defecto', sessionId: f.session.id, lines: [{ orderLineId: cur.lines[0].id, quantity: '1', restock: false }],
+        payments: [{ paymentId: ptsPay.id, amount: pts }, { paymentId: cashPay.id, amount: cash }] }, { orderId: cur.id })).order;
+    }
+    // 3 + 3 + 3 would lose a point; the closing refund returns the 10 outstanding, and the 14 earned are fully reversed
+    assert.equal(await cust.points(db, f.company.id, f.contact.id), 10);
+    assert.equal((await cust.history(f.company.id, f.contact.id)).pointsDebt, 0);
+  });
+
+  it('a quote keeps its prices during the validity; refresh is the explicit way to re-quote', async () => {
+    const f = await fixture();
+    const q = createPosQuoteService({ prisma: db, recovery: svc }), rules = createCatalogPriceRules({ prisma: db });
+    const quote = await q.create(f.company.id, f.actor.id, { outletId: f.outlet.id, contactId: f.contact.id, validDays: 5, lines: [{ productId: f.product.id, quantity: '2' }] });
+    assert.equal(quote.totalAmount, '200.00');
+    await rules.save(f.company.id, f.actor.id, null, { kind: 'PERCENT', name: 'Mitad', percent: '50' }); // today's prices are now lower
+    const r = await q.convert(f.ctx, quote.id, { terminalId: f.terminal.id, sessionId: f.session.id });
+    assert.equal(r.orderTotal, '200.00', 'quoted price honored');
+    const line = await db.posOrderLine.findFirst({ where: { orderId: r.orderId, voided: false } });
+    assert.equal(line.pricing.pinned, 'quote');
+    // an expired quote must be refreshed explicitly; the refresh re-prices at today's rules and audits both totals
+    const q2 = await q.create(f.company.id, f.actor.id, { outletId: f.outlet.id, lines: [{ productId: f.product.id, quantity: '2' }] });
+    await db.posQuote.update({ where: { id: q2.id }, data: { validUntil: new Date(Date.now() - 1000) } });
+    await assert.rejects(q.convert(f.ctx, q2.id, { terminalId: f.terminal.id, sessionId: f.session.id }), (e) => e.code === 'QUOTE_EXPIRED');
+    const fresh = await q.refresh(f.company.id, f.actor.id, q2.id, {});
+    assert.equal(fresh.status, 'DRAFT'); assert.equal(fresh.totalAmount, '100.00');
+    assert.ok(await db.auditLog.findFirst({ where: { companyId: f.company.id, action: 'pos.quote.refresh', entityId: q2.id } }));
+  });
+
+  it('layaway holds real stock: others cannot consume it, cancel/expiry release it, settlement consumes it, lines are locked to the hold', async () => {
+    const f = await fixture();
+    const q = createPosQuoteService({ prisma: db, recovery: svc }), future = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    const tracked = async (name) => {
+      const p = await db.catalogProduct.create({ data: { id: await uuid(), companyId: f.company.id, name, slug: name, price: 100, currency: 'MXN', trackStock: true, stock: 5 } });
+      await db.catalogStockBalance.create({ data: { companyId: f.company.id, productId: p.id, variantId: null, outletId: f.outlet.id, scope: 'OUTLET', quantity: 5 } });
+      return p;
+    };
+    const mk = async (p, qty) => {
+      let o = await f.run('createOrder', { outletId: f.outlet.id, terminalId: f.terminal.id, sessionId: f.session.id, experience: 'RETAIL', fulfillmentType: 'TAKEAWAY' });
+      o = await f.run('orderCustomer', { expectedVersion: o.version, contactId: f.contact.id }, { orderId: o.id });
+      return f.run('addLine', { expectedVersion: o.version, productId: p.id, quantity: qty }, { orderId: o.id });
+    };
+    // 1. a hold blocks another sale of the same stock, and a hold beyond the free stock is refused
+    const a = await tracked('apartado-a'), la = await mk(a, '3');
+    await assert.rejects(q.createLayaway(f.ctx, { orderId: (await mk(a, '6')).id, dueDate: future }), (e) => e.code === 'INSUFFICIENT_STOCK');
+    await q.createLayaway(f.ctx, { orderId: la.id, dueDate: future });
+    await assert.rejects(f.pay(await mk(a, '3'), f.cash, '300.00'), (e) => e.code === 'INSUFFICIENT_STOCK');
+    // 2. the layaway's own advances and settlement ignore its own hold; the lines are locked to what was held
+    const adv = (await f.pay(la, f.cash, '100.00')).order;
+    assert.equal((await f.pay(adv, f.cash, '200.00')).order.status, 'PAID', 'settlement consumes its own hold');
+    const d = await tracked('apartado-d'), ld = await mk(d, '2'); await q.createLayaway(f.ctx, { orderId: ld.id, dueDate: future });
+    const more = await f.run('addLine', { expectedVersion: ld.version, productId: d.id, quantity: '1' }, { orderId: ld.id });
+    await assert.rejects(f.pay(more, f.cash, '100.00'), (e) => e.code === 'LAYAWAY_LINES_CHANGED');
+    await q.extendLayaway(f.ctx, ld.id, future); // explicit update re-holds the new lines
+    assert.equal((await f.pay(more, f.cash, '300.00')).order.status, 'PAID');
+    // 3. cancel releases (advance refunded first); the freed stock sells normally
+    const b = await tracked('apartado-b'), lb = await mk(b, '3'); await q.createLayaway(f.ctx, { orderId: lb.id, dueDate: future });
+    await q.cancelLayaway(f.ctx, lb.id);
+    assert.equal((await f.pay(await mk(b, '3'), f.cash, '300.00')).order.status, 'PAID');
+    // 4. expiry releases without any sweeper, blocks further payments and an explicit extension re-checks free stock
+    const c = await tracked('apartado-c'), lc = await mk(c, '3'); await q.createLayaway(f.ctx, { orderId: lc.id, dueDate: future });
+    await db.posLayaway.update({ where: { orderId: lc.id }, data: { dueDate: new Date(Date.now() - 1000) } });
+    await assert.rejects(f.pay(lc, f.cash, '100.00'), (e) => e.code === 'LAYAWAY_EXPIRED');
+    assert.equal((await f.pay(await mk(c, '3'), f.cash, '300.00')).order.status, 'PAID');
+    await assert.rejects(q.extendLayaway(f.ctx, lc.id, future), (e) => e.code === 'INSUFFICIENT_STOCK');
   });
 });

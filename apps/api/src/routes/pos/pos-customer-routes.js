@@ -35,6 +35,8 @@ export function createPosCustomerRouter({ prisma, requireAnyPermission }) {
   app.post('/pos/quotes/:id/send', sell, run((c) => quotes.setStatus(getCompanyId(c), getActorId(c), c.req.param('id'), 'SENT')));
   app.post('/pos/quotes/:id/cancel', sell, run((c) => quotes.setStatus(getCompanyId(c), getActorId(c), c.req.param('id'), 'CANCELLED')));
   app.post('/pos/quotes/:id/convert', sell, run(async (c) => quotes.convert(ctxOf(c), c.req.param('id'), await c.req.json())));
+  app.post('/pos/quotes/:id/refresh', sell, run(async (c) => quotes.refresh(getCompanyId(c), getActorId(c), c.req.param('id'), await c.req.json().catch(() => ({})))));
+  app.post('/pos/layaways/:orderId/extend', sell, run(async (c) => quotes.extendLayaway(ctxOf(c), c.req.param('orderId'), (await c.req.json()).dueDate)));
   app.get('/pos/layaways', view, run((c) => quotes.listLayaways(getCompanyId(c), c.req.query())));
   app.post('/pos/layaways', sell, run(async (c) => quotes.createLayaway(ctxOf(c), await c.req.json())));
   app.post('/pos/layaways/:orderId/cancel', sell, run((c) => quotes.cancelLayaway(ctxOf(c), c.req.param('orderId'))));

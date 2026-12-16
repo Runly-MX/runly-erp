@@ -15,14 +15,18 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  * (F03-C). An Edge delegation holds its units whatever its status: expiry or revocation is no evidence they were not
  * sold, so only an explicit release (or consumption known to the instance) frees them.
  */
-export async function committedQuota(tx, companyId, outletId, productId, variantId) {
+// `exceptOrderId`: the order whose own layaway hold must not count against itself (its settlement sale).
+export async function committedQuota(tx, companyId, outletId, productId, variantId, exceptOrderId = null) {
   const rows = await tx.$queryRaw`SELECT (
     (SELECT COALESCE(SUM(assigned - consumed), 0) FROM pos_terminal_stock_quota
       WHERE company_id = ${companyId}::uuid AND outlet_id = ${outletId}::uuid AND product_id = ${productId}::uuid
         AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status = 'ACTIVE')
     + (SELECT COALESCE(SUM(assigned - released - consumed + returned), 0) FROM edge_stock_delegation
       WHERE company_id = ${companyId}::uuid AND outlet_id = ${outletId}::uuid AND product_id = ${productId}::uuid
-        AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status <> 'CLOSED'))::numeric AS n`;
+        AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status <> 'CLOSED')
+    + (SELECT COALESCE(SUM(r.quantity), 0) FROM pos_layaway_reservation r JOIN pos_layaway l ON l.order_id = r.order_id AND l.status = 'ACTIVE' AND l.due_date > now()
+      WHERE r.company_id = ${companyId}::uuid AND r.outlet_id = ${outletId}::uuid AND r.product_id = ${productId}::uuid
+        AND COALESCE(r.variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND (${exceptOrderId}::uuid IS NULL OR r.order_id <> ${exceptOrderId}::uuid)))::numeric AS n`;
   return new Prisma.Decimal(rows[0].n);
 }
 

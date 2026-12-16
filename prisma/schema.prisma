@@ -8641,6 +8641,23 @@ model PosQuote {
   @@map("pos_quote")
 }
 
+// Stock held for an ACTIVE, unexpired layaway. A hold exists only while its layaway is ACTIVE and not past due: cancel, settle
+// and expiry release it without a sweeper (committedQuota joins the layaway).
+model PosLayawayReservation {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId String   @db.Uuid @map("company_id")
+  orderId   String   @db.Uuid @map("order_id")
+  outletId  String   @db.Uuid @map("outlet_id")
+  productId String   @db.Uuid @map("product_id")
+  variantId String?  @db.Uuid @map("variant_id")
+  quantity  Decimal  @db.Decimal(14, 3)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([companyId, outletId, productId])
+  @@index([orderId])
+  @@map("pos_layaway_reservation")
+}
+
 model PosLayaway {
   orderId     String   @id @db.Uuid @map("order_id")
   companyId   String   @db.Uuid @map("company_id")
