@@ -1,0 +1,72 @@
+// F05-C price rules: CRUD with a per-company rule-set version, and cart evaluation through the shared engine
+// (packages/local-identity pricing.js, the same one the register runs in Rust). Evaluation never reads the clock
+// of a device: central uses its own `now`.
+import { z } from 'zod';
+import { priceCart } from '@runly/local-identity';
+import { CommerceError } from '../pos/pos-contracts.js';
+
+const dec = (max) => z.string().regex(new RegExp(`^\\d{1,9}(\\.\\d{1,${max}})?$`));
+const uuid = z.string().uuid();
+const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+const target = z.object({ productIds: z.array(uuid).max(500).optional(), categoryIds: z.array(uuid).max(100).optional(), brands: z.array(z.string().min(1).max(80)).max(100).optional() }).strict();
+const common = { name: z.string().trim().min(1).max(120), priority: z.number().int().min(0).max(1000).default(100), active: z.boolean().default(true), target: target.optional(),
+  outletIds: z.array(uuid).max(200).optional(), customerGroups: z.array(z.string().min(1).max(60)).max(50).optional(), validFrom: iso.optional(), validTo: iso.optional(), limited: z.boolean().optional(), minQty: dec(3).optional() };
+export const priceRuleBody = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('PRICE'), unitPrice: dec(2), ...common }).strict(),
+  z.object({ kind: z.literal('PERCENT'), percent: dec(4).refine((v) => Number(v) > 0 && Number(v) <= 100), ...common }).strict(),
+  z.object({ kind: z.literal('AMOUNT'), amount: dec(2), ...common }).strict(),
+  z.object({ kind: z.literal('BUY_PAY'), buy: z.number().int().min(2).max(100), pay: z.number().int().min(1).max(99), ...common }).strict().refine((r) => r.pay < r.buy, 'pay debe ser menor que buy'),
+  z.object({ kind: z.literal('BUNDLE'), bundlePrice: dec(2), components: z.array(z.object({ productId: uuid, quantity: dec(3) }).strict()).min(2).max(20), ...common }).strict(),
+]).refine((r) => !r.validFrom || !r.validTo || r.validFrom < r.validTo, 'La vigencia termina antes de empezar.');
+
+const bad = (m, s = 400) => new CommerceError('VALIDATION_ERROR', m, s);
+const toEngine = (row) => { const { name, ...rest } = row.rule; return { ...rest, id: row.id, active: row.active }; };
+
+export function createCatalogPriceRules({ prisma }) {
+  const parse = (body) => { const r = priceRuleBody.safeParse(body); if (!r.success) throw bad(r.error.issues[0]?.message ?? 'Regla inválida.'); return r.data; };
+  async function bump(tx, companyId) {
+    const row = await tx.catalogPriceRuleSet.upsert({ where: { companyId }, create: { companyId, version: 2 }, update: { version: { increment: 1 } } });
+    return row.version;
+  }
+  async function ruleSet(companyId, db = prisma) {
+    const [rows, set] = await Promise.all([db.catalogPriceRule.findMany({ where: { companyId, active: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }), db.catalogPriceRuleSet.findUnique({ where: { companyId } })]);
+    return { version: set?.version ?? 1, rules: rows.map(toEngine) };
+  }
+  async function save(companyId, actorId, id, body) {
+    const { active, name, ...rule } = parse(body);
+    return prisma.$transaction(async (tx) => {
+      let row;
+      if (id) {
+        const found = await tx.catalogPriceRule.findFirst({ where: { id, companyId } });
+        if (!found) throw new CommerceError('NOT_FOUND', 'Regla no encontrada.', 404);
+        row = await tx.catalogPriceRule.update({ where: { id }, data: { name, rule: { ...rule, name }, active } });
+      } else row = await tx.catalogPriceRule.create({ data: { companyId, name, rule: { ...rule, name }, active, createdById: actorId ?? null } });
+      const version = await bump(tx, companyId);
+      return { id: row.id, name, active: row.active, ...rule, ruleSetVersion: version };
+    });
+  }
+  async function remove(companyId, id) {
+    return prisma.$transaction(async (tx) => {
+      const r = await tx.catalogPriceRule.deleteMany({ where: { id, companyId } });
+      if (!r.count) throw new CommerceError('NOT_FOUND', 'Regla no encontrada.', 404);
+      return { ruleSetVersion: await bump(tx, companyId) };
+    });
+  }
+  async function list(companyId) {
+    const [rows, set] = await Promise.all([prisma.catalogPriceRule.findMany({ where: { companyId }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] }), prisma.catalogPriceRuleSet.findUnique({ where: { companyId } })]);
+    return { ruleSetVersion: set?.version ?? 1, rules: rows.map((r) => ({ id: r.id, active: r.active, ...r.rule })) };
+  }
+  // lines: [{ productId, quantity, factor? }] priced with the catalog price; returns engine lines + the product facts.
+  async function preview(companyId, { outletId, customerGroup, lines }, at = new Date()) {
+    if (!Array.isArray(lines) || lines.length === 0 || lines.length > 200) throw bad('El carrito debe tener entre 1 y 200 líneas.');
+    const products = await prisma.catalogProduct.findMany({ where: { companyId, id: { in: [...new Set(lines.map((l) => l.productId))] } }, select: { id: true, price: true, categoryId: true, brand: true } });
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const input = lines.map((l, i) => {
+      const p = byId.get(l.productId); if (!p) throw new CommerceError('NOT_FOUND', 'Producto no encontrado.', 404);
+      return { lineId: String(i), productId: p.id, categoryId: p.categoryId ?? undefined, brand: p.brand ?? undefined, quantity: String(l.quantity), unitPrice: p.price.toFixed(2), factor: l.factor };
+    });
+    const set = await ruleSet(companyId);
+    try { return priceCart(set, { at: at.toISOString().replace(/\.\d{3}Z$/, 'Z'), outletId, customerGroup }, input); } catch (e) { throw bad(e.message === 'INVALID_QUANTITY' ? 'Cantidad inválida.' : 'Importe inválido.'); }
+  }
+  return { list, save, remove, ruleSet, preview };
+}

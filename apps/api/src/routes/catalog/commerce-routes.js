@@ -4,10 +4,11 @@ import { getActorId,getCompanyId } from '../pos/service-helpers.js';
 import { createCatalogSellablesService } from './catalog-sellables-service.js';
 import { createCatalogCommerceStock } from './catalog-commerce-stock.js';
 import { createCatalogCommerceAdmin } from './catalog-commerce-admin.js';
+import { createCatalogPriceRules } from './catalog-price-rules.js';
 import { id,sellablesQuery,outletQuery,scanQuery,stockAdjustment,stockAllocation,stockWaste,availabilityBody,taxBody } from './commerce-contracts.js';
 
 export function createCommerceCatalogRoutes({prisma,requirePermission,requireAnyPermission,supabaseAdmin}) {
-  const app=new Hono(),sellables=createCatalogSellablesService({prisma,supabaseAdmin}),stock=createCatalogCommerceStock({prisma}),admin=createCatalogCommerceAdmin({prisma});
+  const app=new Hono(),sellables=createCatalogSellablesService({prisma,supabaseAdmin}),stock=createCatalogCommerceStock({prisma}),admin=createCatalogCommerceAdmin({prisma}),priceRules=createCatalogPriceRules({prisma});
   const guard=(middleware)=>async(c,next)=>{
     const response=await middleware(c,next);
     const res=response??c.res;
@@ -49,6 +50,11 @@ export function createCommerceCatalogRoutes({prisma,requirePermission,requireAny
     const key=c.req.header('Idempotency-Key');if(!key)throw new CommerceError('VALIDATION_ERROR','Falta la llave de idempotencia.',400);
     return c.json({data:await stock.waste(ctx(c),pid(c),parse(stockWaste,await c.req.json()),key)});
   }));
+  app.get('/catalog/price-rules',permission('catalog.products.read'),handle(async(c)=>c.json({data:await priceRules.list(getCompanyId(c))})));
+  app.post('/catalog/price-rules',permission('catalog.products.update'),handle(async(c)=>c.json({data:await priceRules.save(getCompanyId(c),getActorId(c),null,await c.req.json())},201)));
+  app.put('/catalog/price-rules/:id',permission('catalog.products.update'),handle(async(c)=>c.json({data:await priceRules.save(getCompanyId(c),getActorId(c),pid(c),await c.req.json())})));
+  app.delete('/catalog/price-rules/:id',permission('catalog.products.update'),handle(async(c)=>c.json({data:await priceRules.remove(getCompanyId(c),pid(c))})));
+  app.post('/catalog/pricing/preview',permission('catalog.products.read'),handle(async(c)=>c.json({data:await priceRules.preview(getCompanyId(c),await c.req.json())})));
   app.get('/catalog/products/:id/stock-movements',permission('catalog.products.read'),handle(async(c)=>{
     const q=c.req.query();if(q.variantId)parse(id,q.variantId);if(q.outletId)parse(id,q.outletId);
     return c.json(await admin.movements(getCompanyId(c),pid(c),q));

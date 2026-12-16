@@ -3686,6 +3686,7 @@ model PosOrder {
 }
 
 model PosOrderLine {
+  pricing Json?
   unitCost Decimal? @db.Decimal(14, 4) @map("unit_cost")
   costStampedAt DateTime? @map("cost_stamped_at")
   dispatchedAt DateTime? @map("dispatched_at")
@@ -8520,4 +8521,26 @@ model CatalogProductCost {
 
   @@index([companyId, productId, effectiveFrom(sort: Desc)])
   @@map("catalog_product_cost")
+}
+
+model CatalogPriceRule {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId   String   @db.Uuid @map("company_id")
+  name        String
+  rule        Json
+  active      Boolean  @default(true)
+  createdById String?  @db.Uuid @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([companyId, active])
+  @@map("catalog_price_rule")
+}
+
+model CatalogPriceRuleSet {
+  companyId String   @id @db.Uuid @map("company_id")
+  version   Int      @default(1)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("catalog_price_rule_set")
 }

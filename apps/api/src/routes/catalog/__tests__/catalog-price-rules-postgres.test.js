@@ -1,0 +1,55 @@
+import { before, after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { createCatalogPriceRules } from '../catalog-price-rules.js';
+
+const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
+if (url && (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname) || new URL(url).pathname !== '/commerce_test')) throw new Error('Usa commerce_test local desechable.');
+
+describe('F05-C price rules (central)', { skip: !url }, () => {
+  let db, svc, co, a, b, other;
+  const uuid = async () => (await db.$queryRaw`SELECT uuidv7()::text AS id`)[0].id;
+  before(async () => {
+    db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }); svc = createCatalogPriceRules({ prisma: db });
+    const mk = async (slug) => db.company.create({ data: { id: await uuid(), name: slug, slug: `${slug}-${Date.now()}` } });
+    co = await mk('pr'); other = await mk('pr-other');
+    const prod = async (c, sku, price, brand) => db.catalogProduct.create({ data: { id: await uuid(), companyId: c.id, name: sku, slug: sku + c.id, sku, price, currency: 'MXN', brand } });
+    a = await prod(co, 'A', 10, 'Acme'); b = await prod(co, 'B', 20);
+  });
+  after(async () => { await db?.$disconnect(); });
+
+  it('versions the rule set on every change and isolates companies', async () => {
+    assert.equal((await svc.list(co.id)).ruleSetVersion, 1);
+    const r = await svc.save(co.id, null, null, { kind: 'BUY_PAY', name: '2x1 Acme', buy: 2, pay: 1, target: { brands: ['Acme'] } });
+    assert.equal(r.ruleSetVersion, 2);
+    assert.equal((await svc.list(other.id)).rules.length, 0);
+    const p = await svc.preview(co.id, { lines: [{ productId: a.id, quantity: '5' }] });
+    assert.equal(p.ruleSetVersion, 2);
+    assert.equal(p.lines[0].discountAmount, '20.00'); // 2 free of 5 at 10.00
+    assert.deepEqual(p.lines[0].appliedRuleIds, [r.id]);
+    assert.equal((await svc.preview(co.id, { lines: [{ productId: b.id, quantity: '5' }] })).lines[0].discountAmount, '0.00'); // other brand
+  });
+  it('bundle, schedule and deactivation', async () => {
+    const k = await svc.save(co.id, null, null, { kind: 'BUNDLE', name: 'Combo', bundlePrice: '25.00', components: [{ productId: a.id, quantity: '1' }, { productId: b.id, quantity: '1' }] });
+    const p = await svc.preview(co.id, { lines: [{ productId: a.id, quantity: '1' }, { productId: b.id, quantity: '1' }] });
+    assert.deepEqual(p.lines.map((l) => l.discountAmount), ['1.67', '3.33']);
+    await svc.save(co.id, null, k.id, { kind: 'BUNDLE', name: 'Combo', active: false, bundlePrice: '25.00', components: [{ productId: a.id, quantity: '1' }, { productId: b.id, quantity: '1' }] });
+    assert.equal((await svc.preview(co.id, { lines: [{ productId: a.id, quantity: '1' }, { productId: b.id, quantity: '1' }] })).lines[0].discountAmount, '0.00');
+    const old = await svc.save(co.id, null, null, { kind: 'PERCENT', name: 'Pasada', percent: '50', validFrom: '2020-01-01T00:00:00Z', validTo: '2020-02-01T00:00:00Z' });
+    assert.equal((await svc.preview(co.id, { lines: [{ productId: b.id, quantity: '1' }] })).lines[0].discountAmount, '0.00');
+    const v = (await svc.remove(co.id, old.id)).ruleSetVersion;
+    assert.ok(v > old.ruleSetVersion);
+  });
+  it('rejects invalid rules and foreign rule ids', async () => {
+    await assert.rejects(svc.save(co.id, null, null, { kind: 'PERCENT', name: 'x', percent: '101' }), /./);
+    await assert.rejects(svc.save(co.id, null, null, { kind: 'BUY_PAY', name: 'x', buy: 2, pay: 2 }), /pay/);
+    await assert.rejects(svc.save(co.id, null, null, { kind: 'PRICE', name: 'x', unitPrice: '1.001' }), /./);
+    await assert.rejects(svc.save(co.id, null, null, { kind: 'PERCENT', name: 'x', percent: '5', validFrom: '2026-02-01T00:00:00Z', validTo: '2026-01-01T00:00:00Z' }), /vigencia/);
+    const mine = await svc.save(co.id, null, null, { kind: 'AMOUNT', name: 'z', amount: '1.00' });
+    await assert.rejects(svc.save(other.id, null, mine.id, { kind: 'AMOUNT', name: 'z', amount: '1.00' }), { code: 'NOT_FOUND' });
+    await assert.rejects(svc.remove(other.id, mine.id), { code: 'NOT_FOUND' });
+    await assert.rejects(svc.preview(other.id, { lines: [{ productId: a.id, quantity: '1' }] }), { code: 'NOT_FOUND' });
+    await assert.rejects(svc.preview(co.id, { lines: [{ productId: a.id, quantity: '0' }] }), /Cantidad/);
+  });
+});
