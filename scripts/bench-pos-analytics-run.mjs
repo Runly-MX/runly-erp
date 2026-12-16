@@ -17,6 +17,8 @@ const cases = [
   ['sales by hour 30 d', `/pos/analytics/sales?${P30}&group=hour`], ['transactions 30 d page 1', `/pos/analytics/transactions?${P30}&pageSize=50`],
   ['transactions 365 d page 1', `/pos/analytics/transactions?${P365}&pageSize=50`], ['returns 365 d', `/pos/analytics/returns?${P365}`], ['cancellations 365 d', `/pos/analytics/cancellations?${P365}`],
   ['cash 30 d', `/pos/analytics/cash?${P30}`], ['inventory 30 d', `/pos/analytics/inventory?${P30}`],
+  ['sales by brand 365 d (cost)', `/pos/analytics/sales?${P365}&group=brand&pageSize=50`], ['profitability product 365 d', `/pos/analytics/profitability?${P365}&group=product&pageSize=50`],
+  ['inventory valued, low stock', `/pos/analytics/inventory?${P30}&lowOnly=true`], ['inventory low rotation', `/pos/analytics/inventory?${P365}&lowRotationOnly=true`], ['cost list', '/pos/analytics/costs?pageSize=50'],
   ['export transactions 30 d (csv)', `/pos/analytics/export?report=transactions&format=csv&${P30}`],
 ];
 const median = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];

@@ -77,6 +77,13 @@ try {
   writeFileSync(join(scratch, 'seed.sql'), seed);
   run('docker', ['cp', join(scratch, 'seed.sql'), `${name}:/tmp/seed.sql`]);
   run('docker', ['exec', name, 'psql', '-U', 'postgres', '-d', 'commerce_test', '-v', 'ON_ERROR_STOP=1', '-q', '-f', '/tmp/seed.sql']);
+  // F05-A costs: a cost history for every product dated before the whole ledger, then the stamping triggers; the set-based backfill is timed.
+  psql(`INSERT INTO catalog_product_cost(company_id,product_id,unit_cost,currency,effective_from) SELECT company_id,id,10+(abs(hashtext(sku))%30),'MXN',now()-interval '2 years' FROM catalog_product; UPDATE catalog_product SET brand='Marca '||(abs(hashtext(sku))%25), min_stock=20 WHERE (abs(hashtext(sku))%3)=0`);
+  run('docker', ['cp', resolve(root, 'prisma/migrations/20270302000100_pos_cost_triggers/migration.sql'), `${name}:/tmp/triggers.sql`]);
+  run('docker', ['exec', name, 'psql', '-U', 'postgres', '-d', 'commerce_test', '-v', 'ON_ERROR_STOP=1', '-q', '-f', '/tmp/triggers.sql']);
+  const tb = Date.now();
+  psql('SELECT count(*) FROM (SELECT pos_stamp_line_cost(id) FROM pos_order) x; ANALYZE pos_order_line');
+  console.log(`cost backfill (stamp ${orders} orders set-based): ${((Date.now() - tb) / 1000).toFixed(1)} s; stamped lines: ${psql('SELECT count(*) FROM pos_order_line WHERE unit_cost IS NOT NULL').trim()}`);
   const counts = psql(`SELECT (SELECT count(*) FROM pos_order),(SELECT count(*) FROM pos_order_line),(SELECT count(*) FROM pos_payment),(SELECT count(*) FROM pos_refund),(SELECT count(*) FROM pos_sale_cancellation),(SELECT count(*) FROM pos_session)`).trim();
   const company = psql('SELECT company FROM bench_ctx').trim();
   console.log(`env: ${process.platform} ${cpus()[0]?.model.trim()} x${cpus().length}, ${(totalmem() / 2 ** 30).toFixed(0)} GiB RAM, postgres:18-alpine in docker (tmpfs)`);
