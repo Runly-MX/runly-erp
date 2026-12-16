@@ -14,7 +14,8 @@ export const EXPORT_ROW_CAP = 50000;
 const MAX_DAYS = 366;
 const bad = (message) => new PosServiceError(message, 400);
 const money = (value) => decimal(value ?? 0).toFixed(2);
-const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+// Pure calendar arithmetic on YYYY-MM-DD (UTC only as a day counter, never a clock).
+const addDays = (day, n) => { const d = new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000) + 1;
 
 // group -> SQL key over the movements row (whitelisted; user input never reaches raw()).
@@ -31,7 +32,7 @@ const KEYS = {
   channel: 'channel',
 };
 
-export function parseFilters(query = {}, { today = new Date().toISOString().slice(0, 10) } = {}) {
+export function parseFilters(query = {}, { today = new Date().toLocaleDateString('sv-SE') } = {}) {
   const to = query.to ?? today;
   const from = query.from ?? addDays(to, -29);
   if (!DAY.test(from) || !DAY.test(to) || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) throw bad('Periodo invalido.');

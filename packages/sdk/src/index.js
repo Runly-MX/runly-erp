@@ -1,6 +1,7 @@
 import { createWebsiteDomain } from "./domains/website.js";
 import { createPosRecoveryDomain } from './domains/pos-recovery.js';
 import { createCatalogCommerceDomain } from './domains/catalog-commerce.js';
+import { createPosAnalyticsDomain } from './domains/pos-analytics.js';
 import { createGrowthDomain } from "./domains/growth.js";
 import { createDocumentsDomain } from "./domains/documents.js";
 import { createChatDomain } from "./domains/chat.js";
@@ -186,6 +187,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
 
   return {
     catalogCommerce: createCatalogCommerceDomain({ request, withAuthHeaders, toQueryString }),
+    posAnalytics: createPosAnalyticsDomain({ request, requestBlob, withAuthHeaders, toQueryString }),
     commerce: createPosRecoveryDomain({ request, withAuthHeaders, toQueryString }),
     studio: createStudioDomain({ request, requestBlob, withAuthHeaders, toQueryString }),
     settings: createSettingsDomain({ request, withAuthHeaders }),

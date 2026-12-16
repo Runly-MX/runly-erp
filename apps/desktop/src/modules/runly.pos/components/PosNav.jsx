@@ -13,6 +13,7 @@ const ITEMS = [
   { to: `${BASE}/reservas`, label: 'Reservas', any: ['pos.orders.read'], restaurant: true },
   { to: `${BASE}/cocina`, label: 'Cocina', any: ['pos.cocina.read', 'pos.stations.read'], restaurant: true },
   { to: `${BASE}/orders`, label: 'Órdenes', any: ['pos.orders.read'] },
+  { to: `${BASE}/analitica`, label: 'Analítica', any: ['pos.analytics.read'] },
   { to: `${BASE}/admin`, label: 'Administración', any: ['pos.admin.read'] },
 ]
 
