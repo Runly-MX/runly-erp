@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Hono } from 'hono';
 import { createPosAnalyticsRouter } from '../pos-analytics-routes.js';
+import { createEdgeAnalyticsRouter } from '../../../edge/edge-analytics.js';
 
 // Synthetic ledger with an independently computed oracle (expected numbers are literals worked out by hand, see comments).
 const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
@@ -201,5 +202,19 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     await db.posCommerceInbox.create({ data: { companyId: f.company.id, deviceId: dev, opId: await uuid(), opType: 'SALE', entityId: await uuid(), seq: 2, payloadHash: 'h2', payload: {}, state: 'DUPLICATE', appliedAt: at('2026-12-05T00:00:00Z') } });
     const s = (await get(app(f), `/pos/analytics/overview?${P}`)).body.data.scope;
     assert.equal(s.kind, 'CENTRAL'); assert.equal(s.pendingSync, 1); assert.equal(s.partial, true); assert.equal(s.rejectedSync, 0);
+  });
+
+  it('Edge serves its own outlet only, through the same service, and reports its authority and pending upstream work', async () => {
+    const admin = async (c, next) => { c.set('actorId', f.boss.id); return next(); };
+    const mk = (mode, upstreamStatus) => { const a = new Hono(); a.route('', createEdgeAnalyticsRouter({ prisma: db, admin, scope: { companyId: f.company.id, outletId: f.centro.id }, mode, upstreamStatus })); return a; };
+    const perm = await get(mk('PERMANENT', null), `/edge/analytics/overview?${P}&outletId=${f.norte.id}`); // the client cannot widen the outlet
+    assert.equal(perm.status, 200, JSON.stringify(perm.body));
+    assert.deepEqual([perm.body.data.current.salesTotal, perm.body.data.current.netTotal, perm.body.data.current.transactions], ['670.00', '380.00', 4]);
+    assert.deepEqual([perm.body.data.scope.kind, perm.body.data.scope.pendingSync, perm.body.data.scope.partial, perm.body.data.scope.localOnly], ['EDGE_PERMANENT', 0, false, true]);
+    assert.equal(perm.body.data.cost, undefined);
+    const hyb = await get(mk('HYBRID', async () => ({ pendingEvents: 2, lastSuccessAt: '2026-12-05T00:00:00.000Z' })), `/edge/analytics/transactions?${P}`);
+    assert.deepEqual([hyb.body.data.scope.kind, hyb.body.data.scope.pendingSync, hyb.body.data.scope.partial, hyb.body.data.total], ['EDGE_HYBRID', 2, true, 4]);
+    assert.equal((await get(mk('PERMANENT', null), `/edge/analytics/transactions/${f.s3.order.id}`)).status, 404, 'another outlet is not reachable by id');
+    assert.equal((await get(mk('PERMANENT', null), `/edge/analytics/transactions/${f.s1.order.id}`)).status, 200);
   });
 });

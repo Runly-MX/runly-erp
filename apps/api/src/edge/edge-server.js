@@ -17,6 +17,7 @@ import { createEdgeCommerceDeviceRouter, createEdgeCommerceAdminRouter } from '.
 import { createOfflineDeviceService } from '../services/offline-device-service.js'
 import { checkAdmin, EDGE_VERSION } from './edge-runtime.js'
 import { issueServerCert } from './edge-pki.js'
+import { createEdgeAnalyticsRouter } from './edge-analytics.js'
 import { createEdgeLocalAdminRouter } from './edge-local-admin.js'
 import { createEdgeRecovery, createGrantSigner, recoveryGuard, createEdgeRecoveryRouter } from './edge-recovery.js'
 import { join } from 'node:path'
@@ -246,6 +247,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   })
   // Shared commercial state for the establishment's administrator (inventory, sales, cash sessions, folio series).
   app.route('/', createEdgeCommerceAdminRouter({ prisma, exactShared: () => topology === 'EDGE_PERMANENT' || Boolean(edge.upstream?.centralExact), admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>topology==='EDGE_HYBRID'?{ok:false,code:'CENTRAL_AUTHORITY'}:edgeMay({topology,resource:'folios',op:'reserve',delegation:null}),mayReserve:()=>edgeMay({topology,resource:'inventory',op:'reserve',delegation:delegationNow()}) }))
+  app.route('/', createEdgeAnalyticsRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, mode: identity.mode, upstreamStatus: upstream ? () => upstream.status() : null }))
   app.route('/', createEdgeLocalAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, topology, delegation: delegationNow, audit }))
   app.route('/', createEdgeRecoveryRouter({ prisma, admin, recovery, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit }))
   app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))

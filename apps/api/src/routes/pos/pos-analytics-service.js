@@ -57,7 +57,8 @@ export function parseFilters(query = {}, { today = new Date().toLocaleDateString
   };
 }
 
-export function createPosAnalyticsService({ prisma }) {
+// scopeProvider: an Edge reports its own authority and pending upstream work instead of the central inbox.
+export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
   // Visibility: without `all` the actor only sees their own operations (aggregates, lists, details, exports alike).
   const ownOnly = (scope) => (scope.all ? empty : sql` AND operator_id = ${scope.actorId}::uuid`);
 
@@ -173,8 +174,8 @@ export function createPosAnalyticsService({ prisma }) {
     return { pendingSync: r.pending, rejectedSync: r.rejected, lastSyncAt: r.last_sync ? new Date(r.last_sync).toISOString() : null };
   }
   async function scopeInfo(companyId, scope, f) {
-    const p = await pending(companyId);
-    return { kind: 'CENTRAL', generatedAt: new Date().toISOString(), ...p, partial: p.pendingSync > 0 || !scope.all, restrictedToOwn: !scope.all, period: { from: f.from, to: f.to } };
+    const p = scopeProvider ? await scopeProvider() : { kind: 'CENTRAL', ...(await pending(companyId)) };
+    return { generatedAt: new Date().toISOString(), rejectedSync: 0, ...p, partial: Boolean(p.partial) || p.pendingSync > 0 || !scope.all, restrictedToOwn: !scope.all, period: { from: f.from, to: f.to } };
   }
 
   async function totals(companyId, f, scope) {
@@ -317,7 +318,7 @@ export function createPosAnalyticsService({ prisma }) {
 
   async function transactionDetail(companyId, id, scope) {
     if (!UUID.test(id)) throw bad('Venta invalida.');
-    const order = await prisma.posOrder.findFirst({ where: { id, companyId, ...(scope.all ? {} : { createdById: scope.actorId }), status: { in: ['PAID', 'REFUNDED'] } },
+    const order = await prisma.posOrder.findFirst({ where: { id, companyId, ...(scope.all ? {} : { createdById: scope.actorId }), ...(scope.outletId ? { outletId: scope.outletId } : {}), status: { in: ['PAID', 'REFUNDED'] } },
       include: { lines: { where: { voided: false }, orderBy: { createdAt: 'asc' } }, payments: { include: { paymentMethod: true } }, refunds: { include: { lines: true, payments: true }, orderBy: { createdAt: 'asc' } } } });
     if (!order) throw new PosServiceError('Venta no encontrada.', 404);
     const cancellation = await prisma.posSaleCancellation.findFirst({ where: { orderId: id, companyId } });

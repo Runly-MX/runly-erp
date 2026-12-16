@@ -52,7 +52,7 @@
     </form>
   </section>
   <section id="workspace" hidden data-area="commerce" aria-labelledby="wt"><h2 id="wt">Operación de la sucursal</h2>
-    <div class="row"><button type="button" data-view="inventory">Existencias</button><button type="button" data-view="sales">Ventas</button><button type="button" data-view="refunds">Devoluciones</button><button type="button" data-view="sessions">Sesiones y cortes</button><button type="button" data-view="incidents">Incidencias</button><button type="button" data-view="designs">Diseños</button><button type="button" data-view="series">Series autorizadas</button></div>
+    <div class="row"><button type="button" data-view="inventory">Existencias</button><button type="button" data-view="sales">Ventas</button><button type="button" data-view="analytics">Resumen comercial</button><button type="button" data-view="refunds">Devoluciones</button><button type="button" data-view="sessions">Sesiones y cortes</button><button type="button" data-view="incidents">Incidencias</button><button type="button" data-view="designs">Diseños</button><button type="button" data-view="series">Series autorizadas</button></div>
     <div class="row"><input id="wsearch" aria-label="Buscar en la sucursal" placeholder="Nombre, SKU o código en existencias; folio en ventas"><button type="button" id="wfirst">Consultar desde el inicio</button><button type="button" id="wrefresh">Actualizar</button><button type="button" id="wnext" hidden>Siguiente página</button></div>
     <p id="wm" role="status"></p><div id="wb"></div>
   </section>
@@ -247,9 +247,19 @@
     box.append(table(['Diseño','Documento','Papel','Versión publicada','Estado',''],(data.templates??[]).map((t)=>[t.name,TD_DOC[t.documentType]??t.documentType,`${t.paper??''} mm`,t.publishedVersion??t.versions?.find((v)=>v.state==='PUBLISHED')?.version??'sin publicar',t.status,t.status==='ARCHIVED'?'':btn('Editar',()=>open(t.id))])))
     if(openId)await open(openId)
   }
+  // F05-A: commercial summary of this establishment from its own database (same contract as central, outlet fixed by the Edge).
+  async function analyticsView(){
+    const day=(n)=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString('sv-SE')}
+    const d=await api(`/edge/analytics/overview?from=${day(29)}&to=${day(0)}`),c=d.current,sc=d.scope,box=$('wb');box.textContent=''
+    $('wm').textContent=`${sc.kind==='EDGE_HYBRID'?'Edge híbrido':'Edge permanente'}: solo esta sucursal, últimos 30 días.${sc.pendingSync>0?` ${sc.pendingSync} operaciones pendientes de llegar a la central: las cifras son parciales.`:''}${sc.lastSyncAt?` Última sincronización ${when(sc.lastSyncAt)}.`:''}`
+    box.append(table(['Indicador','Valor'],[['Ventas brutas',c.salesTotal],['Descuentos',c.discounts],['Devoluciones',c.returns.total],['Cancelaciones',c.cancellations.total],['Ventas netas (con impuestos)',c.netTotal],['Transacciones',String(c.transactions)],['Ticket promedio',c.avgTicket??'—']]))
+    box.append(table(['Forma de pago','Cobrado','Devuelto','Neto'],d.payments.map((p)=>[p.name,p.collected,p.refunded,p.net])))
+    box.append(table(['Día','Transacciones','Brutas','Neto'],d.series.map((r)=>[r.key,String(r.transactions),r.salesTotal,r.netTotal])))
+  }
   async function workspace(reset=true){
     if(!token)return;if(working){if(reset)queued=true;return}if(reset)after=null;working=true;$('wrefresh').disabled=true
     try{
+      if(view==='analytics'){await analyticsView();$('wnext').hidden=true;return}
       if(view==='designs'){await designsView();$('wnext').hidden=true;$('wm').textContent='Diseños de comprobantes de este Edge.';return}
       const q=new URLSearchParams({limit:'50',paged:'1',search:$('wsearch').value.trim()});if(after)q.set(view==='incidents'?'cursor':'after',after)
       const data=await api(`/edge/${view}?${q}`),items=Array.isArray(data)?data:data.items??[]
