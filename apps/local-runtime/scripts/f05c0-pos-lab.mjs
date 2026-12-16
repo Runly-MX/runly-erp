@@ -257,7 +257,7 @@ try {
   // ---- F. documents of the fractional sale, financial scenario and idempotent consolidation ----
   const pv = (await D('preview', { kind: 'SALE', id: kgSaleId, paper: 80 })).v
   const rcpt = pv?.lines ? pv.lines.filter((l) => !l.logo).map((l) => l.t).join('\n') : ''
-  step('F1. the receipt of the fractional sale shows the exact quantity (0.85 kg x 89.90), its unit and the amount 76.42 before any sync', /0\.85 kg x 89\.90\s+76\.42/.test(rcpt), rcpt.split('\n').filter((l) => /Frijol|kg|76\.4|TOTAL/i.test(l)).join(' | '))
+  step('F1. the receipt of the fractional sale shows the exact quantity with its three decimals (0.850 kg x 89.90), its unit and the amount 76.42 before any sync', /0\.850 kg x 89\.90\s+76\.42/.test(rcpt), rcpt.split('\n').filter((l) => /Frijol|kg|76\.4|TOTAL/i.test(l)).join(' | '))
   await login(B.users.supervisor, PIN.supervisor)
   const rq = await T('refundQuote', { saleId: kgSaleId }); const rqText = JSON.stringify(rq.v ?? rq.e)
   const rl0 = rq.v?.lines?.[0]
