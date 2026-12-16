@@ -8,6 +8,12 @@ export function createPosCustomersDomain({ request, withAuthHeaders, toQueryStri
     statement: (contactId, query, token) => call(`/pos/customers/${encodeURIComponent(contactId)}/statement${toQueryString(query)}`, token),
     history: (contactId, token) => call(`/pos/customers/${encodeURIComponent(contactId)}/history`, token),
     pay: (contactId, data, token, idempotencyKey) => call(`/pos/customers/${encodeURIComponent(contactId)}/payments`, token, body('POST', data, { 'Idempotency-Key': idempotencyKey })),
+    quotes: (query, token) => call(`/pos/quotes${toQueryString(query)}`, token),
+    createQuote: (data, token) => call('/pos/quotes', token, body('POST', data)),
+    quoteAction: (id, action, data, token) => call(`/pos/quotes/${encodeURIComponent(id)}/${action}`, token, body('POST', data ?? {})),
+    layaways: (query, token) => call(`/pos/layaways${toQueryString(query)}`, token),
+    createLayaway: (data, token) => call('/pos/layaways', token, body('POST', data)),
+    layawayAction: (orderId, action, data, token) => call(`/pos/layaways/${encodeURIComponent(orderId)}/${action}`, token, body('POST', data ?? {})),
     loyaltySettings: (token) => call('/pos/loyalty/settings', token),
     saveLoyaltySettings: (data, token) => call('/pos/loyalty/settings', token, body('PUT', data)),
   };

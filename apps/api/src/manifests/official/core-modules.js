@@ -1428,6 +1428,13 @@ export const runlyPosManifest = createModuleManifest({
       permissionKey: "pos.customers.read",
     },
     {
+      label: "Cotizaciones y apartados",
+      path: "/app/m/runly.pos/pos/cotizaciones",
+      icon: "FileText",
+      layout: "main",
+      permissionKey: "pos.orders.read",
+    },
+    {
       label: "Analítica",
       path: "/app/m/runly.pos/pos/analitica",
       icon: "BarChart3",

@@ -67,6 +67,12 @@ export function createPosQuoteService({ prisma, recovery }) {
     if (q.status === 'CONVERTED') return { orderId: q.convertedOrderId, replay: true };
     if (q.status === 'CANCELLED') throw bad('INVALID_TRANSITION', 'La cotización está cancelada.');
     if (q.validUntil.getTime() < Date.now()) throw bad('QUOTE_EXPIRED', 'La cotización venció: actualízala para volver a cotizar con los precios de hoy.');
+    // The cashier's own open session of the quote's outlet unless one is named.
+    if (!body.sessionId) {
+      const open = await prisma.posSession.findFirst({ where: { companyId: ctx.companyId, outletId: q.outletId, status: 'OPEN', openedById: ctx.actorId }, orderBy: { openedAt: 'desc' }, select: { id: true, terminalId: true } });
+      if (!open) throw bad('SESSION_REQUIRED', 'Abre tu caja en esta sucursal para convertir la cotización en venta.');
+      body = { ...body, sessionId: open.id, terminalId: open.terminalId };
+    }
     const k = (s) => `quote-${q.id}-${s}`;
     let order = await recovery.execute('createOrder', ctx, { outletId: q.outletId, terminalId: id(body.terminalId, 'Terminal requerida.'), sessionId: id(body.sessionId, 'Caja requerida.'), experience: 'RETAIL', fulfillmentType: 'TAKEAWAY' }, {}, k('order'));
     if (q.contactId) order = await recovery.execute('orderCustomer', ctx, { expectedVersion: order.version, contactId: q.contactId }, { orderId: order.id }, k('customer'));
@@ -81,6 +87,8 @@ export function createPosQuoteService({ prisma, recovery }) {
     order = await recovery.execute('updateLine', ctx, { expectedVersion: order.version, note: `Cotización ${q.number}` }, { orderId: order.id, lineId: made[0].id }, k('pin'));
     await prisma.posQuote.update({ where: { id: q.id }, data: { status: 'CONVERTED', convertedOrderId: order.id } });
     await prisma.auditLog.create({ data: { companyId: ctx.companyId, actorId: ctx.actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: q.id, action: 'pos.quote.convert', metadata: { orderId: order.id } } });
+    // Quote -> layaway in one step: the converted order becomes a layaway (stock held) when a due date is given.
+    if (body.layawayDueDate) await createLayaway(ctx, { orderId: order.id, dueDate: body.layawayDueDate });
     return { orderId: order.id, quotedTotal: decimal(q.totalAmount).toFixed(2), orderTotal: order.totalAmount, priceChanged: !decimal(order.totalAmount).eq(q.totalAmount) };
   }
 
