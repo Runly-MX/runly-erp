@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, AlertDescription, AlertTitle, Button, EmptyState, ErrorState, NumberStepper, PeekSheet, Skeleton, StatusPill } from '@runly/ui'
-import { ArrowLeft, Banknote, CircleCheck, Loader2, Lock, Receipt, Send, Users } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState, ErrorState, NumberStepper, PeekSheet, Skeleton, StatusPill } from '@runly/ui'
+import { ArrowLeft, ArrowRightLeft, Banknote, CircleCheck, Loader2, Lock, Receipt, Send, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { runly } from '../../../lib/runly.js'
 import CommandFailureAlert from '../../runly.catalog/components/CommandFailureAlert.jsx'
@@ -63,6 +63,8 @@ function OrderView({ outlet, token, caps, currency, companyId, userProfile, onli
   const [voidLine, setVoidLine] = useState(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [loadingItem, setLoadingItem] = useState(false)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const moveTo = useRef(null)
 
   const tablesQuery = useQuery({
     queryKey: ['pos-restaurant-tables', companyId, outlet.id, false, token],
@@ -91,6 +93,12 @@ function OrderView({ outlet, token, caps, currency, companyId, userProfile, onli
     prefix: 'request-bill', scope: order?.id,
     run: (body, o) => runly.commerce.requestBill(order.id, body, token, o),
     onSuccess: () => { toast.success('Cuenta solicitada'); refreshAll() },
+    onError: (info) => { if (info.kind === 'conflict') refreshAll() },
+  })
+  const move = usePosCommand({
+    prefix: 'transfer-table', scope: order?.id,
+    run: (body, o) => runly.commerce.transferTable(order.id, body, token, o),
+    onSuccess: () => { toast.success('Cuenta cambiada de mesa'); setMoveOpen(false); queryClient.invalidateQueries({ queryKey: ['pos-restaurant-tables', companyId] }); navigate(`/app/m/runly.pos/pos/comandero/mesa/${moveTo.current}`) },
     onError: (info) => { if (info.kind === 'conflict') refreshAll() },
   })
   const guestsCmd = usePosCommand({
@@ -170,6 +178,9 @@ function OrderView({ outlet, token, caps, currency, companyId, userProfile, onli
               onClick={() => bill.mutate({ expectedVersion: order.version })}>
               <Receipt className="h-4 w-4" aria-hidden="true" />{table.status === 'BILL_REQUESTED' ? 'Cuenta pedida' : 'Pedir cuenta'}
             </Button>
+            <Button variant="outline" size="lg" className="h-12 col-span-2" disabled={!canEdit || !online || move.isPending || Boolean(sale.pending)} onClick={() => setMoveOpen(true)}>
+              <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />Cambiar de mesa
+            </Button>
             {caps.charge
               ? <Button variant="outline" size="lg" className="h-12" onClick={() => navigate(`${CAJA_PATH}?vista=mesas&cuenta=${order.id}`)}><Banknote className="h-4 w-4" aria-hidden="true" />Cobrar</Button>
               : <span className="flex items-center justify-center text-center text-xs text-[hsl(var(--muted-foreground))]">El cobro lo hace Caja</span>}
@@ -222,6 +233,18 @@ function OrderView({ outlet, token, caps, currency, companyId, userProfile, onli
           onSubmit={(extra) => { const { item } = options; setOptions(null); sale.addItem(item, extra) }} />
       )}
       {dispatchLines && <DispatchDialog lines={dispatchLines} nextSequence={nextSequence} expectedVersion={order.version} command={dispatch} onClose={() => setDispatchLines(null)} />}
+      <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
+        <DialogContent size="md">
+          <DialogHeader icon={ArrowRightLeft}><DialogTitle>Cambiar de mesa</DialogTitle><DialogDescription>La cuenta, los comensales y lo enviado a cocina pasan a la mesa libre que elijas.</DialogDescription></DialogHeader>
+          <CommandFailureAlert failure={move.failure} onRetry={move.retry} retrying={move.isPending} />
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {(tablesQuery.data?.data ?? []).filter((t) => t.status === 'AVAILABLE' && t.id !== table.id).map((t) => (
+              <Button key={t.id} type="button" variant="outline" className="h-14" disabled={move.isPending} onClick={() => { moveTo.current = t.id; move.mutate({ expectedVersion: order.version, tableId: t.id }) }}>{t.name}</Button>
+            ))}
+          </div>
+          {!(tablesQuery.data?.data ?? []).some((t) => t.status === 'AVAILABLE' && t.id !== table.id) && <p className="text-sm text-[hsl(var(--muted-foreground))]">No hay mesas libres en esta sucursal.</p>}
+        </DialogContent>
+      </Dialog>
       {voidLine && <VoidDialog line={voidLine} command={voidCmd} onClose={() => setVoidLine(null)} onConfirm={(reason) => voidCmd.mutate({ expectedVersion: order.version, reason })} />}
     </div>
   )
