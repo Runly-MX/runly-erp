@@ -15,7 +15,7 @@ pub(crate) fn parse_scaled(text: &str, scale: usize, code: &str) -> Result<i128,
     Ok(v)
 }
 pub(crate) fn div_round(n: i128, d: i128) -> i128 { (2 * n + d) / (2 * d) }
-pub(crate) fn fmt(v: i128) -> String { let s = format!("{v:03}"); format!("{}.{}", &s[..s.len() - 2], &s[s.len() - 2..]) }
+pub fn fmt(v: i128) -> String { let s = format!("{v:03}"); format!("{}.{}", &s[..s.len() - 2], &s[s.len() - 2..]) }
 
 pub struct Line<'a> { pub quantity: &'a str, pub unit_price: &'a str, pub tax_rate: &'a str, pub tax_included: bool, pub discount: &'a str }
 pub struct Totals { pub net_base: String, pub tax_amount: String, pub total_amount: String }

@@ -112,3 +112,20 @@ pub fn price_cart(rule_set: &Value, ctx: &Value, lines: &[Value]) -> Result<Valu
     }
     Ok(json!({ "ruleSetVersion": rule_set.get("version").cloned().unwrap_or(json!(0)), "lines": out }))
 }
+
+/// Manual line discount stacked on the rule discount (rule first, then PERCENT of what is left or a fixed AMOUNT).
+/// Mirrors `manualDiscount` in packages/local-identity/src/pricing.js; returns (rule, manual) in cents.
+pub fn manual_discount(gross: i128, rule: i128, kind: Option<&str>, value: Option<&str>) -> Result<(i128, i128), String> {
+    let rule = rule.min(gross);
+    let manual = match (kind, value) {
+        (Some("PERCENT"), Some(p)) => {
+            let p = parse_scaled(p, 4, "INVALID_DISCOUNT")?;
+            if p > 1_000_000 { return Err("INVALID_DISCOUNT".into()); }
+            div_round((gross - rule) * p, 1_000_000)
+        }
+        (Some("AMOUNT"), Some(a)) => parse_scaled(a, 2, "INVALID_DISCOUNT")?,
+        _ => 0,
+    };
+    if rule + manual > gross { return Err("DISCOUNT_EXCEEDS_LINE".into()); }
+    Ok((rule, manual))
+}

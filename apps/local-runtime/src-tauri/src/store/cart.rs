@@ -218,13 +218,7 @@ impl Store {
             let unit = l["unitPrice"].as_str().ok_or("CART_CORRUPT")?.to_string();
             let gross = line_gross(&qty, &unit)?;
             // F05-C: the rule discount (price list/tier + promotion) comes first; the manual discount applies to what is left.
-            let rule = cents(l["ruleDiscount"].as_str().unwrap_or("0.00"))?.min(cents(&gross)?);
-            let left = fmt_minor(cents(&gross)? - rule);
-            let manual = match (l["discount"]["type"].as_str(), l["discount"]["value"].as_str()) {
-                (Some("PERCENT"), Some(p)) => cents(&percent_discount(&left, p)?)?,
-                (Some("AMOUNT"), Some(a)) => cents(a)?,
-                _ => 0,
-            };
+            let (rule, manual) = crate::pricing::manual_discount(cents(&gross)?, cents(l["ruleDiscount"].as_str().unwrap_or("0.00"))?, l["discount"]["type"].as_str(), l["discount"]["value"].as_str())?;
             let discount = fmt_minor(rule + manual);
             let tax_rate = l["taxRate"].as_str().ok_or("CART_CORRUPT")?.to_string();
             let t = line_totals(&Line { quantity: &qty, unit_price: &unit, tax_rate: &tax_rate, tax_included: l["taxIncluded"].as_bool().ok_or("CART_CORRUPT")?, discount: &discount })?;

@@ -15,7 +15,7 @@ export {
 } from './commerce-contracts.js'
 export { COMMERCIAL_CONTRACT_V2, DOCUMENT_KINDS, canonicalJson, payloadHash, computeTotals, validateEnvelopeV2, sealEnvelope, classifyArrival } from './commerce-v2.js'
 export { lineTotals, percentDiscount, refundLineAmounts, parseScaled, formatMinor, MoneyError } from './money.js'
-export { PRICING_VERSION, priceCart, allocate } from './pricing.js'
+export { PRICING_VERSION, priceCart, allocate, manualDiscount } from './pricing.js'
 export { AVAILABILITY, STOCK_POLICIES, validateQuota, remainingQuota, decideLine } from './stock-contracts.js'
 export { UNITS, UNITS_ENABLED, assertQuantity } from './units-contract.js'
 export { TRUST_UPDATE_VERSION, trustUpdateMessage, initialTrust, applyTrustUpdate, grantAcceptable, signTrustUpdate, cascade } from './trust-recovery.js'

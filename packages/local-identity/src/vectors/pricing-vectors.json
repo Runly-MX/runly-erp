@@ -1,54 +1,944 @@
 {
-  "version": "pricing-v1",
-  "note": "Expected values hand-computed (cents, HALF_UP), independent of the engine. JS and Rust both run this file.",
-  "cases": [
-    { "name": "no rules", "rules": [], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"2.000","unitPrice":"10.50"}],
-      "out": [{"lineId":"l1","unitPrice":"10.50","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"2.000"}] },
-    { "name": "tier below threshold", "rules": [{"id":"t1","kind":"PRICE","priority":1,"minQty":"10","unitPrice":"8.00","target":{"productIds":["A"]}}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"9.000","unitPrice":"10.00"}],
-      "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"9.000"}] },
-    { "name": "tier reached", "rules": [{"id":"t1","kind":"PRICE","priority":1,"minQty":"10","unitPrice":"8.00","target":{"productIds":["A"]}}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"12.000","unitPrice":"10.00"}],
-      "out": [{"lineId":"l1","unitPrice":"8.00","discountAmount":"0.00","appliedRuleIds":["t1"],"baseQuantity":"12.000"}] },
-    { "name": "highest tier wins", "rules": [{"id":"t1","kind":"PRICE","priority":1,"minQty":"10","unitPrice":"8.00","target":{"productIds":["A"]}},{"id":"t2","kind":"PRICE","priority":2,"minQty":"50","unitPrice":"7.00","target":{"productIds":["A"]}}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"50.000","unitPrice":"10.00"}],
-      "out": [{"lineId":"l1","unitPrice":"7.00","discountAmount":"0.00","appliedRuleIds":["t2"],"baseQuantity":"50.000"}] },
-    { "name": "wholesale group applies", "rules": [{"id":"w1","kind":"PRICE","priority":1,"unitPrice":"9.00","customerGroups":["MAYOREO"]}], "ctx": {"at":"2026-12-16T12:00:00Z","customerGroup":"MAYOREO"}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"10.00"}],
-      "out": [{"lineId":"l1","unitPrice":"9.00","discountAmount":"0.00","appliedRuleIds":["w1"],"baseQuantity":"1.000"}] },
-    { "name": "wholesale group absent", "rules": [{"id":"w1","kind":"PRICE","priority":1,"unitPrice":"9.00","customerGroups":["MAYOREO"]}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"10.00"}],
-      "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"1.000"}] },
-    { "name": "percent rounds half up", "rules": [{"id":"p1","kind":"PERCENT","priority":1,"percent":"10"}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"3.000","unitPrice":"19.99"}],
-      "out": [{"lineId":"l1","unitPrice":"19.99","discountAmount":"6.00","appliedRuleIds":["p1"],"baseQuantity":"3.000"}] },
-    { "name": "fixed amount per fractional unit", "rules": [{"id":"a1","kind":"AMOUNT","priority":1,"amount":"2.50","target":{"categoryIds":["C"]}}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","categoryId":"C","quantity":"2.500","unitPrice":"10.00"}],
-      "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"6.25","appliedRuleIds":["a1"],"baseQuantity":"2.500"}] },
-    { "name": "2x1 on five", "rules": [{"id":"b1","kind":"BUY_PAY","priority":1,"buy":2,"pay":1}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"5.000","unitPrice":"12.00"}],
-      "out": [{"lineId":"l1","unitPrice":"12.00","discountAmount":"24.00","appliedRuleIds":["b1"],"baseQuantity":"5.000"}] },
-    { "name": "3x2 on seven", "rules": [{"id":"b2","kind":"BUY_PAY","priority":1,"buy":3,"pay":2}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"7.000","unitPrice":"10.00"}],
-      "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"20.00","appliedRuleIds":["b2"],"baseQuantity":"7.000"}] },
-    { "name": "best promotion for the customer", "rules": [{"id":"p1","kind":"PERCENT","priority":1,"percent":"10"},{"id":"b1","kind":"BUY_PAY","priority":2,"buy":2,"pay":1}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"2.000","unitPrice":"100.00"}],
-      "out": [{"lineId":"l1","unitPrice":"100.00","discountAmount":"100.00","appliedRuleIds":["b1"],"baseQuantity":"2.000"}] },
-    { "name": "equal discount keeps the higher priority", "rules": [{"id":"p2","kind":"PERCENT","priority":2,"percent":"10"},{"id":"p1","kind":"PERCENT","priority":1,"percent":"10"}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"50.00"}],
-      "out": [{"lineId":"l1","unitPrice":"50.00","discountAmount":"5.00","appliedRuleIds":["p1"],"baseQuantity":"1.000"}] },
-    { "name": "validity end is exclusive", "rules": [{"id":"p1","kind":"PERCENT","priority":1,"percent":"10","validTo":"2026-12-31T00:00:00Z"}], "ctx": {"at":"2026-12-31T00:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"50.00"}],
-      "out": [{"lineId":"l1","unitPrice":"50.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"1.000"}] },
-    { "name": "validity last second applies", "rules": [{"id":"p1","kind":"PERCENT","priority":1,"percent":"10","validFrom":"2026-12-01T00:00:00Z","validTo":"2026-12-31T00:00:00Z"}], "ctx": {"at":"2026-12-30T23:59:59Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"50.00"}],
-      "out": [{"lineId":"l1","unitPrice":"50.00","discountAmount":"5.00","appliedRuleIds":["p1"],"baseQuantity":"1.000"}] },
-    { "name": "other outlet", "rules": [{"id":"p1","kind":"PERCENT","priority":1,"percent":"10","outletIds":["o2"]}], "ctx": {"at":"2026-12-16T12:00:00Z","outletId":"o1"}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"50.00"}],
-      "out": [{"lineId":"l1","unitPrice":"50.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"1.000"}] },
-    { "name": "limited rule online", "rules": [{"id":"p1","kind":"PERCENT","priority":1,"percent":"10","limited":true}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"50.00"}],
-      "out": [{"lineId":"l1","unitPrice":"50.00","discountAmount":"5.00","appliedRuleIds":["p1"],"baseQuantity":"1.000"}] },
-    { "name": "limited rule offline is skipped", "rules": [{"id":"p1","kind":"PERCENT","priority":1,"percent":"10","limited":true}], "ctx": {"at":"2026-12-16T12:00:00Z","offline":true}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"50.00"}],
-      "out": [{"lineId":"l1","unitPrice":"50.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"1.000"}] },
-    { "name": "bundle one set splits 1.67 + 3.33", "rules": [{"id":"k1","kind":"BUNDLE","priority":1,"bundlePrice":"25.00","components":[{"productId":"A","quantity":"1"},{"productId":"B","quantity":"1"}]}], "ctx": {"at":"2026-12-16T12:00:00Z"},
-      "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"10.00"},{"lineId":"l2","productId":"B","quantity":"1.000","unitPrice":"20.00"}],
-      "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"1.67","appliedRuleIds":["k1"],"baseQuantity":"1.000"},{"lineId":"l2","unitPrice":"20.00","discountAmount":"3.33","appliedRuleIds":["k1"],"baseQuantity":"1.000"}] },
-    { "name": "bundle two sets uses the smaller side", "rules": [{"id":"k1","kind":"BUNDLE","priority":1,"bundlePrice":"25.00","components":[{"productId":"A","quantity":"1"},{"productId":"B","quantity":"1"}]}], "ctx": {"at":"2026-12-16T12:00:00Z"},
-      "lines": [{"lineId":"l1","productId":"A","quantity":"2.000","unitPrice":"10.00"},{"lineId":"l2","productId":"B","quantity":"3.000","unitPrice":"20.00"}],
-      "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"3.33","appliedRuleIds":["k1"],"baseQuantity":"2.000"},{"lineId":"l2","unitPrice":"20.00","discountAmount":"6.67","appliedRuleIds":["k1"],"baseQuantity":"3.000"}] },
-    { "name": "bundle incomplete gives nothing", "rules": [{"id":"k1","kind":"BUNDLE","priority":1,"bundlePrice":"25.00","components":[{"productId":"A","quantity":"1"},{"productId":"B","quantity":"1"}]}], "ctx": {"at":"2026-12-16T12:00:00Z"},
-      "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"10.00"}],
-      "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"1.000"}] },
-    { "name": "commercial unit converts to base", "rules": [], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"2.500","unitPrice":"120.00","factor":"12"}],
-      "out": [{"lineId":"l1","unitPrice":"120.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"30.000"}] },
-    { "name": "a list never raises the catalog price", "rules": [{"id":"w1","kind":"PRICE","priority":1,"unitPrice":"12.00"}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"10.00"}],
-      "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"1.000"}] },
-    { "name": "zero quantity refused", "rules": [], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"0","unitPrice":"1.00"}], "error": "INVALID_QUANTITY" }
-  ]
+ "version": "pricing-v1",
+ "note": "Expected values hand-computed (cents, HALF_UP), independent of the engine. JS and Rust both run this file.",
+ "cases": [
+  {
+   "name": "no rules",
+   "rules": [],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "2.000",
+     "unitPrice": "10.50"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "10.50",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [],
+     "baseQuantity": "2.000"
+    }
+   ]
+  },
+  {
+   "name": "tier below threshold",
+   "rules": [
+    {
+     "id": "t1",
+     "kind": "PRICE",
+     "priority": 1,
+     "minQty": "10",
+     "unitPrice": "8.00",
+     "target": {
+      "productIds": [
+       "A"
+      ]
+     }
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "9.000",
+     "unitPrice": "10.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "10.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [],
+     "baseQuantity": "9.000"
+    }
+   ]
+  },
+  {
+   "name": "tier reached",
+   "rules": [
+    {
+     "id": "t1",
+     "kind": "PRICE",
+     "priority": 1,
+     "minQty": "10",
+     "unitPrice": "8.00",
+     "target": {
+      "productIds": [
+       "A"
+      ]
+     }
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "12.000",
+     "unitPrice": "10.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "8.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [
+      "t1"
+     ],
+     "baseQuantity": "12.000"
+    }
+   ]
+  },
+  {
+   "name": "highest tier wins",
+   "rules": [
+    {
+     "id": "t1",
+     "kind": "PRICE",
+     "priority": 1,
+     "minQty": "10",
+     "unitPrice": "8.00",
+     "target": {
+      "productIds": [
+       "A"
+      ]
+     }
+    },
+    {
+     "id": "t2",
+     "kind": "PRICE",
+     "priority": 2,
+     "minQty": "50",
+     "unitPrice": "7.00",
+     "target": {
+      "productIds": [
+       "A"
+      ]
+     }
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "50.000",
+     "unitPrice": "10.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "7.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [
+      "t2"
+     ],
+     "baseQuantity": "50.000"
+    }
+   ]
+  },
+  {
+   "name": "wholesale group applies",
+   "rules": [
+    {
+     "id": "w1",
+     "kind": "PRICE",
+     "priority": 1,
+     "unitPrice": "9.00",
+     "customerGroups": [
+      "MAYOREO"
+     ]
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z",
+    "customerGroup": "MAYOREO"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "10.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "9.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [
+      "w1"
+     ],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "wholesale group absent",
+   "rules": [
+    {
+     "id": "w1",
+     "kind": "PRICE",
+     "priority": 1,
+     "unitPrice": "9.00",
+     "customerGroups": [
+      "MAYOREO"
+     ]
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "10.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "10.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "percent rounds half up",
+   "rules": [
+    {
+     "id": "p1",
+     "kind": "PERCENT",
+     "priority": 1,
+     "percent": "10"
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "3.000",
+     "unitPrice": "19.99"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "19.99",
+     "discountAmount": "6.00",
+     "appliedRuleIds": [
+      "p1"
+     ],
+     "baseQuantity": "3.000"
+    }
+   ]
+  },
+  {
+   "name": "fixed amount per fractional unit",
+   "rules": [
+    {
+     "id": "a1",
+     "kind": "AMOUNT",
+     "priority": 1,
+     "amount": "2.50",
+     "target": {
+      "categoryIds": [
+       "C"
+      ]
+     }
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "categoryId": "C",
+     "quantity": "2.500",
+     "unitPrice": "10.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "10.00",
+     "discountAmount": "6.25",
+     "appliedRuleIds": [
+      "a1"
+     ],
+     "baseQuantity": "2.500"
+    }
+   ]
+  },
+  {
+   "name": "2x1 on five",
+   "rules": [
+    {
+     "id": "b1",
+     "kind": "BUY_PAY",
+     "priority": 1,
+     "buy": 2,
+     "pay": 1
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "5.000",
+     "unitPrice": "12.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "12.00",
+     "discountAmount": "24.00",
+     "appliedRuleIds": [
+      "b1"
+     ],
+     "baseQuantity": "5.000"
+    }
+   ]
+  },
+  {
+   "name": "3x2 on seven",
+   "rules": [
+    {
+     "id": "b2",
+     "kind": "BUY_PAY",
+     "priority": 1,
+     "buy": 3,
+     "pay": 2
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "7.000",
+     "unitPrice": "10.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "10.00",
+     "discountAmount": "20.00",
+     "appliedRuleIds": [
+      "b2"
+     ],
+     "baseQuantity": "7.000"
+    }
+   ]
+  },
+  {
+   "name": "best promotion for the customer",
+   "rules": [
+    {
+     "id": "p1",
+     "kind": "PERCENT",
+     "priority": 1,
+     "percent": "10"
+    },
+    {
+     "id": "b1",
+     "kind": "BUY_PAY",
+     "priority": 2,
+     "buy": 2,
+     "pay": 1
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "2.000",
+     "unitPrice": "100.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "100.00",
+     "discountAmount": "100.00",
+     "appliedRuleIds": [
+      "b1"
+     ],
+     "baseQuantity": "2.000"
+    }
+   ]
+  },
+  {
+   "name": "equal discount keeps the higher priority",
+   "rules": [
+    {
+     "id": "p2",
+     "kind": "PERCENT",
+     "priority": 2,
+     "percent": "10"
+    },
+    {
+     "id": "p1",
+     "kind": "PERCENT",
+     "priority": 1,
+     "percent": "10"
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "50.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "50.00",
+     "discountAmount": "5.00",
+     "appliedRuleIds": [
+      "p1"
+     ],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "validity end is exclusive",
+   "rules": [
+    {
+     "id": "p1",
+     "kind": "PERCENT",
+     "priority": 1,
+     "percent": "10",
+     "validTo": "2026-12-31T00:00:00Z"
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-31T00:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "50.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "50.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "validity last second applies",
+   "rules": [
+    {
+     "id": "p1",
+     "kind": "PERCENT",
+     "priority": 1,
+     "percent": "10",
+     "validFrom": "2026-12-01T00:00:00Z",
+     "validTo": "2026-12-31T00:00:00Z"
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-30T23:59:59Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "50.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "50.00",
+     "discountAmount": "5.00",
+     "appliedRuleIds": [
+      "p1"
+     ],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "other outlet",
+   "rules": [
+    {
+     "id": "p1",
+     "kind": "PERCENT",
+     "priority": 1,
+     "percent": "10",
+     "outletIds": [
+      "o2"
+     ]
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z",
+    "outletId": "o1"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "50.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "50.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "limited rule online",
+   "rules": [
+    {
+     "id": "p1",
+     "kind": "PERCENT",
+     "priority": 1,
+     "percent": "10",
+     "limited": true
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "50.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "50.00",
+     "discountAmount": "5.00",
+     "appliedRuleIds": [
+      "p1"
+     ],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "limited rule offline is skipped",
+   "rules": [
+    {
+     "id": "p1",
+     "kind": "PERCENT",
+     "priority": 1,
+     "percent": "10",
+     "limited": true
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z",
+    "offline": true
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "50.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "50.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "bundle one set splits 1.67 + 3.33",
+   "rules": [
+    {
+     "id": "k1",
+     "kind": "BUNDLE",
+     "priority": 1,
+     "bundlePrice": "25.00",
+     "components": [
+      {
+       "productId": "A",
+       "quantity": "1"
+      },
+      {
+       "productId": "B",
+       "quantity": "1"
+      }
+     ]
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "10.00"
+    },
+    {
+     "lineId": "l2",
+     "productId": "B",
+     "quantity": "1.000",
+     "unitPrice": "20.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "10.00",
+     "discountAmount": "1.67",
+     "appliedRuleIds": [
+      "k1"
+     ],
+     "baseQuantity": "1.000"
+    },
+    {
+     "lineId": "l2",
+     "unitPrice": "20.00",
+     "discountAmount": "3.33",
+     "appliedRuleIds": [
+      "k1"
+     ],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "bundle two sets uses the smaller side",
+   "rules": [
+    {
+     "id": "k1",
+     "kind": "BUNDLE",
+     "priority": 1,
+     "bundlePrice": "25.00",
+     "components": [
+      {
+       "productId": "A",
+       "quantity": "1"
+      },
+      {
+       "productId": "B",
+       "quantity": "1"
+      }
+     ]
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "2.000",
+     "unitPrice": "10.00"
+    },
+    {
+     "lineId": "l2",
+     "productId": "B",
+     "quantity": "3.000",
+     "unitPrice": "20.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "10.00",
+     "discountAmount": "3.33",
+     "appliedRuleIds": [
+      "k1"
+     ],
+     "baseQuantity": "2.000"
+    },
+    {
+     "lineId": "l2",
+     "unitPrice": "20.00",
+     "discountAmount": "6.67",
+     "appliedRuleIds": [
+      "k1"
+     ],
+     "baseQuantity": "3.000"
+    }
+   ]
+  },
+  {
+   "name": "bundle incomplete gives nothing",
+   "rules": [
+    {
+     "id": "k1",
+     "kind": "BUNDLE",
+     "priority": 1,
+     "bundlePrice": "25.00",
+     "components": [
+      {
+       "productId": "A",
+       "quantity": "1"
+      },
+      {
+       "productId": "B",
+       "quantity": "1"
+      }
+     ]
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "10.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "10.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "commercial unit converts to base",
+   "rules": [],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "2.500",
+     "unitPrice": "120.00",
+     "factor": "12"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "120.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [],
+     "baseQuantity": "30.000"
+    }
+   ]
+  },
+  {
+   "name": "a list never raises the catalog price",
+   "rules": [
+    {
+     "id": "w1",
+     "kind": "PRICE",
+     "priority": 1,
+     "unitPrice": "12.00"
+    }
+   ],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "1.000",
+     "unitPrice": "10.00"
+    }
+   ],
+   "out": [
+    {
+     "lineId": "l1",
+     "unitPrice": "10.00",
+     "discountAmount": "0.00",
+     "appliedRuleIds": [],
+     "baseQuantity": "1.000"
+    }
+   ]
+  },
+  {
+   "name": "zero quantity refused",
+   "rules": [],
+   "ctx": {
+    "at": "2026-12-16T12:00:00Z"
+   },
+   "lines": [
+    {
+     "lineId": "l1",
+     "productId": "A",
+     "quantity": "0",
+     "unitPrice": "1.00"
+    }
+   ],
+   "error": "INVALID_QUANTITY"
+  }
+ ],
+ "manual": [
+  {
+   "name": "no discount",
+   "in": {
+    "gross": "99.99"
+   },
+   "out": {
+    "ruleDiscount": "0.00",
+    "manualDiscount": "0.00",
+    "discountAmount": "0.00"
+   }
+  },
+  {
+   "name": "manual percent on the full gross",
+   "in": {
+    "gross": "100.00",
+    "type": "PERCENT",
+    "value": "10"
+   },
+   "out": {
+    "ruleDiscount": "0.00",
+    "manualDiscount": "10.00",
+    "discountAmount": "10.00"
+   }
+  },
+  {
+   "name": "manual percent applies to what the rule left",
+   "in": {
+    "gross": "99.99",
+    "ruleDiscount": "33.33",
+    "type": "PERCENT",
+    "value": "5"
+   },
+   "out": {
+    "ruleDiscount": "33.33",
+    "manualDiscount": "3.33",
+    "discountAmount": "36.66"
+   }
+  },
+  {
+   "name": "half up on the manual percent",
+   "in": {
+    "gross": "10.00",
+    "ruleDiscount": "0.10",
+    "type": "PERCENT",
+    "value": "0.5"
+   },
+   "out": {
+    "ruleDiscount": "0.10",
+    "manualDiscount": "0.05",
+    "discountAmount": "0.15"
+   }
+  },
+  {
+   "name": "fixed amount stacks",
+   "in": {
+    "gross": "50.00",
+    "ruleDiscount": "20.00",
+    "type": "AMOUNT",
+    "value": "5.00"
+   },
+   "out": {
+    "ruleDiscount": "20.00",
+    "manualDiscount": "5.00",
+    "discountAmount": "25.00"
+   }
+  },
+  {
+   "name": "fixed amount beyond what is left refused",
+   "in": {
+    "gross": "50.00",
+    "ruleDiscount": "20.00",
+    "type": "AMOUNT",
+    "value": "30.01"
+   },
+   "error": "DISCOUNT_EXCEEDS_LINE"
+  },
+  {
+   "name": "rule discount capped to the gross",
+   "in": {
+    "gross": "10.00",
+    "ruleDiscount": "12.00"
+   },
+   "out": {
+    "ruleDiscount": "10.00",
+    "manualDiscount": "0.00",
+    "discountAmount": "10.00"
+   }
+  },
+  {
+   "name": "percent over 100 refused",
+   "in": {
+    "gross": "10.00",
+    "type": "PERCENT",
+    "value": "100.0001"
+   },
+   "error": "INVALID_DISCOUNT"
+  }
+ ]
 }

@@ -47,7 +47,7 @@
       const name = document.createElement('span'); name.className = 'line-name'
       name.textContent = `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`
       const meta = document.createElement('small'); meta.className = 'sub'
-      meta.textContent = ` ${l.sku} · ${l.unitPrice}${l.discount?.amount && l.discount.amount !== '0' && l.discount.amount !== '0.00' ? ` · desc. -${l.discount.amount}` : ''}`
+      meta.textContent = ` ${l.sku} · ${l.unitPrice}${l.discount?.amount && l.discount.amount !== '0' && l.discount.amount !== '0.00' ? ` · desc. -${l.discount.amount}` : ''}${l.pricing?.appliedRuleIds?.length ? ` · promo (${l.ruleDiscount})` : ''}`
       name.append(meta)
       const unit = window.runlyPosQty?.UNIT[l.unit]; const measured = unit && l.unit !== 'PIECE'
       const qty = document.createElement('input'); qty.className = 'qty'; qty.type = measured ? 'text' : 'number'; if (measured) qty.inputMode = 'decimal'; else { qty.min = '0'; qty.step = '1' } qty.value = l.qtyText ?? l.qty; qty.disabled = !editable; qty.setAttribute('aria-label', `Cantidad de ${l.name}${measured ? ` en ${unit.name}s` : ''}`)

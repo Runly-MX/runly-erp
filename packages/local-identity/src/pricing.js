@@ -111,3 +111,19 @@ export function priceCart(ruleSet, ctx, lines) {
     })),
   }
 }
+
+/** Manual line discount stacked on the rule discount: rule first, then PERCENT of what is left or a fixed AMOUNT.
+ *  Same function in Rust (`pricing::manual_discount`), same vectors. Strings in, strings out (2 decimals). */
+export function manualDiscount({ gross, ruleDiscount = '0', type = null, value = null }) {
+  const g = parseScaled(gross, 2)
+  let rule = parseScaled(ruleDiscount, 2)
+  if (rule > g) rule = g
+  let manual = 0n
+  if (type === 'PERCENT') {
+    const p = parseScaled(value, 4, 'INVALID_DISCOUNT')
+    if (p > 1_000_000n) throw new Error('INVALID_DISCOUNT')
+    manual = divRound((g - rule) * p, 1_000_000n)
+  } else if (type === 'AMOUNT') manual = parseScaled(value, 2, 'INVALID_DISCOUNT')
+  if (rule + manual > g) throw new Error('DISCOUNT_EXCEEDS_LINE')
+  return { ruleDiscount: formatMinor(rule), manualDiscount: formatMinor(manual), discountAmount: formatMinor(rule + manual) }
+}
