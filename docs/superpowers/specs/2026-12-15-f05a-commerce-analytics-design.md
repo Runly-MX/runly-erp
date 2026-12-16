@@ -103,3 +103,17 @@ Synthetic fixture with an independently computed oracle (see `apps/api/src/route
 fractional quantities and mixed units, several tax rates, discounts, split payments, partial and total returns, cancellation not counted
 as return, a return in a later period, several outlets/terminals/operators, cash sessions, repeated sync import, timezone day boundary,
 company isolation, permission matrix, aggregate vs. detail reconciliation, export parity.
+
+## 9. Historical cost, brand, minimum stock, standalone register (completion, 2026-12-16)
+
+**Inspection result.** No valuation method exists in the ERP: purchases do not feed catalog stock, and no sale, line or stock movement stores a cost. Smallest reliable method:
+- `catalog_product_cost` is an append-only history (product, optional variant, optional outlet, currency, `effective_from`, source). It is the only place a cost is written by a person.
+- A database trigger stamps `pos_order_line.unit_cost` + `cost_stamped_at` exactly once, when the order is PAID/REFUNDED, using the cost effective at `paid_at` (precedence: variant, outlet, latest effective date). Only known costs are stamped (unknown stays NULL). A stamped cost is immutable. Online, offline-imported, Edge-imported and consolidated sales are covered because the stamp is applied where the sale lands, so devices never receive costs. Re-running the stamp (sync repeated, backfill) changes nothing already stamped.
+- Return/cancellation cost = original line `unit_cost` x returned quantity; a cancellation is never also a return.
+- Profit = covered net revenue (excl. tax) - cost; margin = profit / covered revenue; `coverage` = covered / net revenue; `status` COMPLETE / PARTIAL / UNAVAILABLE. Unknown cost is never zero.
+- Cost columns are only computed and returned with `pos.analytics.costs`; management (costs, brand, minimum stock, backfill) needs `pos.costs.manage`.
+- Limits: manual history (no purchase-driven average cost); brand = current product brand; inventory value = current valuation.
+
+**Brand / minimum stock.** `catalog_product.brand`, `min_stock`; reports by brand, low stock (`stock <= min_stock`), no sales, low rotation (`sold * 10 <= stock`), valuation. Delegated quota is part of the outlet balance and is shown, never added.
+
+**Standalone register.** `Store::local_analytics` (Rust) applies the same formulas over the register's own sealed sales/refunds/sessions (integer cents), scope `DEVICE`; own operations unless supervisor; cost `UNAVAILABLE`; pending/unsynced operations and last acknowledgement reported; bounded scan declared when capped; no central history is downloaded.
