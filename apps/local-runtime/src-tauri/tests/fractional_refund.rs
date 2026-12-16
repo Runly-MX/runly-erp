@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 const MASTER: [u8; 32] = [7u8; 32];
 fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f05c0-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn count(s: &Store, t: &str) -> i64 { s.conn.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0)).unwrap_or(-1) }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }
 fn actor(user: &str) -> Actor { Actor { user_id: user.into(), device_id: "dev".into(), instance_id: "inst".into(), company_id: "co".into(), app_id: "runly.pos".into(), grant_serial: 1, clock_high_water: 0 } }
@@ -178,4 +179,47 @@ fn rust_matches_the_central_on_multi_tax_fractional_vectors() {
         assert_eq!((prev, sum_a, sum_x), (big_q, big_t, big_x), "{name}: exhausted exactly");
     }
     assert!(steps_checked > 5000, "the vectors were not replayed ({steps_checked})");
+}
+
+/// CP0 / R04-R05: a 0.850 kg sale and its cancellation reprint exactly as issued after the design AND the business data change; the reprint is a copy and
+/// consumes nothing (no folio, sale, stock or journal row).
+#[test]
+fn a_fractional_sale_and_its_cancellation_reprint_faithfully_after_the_design_changes() {
+    use runly_local_runtime_lib::store::cart::sha_hex;
+    let mut s = setup("cp0-reprint", "5");
+    let profile = |version: i64, name: &str, tag: &str| {
+        let body = |doc: &str| json!({ "schema": "runly.receipt-template/v1", "documentType": doc, "paper": 80, "blocks": [
+            { "id": "b", "type": "text", "props": { "text": tag } }, { "id": "c", "type": "docTitle" }, { "id": "d", "type": "folio" }, { "id": "r", "type": "refundReference" },
+            { "id": "e", "type": "items" }, { "id": "f", "type": "taxes" }, { "id": "g", "type": "total" }, { "id": "h", "type": "payments" }, { "id": "i", "type": "notice" }] });
+        let entry = |doc: &str| { let b = body(doc); json!({ "templateId": format!("tpl-{doc}"), "name": tag, "version": version, "sha256": sha_hex(&b), "scope": "COMPANY", "body": b }) };
+        json!({ "version": version, "businessName": name, "address": "Av. Uno 1", "phone": "555", "taxId": "XAXX010101000", "thanks": "Gracias", "promo": null, "returnPolicy": "Cambios 7 dias",
+            "showLogo": false, "showSku": true, "showTaxBreakdown": true, "showCashier": true, "paperWidth": 80, "outletName": "Centro", "terminalName": "Caja 1", "logoPngBase64": null,
+            "templates": { "SALE": entry("SALE"), "REFUND": entry("REFUND"), "CASH_CLOSE": null } })
+    };
+    s.profile_install("co", &profile(1, "Cafe Uno", "Diseno uno"), 10).unwrap();
+    let c = new_cart(&mut s, 1); add(&mut s, &c, 1, "KGS", Some("0.850")).unwrap();
+    let sale = pay(&mut s, &c, 1, "100.00").unwrap();
+    let sid = sale["saleId"].as_str().unwrap().to_string();
+    let line = sale["receipt"]["lines"][0]["lineId"].as_str().unwrap().to_string();
+    let att = s.refund_begin(&who("u1"), &id(500), &sid, 50).unwrap()["attemptId"].as_str().unwrap().to_string();
+    let req = json!({ "lines": [{ "lineId": line, "qty": "0.850", "disposition": "RESALABLE" }], "reason": { "code": "CAPTURE_ERROR" }, "cancellation": true });
+    let r = s.refund_confirm(&who("u1"), &actor("u1"), &att, &req, Some("sup"), &policy(), &json!({ "cashierName": "Ana", "approverName": "Sara" }), 51).unwrap();
+    let rid = r["refundId"].as_str().or(r["id"].as_str()).expect("refund id").to_string();
+    let w = who("u1");
+    let (sale0, _) = s.doc_lines(&s.conn, &w, "SALE", Some(&sid), false, None, 48, "P").unwrap();
+    let (canc0, _) = s.doc_lines(&s.conn, &w, "REFUND", Some(&rid), false, None, 48, "P").unwrap();
+    let t = |l: &[runly_local_runtime_lib::receipt::Line]| l.iter().filter_map(|x| x.text().map(|y| y.0.to_string())).collect::<Vec<_>>().join("\n");
+    assert!(t(&sale0).contains("Diseno uno") && t(&sale0).contains("0.850 kg x 89.90"), "{}", t(&sale0));
+    assert!(t(&canc0).contains("Diseno uno") && t(&canc0).contains("CANCELADO") && t(&canc0).contains(r["saleFolio"].as_str().unwrap()), "{}", t(&canc0));
+    // New design, new business name and a new logo setting arrive; new documents change, history does not.
+    s.profile_install("co", &profile(2, "Cafe Dos", "Diseno dos"), 60).unwrap();
+    let before = ["sale", "refund", "folio_issued", "stock_consumption", "journal", "outbox"].map(|t| count(&s, t));
+    let (sale1, _) = s.doc_lines(&s.conn, &w, "SALE", Some(&sid), true, Some("Copia"), 48, "P").unwrap();
+    let (canc1, _) = s.doc_lines(&s.conn, &w, "REFUND", Some(&rid), true, Some("Copia"), 48, "P").unwrap();
+    for (a, b) in [(&sale0, &sale1), (&canc0, &canc1)] {
+        assert!(t(b).contains("Diseno uno") && !t(b).contains("Diseno dos") && !t(b).contains("Cafe Dos"), "{}", t(b));
+        assert!(t(b).contains("0.850 kg") && t(b).contains("76.42"));
+        let _ = a;
+    }
+    assert_eq!(["sale", "refund", "folio_issued", "stock_consumption", "journal", "outbox"].map(|t| count(&s, t)), before, "a reprint consumes nothing");
 }

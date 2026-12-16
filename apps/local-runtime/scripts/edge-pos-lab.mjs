@@ -541,6 +541,8 @@ try {
   await adminPage.getByLabel('Nombre del diseño',{exact:true}).fill('Devolucion CP0');await adminPage.getByLabel('Tipo de documento',{exact:true}).selectOption('REFUND')
   await adminPage.getByRole('button',{name:'Crear desde modelo base',exact:true}).click()
   await adminPage.getByLabel('Bloque nuevo',{exact:true}).waitFor({timeout:15000})
+  const previewTxt=await adminPage.locator('#wb pre[aria-label="Vista previa del comprobante"]').textContent()
+  const previewOk=previewTxt.includes('Folio:')&&previewTxt.includes('0.850 kg x 89.90')&&previewTxt.includes('Venta original')
   const folioRow=adminPage.locator('#wb li').filter({hasText:'Folio'}).first()
   const protectedNoRemove=(await folioRow.getByRole('button',{name:'Quitar',exact:true}).count())===0&&(await folioRow.textContent()).includes('obligatorio')
   await adminPage.getByLabel('Bloque nuevo',{exact:true}).selectOption('text');await adminPage.getByRole('button',{name:'Agregar bloque',exact:true}).click()
@@ -551,7 +553,7 @@ try {
   const assigned=await until(async()=>(await adminPage.locator('#wb [role=status]').last().textContent()).includes('Diseño asignado'),15000)
   const edgeTemplates=(await adminCall('GET','/edge/admin/receipt-templates')).body?.data
   const made=edgeTemplates?.templates?.find((t)=>t.name==='Devolucion CP0')
-  step('CP0-1. Edge permanent admin screen "Diseños": create from the base design, protected blocks (folio...) cannot be removed, add a free-text block, publish v1 and assign it to every register without any central',!!protectedNoRemove&&!!published&&!!assigned&&made?.documentType==='REFUND'&&edgeTemplates.assignments?.some((x)=>x.documentType==='REFUND'&&x.templateId===made.id),`protected=${protectedNoRemove} published=${!!published} assigned=${!!assigned} tpl=${made?.status}/${made?.publishedVersion}`)
+  step('CP0-1. Edge permanent admin screen "Diseños": create from the base design, live preview over demonstration data, protected blocks (folio...) cannot be removed, add a free-text block, publish v1 and assign it to every register without any central',!!previewOk&&!!protectedNoRemove&&!!published&&!!assigned&&made?.documentType==='REFUND'&&edgeTemplates.assignments?.some((x)=>x.documentType==='REFUND'&&x.templateId===made.id),`protected=${protectedNoRemove} published=${!!published} assigned=${!!assigned} tpl=${made?.status}/${made?.publishedVersion}`)
 
   // ---- P13: closes (a voided sale must not break the Edge reconciliation of the drawer) ----
   const closeOf = async (t) => {const c=(await till(t,'current')).v;await t.page.locator('#tillClose').click();const input=t.page.getByLabel('Efectivo contado',{exact:true});await input.fill(c.summary.expected);await input.press('Enter');await t.page.locator('#tillform').getByRole('button',{name:'Cerrar caja',exact:true}).click();return until(async()=>{const r=await till(t,'current');return r.v?.state==='NONE'?r:null})}
