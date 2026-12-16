@@ -2,3 +2,4 @@ export { default as CatalogProductsScreen }      from './screens/CatalogProducts
 export { default as CatalogProductDetailScreen } from './screens/CatalogProductDetailScreen.jsx'
 export { default as CatalogCategoriesScreen }    from './screens/CatalogCategoriesScreen.jsx'
 export { default as CatalogInventoryScreen }     from './screens/CatalogInventoryScreen.jsx'
+export { default as CatalogPricingScreen }       from './screens/CatalogPricingScreen.jsx'

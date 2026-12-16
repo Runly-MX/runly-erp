@@ -379,6 +379,9 @@ const SCREEN_MAP = {
     () =>
       import("../modules/runly.catalog/screens/CatalogCategoriesScreen.jsx"),
   ),
+  "runly.catalog:/pricing": lazy(
+    () => import("../modules/runly.catalog/screens/CatalogPricingScreen.jsx"),
+  ),
   "runly.catalog:/inventory": lazy(
     () => import("../modules/runly.catalog/screens/CatalogInventoryScreen.jsx"),
   ),

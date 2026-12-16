@@ -1116,6 +1116,13 @@ export const runlyCatalogManifest = createModuleManifest({
       permissionKey: "catalog.categories.read",
     },
     {
+      label: "Precios y promociones",
+      path: "/app/m/runly.catalog/pricing",
+      icon: "Percent",
+      layout: "main",
+      permissionKey: "catalog.products.read",
+    },
+    {
       label: "Inventario",
       path: "/app/m/runly.catalog/inventory",
       icon: "BarChart3",
