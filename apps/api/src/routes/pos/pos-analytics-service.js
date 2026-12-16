@@ -127,7 +127,10 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     COALESCE(SUM(total) FILTER (WHERE kind='CANCEL'),0)::text AS can_total,
     COUNT(DISTINCT order_id) FILTER (WHERE kind='SALE')::int AS transactions,
     COUNT(DISTINCT refund_id) FILTER (WHERE kind='RETURN')::int AS return_docs,
-    COUNT(DISTINCT refund_id) FILTER (WHERE kind='CANCEL')::int AS cancel_docs`;
+    COUNT(DISTINCT refund_id) FILTER (WHERE kind='CANCEL')::int AS cancel_docs,
+    COALESCE(SUM(qty) FILTER (WHERE kind='SALE'),0)::text AS qty_sold,
+    COALESCE(SUM(qty) FILTER (WHERE kind<>'SALE'),0)::text AS qty_ret,
+    MAX(product_name) AS pname`;
 
   function shape(r) {
     const net = decimal(r.after).minus(r.ret_excl).minus(r.can_excl);
@@ -158,13 +161,6 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     return rows.map((r) => ({ ...r, label: map.get(r.key) ?? (r.key === 'none' ? 'Sin asignar' : r.key) }));
   }
 
-  // Quantities per unit for a movement set: sold - returned - cancelled, never mixed across units (exact-v1).
-  const UNITS = (f, scope, companyId) => sql`
-    WITH ${movementsCte(companyId, f)}
-    SELECT unit, COALESCE(SUM(qty) FILTER (WHERE kind='SALE'),0)::text AS sold,
-           COALESCE(SUM(qty) FILTER (WHERE kind<>'SALE'),0)::text AS returned
-    FROM m ${where(f, scope)} GROUP BY unit ORDER BY unit`;
-
   async function pending(companyId) {
     const [r] = await prisma.$queryRaw(sql`
       SELECT COUNT(*) FILTER (WHERE state NOT IN ('APPLIED','DUPLICATE','REJECTED_INTEGRITY'))::int AS pending,
@@ -187,19 +183,26 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     const f = parseFilters(rawFilters);
     const span = daysBetween(f.from, f.to);
     const prev = { ...f, from: addDays(f.from, -span), to: addDays(f.from, -1) };
-    // One pass over m for every breakdown (GROUPING SETS via UNION ALL on a materialized CTE).
-    const branches = ['day', 'product', 'category', 'outlet', 'terminal'].map((g) =>
-      sql`SELECT ${g}::text AS dim, ${raw(KEYS[g])} AS key, ${METRICS} FROM f GROUP BY 2`);
-    const [rows, current, previous, payments, units] = await Promise.all([
+    // One pass over m for every breakdown (materialized CTE + UNION ALL); totals are the sum of the per-day rows
+    // (each sale / return / cancellation belongs to exactly one local day), so the ledger is scanned once.
+    const dims = { ...KEYS, unit: 'unit' };
+    const branches = ['day', 'product', 'category', 'outlet', 'terminal', 'unit'].map((g) =>
+      sql`SELECT ${g}::text AS dim, ${raw(dims[g])} AS key, ${METRICS} FROM f GROUP BY 2`);
+    const [rows, previous, payments] = await Promise.all([
       prisma.$queryRaw(sql`WITH ${movementsCte(companyId, f)}, f AS MATERIALIZED (SELECT * FROM m ${where(f, scope)}) ${join(branches, ' UNION ALL ')}`),
-      totals(companyId, f, scope), totals(companyId, prev, scope), paymentBreakdown(companyId, f, scope),
-      prisma.$queryRaw(UNITS(f, scope, companyId)),
+      totals(companyId, prev, scope), paymentBreakdown(companyId, f, scope),
     ]);
     const by = (dim) => rows.filter((r) => r.dim === dim).map((r) => ({ key: r.key, ...shape(r) }));
+    const sumDays = rows.filter((r) => r.dim === 'day').reduce((acc, r) => {
+      for (const k of Object.keys(EMPTY)) acc[k] = decimal(acc[k]).plus(r[k]).toString();
+      return acc;
+    }, { ...EMPTY });
+    for (const k of ['transactions', 'return_docs', 'cancel_docs']) sumDays[k] = Number(sumDays[k]);
+    const current = shape(sumDays);
     const rank = (list) => [...list].sort((a, b) => decimal(b.netTotal).comparedTo(a.netTotal));
     const top = rank(by('product')).slice(0, 10);
-    const productNames = await prisma.$queryRaw(sql`SELECT COALESCE(product_id::text,'custom:'||product_name) AS key, MAX(product_name) AS name FROM pos_order_line WHERE order_id IN (SELECT id FROM pos_order WHERE company_id=${companyId}::uuid AND paid_at >= ${new Date(`${addDays(f.from, -1)}T00:00:00Z`)} AND paid_at < ${new Date(`${addDays(f.to, 2)}T00:00:00Z`)}) GROUP BY 1`);
-    const pn = new Map(productNames.map((r) => [r.key, r.name]));
+    const pn = new Map(rows.filter((r) => r.dim === 'product').map((r) => [r.key, r.pname]));
+    const units = rows.filter((r) => r.dim === 'unit');
     return {
       contract: CONTRACT, filters: f, scope: await scopeInfo(companyId, scope, f),
       current, previous, previousPeriod: { from: prev.from, to: prev.to },
@@ -208,7 +211,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
       categories: await labelRows(companyId, 'category', rank(by('category'))),
       outlets: await labelRows(companyId, 'outlet', rank(by('outlet'))),
       terminals: await labelRows(companyId, 'terminal', rank(by('terminal'))),
-      payments, quantities: units.map((u) => ({ unit: u.unit, sold: u.sold, returned: u.returned, net: decimal(u.sold).minus(u.returned).toFixed(3) })),
+      payments, quantities: units.map((u) => ({ unit: u.key, sold: decimal(u.qty_sold).toFixed(3), returned: decimal(u.qty_ret).toFixed(3), net: decimal(u.qty_sold).minus(u.qty_ret).toFixed(3) })).sort((a, b) => a.unit.localeCompare(b.unit)),
       cost: costStatus(),
     };
   }
@@ -253,7 +256,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     const searchPart = f.search && ['product', 'category'].includes(f.group) ? sql` AND product_name ILIKE ${`%${f.search.replace(/[%_\\]/g, '\\$&')}%`}` : empty;
     const rows = await prisma.$queryRaw(sql`
       WITH ${movementsCte(companyId, f)}, f AS MATERIALIZED (SELECT * FROM m ${where(f, scope)}${searchPart}),
-      a AS (SELECT ${raw(key)} AS key, MAX(product_name) AS pname, ${METRICS} FROM f GROUP BY 1),
+      a AS (SELECT ${raw(key)} AS key, ${METRICS} FROM f GROUP BY 1),
       u AS (SELECT key, jsonb_object_agg(unit, q) AS quantities FROM (
               SELECT ${raw(key)} AS key, unit, (COALESCE(SUM(qty) FILTER (WHERE kind='SALE'),0) - COALESCE(SUM(qty) FILTER (WHERE kind<>'SALE'),0))::text AS q
               FROM f GROUP BY 1, 2) x GROUP BY key)
