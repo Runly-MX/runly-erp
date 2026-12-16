@@ -112,7 +112,7 @@ impl Runtime {
             return self.pos_edge_refund(action, a, &Value::Null, now);
         }
         let (capname, intent) = match action {
-            "current" | "movements" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" | "edgeResolve" | "edgeOperations" => ("sale.create", "read"),
+            "current" | "movements" | "analytics" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" | "edgeResolve" | "edgeOperations" => ("sale.create", "read"),
             "open" => ("session.open", "create"),
             "movement" => ("cash.movement", "create"),
             "count" | "resume" | "close" => ("session.close", "create"),
@@ -169,6 +169,7 @@ impl Runtime {
             "chargeStatus" => st.charge_status(&who, &uuid("attemptId")?),
             "edgeResolve" => st.edge_resolve(&who, &uuid("saleId")?, now),
             "edgeOperations" if crate::store::edge_mode() => st.edge_operations(&who,a,can_return),
+            "analytics" => st.local_analytics(&who, a, supervisor, !blind || supervisor),
             "sales" => st.sales_list(&who, a),
             "sale" => st.sale_get(&who, a["saleId"].as_str(), a["folio"].as_str()),
             "open" => st.till_open(&who, &actor, op(a)?, s(a, "opening")?, &a["denominations"], now),
