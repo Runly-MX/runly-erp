@@ -58,7 +58,7 @@ export default function PosAnalyticsScreen() {
   const pick = (key) => (v) => patch({ [key]: v === ALL ? '' : v })
 
   const doExport = async (format) => {
-    try { await downloadReport({ ...filters, report: EXPORTABLE[tab], format }, token) } catch (e) { toast.error(e?.message ?? 'No se pudo exportar.') }
+    try { await downloadReport({ ...filters, report: EXPORTABLE[tab], format }, token) } catch (e) { toast.error(e?.message ?? 'No se pudo exportar.', { description: 'Acota el periodo o filtra por sucursal, terminal u operador y vuelve a exportar; nada se recorta en silencio.' }) }
   }
 
   return (
@@ -101,6 +101,10 @@ export default function PosAnalyticsScreen() {
           ) : null}
         </section>
 
+        <div className="hidden print:block" aria-hidden="true">
+          <p className="text-lg font-semibold">Analítica comercial · {tabs.find((t) => t[0] === tab)?.[1]}</p>
+          <p className="text-xs">Periodo {filters.from} a {filters.to}{active.length ? ` · ${active.map((k) => `${FILTER_LABELS[k]}: ${labelFor(k, filters[k])}`).join(' · ')}` : ''}</p>
+        </div>
         <ScopeNotice scope={overview.data?.scope} />
         {tab !== 'resumen' && ['ventas', 'devoluciones', 'cancelaciones'].includes(tab) ? (
           <p className="flex items-start gap-1.5 text-xs text-[hsl(var(--muted-foreground))]"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />Las devoluciones y cancelaciones se restan en el periodo en que ocurren, no en el de la venta original.</p>

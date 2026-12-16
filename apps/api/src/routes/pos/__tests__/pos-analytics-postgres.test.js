@@ -244,6 +244,8 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     const brand = (await get(mgr, `/pos/analytics/sales?${P}&group=brand`)).body.data.rows.find((x) => x.label === 'Bimbo');
     assert.equal(brand.netSales, '250.00'); // Pan: 500 sold - 200 cancelled - 50 returned (brand is the product's current brand)
     const bf = await put(mgr, '/pos/analytics/costs/backfill', 'POST', { from: '2026-12-01', to: '2026-12-07' }); assert.equal(bf.status, 200);
+    const again = (await (await put(mgr, '/pos/analytics/costs/backfill', 'POST', { from: '2026-12-01', to: '2026-12-07' })).json()).data;
+    assert.equal(again.stamped, 0, 'repeating the backfill (or a repeated sync) stamps nothing twice');
   });
 
   it('scope reports pending synchronization and rejected operations (partial data is never presented as complete)', async () => {
@@ -261,6 +263,7 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     assert.equal(perm.status, 200, JSON.stringify(perm.body));
     assert.deepEqual([perm.body.data.current.salesTotal, perm.body.data.current.netTotal, perm.body.data.current.transactions], ['670.00', '380.00', 4]);
     assert.deepEqual([perm.body.data.scope.kind, perm.body.data.scope.pendingSync, perm.body.data.scope.partial, perm.body.data.scope.localOnly], ['EDGE_PERMANENT', 0, false, true]);
+    if (process.env.F05A_EDGE_DUMP) (await import('node:fs')).writeFileSync(process.env.F05A_EDGE_DUMP, JSON.stringify(perm.body)); // real shape for the browser check
     assert.deepEqual([perm.body.data.cost.status, perm.body.data.cost.grossProfit], ['COMPLETE', '177.50']);
     const hyb = await get(mk('HYBRID', async () => ({ pendingEvents: 2, lastSuccessAt: '2026-12-05T00:00:00.000Z' })), `/edge/analytics/transactions?${P}`);
     assert.deepEqual([hyb.body.data.scope.kind, hyb.body.data.scope.pendingSync, hyb.body.data.scope.partial, hyb.body.data.total], ['EDGE_HYBRID', 2, true, 4]);

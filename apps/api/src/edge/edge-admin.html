@@ -253,6 +253,8 @@
     const d=await api(`/edge/analytics/overview?from=${day(29)}&to=${day(0)}`),c=d.current,sc=d.scope,box=$('wb');box.textContent=''
     $('wm').textContent=`${sc.kind==='EDGE_HYBRID'?'Edge híbrido':'Edge permanente'}: solo esta sucursal, últimos 30 días.${sc.pendingSync>0?` ${sc.pendingSync} operaciones pendientes de llegar a la central: las cifras son parciales.`:''}${sc.lastSyncAt?` Última sincronización ${when(sc.lastSyncAt)}.`:''}`
     box.append(table(['Indicador','Valor'],[['Ventas brutas',c.salesTotal],['Descuentos',c.discounts],['Devoluciones',c.returns.total],['Cancelaciones',c.cancellations.total],['Ventas netas (con impuestos)',c.netTotal],['Transacciones',String(c.transactions)],['Ticket promedio',c.avgTicket??'—']]))
+    // Cost, profit and margin come from the historical line costs held by this Edge; an unknown cost lowers coverage, it is never zero.
+    if(d.cost)box.append(table(['Costo y utilidad','Valor'],d.cost.status==='UNAVAILABLE'?[['Costo histórico','No disponible: ninguna venta del periodo tiene costo']]:[['Costo histórico',d.cost.cost],['Utilidad bruta',d.cost.grossProfit],['Margen',d.cost.margin==null?'—':`${d.cost.margin}%`],['Cobertura de costo',`${d.cost.coverage}%${d.cost.status==='PARTIAL'?' (parcial: las ventas sin costo se excluyen, no cuentan como costo cero)':''}`]]))
     box.append(table(['Forma de pago','Cobrado','Devuelto','Neto'],d.payments.map((p)=>[p.name,p.collected,p.refunded,p.net])))
     box.append(table(['Día','Transacciones','Brutas','Neto'],d.series.map((r)=>[r.key,String(r.transactions),r.salesTotal,r.netTotal])))
   }
