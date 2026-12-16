@@ -536,6 +536,33 @@ try {
   }
   }
 
+  // ---- R06-4: TWO full cancellations of the same sale, one from each register, race through the Edge: exactly one wins, the other is rejected by the Edge and resolved by the administrator ----
+  if(!process.env.LAB_SKIP_R06){
+  await uiPrepare(T2,BULK.sku,1);await uiPay(T2);await T1.sync(URL_);await T2.sync(URL_)
+  const twoOrder=await B.db.posOrder.findFirst({where:{companyId:A,status:'PAID',refundedAmount:0},orderBy:{paidAt:'desc'},include:{receipts:true}})
+  const twoFolio=twoOrder?.receipts.find((r)=>r.kind==='SALE')?.folioText
+  const stockBeforeTwo=await stockOf(BULK)
+  const cancelBoth=async(t)=>{await uiFind(t,twoFolio);await t.page.getByRole('button',{name:'Cancelar venta completa',exact:true}).click();await until(async()=>await t.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).isEnabled());await t.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).click();await uiApprove(t)}
+  await Promise.allSettled([cancelBoth(T1),cancelBoth(T2)])
+  await until(async()=>((await T1.page.locator('#refundbox').textContent())+(await T2.page.locator('#refundbox').textContent())).includes('confirmada por Edge'),20000)
+  await sleep(1500);await T1.sync(URL_);await T2.sync(URL_);await sleep(500);await T1.sync(URL_);await T2.sync(URL_)
+  const [twoC,twoR,twoK]=[await B.db.posSaleCancellation.count({where:{orderId:twoOrder.id}}),await B.db.posRefund.count({where:{orderId:twoOrder.id}}),(await B.db.posReceipt.findMany({where:{orderId:twoOrder.id}})).map((r)=>r.kind).sort()]
+  step('R06-4. two simultaneous full cancellations of the same sale from two registers: ONE cancellation, ONE refund, never a REFUND receipt, stock returns once',!!twoFolio&&twoC===1&&twoR===1&&!twoK.includes('REFUND')&&twoK.includes('CANCELLATION')&&await stockOf(BULK)===stockBeforeTwo+1,`cancellations=${twoC} refunds=${twoR} receipts=${twoK} stock ${stockBeforeTwo}->${await stockOf(BULK)}`)
+  for(const t of [T1,T2])await t.page.getByRole('button',{name:'Efectivo entregado (Enter)',exact:true}).click().catch(()=>{})
+  const twoLost=await B.db.posCommerceInbox.findFirst({where:{companyId:A,opType:'REFUND',state:'RECONCILE',payload:{path:['saleId'],equals:twoOrder.id}}})
+  if(twoLost){
+    await adminPage.locator('[data-view=incidents]').click()
+    await adminPage.locator('#wb tr').filter({hasText:twoLost.opId}).getByRole('button',{name:'Rechazar',exact:true}).click()
+    await adminPage.locator('#confirmReason').fill('La venta ya fue cancelada por otra caja; no se entrego efectivo en esta caja')
+    await adminPage.locator('#confirmAction button[value=ok]').click()
+    await until(async()=>(await B.db.posCommerceInbox.findUnique({where:{id:twoLost.id}})).state==='RESOLVED')
+    const loser2=twoLost.terminalId===terminals.t1?T1:T2
+    await loser2.page.locator('#edgeConfirmations').click()
+    await loser2.page.locator('#edgeWorkspaceBody li').filter({hasText:twoLost.payload.attemptId}).getByRole('button',{name:'Consultar resultado original',exact:true}).click()
+    await until(async()=>(await loser2.page.locator('#edgeWorkspaceBody li').filter({hasText:twoLost.payload.attemptId}).textContent()).includes('Rechazada por Edge'))
+  }
+  }
+
   // ---- R06-3: the APPLIED reply of a CANCELLATION is lost by the proxy; the register stays unresolved, never cancels twice, and learns the Edge result ----
   if(!process.env.LAB_SKIP_R06){
   await uiPrepare(T2,BULK.sku,1);await uiPay(T2);await T1.sync(URL_);await T2.sync(URL_)
