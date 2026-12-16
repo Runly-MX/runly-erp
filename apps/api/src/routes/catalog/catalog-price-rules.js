@@ -92,7 +92,7 @@ export function createCatalogPriceRules({ prisma }) {
   }
   // Central/restaurant orders: re-evaluates the open lines and returns the line changes (rule discount stacked on the
   // manual one that was already there). Rule effects are stored in line.pricing so they can be told apart from manual ones.
-  async function repriceLines(db, companyId, outletId, lines, at = new Date()) {
+  async function repriceLines(db, companyId, outletId, lines, at = new Date(), customerId = null) {
     const live = lines.filter((l) => l.productId && !l.voided);
     if (!live.length) return [];
     const set = await ruleSet(companyId, db);
@@ -100,7 +100,9 @@ export function createCatalogPriceRules({ prisma }) {
     if (!set.rules.length && !live.some((l) => prev(l) > 0n)) return [];
     const products = await db.catalogProduct.findMany({ where: { companyId, id: { in: [...new Set(live.map((l) => l.productId))] } }, select: { id: true, categoryId: true } });
     const cat = new Map(products.map((p) => [p.id, p.categoryId]));
-    const out = priceCart(set, { at: at.toISOString().replace(/\.\d{3}Z$/, 'Z'), outletId }, live.map((l) => ({ lineId: l.id, productId: l.productId, categoryId: cat.get(l.productId) ?? undefined, quantity: String(l.quantity), unitPrice: String(l.unitPrice) })));
+    const profile = customerId ? await db.posCustomerProfile.findUnique({ where: { companyId_contactId: { companyId, contactId: customerId } } }) : null;
+    const customerGroup = profile?.enabled ? profile.priceGroup ?? undefined : undefined;
+    const out = priceCart(set, { at: at.toISOString().replace(/\.\d{3}Z$/, 'Z'), outletId, customerGroup }, live.map((l) => ({ lineId: l.id, productId: l.productId, categoryId: cat.get(l.productId) ?? undefined, quantity: String(l.quantity), unitPrice: String(l.unitPrice) })));
     const changes = [];
     for (const [i, l] of live.entries()) {
       const g = (u) => (parseScaled(String(u), 2) * parseScaled(String(l.quantity), 3, 'INVALID_QUANTITY') + 500n) / 1000n;

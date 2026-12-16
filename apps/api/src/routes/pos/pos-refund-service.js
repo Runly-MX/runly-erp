@@ -1,8 +1,10 @@
 import { createPosRefundQuoteService } from './pos-refund-quote-service.js';
 import {createPosAllocationsService} from './pos-allocations-service.js';
 import { amount, decimal, fail, json, money, sum } from './pos-contracts.js';
+import { createPosCustomerService } from './pos-customer-service.js';
 
 export function createPosRefundService({ commands, store }) {
+  const customers = createPosCustomerService({ prisma: null });
   // `cancel` (R06): the same compensation as a full refund, but the document is the sale's CANCELLATION receipt, not a new REFUND folio.
   async function refundCore(tx, ctx, data, { orderId }, cancel = null) {
     const initial = await store.row(tx, 'posOrder', ctx.companyId, orderId);
@@ -24,7 +26,7 @@ export function createPosRefundService({ commands, store }) {
     if (closedSale !== (data.lines.length > 0)) fail('VALIDATION_ERROR', closedSale ? 'Selecciona las líneas a devolver.' : 'La devolución de anticipo no admite líneas.', 400);
     const lineDocuments = await createPosRefundQuoteService({ prisma: tx }).lines(tx, value, data.lines);
     if (closedSale && !sum(lineDocuments, 'amount').eq(total)) fail('VALIDATION_ERROR', 'El importe devuelto no coincide con las líneas.', 400);
-    const payments = [];
+    const payments = [], kinds = [];
     let cashOut = decimal(0);
     const captures = await tx.posPayment.findMany({ where: { companyId: ctx.companyId, orderId, status: 'CAPTURED' } });
     if (!sum(captures, 'amount').eq(value.paidAmount)) fail('RECONCILIATION_REQUIRED', 'Los pagos históricos requieren conciliación.');
@@ -35,8 +37,8 @@ export function createPosRefundService({ commands, store }) {
       if (decimal(input.amount).gt(decimal(payment.amount).minus(sum(previous, 'amount')))) fail('VALIDATION_ERROR', 'El importe excede lo disponible en ese pago.', 400);
       const method = await store.row(tx, 'posPaymentMethod', ctx.companyId, payment.paymentMethodId);
       if (method.kind === 'CASH') cashOut = cashOut.plus(input.amount);
-      else if (!input.reference) fail('VALIDATION_ERROR', 'Registra la referencia de devolución externa.', 400);
-      payments.push(input);
+      else if (!['CREDIT', 'POINTS'].includes(method.kind) && !input.reference) fail('VALIDATION_ERROR', 'Registra la referencia de devolución externa.', 400);
+      payments.push(input); kinds.push({ kind: method.kind, amount: input.amount });
     }
     await store.lockStockLines(tx, ctx.companyId, lineDocuments.map((d) => d.line).filter((line) => !line.customItem));
     const created = await tx.posRefund.create({ data: { companyId: ctx.companyId, orderId, sessionId: session.id,
@@ -58,6 +60,7 @@ export function createPosRefundService({ commands, store }) {
     await store.advanceOrder(tx, value, { refundedAmount: amount(refundedAmount),
       ...(closedSale && refundedAmount.eq(value.paidAmount) ? { status: 'REFUNDED' } : {}),
     });
+    await customers.onRefund(tx, ctx, value, created, kinds);
     const document = await tx.posRefund.findUnique({ where: { id: created.id }, include: { lines: true, payments: true } });
     const receipt = cancel ? await store.cancellationReceipt(tx, value, { refund: document, reason: data.reason }) : await store.receipt(tx, value, 'REFUND', { refund: document });
     const after = { refund: json({ ...document, status: 'COMPLETED' }), order: await store.dto(tx, ctx.companyId, orderId), receiptId: receipt.id };

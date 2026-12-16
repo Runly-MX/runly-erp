@@ -30,6 +30,8 @@ try {
   // Triggers live in a migration of their own because `migrate diff` only emits tables and indexes.
   run('docker', ['cp', resolve(root, 'prisma/migrations/20270302000100_pos_cost_triggers/migration.sql'), `${name}:/tmp/triggers.sql`]);
   run('docker', ['exec', name, 'psql', '-U', 'postgres', '-d', 'commerce_test', '-v', 'ON_ERROR_STOP=1', '-q', '-f', '/tmp/triggers.sql']);
+  run('docker', ['cp', resolve(root, 'prisma/migrations/20270304000100_commerce_customers_guards/migration.sql'), `${name}:/tmp/guards.sql`]);
+  run('docker', ['exec', name, 'psql', '-U', 'postgres', '-d', 'commerce_test', '-v', 'ON_ERROR_STOP=1', '-q', '-f', '/tmp/guards.sql']);
   const files = process.argv.slice(2).length ? process.argv.slice(2) : ['apps/api/src/routes/pos/__tests__/pos-analytics-postgres.test.js'];
   status = spawnSync(process.execPath, ['--test', ...files], { cwd: root, env: { ...process.env, RUNLY_COMMERCE_TEST_DATABASE_URL: url }, stdio: 'inherit' }).status ?? 1;
 } finally {

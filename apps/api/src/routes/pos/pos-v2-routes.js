@@ -138,6 +138,7 @@ export function createPosV2Router({ prisma, requirePermission, requireAnyPermiss
     ['delete','/orders/:orderId/lines/:lineId','deleteLine',orderEdit],
     ['post','/orders/:orderId/lines/:lineId/discount','discount',['pos.discounts.apply']],
     ['post','/orders/:orderId/payments','payment',['pos.payments.create','pos.caja.operate','pos.comandas.charge']],
+    ['post','/orders/:orderId/customer','orderCustomer',orderEdit],
     ['post','/orders/:orderId/cancel','cancel',['pos.orders.cancel']],
     ['post','/orders/:orderId/refunds','refund',['pos.refunds.create']],
     ['post','/orders/:orderId/cancel-sale','cancelSale',['pos.sales.cancel']],

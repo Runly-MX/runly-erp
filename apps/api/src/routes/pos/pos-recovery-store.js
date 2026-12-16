@@ -100,7 +100,7 @@ export function createPosRecoveryStore({ commands, prisma }) {
   async function recalculate(tx, value) {
     let lines = await tx.posOrderLine.findMany({ where: { orderId: value.id, voided: false } });
     // F05-C: price rules re-evaluated on every change; the rule discount stacks on the manual one (see catalog-price-rules.js).
-    const changes = await createCatalogPriceRules({ prisma: tx }).repriceLines(tx, value.companyId, value.outletId, lines);
+    const changes = await createCatalogPriceRules({ prisma: tx }).repriceLines(tx, value.companyId, value.outletId, lines, new Date(), value.customerId ?? null);
     if (changes.length) {
       for (const c of changes) {
         const l = lines.find((x) => x.id === c.id);

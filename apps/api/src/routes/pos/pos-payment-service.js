@@ -1,8 +1,10 @@
 import { amount, decimal, fail, json, money, sum } from './pos-contracts.js';
 import {createPosAllocationsService} from './pos-allocations-service.js';
+import { createPosCustomerService } from './pos-customer-service.js';
 
 export function createPosPaymentService({ commands, store }) {
   const allocations=createPosAllocationsService({commands,store});
+  const customers=createPosCustomerService({prisma:null});
   async function payment(tx, ctx, data, { orderId }) {
     const initial = await store.row(tx, 'posOrder', ctx.companyId, orderId);
     if(initial.experience==='RETAIL'&&!data.sessionId)fail('VALIDATION_ERROR','Tienda requiere una sesión de caja explícita; no utiliza un turno de mesero.',400);
@@ -18,8 +20,10 @@ export function createPosPaymentService({ commands, store }) {
     if (['PAID','CANCELLED','REFUNDED'].includes(value.status)) fail('INVALID_TRANSITION', 'La orden no admite pagos.');
     await allocations.validate(tx,value,data.allocations,data.amount);
     const method = await store.row(tx, 'posPaymentMethod', ctx.companyId, data.paymentMethodId, { enabled: true });
-    if (!['CASH','CARD','TRANSFER'].includes(method.kind)) fail('VALIDATION_ERROR', 'Método de pago no admitido.', 400);
-    if (method.requiresReference && !data.reference) fail('VALIDATION_ERROR', 'El método requiere referencia.', 400);
+    const onAccount = ['CREDIT', 'POINTS'].includes(method.kind);
+    if (!['CASH','CARD','TRANSFER'].includes(method.kind) && !onAccount) fail('VALIDATION_ERROR', 'Método de pago no admitido.', 400);
+    if (onAccount && !value.customerId) fail('CUSTOMER_REQUIRED', 'Asigna un cliente a la orden para pagar con crédito o puntos.', 409);
+    if (method.requiresReference && !onAccount && !data.reference) fail('VALIDATION_ERROR', 'El método requiere referencia.', 400);
     const applied = money(data.amount);
     const remaining = decimal(value.totalAmount).minus(value.paidAmount).plus(value.refundedAmount);
     if (applied.gt(remaining)) fail('VALIDATION_ERROR', 'El pago excede el saldo pendiente.', 400);
@@ -40,11 +44,14 @@ export function createPosPaymentService({ commands, store }) {
       sessionId: data.sessionId ?? null, waiterShiftId: data.sessionId ? null : container.id,
       status: 'CAPTURED', createdById: ctx.actorId,
     } });
+    if (method.kind === 'CREDIT') await customers.charge(tx, ctx, { contactId: value.customerId, orderId, amount: applied, key: `charge:${created.id}` });
+    if (method.kind === 'POINTS') await customers.redeem(tx, ctx, { contactId: value.customerId, orderId, amount: applied, paymentKey: `redeem:${created.id}` });
     if(data.allocations.length)await allocations.save(tx,value,created.id,data.allocations);
     if (!data.sessionId && cash) await tx.posWaiterShift.update({ where: { id: container.id }, data: { expectedCashAmount: { increment: amount(applied) } } });
     await store.advanceOrder(tx, value, { paidAmount: amount(paidAmount),
       ...(fullyPaid ? { status: 'PAID', paidAt: new Date(), stockStatus: 'APPLIED' } : {}),
     });
+    if (fullyPaid) await customers.earn(tx, ctx, value);
     if (fullyPaid) await store.releaseTable(tx, value, 'DIRTY');
     const receipt = fullyPaid ? await store.receipt(tx, value, 'SALE') : null;
     const order = await store.dto(tx, ctx.companyId, orderId);

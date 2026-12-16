@@ -82,9 +82,9 @@ async function getDefaultTaxRate(db, companyId) {
 
 // F05-C: rule discounts (lists, promotions, bundles) are re-evaluated on every line change, on top of any manual discount.
 async function applyPriceRules(db, { companyId, orderId }) {
-  const order = await db.posOrder.findFirst({ where: { id: orderId, companyId }, select: { outletId: true } });
+  const order = await db.posOrder.findFirst({ where: { id: orderId, companyId }, select: { outletId: true, customerId: true } });
   const lines = await db.posOrderLine.findMany({ where: { orderId } });
-  const changes = await createCatalogPriceRules({ prisma: db }).repriceLines(db, companyId, order?.outletId ?? null, lines);
+  const changes = await createCatalogPriceRules({ prisma: db }).repriceLines(db, companyId, order?.outletId ?? null, lines, new Date(), order?.customerId ?? null);
   for (const c of changes) {
     const l = lines.find((x) => x.id === c.id);
     const amounts = lineAmounts({ quantity: l.quantity, unitPrice: l.unitPrice, discountAmount: c.discountAmount, taxRate: l.taxRate });

@@ -3,6 +3,7 @@ import { createPosCommandService } from './pos-command-service.js';
 import { createPosRecoveryStore } from './pos-recovery-store.js';
 import { createPosRecoveryOrders } from './pos-recovery-orders.js';
 import { createPosPaymentService } from './pos-payment-service.js';
+import { createPosCustomerCommands } from './pos-customer-commands.js';
 import { createPosRefundService } from './pos-refund-service.js';
 import { createPosCancellationService } from './pos-cancellation-service.js';
 import { createPosRecoverySessions } from './pos-recovery-sessions.js';
@@ -20,7 +21,7 @@ export function createPosRecoveryService({ prisma }) {
   const preparation=createPosPreparationService({commands,store,prisma});
   const allocations=createPosAllocationsService({commands,store});
   const kitchenPrint=createPosKitchenPrintService({commands,store,preparation});
-  const handlers = { ...createPosRecoveryOrders({ commands, store }), ...createPosPaymentService({ commands, store }),
+  const handlers = { ...createPosRecoveryOrders({ commands, store }), ...createPosPaymentService({ commands, store }), ...createPosCustomerCommands({ commands, store }),
     ...createPosRefundService({ commands, store }), ...createPosCancellationService({ commands, store }), ...sessions,...restaurant,...preparation,...allocations,
     kitchenPrint:(tx,ctx,data,{ticketId})=>kitchenPrint.create(tx,ctx,{...data,ticketId}) };
 

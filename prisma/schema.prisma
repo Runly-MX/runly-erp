@@ -3622,6 +3622,7 @@ model PosPaymentMethod {
 }
 
 model PosOrder {
+  customerId String? @db.Uuid @map("customer_id")
   version Int @default(1)
   source     String    @default("ONLINE")
   deviceId   String?   @db.Uuid @map("device_id")
@@ -8553,4 +8554,103 @@ model CatalogPriceRuleSetVersion {
 
   @@id([companyId, version])
   @@map("catalog_price_rule_set_version")
+}
+
+model PosCustomerProfile {
+  companyId      String   @db.Uuid @map("company_id")
+  contactId      String   @db.Uuid @map("contact_id")
+  priceGroup     String?  @map("price_group")
+  creditLimit    Decimal  @default(0) @db.Decimal(12, 2) @map("credit_limit")
+  creditDays     Int      @default(0) @map("credit_days")
+  loyaltyEnabled Boolean  @default(true) @map("loyalty_enabled")
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@id([companyId, contactId])
+  @@map("pos_customer_profile")
+}
+
+model PosCreditEntry {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId      String   @db.Uuid @map("company_id")
+  contactId      String   @db.Uuid @map("contact_id")
+  kind           String
+  amount         Decimal  @db.Decimal(12, 2)
+  orderId        String?  @db.Uuid @map("order_id")
+  refundId       String?  @db.Uuid @map("refund_id")
+  sessionId      String?  @db.Uuid @map("session_id")
+  dueDate        DateTime? @map("due_date")
+  methodId       String?  @db.Uuid @map("method_id")
+  reference      String?
+  note           String?
+  idempotencyKey String?  @map("idempotency_key")
+  createdById    String?  @db.Uuid @map("created_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([companyId, contactId, createdAt])
+  @@map("pos_credit_entry")
+}
+
+model PosLoyaltySetting {
+  companyId   String   @id @db.Uuid @map("company_id")
+  enabled     Boolean  @default(false)
+  earnPer100  Decimal  @default(5) @db.Decimal(8, 2) @map("earn_per_100")
+  redeemValue Decimal  @default(0.10) @db.Decimal(8, 4) @map("redeem_value")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("pos_loyalty_setting")
+}
+
+model PosLoyaltyEntry {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId      String   @db.Uuid @map("company_id")
+  contactId      String   @db.Uuid @map("contact_id")
+  kind           String
+  points         Int
+  orderId        String?  @db.Uuid @map("order_id")
+  refundId       String?  @db.Uuid @map("refund_id")
+  note           String?
+  idempotencyKey String?  @map("idempotency_key")
+  createdById    String?  @db.Uuid @map("created_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([companyId, contactId, createdAt])
+  @@map("pos_loyalty_entry")
+}
+
+model PosQuote {
+  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId        String   @db.Uuid @map("company_id")
+  outletId         String   @db.Uuid @map("outlet_id")
+  contactId        String?  @db.Uuid @map("contact_id")
+  number           Int
+  status           String   @default("DRAFT")
+  validUntil       DateTime @map("valid_until")
+  currency         String
+  lines            Json
+  totalAmount      Decimal  @db.Decimal(12, 2) @map("total_amount")
+  note             String?
+  convertedOrderId String?  @db.Uuid @map("converted_order_id")
+  createdById      String?  @db.Uuid @map("created_by_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@map("pos_quote")
+}
+
+model PosLayaway {
+  orderId     String   @id @db.Uuid @map("order_id")
+  companyId   String   @db.Uuid @map("company_id")
+  contactId   String   @db.Uuid @map("contact_id")
+  dueDate     DateTime @map("due_date")
+  status      String   @default("ACTIVE")
+  note        String?
+  createdById String?  @db.Uuid @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([companyId, status])
+  @@map("pos_layaway")
 }

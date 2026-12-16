@@ -1584,6 +1584,24 @@ export const PERMISSION_CATALOG = {
     groupKey: "pos",
     order: 360,
   },
+  "pos.customers.read": {
+    displayNameEs: "Ver clientes del POS",
+    descriptionEs: "Permite consultar clientes, su historial de compras, saldo y puntos.",
+    groupKey: "pos",
+    order: 370,
+  },
+  "pos.customers.manage": {
+    displayNameEs: "Administrar clientes del POS",
+    descriptionEs: "Permite definir lista de precios, limite y dias de credito y la configuracion de puntos.",
+    groupKey: "pos",
+    order: 380,
+  },
+  "pos.credit.collect": {
+    displayNameEs: "Cobrar abonos de clientes",
+    descriptionEs: "Permite registrar abonos a la cuenta por cobrar de un cliente.",
+    groupKey: "pos",
+    order: 390,
+  },
 
   "canvas.access": {
     displayNameEs: "Acceder a Canvas", descriptionEs: "Permite abrir el módulo Runly Canvas.", groupKey: "canvas", order: 10,
