@@ -370,9 +370,15 @@ fn a_mandatory_policy_queues_the_authorised_copies_for_a_cancellation_and_centra
     assert_eq!(c2, "UNKNOWN", "an uncertain copy is never confused with a failed one");
     // A CONFIRMED failure moves the job once to the alternate printer; a failure there stays FAILED; an uncertain result never moves it.
     let state = |s: &Store| -> (String, String) { s.conn.query_row("SELECT state, printer FROM print_job WHERE job_id=?1", [&job], |r| Ok((r.get(0)?, r.get(1)?))).unwrap() };
-    s.conn.execute("UPDATE print_job SET state='SENDING' WHERE job_id=?1", [&job]).unwrap();
+    // A job bound to a Device Hub device must follow the alternate printer to ITS device, not keep routing to the failed one.
+    for (id, name) in [("dev-p", "Primary test printer"), ("dev-f", "Fallback test printer")] {
+        s.conn.execute("INSERT INTO device(device_id,company_id,terminal_id,kind,name,transport,host,port,version,updated_at,updated_by) VALUES(?1,'co','t1','PRINTER',?2,'TCP','127.0.0.1',9100,1,1,'u1')", rusqlite::params![id, name]).unwrap();
+    }
+    s.conn.execute("UPDATE print_job SET state='SENDING', device_id='dev-p' WHERE job_id=?1", [&job]).unwrap();
     s.print_finish(&w, &job, &Err("PRINTER_OFFLINE".into()), 200).unwrap();
     assert_eq!(state(&s), ("QUEUED".into(), "Fallback test printer".into()));
+    let dev: Option<String> = s.conn.query_row("SELECT device_id FROM print_job WHERE job_id=?1", [&job], |r| r.get(0)).unwrap();
+    assert_eq!(dev.as_deref(), Some("dev-f"), "the alternate printer re-routes the Device Hub device too");
     s.conn.execute("UPDATE print_job SET state='SENDING' WHERE job_id=?1", [&job]).unwrap();
     s.print_finish(&w, &job, &Err("PRINTER_OFFLINE".into()), 201).unwrap();
     assert_eq!(state(&s).0, "FAILED", "the alternate printer is tried once");

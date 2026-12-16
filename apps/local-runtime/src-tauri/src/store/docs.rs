@@ -353,9 +353,10 @@ impl Store {
         }.map_err(db_err)?;
         if n != 1 { return Err("JOB_STATE_CHANGED".into()); }
         // R08: ONLY a confirmed failure (FAILED, never UNKNOWN) of an automatic job moves it, once, to the policy's alternate
-        // printer; a failure on the alternate stays FAILED for the operator. Nothing else about the document changes.
+        // printer (and to its Device Hub device when one has that name, else to the plain printer: a stale device_id would keep routing to the failed one);
+        // a failure on the alternate stays FAILED for the operator. Nothing else about the document changes.
         const FALLBACK: &str = "(SELECT fallback_printer FROM print_policy_local p WHERE p.company_id=print_job.company_id AND p.terminal_id=print_job.terminal_id)";
-        self.conn.execute(&format!("UPDATE print_job SET printer={FALLBACK}, state='QUEUED', error='FALLBACK_AFTER_'||COALESCE(error,'FAILED'), updated_at=?2 WHERE job_id=?1 AND state='FAILED' AND origin='AUTO' AND {FALLBACK} IS NOT NULL AND printer IS NOT {FALLBACK}"), params![job, now]).map_err(db_err)?;
+        self.conn.execute(&format!("UPDATE print_job SET printer={FALLBACK}, device_id=(SELECT d.device_id FROM device d WHERE d.company_id=print_job.company_id AND d.terminal_id=print_job.terminal_id AND d.kind='PRINTER' AND d.enabled=1 AND d.name={FALLBACK} LIMIT 1), state='QUEUED', error='FALLBACK_AFTER_'||COALESCE(error,'FAILED'), updated_at=?2 WHERE job_id=?1 AND state='FAILED' AND origin='AUTO' AND {FALLBACK} IS NOT NULL AND printer IS NOT {FALLBACK}"), params![job, now]).map_err(db_err)?;
         self.job_get(who, job)
     }
 
