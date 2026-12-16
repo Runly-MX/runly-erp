@@ -67,7 +67,7 @@ const effects = () => peek((db) => Object.fromEntries(['sale', 'sale_payment', '
 /** Controlled TCP receiver (loopback only): keeps every connection's bytes, hash and arrival time. */
 function receiver(port) {
   const r = { port, conns: [] }
-  const srv = net.createServer((s) => { const c = { at: Date.now(), chunks: [] }; r.conns.push(c); s.on('data', (d) => c.chunks.push(d)); const fin = () => { if (!c.buf) { c.buf = Buffer.concat(c.chunks); c.sha = sha(c.buf) } }; s.on('end', fin); s.on('close', fin); s.on('error', () => {}) })
+  const srv = net.createServer((s) => { const c = { at: Date.now(), chunks: [] }; r.conns.push(c); s.on('data', (d) => { c.chunks.push(d); if (r.stopAfterDocs && !r.stopped && r.conns.filter((x) => x.chunks.reduce((n, b) => n + b.length, 0) > 12).length >= r.stopAfterDocs) { r.stopped = true; srv.close() } }); const fin = () => { if (!c.buf) { c.buf = Buffer.concat(c.chunks); c.sha = sha(c.buf) } }; s.on('end', fin); s.on('close', fin); s.on('error', () => {}) })
   srv.listen(port, '127.0.0.1'); r.close = () => srv.close(); return r
 }
 const payloadSha = (job) => peek((db) => db.prepare('SELECT payload_sha AS s, payload_bytes AS n, adapter FROM print_job WHERE job_id=?').get(job))
@@ -317,6 +317,19 @@ try {
   await until(async () => docsOf(rcB).length > rB5, 6000, 100)
   step('R08-D1. primary printer refuses the connection (certain): the mandatory sale job moves ONCE to the alternate and its Device Hub device, the receiver of the alternate holds the document, the sale stands', !!polSet.v?.ok && !!jF && docsOf(rcB).length === rB5 + 1, `${JSON.stringify(polSet.v).slice(0, 120)} | ${jF ? jF.state + ' ' + jF.printer + ' ' + jF.error : 'no job moved: ' + (({ state, printer, error, origin, docKind, deviceId, attempts } = {}) => JSON.stringify({ state, printer, error, origin, docKind, deviceId, attempts }))((await jobsOf(saleF.saleId))[0])}`)
   rcA = receiver(9101)
+  await D('printPolicySet', { version: (await D('printPolicy', {})).v?.policy?.version ?? 0, mandatory: {}, copies: 1, primaryPrinter: null, fallbackPrinter: null })
+
+  // R08: partial copies. Two copies authorised; the primary takes the first and then stops listening (the second connection is refused =
+  // certain). Only the PENDING copy goes to the alternate: copy 1 is never sent again.
+  const polP = (await D('printPolicy', {})).v?.policy
+  await D('printPolicySet', { version: polP?.version ?? 0, mandatory: { SALE: true }, copies: 2, primaryPrinter: 'Caja LAN', fallbackPrinter: 'Cocina LAN' })
+  const pulsesBefore = pulsesOf(rcA).length
+  rcA.stopAfterDocs = docsOf(rcA).length + 1
+  const rA6 = docsOf(rcA).length, rB6 = docsOf(rcB).length; const saleP2 = await uiSale(SK4); sales++
+  const jP2 = await until(async () => { const j = (await jobsOf(saleP2.saleId))[0]; return j && j.printer === 'Cocina LAN' && ['SUBMITTED', 'FAILED', 'UNKNOWN'].includes(j.state) && j }, 25000, 200)
+  await sleep(500)
+  step('R08-D2. partial copies: copy 1 reached the primary, the refused copy 2 moved ONCE to the alternate and ONLY that copy was sent there (one document at each receiver, none repeated); both copies recorded SUBMITTED', !!jP2 && jP2.state === 'SUBMITTED' && docsOf(rcA).length === rA6 + 1 && docsOf(rcB).length === rB6 + 1 && (jP2.copyResults ?? []).length === 2 && jP2.copyResults.every((c) => c.state === 'SUBMITTED'), `${jP2 ? jP2.state + ' ' + JSON.stringify(jP2.copyResults) : 'no job'} A+${docsOf(rcA).length - rA6} B+${docsOf(rcB).length - rB6} pulses+${pulsesOf(rcA).length - pulsesBefore}`)
+  rcA.close(); rcA = receiver(9101)
   await D('printPolicySet', { version: (await D('printPolicy', {})).v?.policy?.version ?? 0, mandatory: {}, copies: 1, primaryPrinter: null, fallbackPrinter: null })
 
   // ---- B13. drawer failure modes ----
