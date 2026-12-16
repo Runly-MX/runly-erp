@@ -14,6 +14,8 @@ const DOCS: [&str; 3] = ["SALE", "REFUND", "CASH_CLOSE"];
 /// Printed when a document names a template version this device does not hold (never a silent modern template).
 pub const FALLBACK_NOTE: &str = "Formato estandar: el diseno original no esta en este equipo.";
 /// F05-C0 CP3-D: the design IS here but cannot lay out this document (wrong type or does not validate): the paper says that, not "missing".
+/// R04/R05: the logo this document was issued with is not stored on this device (e.g. a restored backup).
+pub const LOGO_NOTE: &str = "Copia incompleta: el logotipo original no esta en este equipo.";
 pub const INCOMPATIBLE_NOTE: &str = "Formato estandar: el diseno no es compatible con este documento.";
 
 impl Store {
@@ -110,6 +112,20 @@ impl Store {
     /// Lines of an issued document: with the template version its snapshot names, or layout v1 (no template, or the
     /// version is missing here, in which case the paper says so). Amounts always come from the snapshot.
     pub fn snapshot_lines(&self, conn: &Connection, company: &str, kind: &str, snapshot: &Value, o: &DocOpts, columns: usize) -> Result<Vec<Line>, String> {
+        let mut lines = self.snapshot_lines_inner(conn, company, kind, snapshot, o, columns)?;
+        // R04/R05: a document whose original logo is not stored here prints WITHOUT it and says so; it is never passed off as a faithful copy.
+        if let Some(Line::Logo { logo }) = lines.iter().find(|l| matches!(l, Line::Logo { .. })) {
+            let have: i64 = conn.query_row("SELECT count(*) FROM brand_asset WHERE sha256=?1", [logo], |r| r.get(0)).map_err(super::db_err)?;
+            if have == 0 {
+                let w = columns.clamp(crate::receipt::MIN_COLUMNS, crate::receipt::MAX_COLUMNS);
+                lines.retain(|l| !matches!(l, Line::Logo { .. }));
+                lines.extend(crate::receipt::wrap(LOGO_NOTE, w).into_iter().map(|t| Line::Text { t: crate::receipt::center(&t, w), b: 0 }));
+            }
+        }
+        Ok(lines)
+    }
+
+    fn snapshot_lines_inner(&self, conn: &Connection, company: &str, kind: &str, snapshot: &Value, o: &DocOpts, columns: usize) -> Result<Vec<Line>, String> {
         let r = if kind == "CASH_CLOSE" { &snapshot["template"] } else { &snapshot["presentation"]["template"] };
         let Some(sha) = r["sha256"].as_str() else { return Ok(layout_doc(kind, snapshot, o, columns, None).0) };
         let body = self.template_body(conn, company, sha)?;

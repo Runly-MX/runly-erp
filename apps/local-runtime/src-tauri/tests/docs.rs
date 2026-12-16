@@ -345,5 +345,13 @@ fn a_restored_register_recovers_exactly_the_historical_logo_its_receipt_used() {
     assert!(s.missing_logo_shas("co", "t1", 10).unwrap().is_empty());
     let have: i64 = s.conn.query_row("SELECT count(*) FROM brand_asset WHERE sha256=?1", [&old_sha], |r| r.get(0)).unwrap();
     assert_eq!(have, 1);
+    // Reprint of the old sale: with its own logo it is a faithful copy; without it the paper says it is incomplete (never the current logo).
+    let w = who("u1");
+    let sid = sale["saleId"].as_str().unwrap();
+    let (full, _) = s.doc_lines(&s.conn, &w, "SALE", Some(sid), true, None, 48, "P").unwrap();
+    assert!(full.iter().any(|l| matches!(l, Line::Logo { logo } if *logo == old_sha)) && !text(&full).contains("Copia incompleta"));
+    s.conn.execute_batch(&format!("DROP TRIGGER IF EXISTS brand_asset_no_delete; DELETE FROM brand_asset WHERE sha256='{old_sha}'")).unwrap();
+    let (lost, _) = s.doc_lines(&s.conn, &w, "SALE", Some(sid), true, None, 48, "P").unwrap();
+    assert!(!lost.iter().any(|l| matches!(l, Line::Logo { .. })) && text(&lost).contains("Copia incompleta"), "no logo substituted, incompleteness stated");
     let _ = current_before; // recovery never touches the current profile logo: profile 2 without a logo field keeps its own rules
 }
