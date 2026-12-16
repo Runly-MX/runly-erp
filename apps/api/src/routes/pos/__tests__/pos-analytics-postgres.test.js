@@ -226,6 +226,26 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     assert.equal((await get(app(f, { perms: full }), `/pos/analytics/overview?${P}`)).body.data.cost.status, 'COMPLETE');
   });
 
+  it('cost management: permission-gated, validated, append-only; brand/min stock drive brand, low-stock and valuation reports', async () => {
+    const mgr = app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.costs,pos.costs.manage' });
+    const put = (a, path, method, body) => a.request(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal((await put(app(f), `/pos/analytics/costs/${f.sal.id}`, 'PUT', { unitCost: '3' })).status, 403);
+    assert.equal((await put(mgr, `/pos/analytics/costs/${f.sal.id}`, 'PUT', { unitCost: '-1' })).status, 400);
+    assert.equal((await put(mgr, `/pos/analytics/costs/${f.sal.id}`, 'PUT', { unitCost: '1.23456' })).status, 400);
+    assert.equal((await put(mgr, `/pos/analytics/costs/${f.sal.id}`, 'PUT', { unitCost: '3.5' })).status, 200);
+    assert.equal((await put(mgr, `/pos/analytics/products/${f.pan.id}`, 'PATCH', { brand: 'Bimbo', minStock: '40' })).status, 200);
+    assert.equal((await put(mgr, `/pos/analytics/products/${f.pan.id}`, 'PATCH', { minStock: '-2' })).status, 400);
+    const list = (await get(mgr, '/pos/analytics/costs?search=sal')).body.data; assert.equal(list.rows[0].unitCost, '3.5000');
+    const inv = (await get(mgr, `/pos/analytics/inventory?${P}`)).body.data;
+    const pan = inv.rows.find((x) => x.name === 'Pan');
+    assert.deepEqual([pan.low, pan.minStock, pan.brand, pan.unitCost, pan.value], [true, '40.000', 'Bimbo', '35.0000', '1050.00']); // current valuation: 30 x 35.00
+    assert.deepEqual([inv.valuation.status, inv.valuation.totalValue, inv.valuation.productsWithoutCost], ['COMPLETE', '1050.00', 0]); // only products holding stock are valued
+    const low = (await get(mgr, `/pos/analytics/inventory?${P}&lowOnly=true`)).body.data; assert.deepEqual(low.rows.map((x) => x.name), ['Pan']);
+    const brand = (await get(mgr, `/pos/analytics/sales?${P}&group=brand`)).body.data.rows.find((x) => x.label === 'Bimbo');
+    assert.equal(brand.netSales, '250.00'); // Pan: 500 sold - 200 cancelled - 50 returned (brand is the product's current brand)
+    const bf = await put(mgr, '/pos/analytics/costs/backfill', 'POST', { from: '2026-12-01', to: '2026-12-07' }); assert.equal(bf.status, 200);
+  });
+
   it('scope reports pending synchronization and rejected operations (partial data is never presented as complete)', async () => {
     const dev = await uuid();
     await db.posCommerceInbox.create({ data: { companyId: f.company.id, deviceId: dev, opId: await uuid(), opType: 'SALE', entityId: await uuid(), seq: 1, payloadHash: 'h1', payload: {}, state: 'WAITING_DEPENDENCY' } });

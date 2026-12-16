@@ -3,6 +3,7 @@
 import { Hono } from 'hono';
 import ExcelJS from 'exceljs';
 import { createPosAnalyticsService } from './pos-analytics-service.js';
+import { createPosCostService } from './pos-cost-service.js';
 import { getActorId, getCompanyId, PosServiceError } from './service-helpers.js';
 
 const csvCell = (v) => {
@@ -16,6 +17,7 @@ const csvCell = (v) => {
 export function createPosAnalyticsRouter({ prisma, requireAnyPermission }) {
   const app = new Hono();
   const svc = createPosAnalyticsService({ prisma });
+  const costSvc = createPosCostService({ prisma });
   const can = (c, key) => { const u = c.get('userContext'); return Boolean(u?.isAdmin || u?.permissionSet?.has(key)); };
   const scopeOf = (c) => ({ actorId: getActorId(c), all: can(c, 'pos.analytics.all'), costs: can(c, 'pos.analytics.costs') });
   const guard = requireAnyPermission(['pos.analytics.read']);
@@ -39,6 +41,22 @@ export function createPosAnalyticsRouter({ prisma, requireAnyPermission }) {
   app.get('/pos/analytics/cash', guard, run((id, q, s) => svc.cash(id, q, s)));
   app.get('/pos/analytics/inventory', guard, run((id, q, s) => svc.inventory(id, q, s)));
   app.get('/pos/analytics/profitability', requireAnyPermission(['pos.analytics.costs']), run((id, q, s) => svc.profitability(id, q, s)));
+
+  // Cost management (pos.costs.manage): history is append-only, brand/minimum stock are analytics-only product fields.
+  const manage = requireAnyPermission(['pos.costs.manage']);
+  const act = (fn) => async (c) => {
+    try { return c.json({ data: await fn(getCompanyId(c), getActorId(c), c) }); }
+    catch (err) {
+      if (err instanceof PosServiceError) return c.json({ error: err.message }, err.status);
+      console.error('[pos/analytics/costs]', err?.message ?? err);
+      return c.json({ error: 'No se pudo completar la operacion.' }, 500);
+    }
+  };
+  const body = (c) => c.req.json().catch(() => ({}));
+  app.get('/pos/analytics/costs', manage, act((id, _a, c) => costSvc.list(id, c.req.query())));
+  app.put('/pos/analytics/costs/:productId', manage, act(async (id, a, c) => costSvc.setCost(id, a, c.req.param('productId'), await body(c))));
+  app.patch('/pos/analytics/products/:productId', manage, act(async (id, a, c) => costSvc.setMeta(id, a, c.req.param('productId'), await body(c))));
+  app.post('/pos/analytics/costs/backfill', manage, act(async (id, a, c) => costSvc.backfill(id, a, await body(c))));
 
   app.get('/pos/analytics/export', requireAnyPermission(['pos.analytics.export']), async (c) => {
     try {
