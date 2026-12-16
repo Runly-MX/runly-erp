@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client';
+import { createCatalogPriceRules } from '../catalog/catalog-price-rules.js';
 import { createCatalogCommerceStock } from '../catalog/catalog-commerce-stock.js';
 import { createPosReceiptDocuments } from './pos-receipt-documents.js';
 import { createPosFolioService } from './pos-folio-service.js';
@@ -96,7 +98,17 @@ export function createPosRecoveryStore({ commands, prisma }) {
   }
 
   async function recalculate(tx, value) {
-    const lines = await tx.posOrderLine.findMany({ where: { orderId: value.id, voided: false } });
+    let lines = await tx.posOrderLine.findMany({ where: { orderId: value.id, voided: false } });
+    // F05-C: price rules re-evaluated on every change; the rule discount stacks on the manual one (see catalog-price-rules.js).
+    const changes = await createCatalogPriceRules({ prisma: tx }).repriceLines(tx, value.companyId, value.outletId, lines);
+    if (changes.length) {
+      for (const c of changes) {
+        const l = lines.find((x) => x.id === c.id);
+        const t = lineTotals({ ...l, discountAmount: c.discountAmount, taxRate: l.taxRate, taxIncluded: l.taxIncluded ?? false });
+        await tx.posOrderLine.update({ where: { id: c.id }, data: { discountAmount: c.discountAmount, pricing: c.pricing ?? Prisma.DbNull, taxAmount: t.taxAmount, totalAmount: t.totalAmount } });
+      }
+      lines = await tx.posOrderLine.findMany({ where: { orderId: value.id, voided: false } });
+    }
     const total = sum(lines, 'totalAmount');
     const tax = sum(lines, 'taxAmount');
     await advanceOrder(tx, value, {

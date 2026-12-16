@@ -347,6 +347,10 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
       categories: await prisma.catalogCategory.findMany({ where: { companyId }, orderBy: { id: 'asc' } }),
       products, variants: await prisma.catalogProductVariant.findMany({ where: { productId: { in: products.map((p) => p.id) } }, orderBy: { id: 'asc' } }),
       availability: await prisma.catalogPosAvailability.findMany({ where: { companyId, outletId }, orderBy: { id: 'asc' } }),
+      // F05-C: the company's price rules travel with the catalog; versions keep their bodies so offline sales verify on the Edge too.
+      priceRules: await prisma.catalogPriceRule.findMany({ where: { companyId }, orderBy: { id: 'asc' } }),
+      priceRuleSet: await prisma.catalogPriceRuleSet.findUnique({ where: { companyId } }),
+      priceRuleSetVersions: await prisma.catalogPriceRuleSetVersion.findMany({ where: { companyId }, orderBy: { version: 'asc' } }),
       // The Edge leases only inside delegated ranges: its copy of a series starts at the first delegated number.
       series: series.map((s) => { const rs = ranges.filter((r) => r.seriesId === s.id && r.status === 'ACTIVE'); return { id: s.id, companyId, outletId: s.outletId, terminalId: s.terminalId, code: s.code, issuer: 'DEVICE', generation: s.generation,
         status: rs.length ? 'ACTIVE' : 'REVOKED', from: rs[0]?.rangeFrom ?? null, to: rs.at(-1)?.rangeTo ?? null } }),

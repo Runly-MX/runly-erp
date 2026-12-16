@@ -55,6 +55,7 @@ fn cancel_req(sale: &Value) -> Value {
     json!({ "lines": lines, "reason": { "code": "CAPTURE_ERROR" }, "cancellation": true })
 }
 
+
 fn t(v: &Value) -> String { v.as_str().unwrap().to_string() }
 
 #[test]
@@ -85,4 +86,30 @@ fn rules_apply_in_the_cart_and_the_manual_discount_stacks_on_what_is_left() {
     let v = s.cart_set_qty(&w, &c, &id(103), &lid, 3, 71).unwrap();
     assert_eq!(v["lines"][0]["ruleDiscount"], "0.00");
     assert_eq!(v["lines"][0]["pricing"], Value::Null);
+}
+
+fn hexsha2(b: &[u8]) -> String { hexsha(b) }
+fn policy2() -> Value { policy() }
+
+#[test]
+fn partial_returns_of_a_promotion_sale_add_up_to_what_was_charged_with_no_residue() {
+    let _ = (hexsha2(b""), policy2());
+    let d = dir("refunds"); let mut s = setup(&d, 500);
+    s.price_rules_install("co", 2, &json!([{ "id": "r2x1", "kind": "BUY_PAY", "priority": 1, "buy": 2, "pay": 1 }]), 50).unwrap();
+    let w = who("u1"); let c = id(1);
+    s.cart_create(&w, &id(100), &c, 60).unwrap();
+    s.cart_add(&w, &c, &id(101), Some("SKU-A"), None, 3, 61).unwrap();
+    let total = t(&s.cart_get(&w, &c, 62).unwrap()["totals"]["totalAmount"]);
+    assert_eq!(total, "66.66");
+    let h = t(&s.cart_prepare(&w, &c, &id(102), &total, 63).unwrap()["preparedHash"]);
+    s.charge_begin(&w, &id(103), &c, &h, 64).unwrap();
+    let sale = s.charge_confirm(&w, &actor("u1"), &id(103), &json!([{ "method": "CASH", "tendered": total }]), &json!({}), 1, 65).unwrap();
+    assert_eq!(sale["total"], "66.66");
+    let (sid, lid) = (t(&sale["saleId"]), t(&sale["receipt"]["lines"][0]["lineId"]));
+    let mut sum = 0i64;
+    for (n, attempt) in [(1, 200u32), (1, 201), (1, 202)] {
+        let r = refund(&mut s, attempt, &sid, &json!({ "lines": [{ "lineId": lid, "qty": n, "disposition": "RESALABLE" }], "reason": { "code": "DEFECT" } }), 100 + attempt as i64).unwrap();
+        sum += (t(&r["total"]).replace('.', "")).parse::<i64>().unwrap();
+    }
+    assert_eq!(sum, 6666, "three one-unit returns add up to exactly the charged total");
 }

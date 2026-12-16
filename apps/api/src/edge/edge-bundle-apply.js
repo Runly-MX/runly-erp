@@ -86,6 +86,12 @@ export async function applyBundle({ prisma, bundle, folioRanges = [] }) {
     for (const p of c.products) await up(tx, 'catalogProduct', p, { omit: ['stock'], create: { stock: 0 } })
     await tx.catalogProduct.updateMany({ where: { companyId: c.companyId, id: { notIn: c.products.map((p) => p.id) } }, data: { enabled: false } })
     for (const v of c.variants) await up(tx, 'catalogProductVariant', v, { omit: ['stock'], create: { stock: 0 } })
+    if (c.priceRules) {
+      await tx.catalogPriceRule.deleteMany({ where: { companyId: c.companyId, id: { notIn: c.priceRules.map((r) => r.id) } } })
+      for (const r of c.priceRules) await up(tx, 'catalogPriceRule', r)
+      if (c.priceRuleSet) await tx.catalogPriceRuleSet.upsert({ where: { companyId: c.companyId }, update: { version: c.priceRuleSet.version }, create: { companyId: c.companyId, version: c.priceRuleSet.version } })
+      if (c.priceRuleSetVersions?.length) await tx.catalogPriceRuleSetVersion.createMany({ data: c.priceRuleSetVersions, skipDuplicates: true })
+    }
     for (const a of c.availability) await up(tx, 'catalogPosAvailability', a)
     await tx.catalogPosAvailability.deleteMany({ where: { companyId: c.companyId, outletId: c.outletId, id: { notIn: c.availability.map((a) => a.id) } } })
     for (const s of c.series) {
