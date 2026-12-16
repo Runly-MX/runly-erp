@@ -56,7 +56,7 @@ pub fn price_cart(rule_set: &Value, ctx: &Value, lines: &[Value]) -> Result<Valu
             if st[i].q < min { continue; }
             if best.is_none_or(|(_, m)| min > m) { best = Some((r, min)); }
         }
-        if let Some((r, _)) = best { st[i].unit = scaled(r, "unitPrice", "", 2, "INVALID_AMOUNT")?; st[i].applied.push(s(r, "id").unwrap_or("").into()); }
+        if let Some((r, _)) = best { let price = scaled(r, "unitPrice", "", 2, "INVALID_AMOUNT")?; if price < st[i].unit { st[i].unit = price; st[i].applied.push(s(r, "id").unwrap_or("").into()); } }
     }
     let gross = |x: &St| div_round(x.unit * x.q, 1000);
     for (i, l) in lines.iter().enumerate() {

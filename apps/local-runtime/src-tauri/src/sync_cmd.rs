@@ -129,6 +129,21 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
             Err(e) => out["quotas"] = json!({ "error": crate::net::reason(&e) }),
         }
     } }
+    // 1a. F05-C price rule set (versioned; the register only ever moves forward). Kept offline for price lists and promotions.
+    let path = "/offline-devices/sync/price-rules";
+    let ts = now();
+    if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, path.as_bytes())) {
+        match http.get(format!("{base}{path}")).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
+            Ok(r) if r.status().is_success() => {
+                let body: Value = r.json().await.unwrap_or(Value::Null);
+                if let (Some(v), Some(rules)) = (body["version"].as_i64(), body.get("rules")) {
+                    out["priceRules"] = lock(rt).and_then(|mut r| r.store_mut()?.price_rules_install(company_id, v, rules, now())).unwrap_or_else(|e| json!({ "error": e }));
+                }
+            }
+            Ok(r) => out["priceRules"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }),
+            Err(e) => out["priceRules"] = json!({ "error": crate::net::reason(&e) }),
+        }
+    }
     // 1b. F02-D receipt profile (header, messages, validated logo) kept for offline documents
     // Historical template versions this register's own documents reference but it lacks (a restored copy) are requested by hash; the query is part of the signed path.
     let need = lock(rt).and_then(|mut r| r.store_mut()?.missing_template_shas(company_id, &ctx, 20)).unwrap_or_default();

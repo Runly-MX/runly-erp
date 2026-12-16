@@ -55,7 +55,8 @@ export function priceCart(ruleSet, ctx, lines) {
       if (s.q < min) continue
       if (!best || min > best.min) best = { r, min }
     }
-    if (best) { s.unit = parseScaled(best.r.unitPrice, 2, 'INVALID_AMOUNT'); s.applied.push(best.r.id) }
+    const price = best ? parseScaled(best.r.unitPrice, 2, 'INVALID_AMOUNT') : 0n
+    if (best && price < s.unit) { s.unit = price; s.applied.push(best.r.id) } // a list only ever lowers the catalog price
   }
   const gross = (s) => divRound(s.unit * s.q, 1000n)
   // 2. best single line promotion

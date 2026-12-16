@@ -13,6 +13,7 @@ pub mod folio;
 pub mod journal;
 pub mod migrations;
 pub mod peripherals;
+pub mod pricing;
 pub mod projection;
 pub mod refund;
 pub mod scan;

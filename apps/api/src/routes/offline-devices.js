@@ -1,3 +1,4 @@
+import { createCatalogPriceRules } from './catalog/catalog-price-rules.js'
 import { Hono } from 'hono'
 import { createOfflineDeviceService, OfflineDeviceError } from '../services/offline-device-service.js'
 import { createOfflineCatalogProjectionService } from '../services/offline-catalog-projection-service.js'
@@ -110,6 +111,13 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       const device = await deviceFor(c)
       if (!device.terminalId) throw new OfflineDeviceError('El dispositivo no tiene terminal asignada.', 409, 'NO_TERMINAL')
       return c.json({ quotas: await createPosQuotaService({ prisma }).forDevice({ companyId: device.companyId, terminalId: device.terminalId, exact: c.req.header('x-runly-quantity') === 'exact-v1' }), serverTime: Date.now() })
+    } catch (err) { return fail(c, err) }
+  })
+  // F05-C: the company's versioned price rule set (public commercial data, like the catalog); the register evaluates it offline.
+  app.get('/offline-devices/sync/price-rules', async (c) => {
+    try {
+      const device = await deviceFor(c)
+      return c.json({ ...(await createCatalogPriceRules({ prisma }).ruleSet(device.companyId)), serverTime: Date.now() })
     } catch (err) { return fail(c, err) }
   })
   // ---- F02-E: commercial synchronization and revoked-device recovery (device proof over the exact body) ----

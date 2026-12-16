@@ -9,6 +9,7 @@ import { createEdgeCommercialEvents } from '../../edge/edge-commercial-events.js
 import { validateEnvelopeV2, canonicalJson } from '@runly/local-identity';
 import { CommerceError, amount, decimal, sum } from './pos-contracts.js';
 import { createPosCommandService } from './pos-command-service.js';
+import { createCatalogPriceRules } from '../catalog/catalog-price-rules.js';
 import { createPosFolioService } from './pos-folio-service.js';
 import { createCatalogCommerceStock } from '../catalog/catalog-commerce-stock.js';
 import { createCatalogSellablesService } from '../catalog/catalog-sellables-service.js';
@@ -138,7 +139,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
    */
   async function authorizeEdgeSale(device, p) {
     if (!may(device, p.operatorId, 'pos.sale.create')) reject('REJECTED_AUTH', 'OPERATOR_NOT_AUTHORIZED', 'El operador no tiene permiso de venta en este dispositivo.');
-    if (p.lines.some((l) => decimal(l.discountAmount ?? '0').gt(0)) && !may(device, p.operatorId, 'pos.discount.apply')) reject('REJECTED_AUTH', 'DISCOUNT_NOT_AUTHORIZED', 'El operador no puede aplicar descuentos.');
+    if (p.lines.some((l) => decimal(l.discountAmount ?? '0').minus(l.ruleDiscount ?? '0').gt(0)) && !may(device, p.operatorId, 'pos.discount.apply')) reject('REJECTED_AUTH', 'DISCOUNT_NOT_AUTHORIZED', 'El operador no puede aplicar descuentos.');
     const ids = [...new Set(p.lines.map((l) => l.snapshot.productId))];
     const projected = await sellables.project(device.companyId, device.branchId, ids, { exact: p.quantityContract === 'exact-v1' });
     const rows = new Map(projected.products.flatMap((x) => x.rows).map((r) => [r.id, r]));
@@ -316,6 +317,9 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
   async function applySale(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;
     if (sharedStock) await authorizeEdgeSale(device, p);
+    // F05-C: rule discounts are verified against the rule-set version the register held, never re-priced with today's rules.
+    const ruleProblem = await createCatalogPriceRules({ prisma: tx }).verifySale(tx, companyId, p.outletId, p.lines);
+    if (ruleProblem) reconcile('PRICE_RULE_MISMATCH', ruleProblem, 'REVIEW');
     // F05-C0: a sale of a measured item (kg, L, m) is applied only when the terminal declared the exact-quantity contract in the SIGNED
     // operation, the instance is not under a shared (Edge) ledger or contingency (CP3), and every quantity honors the product's rule.
     const units = new Map((await tx.catalogProduct.findMany({ where: { companyId, id: { in: [...new Set(p.lines.map((l) => l.snapshot.productId))] } }, select: { id: true, sku: true, name: true, quantityUnit: true, quantityMin: true, quantityStep: true } })).map((x) => [x.id, x]));
@@ -363,7 +367,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       const s = l.snapshot;
       lines.push(await tx.posOrderLine.create({ data: { orderId: order.id, productId: s.productId, variantId: s.variantId ?? null, productName: s.name, variantLabel: s.variantLabel ?? null, sku: s.sku,
         quantity: l.quantity, quantityUnit: units.get(s.productId)?.quantityUnit ?? 'PIECE', unitPrice: s.unitPrice, baseUnitPrice: s.unitPrice, discountAmount: l.discountAmount ?? '0', taxRate: s.tax.rate, taxIncluded: s.tax.included, priceVersion: s.priceVersion,
-        taxAmount: l.taxAmount, totalAmount: l.totalAmount, kitchenStatus: 'DELIVERED', sourceLineId: typeof l.lineId === 'string' ? l.lineId : null } }));
+        taxAmount: l.taxAmount, totalAmount: l.totalAmount, kitchenStatus: 'DELIVERED', sourceLineId: typeof l.lineId === 'string' ? l.lineId : null,
+        ...(l.pricing ? { pricing: { ...l.pricing, ruleDiscount: l.ruleDiscount ?? '0.00' } } : {}) } }));
     }
     for (const pay of p.payments) {
       await tx.posPayment.create({ data: { companyId, orderId: order.id, paymentMethodId: cash.id, amount: pay.applied, tenderedAmount: pay.tendered, changeAmount: pay.change,

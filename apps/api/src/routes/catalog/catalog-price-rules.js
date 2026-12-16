@@ -2,13 +2,13 @@
 // (packages/local-identity pricing.js, the same one the register runs in Rust). Evaluation never reads the clock
 // of a device: central uses its own `now`.
 import { z } from 'zod';
-import { priceCart } from '@runly/local-identity';
+import { priceCart, parseScaled, formatMinor } from '@runly/local-identity';
 import { CommerceError } from '../pos/pos-contracts.js';
 
 const dec = (max) => z.string().regex(new RegExp(`^\\d{1,9}(\\.\\d{1,${max}})?$`));
 const uuid = z.string().uuid();
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
-const target = z.object({ productIds: z.array(uuid).max(500).optional(), categoryIds: z.array(uuid).max(100).optional(), brands: z.array(z.string().min(1).max(80)).max(100).optional() }).strict();
+const target = z.object({ productIds: z.array(uuid).max(500).optional(), categoryIds: z.array(uuid).max(100).optional() }).strict();
 const common = { name: z.string().trim().min(1).max(120), priority: z.number().int().min(0).max(1000).default(100), active: z.boolean().default(true), target: target.optional(),
   outletIds: z.array(uuid).max(200).optional(), customerGroups: z.array(z.string().min(1).max(60)).max(50).optional(), validFrom: iso.optional(), validTo: iso.optional(), limited: z.boolean().optional(), minQty: dec(3).optional() };
 export const priceRuleBody = z.discriminatedUnion('kind', [
@@ -26,6 +26,8 @@ export function createCatalogPriceRules({ prisma }) {
   const parse = (body) => { const r = priceRuleBody.safeParse(body); if (!r.success) throw bad(r.error.issues[0]?.message ?? 'Regla inválida.'); return r.data; };
   async function bump(tx, companyId) {
     const row = await tx.catalogPriceRuleSet.upsert({ where: { companyId }, create: { companyId, version: 2 }, update: { version: { increment: 1 } } });
+    const rules = (await tx.catalogPriceRule.findMany({ where: { companyId, active: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toEngine);
+    await tx.catalogPriceRuleSetVersion.upsert({ where: { companyId_version: { companyId, version: row.version } }, create: { companyId, version: row.version, body: rules }, update: { body: rules } });
     return row.version;
   }
   async function ruleSet(companyId, db = prisma) {
@@ -59,14 +61,34 @@ export function createCatalogPriceRules({ prisma }) {
   // lines: [{ productId, quantity, factor? }] priced with the catalog price; returns engine lines + the product facts.
   async function preview(companyId, { outletId, customerGroup, lines }, at = new Date()) {
     if (!Array.isArray(lines) || lines.length === 0 || lines.length > 200) throw bad('El carrito debe tener entre 1 y 200 líneas.');
-    const products = await prisma.catalogProduct.findMany({ where: { companyId, id: { in: [...new Set(lines.map((l) => l.productId))] } }, select: { id: true, price: true, categoryId: true, brand: true } });
+    const products = await prisma.catalogProduct.findMany({ where: { companyId, id: { in: [...new Set(lines.map((l) => l.productId))] } }, select: { id: true, price: true, categoryId: true } });
     const byId = new Map(products.map((p) => [p.id, p]));
     const input = lines.map((l, i) => {
       const p = byId.get(l.productId); if (!p) throw new CommerceError('NOT_FOUND', 'Producto no encontrado.', 404);
-      return { lineId: String(i), productId: p.id, categoryId: p.categoryId ?? undefined, brand: p.brand ?? undefined, quantity: String(l.quantity), unitPrice: p.price.toFixed(2), factor: l.factor };
+      return { lineId: String(i), productId: p.id, categoryId: p.categoryId ?? undefined, quantity: String(l.quantity), unitPrice: p.price.toFixed(2), factor: l.factor };
     });
     const set = await ruleSet(companyId);
     try { return priceCart(set, { at: at.toISOString().replace(/\.\d{3}Z$/, 'Z'), outletId, customerGroup }, input); } catch (e) { throw bad(e.message === 'INVALID_QUANTITY' ? 'Cantidad inválida.' : 'Importe inválido.'); }
   }
-  return { list, save, remove, ruleSet, preview };
+  // Re-evaluates a consolidated offline sale with the exact rule set version its register held. Returns null when it checks
+  // out (or no rule was involved) and a message when a line's rule discount differs: the caller reconciles, never reprices.
+  async function verifySale(db, companyId, outletId, lines) {
+    const priced = lines.find((l) => l.pricing?.ruleSetVersion != null);
+    if (!priced && !lines.some((l) => parseScaled(l.ruleDiscount ?? '0', 2) > 0n)) return null;
+    if (!priced) return 'Descuento de regla sin versión de reglas.';
+    const snap = await db.catalogPriceRuleSetVersion.findUnique({ where: { companyId_version: { companyId, version: priced.pricing.ruleSetVersion } } });
+    if (!snap) return 'La versión de reglas de precio de la caja no existe en la instancia.';
+    const products = await db.catalogProduct.findMany({ where: { companyId, id: { in: lines.map((l) => l.snapshot.productId) } }, select: { id: true, categoryId: true } });
+    const cat = new Map(products.map((p) => [p.id, p.categoryId]));
+    const out = priceCart({ version: snap.version, rules: snap.body }, { at: priced.pricing.at, outletId, offline: true },
+      lines.map((l, i) => ({ lineId: String(i), productId: l.snapshot.productId, categoryId: cat.get(l.snapshot.productId) ?? undefined, quantity: l.quantity, unitPrice: l.snapshot.unitPrice })));
+    for (const [i, l] of lines.entries()) {
+      const g = (u) => (parseScaled(u, 2) * parseScaled(l.quantity, 3, 'INVALID_QUANTITY') + 500n) / 1000n;
+      const o = out.lines[i];
+      const expected = g(l.snapshot.unitPrice) - g(o.unitPrice) + parseScaled(o.discountAmount, 2);
+      if (formatMinor(expected) !== formatMinor(parseScaled(l.ruleDiscount ?? '0', 2))) return `El descuento de reglas de la línea ${i + 1} no coincide con las reglas v${snap.version}.`;
+    }
+    return null;
+  }
+  return { list, save, remove, ruleSet, preview, verifySale };
 }

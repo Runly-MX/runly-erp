@@ -21,14 +21,14 @@ describe('F05-C price rules (central)', { skip: !url }, () => {
 
   it('versions the rule set on every change and isolates companies', async () => {
     assert.equal((await svc.list(co.id)).ruleSetVersion, 1);
-    const r = await svc.save(co.id, null, null, { kind: 'BUY_PAY', name: '2x1 Acme', buy: 2, pay: 1, target: { brands: ['Acme'] } });
+    const r = await svc.save(co.id, null, null, { kind: 'BUY_PAY', name: '2x1 A', buy: 2, pay: 1, target: { productIds: [a.id] } });
     assert.equal(r.ruleSetVersion, 2);
     assert.equal((await svc.list(other.id)).rules.length, 0);
     const p = await svc.preview(co.id, { lines: [{ productId: a.id, quantity: '5' }] });
     assert.equal(p.ruleSetVersion, 2);
     assert.equal(p.lines[0].discountAmount, '20.00'); // 2 free of 5 at 10.00
     assert.deepEqual(p.lines[0].appliedRuleIds, [r.id]);
-    assert.equal((await svc.preview(co.id, { lines: [{ productId: b.id, quantity: '5' }] })).lines[0].discountAmount, '0.00'); // other brand
+    assert.equal((await svc.preview(co.id, { lines: [{ productId: b.id, quantity: '5' }] })).lines[0].discountAmount, '0.00'); // other product
   });
   it('bundle, schedule and deactivation', async () => {
     const k = await svc.save(co.id, null, null, { kind: 'BUNDLE', name: 'Combo', bundlePrice: '25.00', components: [{ productId: a.id, quantity: '1' }, { productId: b.id, quantity: '1' }] });
@@ -51,5 +51,19 @@ describe('F05-C price rules (central)', { skip: !url }, () => {
     await assert.rejects(svc.remove(other.id, mine.id), { code: 'NOT_FOUND' });
     await assert.rejects(svc.preview(other.id, { lines: [{ productId: a.id, quantity: '1' }] }), { code: 'NOT_FOUND' });
     await assert.rejects(svc.preview(co.id, { lines: [{ productId: a.id, quantity: '0' }] }), /Cantidad/);
+  });
+  it('verifies an offline sale against the exact rule-set version, never today\'s rules', async () => {
+    const c2 = await db.company.create({ data: { id: await uuid(), name: 'v', slug: `v-${Date.now()}` } });
+    const pa = await db.catalogProduct.create({ data: { id: await uuid(), companyId: c2.id, name: 'P', slug: 'p' + c2.id, sku: 'P', price: 33.33, currency: 'MXN' } });
+    const r = await svc.save(c2.id, null, null, { kind: 'BUY_PAY', name: '2x1', buy: 2, pay: 1, target: { productIds: [pa.id] } });
+    const line = (ruleDiscount) => ({ quantity: '3.000', ruleDiscount, snapshot: { productId: pa.id, unitPrice: '33.33' }, pricing: { ruleSetVersion: r.ruleSetVersion, appliedRuleIds: [r.id], at: '2026-12-16T12:00:00Z' } });
+    assert.equal(await svc.verifySale(db, c2.id, null, [line('33.33')]), null);
+    assert.match(await svc.verifySale(db, c2.id, null, [line('40.00')]), /no coincide/);
+    // the rules change afterwards: the old sale still verifies against its own version
+    await svc.remove(c2.id, r.id);
+    assert.equal(await svc.verifySale(db, c2.id, null, [line('33.33')]), null);
+    assert.match(await svc.verifySale(db, c2.id, null, [{ ...line('33.33'), pricing: { ...line().pricing, ruleSetVersion: 99 } }]), /no existe/);
+    assert.match(await svc.verifySale(db, c2.id, null, [{ quantity: '1.000', ruleDiscount: '5.00', snapshot: { productId: pa.id, unitPrice: '33.33' } }]), /sin versión/);
+    assert.equal(await svc.verifySale(db, c2.id, null, [{ quantity: '1.000', ruleDiscount: '0.00', snapshot: { productId: pa.id, unitPrice: '33.33' } }]), null);
   });
 });

@@ -31,6 +31,7 @@ pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, name: "foundation
     Migration { version: 17, name: "receipt_templates", sql: include_str!("sql/017_receipt_templates.sql") },
     Migration { version: 18, name: "exact_quantities", sql: include_str!("sql/018_exact_quantities.sql") },
     Migration { version: 19, name: "print_policy", sql: include_str!("sql/019_print_policy.sql") },
+    Migration { version: 20, name: "price_rules", sql: include_str!("sql/020_price_rules.sql") },
 ];
 
 fn sql_hash(sql: &str) -> String {

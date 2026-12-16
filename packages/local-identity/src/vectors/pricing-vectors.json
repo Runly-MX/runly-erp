@@ -47,6 +47,8 @@
       "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"1.000"}] },
     { "name": "commercial unit converts to base", "rules": [], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"2.500","unitPrice":"120.00","factor":"12"}],
       "out": [{"lineId":"l1","unitPrice":"120.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"30.000"}] },
+    { "name": "a list never raises the catalog price", "rules": [{"id":"w1","kind":"PRICE","priority":1,"unitPrice":"12.00"}], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"1.000","unitPrice":"10.00"}],
+      "out": [{"lineId":"l1","unitPrice":"10.00","discountAmount":"0.00","appliedRuleIds":[],"baseQuantity":"1.000"}] },
     { "name": "zero quantity refused", "rules": [], "ctx": {"at":"2026-12-16T12:00:00Z"}, "lines": [{"lineId":"l1","productId":"A","quantity":"0","unitPrice":"1.00"}], "error": "INVALID_QUANTITY" }
   ]
 }

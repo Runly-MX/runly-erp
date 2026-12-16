@@ -33,6 +33,7 @@ const SYNC_AUTHORITY = {
   '/offline-devices/sync/folio-lease': [['folios', 'reserve']],
   '/offline-devices/sync/folio-reattest': [['folios', 'reserve']],
   '/offline-devices/sync/stock-quotas': [['inventory', 'reserve']],
+  '/offline-devices/sync/price-rules': [['catalog', 'read']],
   '/offline-devices/sync/commerce': COMMERCE,
   '/offline-devices/sync/commerce-recovery': COMMERCE,
   '/offline-devices/sync/restore-reconcile': COMMERCE,

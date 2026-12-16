@@ -3,7 +3,7 @@
 //! no receipt. Rust is the only authority over amounts, discounts and availability; the UI sends intents.
 use super::{db_err, Store};
 use crate::quantity::{format_milli, parse_milli, validate_sale, Rule};
-use crate::money::{cents, line_gross, line_totals, percent_discount, percent_scaled, Line};
+use crate::money::{cents, fmt_minor, line_gross, line_totals, percent_discount, percent_scaled, Line};
 use ring::digest;
 use rusqlite::{params, OptionalExtension, Transaction, TransactionBehavior};
 use serde_json::{json, Value};
@@ -217,11 +217,15 @@ impl Store {
             let qty = qty_text(line_milli(l)?);
             let unit = l["unitPrice"].as_str().ok_or("CART_CORRUPT")?.to_string();
             let gross = line_gross(&qty, &unit)?;
-            let discount = match (l["discount"]["type"].as_str(), l["discount"]["value"].as_str()) {
-                (Some("PERCENT"), Some(p)) => percent_discount(&gross, p)?,
-                (Some("AMOUNT"), Some(a)) => a.to_string(),
-                _ => "0".to_string(),
+            // F05-C: the rule discount (price list/tier + promotion) comes first; the manual discount applies to what is left.
+            let rule = cents(l["ruleDiscount"].as_str().unwrap_or("0.00"))?.min(cents(&gross)?);
+            let left = fmt_minor(cents(&gross)? - rule);
+            let manual = match (l["discount"]["type"].as_str(), l["discount"]["value"].as_str()) {
+                (Some("PERCENT"), Some(p)) => cents(&percent_discount(&left, p)?)?,
+                (Some("AMOUNT"), Some(a)) => cents(a)?,
+                _ => 0,
             };
+            let discount = fmt_minor(rule + manual);
             let tax_rate = l["taxRate"].as_str().ok_or("CART_CORRUPT")?.to_string();
             let t = line_totals(&Line { quantity: &qty, unit_price: &unit, tax_rate: &tax_rate, tax_included: l["taxIncluded"].as_bool().ok_or("CART_CORRUPT")?, discount: &discount })?;
             net += cents(&t.net_base)?;
@@ -300,6 +304,7 @@ impl Store {
         if body["lines"].as_array().map_or(0, |l| l.len()) > MAX_LINES {
             return Err("TOO_MANY_LINES".into());
         }
+        Self::reprice(&tx, who.company, who.outlet, &mut body, now)?;
         Self::recalc(&mut body)?;
         Self::reserve(&tx, who.company, cart_id, &body, now)?;
         body["reservationReleased"] = json!(false);
@@ -560,6 +565,7 @@ impl Store {
         body["review"] = json!([]);
         let p = self.projection_status(who.company)?;
         body["snapshotRef"] = json!({ "projectionVersion": p["projectionVersion"], "manifestDigest": p["manifestDigest"], "completedAt": p["completedAt"], "outletId": who.outlet });
+        Self::reprice(&tx, who.company, who.outlet, &mut body, now)?;
         Self::recalc(&mut body)?;
         Self::reserve(&tx, who.company, cart_id, &body, now)?;
         clear_prepared(&mut body);
@@ -706,6 +712,7 @@ impl Store {
         if body["lines"].as_array().map_or(true, |l| l.is_empty()) {
             return Err("CART_EMPTY".into());
         }
+        Self::reprice(&tx, who.company, who.outlet, &mut body, now)?;
         Self::recalc(&mut body)?; // stored amounts are never trusted
         if body["totals"]["totalAmount"].as_str() != Some(expected_total) {
             return Err("TOTAL_MISMATCH".into());

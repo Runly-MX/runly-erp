@@ -153,7 +153,7 @@ impl Store {
         let folio = Self::folio_take(&tx, who.company, &series, &op_id, "SALE", epoch, now)?;
         fault("folio")?;
         let lines: Vec<Value> = prepared["lines"].as_array().into_iter().flatten().map(|l| json!({
-            "lineId": l["lineId"], "quantity": super::cart::line_milli(l).map(super::cart::qty_text).unwrap_or_default(), "discountAmount": l["discount"]["amount"].as_str().unwrap_or("0"),
+            "lineId": l["lineId"], "quantity": super::cart::line_milli(l).map(super::cart::qty_text).unwrap_or_default(), "discountAmount": l["discount"]["amount"].as_str().unwrap_or("0"), "ruleDiscount": l["ruleDiscount"].as_str().unwrap_or("0.00"), "pricing": l["pricing"],
             "snapshot": { "itemId": l["itemId"], "productId": l["productId"], "variantId": l["variantId"], "sku": l["sku"], "name": l["name"], "variantLabel": l["variantLabel"], "currency": l["currency"],
                 "unitPrice": l["unitPrice"], "priceVersion": l["priceVersion"], "tax": { "rate": l["taxRate"], "included": l["taxIncluded"] } },
             "unit": l["unit"].as_str().unwrap_or("PIECE"),

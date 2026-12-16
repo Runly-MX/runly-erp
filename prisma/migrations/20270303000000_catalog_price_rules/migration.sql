@@ -19,4 +19,12 @@ CREATE TABLE "catalog_price_rule_set" (
   "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "catalog_price_rule_set_pkey" PRIMARY KEY ("company_id")
 );
+-- Every published version keeps its body, so an offline sale is verified against the exact rules its register held.
+CREATE TABLE "catalog_price_rule_set_version" (
+  "company_id" UUID NOT NULL,
+  "version" INTEGER NOT NULL,
+  "body" JSONB NOT NULL,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "catalog_price_rule_set_version_pkey" PRIMARY KEY ("company_id", "version")
+);
 ALTER TABLE "pos_order_line" ADD COLUMN "pricing" JSONB;
