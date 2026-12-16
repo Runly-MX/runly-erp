@@ -536,6 +536,39 @@ try {
   }
   }
 
+  // ---- R06-3: the APPLIED reply of a CANCELLATION is lost by the proxy; the register stays unresolved, never cancels twice, and learns the Edge result ----
+  if(!process.env.LAB_SKIP_R06){
+  await uiPrepare(T2,BULK.sku,1);await uiPay(T2);await T1.sync(URL_);await T2.sync(URL_)
+  const lostOrder=await B.db.posOrder.findFirst({where:{companyId:A,status:'PAID',refundedAmount:0},orderBy:{paidAt:'desc'},include:{receipts:true}})
+  const lostFolio=lostOrder?.receipts.find((r)=>r.kind==='SALE')?.folioText
+  const stockBeforeLost=await stockOf(BULK)
+  await uiFind(T2,lostFolio);await T2.page.getByRole('button',{name:'Cancelar venta completa',exact:true}).click()
+  await until(async()=>await T2.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).isEnabled())
+  transport.fault.deviceId=st2.deviceId;transport.fault.dropped.length=0;transport.fault.dropNextRefund=1
+  await T2.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).click();await uiApprove(T2)
+  const lostSeen=await until(async()=>transport.fault.dropped.length>0)
+  await until(async()=>(await T2.page.locator('#posmsg').textContent()).includes('pendiente de verificar'))
+  const lostIn=await B.db.posCommerceInbox.findFirst({where:{companyId:A,opId:transport.fault.dropped[0]?.operationIds[0]}})
+  const cancelsAfterLoss=await B.db.posSaleCancellation.count({where:{orderId:lostOrder.id}})
+  await T2.page.locator('#edgeConfirmations').click()
+  await T2.page.locator('#edgeWorkspaceBody').getByRole('button',{name:'Reportar efectivo entregado',exact:true}).first().click()
+  await uiApprove(T2,'#edgeWorkspaceBody')
+  await T2.page.getByLabel('Describe el efectivo entregado y lo sucedido',{exact:true}).fill('Cancelacion con respuesta perdida; verificar el intento original')
+  await T2.page.locator('#edgeWorkspaceBody').getByRole('button',{name:'Aceptar',exact:true}).click()
+  await T2.kill();await T2.launch();await T2.inv('identity_login',{userId:B.users.cashier,pin:PIN.cashier});await T2.page.evaluate(()=>window.runly.refresh())
+  await T2.page.locator('#edgeConfirmations').click()
+  const lostLi=T2.page.locator('#edgeWorkspaceBody li').filter({hasText:lostIn.payload.attemptId})
+  await lostLi.getByRole('button',{name:'Consultar resultado original',exact:true}).click()
+  const learned=await until(async()=>(await lostLi.textContent()).includes('Confirmada por Edge'))
+  await T2.page.locator('#tillalert').getByRole('button',{name:'Se entrego',exact:true}).click().catch(()=>{})
+  await uiApprove(T2,'#tillalert').catch(()=>{})
+  await T2.page.getByLabel('Nota del supervisor (obligatoria)',{exact:true}).fill('Se verifico entrega anterior; no se paga nuevamente').catch(()=>{})
+  await T2.page.locator('#tillalert').getByRole('button',{name:'Aceptar',exact:true}).click().catch(()=>{})
+  await T1.sync(URL_);await T2.sync(URL_)
+  const [lc,lr,lk]=[await B.db.posSaleCancellation.count({where:{orderId:lostOrder.id}}),await B.db.posRefund.count({where:{orderId:lostOrder.id}}),(await B.db.posReceipt.findMany({where:{orderId:lostOrder.id}})).map((r)=>r.kind).sort()]
+  step('R06-3. lost APPLIED reply of a cancellation: Edge holds exactly ONE cancellation (state APPLIED), the register asks to verify instead of cancelling again, learns the original result, and stock returns once',!!lostFolio&&!!lostSeen&&lostIn?.state==='APPLIED'&&cancelsAfterLoss===1&&!!learned&&lc===1&&lr===1&&!lk.includes('REFUND')&&await stockOf(BULK)===stockBeforeLost+1,`inbox=${lostIn?.state} cancels=${lc} refunds=${lr} receipts=${lk} learned=${learned} stock ${stockBeforeLost}->${await stockOf(BULK)}`)
+  }
+
   // ---- CP0-1: the PERMANENT Edge administrator edits, publishes and assigns a design from the Edge admin screen (no central) ----
   await adminPage.locator('#areas button[data-area=commerce]').click();await adminPage.locator('[data-view=designs]').click()
   await adminPage.getByLabel('Nombre del diseño',{exact:true}).fill('Devolucion CP0');await adminPage.getByLabel('Tipo de documento',{exact:true}).selectOption('REFUND')
