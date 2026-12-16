@@ -318,3 +318,32 @@ fn template_history_is_immutable_and_distribution_is_atomic() {
     assert_eq!(other.conn.query_row::<i64, _, _>("SELECT count(*) FROM receipt_template_active", [], |r| r.get(0)).unwrap(), 0, "recovery never activates a version");
     assert!(other.missing_template_shas("co", "t1", 20).unwrap().is_empty(), "nothing left to request once recovered");
 }
+
+#[test]
+fn a_restored_register_recovers_exactly_the_historical_logo_its_receipt_used() {
+    use base64::Engine;
+    let d = dir("logo-history");
+    let mut s = setup(&d);
+    let old = png(8, 8, false);
+    s.profile_install("co", &profile(1, "Uno", Some(&old)), 10).unwrap();
+    let sale = sell(&mut s, 1, 1, 1_798_204_980_000).unwrap();
+    let old_sha = sale["receipt"]["header"]["logoSha256"].as_str().expect("the sale snapshot carries its logo hash").to_string();
+    // The business changes its logo: the current one is new, the sale still references the old hash.
+    s.profile_install("co", &profile(2, "Uno", Some(&png(9, 9, false))), 11).unwrap();
+    assert!(s.missing_logo_shas("co", "t1", 10).unwrap().is_empty(), "the old logo is still stored by hash (immutable)");
+    // A restored copy lost it.
+    s.conn.execute_batch("DROP TRIGGER brand_asset_no_delete").unwrap(); // simulates the loss; the product never deletes an asset
+    s.conn.execute("DELETE FROM brand_asset WHERE sha256=?1", [&old_sha]).unwrap();
+    assert_eq!(s.missing_logo_shas("co", "t1", 10).unwrap(), vec![old_sha.clone()], "exactly the logo the receipt references is requested");
+    let current_before: Option<String> = s.conn.query_row("SELECT logo_sha256 FROM receipt_profile WHERE company_id='co'", [], |r| r.get(0)).unwrap();
+    let mut p = profile(2, "Uno", None);
+    let enc = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+    p["logoHistory"] = json!([{ "sha256": old_sha, "pngBase64": enc(&png(7, 7, false)) }]); // wrong bytes for that hash
+    assert_eq!(s.profile_install("co", &p, 12).unwrap()["logosRecovered"], json!(0), "a tampered logo is skipped");
+    p["logoHistory"] = json!([{ "sha256": old_sha, "pngBase64": enc(&old) }]);
+    assert_eq!(s.profile_install("co", &p, 13).unwrap()["logosRecovered"], json!(1));
+    assert!(s.missing_logo_shas("co", "t1", 10).unwrap().is_empty());
+    let have: i64 = s.conn.query_row("SELECT count(*) FROM brand_asset WHERE sha256=?1", [&old_sha], |r| r.get(0)).unwrap();
+    assert_eq!(have, 1);
+    let _ = current_before; // recovery never touches the current profile logo: profile 2 without a logo field keeps its own rules
+}

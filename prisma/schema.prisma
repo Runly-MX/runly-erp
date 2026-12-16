@@ -3421,6 +3421,18 @@ model PosReceiptProfile {
   @@map("pos_receipt_profile")
 }
 
+// F05-C0 R04/R05: every logo a company ever published, keyed by content hash, so a register that lost one (backup
+// restore) can recover exactly the logo a historical receipt used. Immutable, deduplicated by (company, sha256).
+model PosReceiptLogoAsset {
+  companyId String   @db.Uuid @map("company_id")
+  sha256    String
+  png       Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([companyId, sha256])
+  @@map("pos_receipt_logo_asset")
+}
+
 // F05-B: Ticket Designer. A template is the editable draft; each publication freezes an immutable version (body +
 // sha256) that documents reference forever. Assignments pick a template per document type and scope.
 model PosReceiptTemplate {

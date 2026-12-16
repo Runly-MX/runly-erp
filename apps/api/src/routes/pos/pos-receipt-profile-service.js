@@ -92,6 +92,7 @@ export function createPosReceiptProfileService({ prisma }) {
       const row = before
         ? await tx.posReceiptProfile.update({ where: { companyId }, data: { ...data, version: { increment: 1 }, updatedById: actorId } })
         : await tx.posReceiptProfile.create({ data: { companyId, ...data, updatedById: actorId } });
+      if (row.logoPng && row.logoSha256) await tx.posReceiptLogoAsset.createMany({ data: [{ companyId, sha256: row.logoSha256, png: row.logoPng }], skipDuplicates: true }); // R04/R05: history by hash, never overwritten
       await commands.audit(tx, { companyId, actorId, entityType: 'PosReceiptProfile', entityId: row.id, action: 'pos.receipt.profile.update',
         before: profileFields(before), after: profileFields(row), metadata: { version: row.version, logoChanged: input.logoPngBase64 !== undefined } });
       return dto(row);
@@ -99,7 +100,7 @@ export function createPosReceiptProfileService({ prisma }) {
   }
 
   /** Device view: the profile plus the names the device prints in the header (it has no other source for them offline). */
-  async function forDevice({ companyId, outletId, terminalId, need = [] }) {
+  async function forDevice({ companyId, outletId, terminalId, need = [], needLogo = [] }) {
     const [row, company, outlet, terminal] = await Promise.all([
       prisma.posReceiptProfile.findUnique({ where: { companyId } }),
       prisma.company.findUnique({ where: { id: companyId }, select: { name: true } }),
@@ -108,7 +109,10 @@ export function createPosReceiptProfileService({ prisma }) {
     ]);
     // F05-B: the published template version each document type resolves to for this register (null = layout v1).
     const templates = await createPosReceiptTemplateService({ prisma }).resolve({ companyId, outletId, terminalId, need });
-    return { profile: { ...dto(row, company?.name ?? null), outletName: outlet?.name ?? null, terminalName: terminal?.name ?? null, templates }, serverTime: Date.now() };
+    // R04/R05: only the logo hashes the register asks for (valid hex, this company, max 10); absent ones are simply not returned.
+    const wanted = [...new Set(needLogo.filter((h) => /^[0-9a-f]{64}$/.test(h)))].slice(0, 10);
+    const logoHistory = wanted.length ? (await prisma.posReceiptLogoAsset.findMany({ where: { companyId, sha256: { in: wanted } } })).map((a) => ({ sha256: a.sha256, pngBase64: Buffer.from(a.png).toString('base64') })) : [];
+    return { profile: { ...dto(row, company?.name ?? null), outletName: outlet?.name ?? null, terminalName: terminal?.name ?? null, templates, logoHistory }, serverTime: Date.now() };
   }
 
   /** Preview of a draft (unsaved) profile on a fixed sample sale, at both paper widths. */

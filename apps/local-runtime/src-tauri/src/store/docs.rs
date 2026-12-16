@@ -103,8 +103,19 @@ impl Store {
                 Err(e) => rejected = json!(e),
             }
         }
+        // R04/R05: historical logos the register asked for. Each is verified against its own hash and stored by hash only;
+        // it never becomes the current logo and a tampered one is skipped.
+        let mut recovered = 0;
+        for a in p["logoHistory"].as_array().map(|v| v.as_slice()).unwrap_or(&[]).iter().take(10) {
+            use base64::Engine;
+            let (Some(want), Some(b64)) = (a["sha256"].as_str(), a["pngBase64"].as_str()) else { continue };
+            let Ok(png) = base64::engine::general_purpose::STANDARD.decode(b64) else { continue };
+            let Ok((w, h, sha)) = validate_png(&png) else { continue };
+            if sha != want { continue; }
+            if tx.execute("INSERT OR IGNORE INTO brand_asset(sha256,png,width,height,created_at) VALUES(?1,?2,?3,?4,?5)", params![sha, png, w, h, now]).map_err(db_err)? > 0 { recovered += 1; }
+        }
         let mut body = p.clone();
-        if let Some(o) = body.as_object_mut() { for k in ["logoPngBase64", "hasLogo", "updatedAt"] { o.remove(k); } }
+        if let Some(o) = body.as_object_mut() { for k in ["logoPngBase64", "hasLogo", "updatedAt", "logoHistory"] { o.remove(k); } }
         body["logoSha256"] = json!(logo);
         // F05-B: templates travel with the profile and install in the same transaction (all or none, last valid kept).
         let templates = if p.get("templates").is_some() { Store::templates_install(&tx, company, &p["templates"], now)? } else { Value::Null };
@@ -112,7 +123,7 @@ impl Store {
         tx.execute("INSERT INTO receipt_profile(company_id,version,body,logo_sha256,fetched_at) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(company_id) DO UPDATE SET version=excluded.version,body=excluded.body,logo_sha256=excluded.logo_sha256,fetched_at=excluded.fetched_at",
             params![company, version, body.to_string(), logo, now]).map_err(db_err)?;
         tx.commit().map_err(db_err)?;
-        Ok(json!({ "installed": true, "version": version, "logo": logo.is_some(), "logoRejected": rejected, "templates": templates }))
+        Ok(json!({ "installed": true, "version": version, "logo": logo.is_some(), "logoRejected": rejected, "templates": templates, "logosRecovered": recovered }))
     }
 
     pub fn profile_get(&self, conn: &Connection, company: &str) -> Result<Option<Value>, String> {
@@ -485,6 +496,26 @@ impl Store {
                 let Some(sha) = j["presentation"]["template"]["sha256"].as_str().filter(|x| x.len() == 64 && x.bytes().all(|c| c.is_ascii_hexdigit())) else { continue };
                 if out.iter().any(|x| x == sha) { continue; }
                 let have: i64 = self.conn.query_row("SELECT count(*) FROM receipt_template_version WHERE company_id=?1 AND sha256=?2", params![company, sha], |r| r.get(0)).map_err(db_err)?;
+                if have == 0 { out.push(sha.to_string()); }
+            }
+        }
+        Ok(out)
+    }
+
+    /// R04/R05: logo hashes the recent documents of this terminal reference that this register no longer holds
+    /// (a restored backup). Only those are requested from the instance; nothing is downloaded blindly.
+    pub fn missing_logo_shas(&self, company: &str, terminal: &str, limit: usize) -> Result<Vec<String>, String> {
+        let mut out: Vec<String> = vec![];
+        for (sql, kind) in [("SELECT sale_id,receipt,receipt_mac FROM sale WHERE company_id=?1 AND terminal_id=?2 ORDER BY created_at DESC LIMIT 400", "receipt"),
+                            ("SELECT refund_id,receipt,receipt_mac FROM refund WHERE company_id=?1 AND terminal_id=?2 ORDER BY created_at DESC LIMIT 200", "refund")] {
+            let mut q = self.conn.prepare(sql).map_err(db_err)?;
+            let rows: Vec<(String, Vec<u8>, String)> = q.query_map([company, terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(db_err)?.filter_map(Result::ok).collect();
+            for (id, b, m) in rows {
+                if out.len() >= limit { return Ok(out); }
+                let Ok(j) = self.open_json(&aad(kind, company, &id), &b, &m) else { continue };
+                let Some(sha) = j["header"]["logoSha256"].as_str().filter(|x| x.len() == 64 && x.bytes().all(|c| c.is_ascii_hexdigit())) else { continue };
+                if out.iter().any(|x| x == sha) { continue; }
+                let have: i64 = self.conn.query_row("SELECT count(*) FROM brand_asset WHERE sha256=?1", [sha], |r| r.get(0)).map_err(db_err)?;
                 if have == 0 { out.push(sha.to_string()); }
             }
         }

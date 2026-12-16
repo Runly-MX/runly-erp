@@ -82,6 +82,19 @@ describe('F02-D receipt profile on PostgreSQL', { skip: !url }, () => {
     assert.equal(foreign.profile.templates.history.length, 0, 'another company never obtains it');
   });
 
+  it('keeps every published logo by hash and returns only the requested ones to the company that owns them', async () => {
+    const f = await tenant(), other = await tenant(), svc = createPosReceiptProfileService({ prisma: db });
+    const a = await svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 0, logoPngBase64: png(96, 48).toString('base64') } });
+    const b = await svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 1, logoPngBase64: png(64, 32).toString('base64') } });
+    await svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 2, logoPngBase64: png(96, 48).toString('base64') } }); // same bytes again: deduplicated
+    assert.equal(await db.posReceiptLogoAsset.count({ where: { companyId: f.company.id } }), 2);
+    const ask = (company, needLogo) => svc.forDevice({ companyId: company.company.id, outletId: company.outlet.id, terminalId: company.terminal.id, needLogo }).then((x) => x.profile.logoHistory);
+    const got = await ask(f, [a.logoSha256, 'zz', '0'.repeat(64)]);
+    assert.equal(got.length, 1); assert.equal(got[0].sha256, a.logoSha256); assert.equal(validateLogoPng(Buffer.from(got[0].pngBase64, 'base64')).sha256, a.logoSha256);
+    assert.deepEqual(await ask(f, []), [], 'nothing is sent unless asked');
+    assert.deepEqual(await ask(other, [a.logoSha256, b.logoSha256]), [], 'another company never obtains it');
+  });
+
   it('defaults to the company name, versions every save, refuses a stale version and audits the change', async () => {
     const f = await tenant(), svc = createPosReceiptProfileService({ prisma: db });
     const d = await svc.get({ companyId: f.company.id });
