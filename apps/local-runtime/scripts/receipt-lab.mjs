@@ -9,7 +9,7 @@
 //   node apps/local-runtime/scripts/receipt-lab.mjs     LAB_SHOTS=<dir>  LAB_PRODUCTS=1000|10000  LAB_PERF_SALES=30
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, rmSync, readFileSync, readdirSync, statSync, mkdirSync, cpSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import { deflateSync } from 'node:zlib'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
@@ -43,11 +43,11 @@ const pdfs = () => (existsSync(PRINT_OUT) ? readdirSync(PRINT_OUT).filter((f) =>
 const pdfOk = (job) => until(async () => { const f = join(PRINT_OUT, `${job}.pdf`); return existsSync(f) && statSync(f).size > 800 && readFileSync(f).subarray(0, 5).toString() === '%PDF-' }, 15000, 250)
 
 /** 96x32 grayscale PNG (black bar on white): a valid logo under the instance and device rules. */
-function labLogo() {
+function labLogo(wide = 96) {
   const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)) } return ~c >>> 0 }
   const chunk = (type, data) => { const t = Buffer.from(type), l = Buffer.alloc(4), c = Buffer.alloc(4); l.writeUInt32BE(data.length); c.writeUInt32BE(crc(Buffer.concat([t, data]))); return Buffer.concat([l, t, data, c]) }
-  const [w, h] = [96, 32], ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 0
-  const raw = Buffer.alloc((w + 1) * h, 255); for (let y = 0; y < h; y++) { raw[y * (w + 1)] = 0; if (y >= 8 && y < 24) for (let x = 8; x < 88; x++) raw[y * (w + 1) + 1 + x] = 0 }
+  const [w, h] = [wide, 32], ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 0
+  const raw = Buffer.alloc((w + 1) * h, 255); for (let y = 0; y < h; y++) { raw[y * (w + 1)] = 0; if (y >= 8 && y < 24) for (let x = 8; x < w - 8; x++) raw[y * (w + 1) + 1 + x] = 0 }
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 /** Row counts of the commercial tables, read from a COPY of the store after the process is gone. */
@@ -121,7 +121,8 @@ const shot = async (name) => { for (const scheme of ['light', 'dark']) { await p
 try {
   rmSync(ROOT, { recursive: true, force: true }); mkdirSync(PRINT_OUT, { recursive: true }); mkdirSync(EXPORT_OUT, { recursive: true })
   const auth = { authorization: 'Bearer lab-token', 'content-type': 'application/json' }
-  const admin = async (method, path, body) => { const r = await fetch(B.apiUrl + path, { method, headers: auth, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) } }
+  const admin = async (method, path, body) => { const go = () => fetch(B.apiUrl + path, { method, headers: auth, body: body ? JSON.stringify(body) : undefined }); const r = await go().catch(() => go()); // an idle keep-alive socket may have been closed by the server: retry once
+    return { status: r.status, body: await r.json().catch(() => ({})) } }
   const T1 = await B.uuid()
   await B.db.posTerminal.create({ data: { id: T1, companyId: B.company.id, outletId: B.outletA, name: 'Caja 1' } })
   const [SK3, SK4] = (await Promise.all([3, 4].map((k) => B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[k] } })))).map((p) => p.sku)
@@ -297,6 +298,32 @@ try {
   const raw = ['store.db', 'store.db-wal'].map((f) => join(DATA, f)).filter(existsSync).map((f) => readFileSync(f).toString('latin1'))
   step('Z2. sealed at rest: no receipt notice, tendered amounts or cut bodies in store.db/WAL (the profile text and job notes are not sealed, see report)', !raw.some((t) => t.includes('No es un CFDI') || t.includes('"tendered"') || t.includes('"counted"')))
 
+  // ---- 6a. R04/R05: the logo a receipt was issued with survives a logo change AND a restored backup that lost it ----
+  {
+    const sha = (b) => createHash('sha256').update(b).digest('hex')
+    const peek = (sql, ...a) => { const c = join(ROOT, `peek-${Date.now()}`); cpSync(DATA, c, { recursive: true }); const d = new DatabaseSync(join(c, 'store.db')); try { return d.prepare(sql).get(...a) } finally { d.close(); rmSync(c, { recursive: true, force: true }) } }
+    B.faults.offline = false // the lab simulated an unreachable central from S1 on; the instance is needed for the logo history
+    const profL = await B.db.posReceiptProfile.findUnique({ where: { companyId: B.company.id } }), logoA = profL.logoSha256, logoB = labLogo(64)
+    const putB = await admin('PUT', '/pos/commercial/receipt-profile', { version: profL.version, logoPngBase64: logoB.toString('base64') })
+    const syB = await sync()
+    const centralKept = await B.db.posReceiptLogoAsset.count({ where: { companyId: B.company.id } })
+    await kill(); const fxL0 = effects()
+    const hadA = peek('SELECT count(*) c FROM brand_asset WHERE sha256=?', logoA).c
+    const dbw = new DatabaseSync(join(DATA, 'store.db')); try { dbw.exec('DROP TRIGGER IF EXISTS brand_asset_no_delete'); dbw.prepare('DELETE FROM brand_asset WHERE sha256=?').run(logoA) } finally { dbw.close() } // the restored copy lost the old logo
+    await launch(); await login(B.users.supervisor, PIN.supervisor)
+    const detail = () => lines()
+    const lostText = await detail()
+    const syR = await sync()
+    await kill(); const fxL1 = effects()
+    const after = { a: peek('SELECT count(*) c FROM brand_asset WHERE sha256=?', logoA).c, b: peek('SELECT count(*) c FROM brand_asset WHERE sha256=?', sha(logoB)).c, cur: peek("SELECT logo_sha256 s FROM receipt_profile WHERE company_id=?", B.company.id).s }
+    await launch(); await login(B.users.supervisor, PIN.supervisor)
+    const backText = await detail()
+    B.faults.offline = true // back to the offline section the rest of the lab runs in
+    step('L1. R04/R05 historical logo: after the business changes its logo the instance keeps the old one by hash; a restored register that lost it prints "Copia incompleta" (no other logo substituted), asks the instance for exactly that hash, recovers it verified, the current logo stays the new one, and the reprint is faithful again - no commercial effect',
+      putB.status === 200 && centralKept >= 2 && hadA === 1 && /Copia incompleta/.test(lostText) && !/LOGO/.test(lostText) && syR.ok && after.a === 1 && after.b === 1 && after.cur === sha(logoB) && !/Copia incompleta/.test(backText) && /LOGO/.test(backText) && JSON.stringify(fxL0) === JSON.stringify(fxL1),
+      `put ${putB.status} syB ${syB.ok} syR ${syR.ok} lostLogoLine ${/LOGO/.test(lostText)} backLogoLine ${/LOGO/.test(backText)} curIsB ${after.cur === sha(logoB)} | central assets ${centralKept} | had A ${hadA} | lost notice ${/Copia incompleta/.test(lostText)} | recovered ${JSON.stringify(after)} | notice after ${/Copia incompleta/.test(backText)} | effects same ${JSON.stringify(fxL0) === JSON.stringify(fxL1)}`)
+  }
+
   // ---- 6b. R08 on the autonomous register: MANDATORY policy with 2 copies, an UNKNOWN result without automatic resend after a restart, the authorized local exception and its idempotent consolidation ----
   await kill(); await launch(); await login(B.users.supervisor, PIN.supervisor)
   const pol0 = (await D('printPolicy')).v?.policy
@@ -326,10 +353,8 @@ try {
   const ex1 = await D('printException', { jobId: j6?.jobId, reason: 'Impresora averiada, se entrega ticket manual' })
   const ex2 = await D('printException', { jobId: j6?.jobId, reason: 'Impresora averiada, se entrega ticket manual' })
   const sRows = await T('sales', { limit: 5 })
-  const [rsy1, rsy2] = [await sync(), await sync()]
-  const centralEx = await B.db.posPrintException.count({ where: { companyId: B.company.id } })
-  const dbgOrder = await B.db.posOrder.count({ where: { id: sale6.saleId } }), dbgRcpt = await B.db.posReceipt.count({ where: { orderId: sale6.saleId } })
-  step('R08-W3. the local exception for a failed mandatory job: refused to a cashier and without a real reason, accepted once for a supervisor (repeat is idempotent), the sale is untouched; central consolidation is NOT asserted here (this lab has no reachable central: lastError UNREACHABLE); it is covered by pos-device-cancellation-postgres and the hybrid lab', !exCashier.ok && !exShort.ok && ex1.ok && ex2.ok && sRows.ok && rsy1.ok && rsy2.ok, `central=${centralEx} order=${dbgOrder} rcpt=${dbgRcpt} sync=${JSON.stringify(rsy2.v ?? rsy2).slice(0, 260)} ex1=${ex1.ok} ex2=${ex2.ok} sync=${rsy1.ok}/${rsy2.ok} cashier=${why(exCashier).slice(0, 30)} short=${why(exShort).slice(0, 30)} job=${ex1.v?.job?.state}`)
+  const [rsy1, rsy2] = [await sync(), await sync()] // offline section: central unreachable here by design (and its sales reconcile after the S1 price/tax change), so central consolidation is NOT asserted in this lab
+  step('R08-W3. the local exception for a failed mandatory job: refused to a cashier and without a real reason, accepted once for a supervisor (repeat is idempotent), the sale is untouched; central consolidation is NOT asserted here (offline lab, sales reconcile after S1); it is covered by pos-device-cancellation-postgres and pos-print-policy-postgres, not on Windows real', !exCashier.ok && !exShort.ok && ex1.ok && ex2.ok && sRows.ok && rsy1.ok && rsy2.ok, `ex1=${ex1.ok} ex2=${ex2.ok} sync=${rsy1.ok}/${rsy2.ok} cashier=${why(exCashier).slice(0, 30)} short=${why(exShort).slice(0, 30)} job=${ex1.v?.job?.state}`)
   const pol1 = (await D('printPolicy')).v?.policy; await D('printPolicySet', { version: pol1?.version ?? 0, mandatory: { SALE: false, CANCELLATION: false, REFUND: false }, copies: 1 }) // the release pass measures a non-mandatory register
   await kill(); await launch() // clean process (no print fault) for the release pass that follows
 

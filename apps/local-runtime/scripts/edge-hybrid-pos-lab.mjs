@@ -304,6 +304,42 @@ try {
   step('CP4H-4. reconnection (three syncs): the central holds ONE order and 3 refunds of exactly $76.42 (REFUNDED), the delegation consumed 1.800 and returned 0.850 (held 6.550, never credited twice), central total 24.050, Edge ledger 6.550',
     [hs1, hs2, hs3].every((x) => x?.lastError === null) && hCentralRefunds.length === 3 && hCentralOrder.status === 'REFUNDED' && hCentralOrder.refundedAmount.toFixed(2) === '76.42' && new Decimal(hDeleg.consumed).eq('1.8') && new Decimal(hDeleg.returned).eq('0.85')
       && new Decimal(hDeleg.assigned).minus(hDeleg.consumed).minus(hDeleg.released).plus(hDeleg.returned).eq('6.55') && (await centralD(KILO)).eq('24.05') && (await hStock()).eq('6.55'), `${[hs1, hs2, hs3].map((x) => x?.lastError)} refunds=${hCentralRefunds.length} ${hCentralOrder?.status} consumed=${hDeleg?.consumed} returned=${hDeleg?.returned} central=${await centralD(KILO)} edge=${await hStock()}`)
+  // ---- R06-H: commercial cancellation in the HYBRID Edge with the central DISCONNECTED, from the real UI of register 2 (same proven flow as CP4H); register 1's second attempt is refused; reconnection consolidates it once ----
+  C.faults.offline = true
+  const rhSale = await sell(T1, [[BULK.sku, 2]], '500.00')
+  const rhOrder = await E.db.posOrder.findFirst({ where: { id: rhSale.saleId }, include: { receipts: true } })
+  const rhFolio = rhOrder?.receipts.find((r) => r.kind === 'SALE')?.folioText
+  const rhBefore = await localD(BULK)
+  const uiCancelH = async (t) => {
+    const p = t.page
+    await t.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); await t.inv('identity_status')
+    await p.evaluate(() => { window.runlyPos.clear(); return window.runly.refresh() })
+    if (await p.locator('#tillRefund').count()) await p.locator('#tillRefund').click(); else await p.keyboard.press('F12')
+    await p.getByLabel('Folio de la venta', { exact: true }).fill(rhFolio); await p.getByLabel('Folio de la venta', { exact: true }).press('Enter')
+    const lookedUp = await until(async () => (await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)
+    if (!lookedUp) return { stage: 'lookup', confirmed: false, text: ((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 120) }
+    if (!(await p.getByRole('button', { name: 'Cancelar venta completa', exact: true }).count())) return { stage: 'no-cancel-button', confirmed: false, text: ((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 120) }
+    await p.getByRole('button', { name: 'Cancelar venta completa', exact: true }).click()
+    await until(async () => await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).isEnabled())
+    await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
+    await uiApproveH(t)
+    const text = await until(async () => { const x = await p.locator('#refundbox').textContent(); return /confirmada por Edge|no se pudo|rechaz|ya fue|REFUND_|CANCEL/i.test(x) ? x : null }, 25000, 200)
+    return { stage: 'result', text: (text ?? '').replace(/\s+/g, ' ').slice(0, 140), confirmed: /confirmada por Edge/.test(text ?? '') }
+  }
+  const rhk1 = await uiCancelH(T2)
+  await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  const rhk2 = await uiCancelH(T1)
+  await T1.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  const rhE = [await E.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } }), await E.db.posRefund.count({ where: { orderId: rhSale.saleId } }), (await E.db.posReceipt.findMany({ where: { orderId: rhSale.saleId } })).map((r) => r.kind).sort()]
+  const rhCentralBefore = await B.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } })
+  step('R06-H1. central DISCONNECTED: register 2 cancels register 1\'s sale from the real UI (confirmed by the Edge, sale folio kept, CANCELLATION receipt and no REFUND receipt, stock +2 once); register 1\'s second cancellation is not applied; the central knows nothing yet',
+    rhk1.confirmed && !rhk2.confirmed && rhE[0] === 1 && rhE[1] === 1 && rhE[2].includes('CANCELLATION') && !rhE[2].includes('REFUND') && (await localD(BULK)).minus(rhBefore).eq(2) && rhCentralBefore === 0,
+    `${rhk1.stage}:${rhk1.text} | ${rhk2.stage}:${rhk2.text} edge=${rhE} stock ${rhBefore}->${await localD(BULK)} central=${rhCentralBefore}`)
+  C.faults.offline = false
+  const [rs1, rs2, rs3] = [await sync(), await sync(), await sync()]
+  const rhC = [await B.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } }), await B.db.posRefund.count({ where: { orderId: rhSale.saleId } }), (await B.db.posReceipt.findMany({ where: { orderId: rhSale.saleId } })).map((r) => r.kind).sort()]
+  step('R06-H2. reconnection (three syncs): the central holds exactly ONE cancellation and ONE internal refund for that sale, a CANCELLATION receipt and never a REFUND receipt; classification is by the cancellation row',
+    [rs1, rs2, rs3].every((x) => x?.lastError === null) && rhC[0] === 1 && rhC[1] === 1 && rhC[2].includes('CANCELLATION') && !rhC[2].includes('REFUND'), `${[rs1, rs2, rs3].map((x) => x?.lastError)} central=${rhC}`)
   // F04-E: customer display update measured on the release-lab binary (cart change -> Rust push -> render, observed over CDP).
   const dc = (await cart(T1, 'create')).v, first = await cart(T1, 'add', { cartId: dc.cartId, code: BULK.sku, qty: 1 }), lineId = first.v?.lines?.[0]?.lineId
   const dLat = []
