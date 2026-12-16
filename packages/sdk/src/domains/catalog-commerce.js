@@ -1,4 +1,4 @@
-export function createCatalogCommerceDomain({request,withAuthHeaders,toQueryString}) {
+export function createCatalogCommerceDomain({request,requestBlob,withAuthHeaders,toQueryString}) {
   const product=(id)=>`/catalog/products/${encodeURIComponent(id)}`;
   const get=(path,token)=>request(path,{headers:withAuthHeaders(token),onlineOnly:true});
   const write=(path,data,token,options={},method='POST')=>{
@@ -15,6 +15,11 @@ export function createCatalogCommerceDomain({request,withAuthHeaders,toQueryStri
     allocateStock:(id,data,token,options)=>write(`${product(id)}/stock-allocations`,data,token,options),
     adjustStock:(id,data,token,options)=>write(`${product(id)}/stock-movements`,data,token,options),
     registerWaste:(id,data,token,options)=>write(`${product(id)}/stock-waste`,data,token,options),
+    // Import/export: preview never writes; apply re-validates the same file and is idempotent per file.
+    importPreview:(file,token)=>{const f=new FormData();f.append('file',file);return request('/catalog/import/preview',{method:'POST',headers:withAuthHeaders(token),body:f,onlineOnly:true});},
+    importApply:(file,{skipErrors=false}={},token)=>{const f=new FormData();f.append('file',file);return request(`/catalog/import/apply${toQueryString({skipErrors:skipErrors?'true':undefined})}`,{method:'POST',headers:withAuthHeaders(token),body:f,onlineOnly:true});},
+    exportCatalog:(query,token)=>requestBlob(`/catalog/export${toQueryString(query)}`,{headers:withAuthHeaders(token),withMeta:true}),
+    importTemplate:(query,token)=>requestBlob(`/catalog/import/template${toQueryString(query)}`,{headers:withAuthHeaders(token),withMeta:true}),
     priceRules:(token)=>get('/catalog/price-rules',token),
     savePriceRule:(id,data,token)=>request(id?`/catalog/price-rules/${encodeURIComponent(id)}`:'/catalog/price-rules',{method:id?'PUT':'POST',headers:withAuthHeaders(token),body:JSON.stringify(data),onlineOnly:true}),
     deletePriceRule:(id,token)=>request(`/catalog/price-rules/${encodeURIComponent(id)}`,{method:'DELETE',headers:withAuthHeaders(token),onlineOnly:true}),

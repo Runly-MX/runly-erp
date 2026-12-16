@@ -12,6 +12,7 @@ import { companyFetch } from '../../../lib/companyFetch.js'
 import { CatalogStatStrip } from '../components/CatalogStatCard.jsx'
 import { productCellRegistry } from '../components/ProductListCells.jsx'
 import ProductQuickCreateDialog from '../components/ProductQuickCreateDialog.jsx'
+import CatalogImportDialog from '../components/CatalogImportDialog.jsx'
 import { useCatalogAccess, useCatalogCategories, useCatalogOutlets } from '../lib/catalogData.js'
 import { classifyCommerceError } from '../lib/commerceCommand.js'
 import { buildProductsBlueprint } from '../lib/products-list-blueprint.js'
@@ -19,7 +20,8 @@ import { buildProductsBlueprint } from '../lib/products-list-blueprint.js'
 const API_BASE_URL = getApiUrl()
 
 export default function CatalogProductsScreen() {
-  const { token, canCreate, canUpdate, canDelete, canAdjustStock } = useCatalogAccess()
+  const { token, canCreate, canUpdate, canDelete, canAdjustStock, canCost } = useCatalogAccess()
+  const [importOpen, setImportOpen] = useState(false)
   const { activeCompanyId } = useActiveCompany()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -104,13 +106,20 @@ export default function CatalogProductsScreen() {
         eyebrow="Catálogo"
         title="Productos"
         description="Lo que vendes: precios, códigos, disponibilidad en punto de venta y en la web."
-        actions={canCreate && (
-          <Button onClick={() => setCreateOpen(true)} className="max-sm:h-11">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Nuevo producto
-          </Button>
+        actions={(
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" onClick={() => setImportOpen(true)} className="max-sm:h-11">Importar / exportar</Button>
+            {canCreate && (
+              <Button onClick={() => setCreateOpen(true)} className="max-sm:h-11">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Nuevo producto
+              </Button>
+            )}
+          </div>
         )}
       />
+
+      <CatalogImportDialog open={importOpen} onOpenChange={setImportOpen} token={token} canCost={canCost} />
 
       {statItems && statItems.length > 0 && <CatalogStatStrip items={statItems} />}
 

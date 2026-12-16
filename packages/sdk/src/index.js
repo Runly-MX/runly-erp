@@ -187,7 +187,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
   }
 
   return {
-    catalogCommerce: createCatalogCommerceDomain({ request, withAuthHeaders, toQueryString }),
+    catalogCommerce: createCatalogCommerceDomain({ request, requestBlob, withAuthHeaders, toQueryString }),
     posCustomers: createPosCustomersDomain({ request, withAuthHeaders, toQueryString }),
     posAnalytics: createPosAnalyticsDomain({ request, requestBlob, withAuthHeaders, toQueryString }),
     commerce: createPosRecoveryDomain({ request, withAuthHeaders, toQueryString }),

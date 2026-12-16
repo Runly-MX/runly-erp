@@ -12,6 +12,7 @@ export function useCatalogAccess() {
     canCreate: has('catalog.products.create'),
     canUpdate: has('catalog.products.update'),
     canDelete: has('catalog.products.delete'),
+    canCost: has('pos.costs.manage'),
     canAdjustStock: has('catalog.inventory.adjust') || has('catalog.products.update'),
   }
 }
