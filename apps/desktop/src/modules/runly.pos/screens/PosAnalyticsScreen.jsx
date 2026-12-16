@@ -14,7 +14,7 @@ import { PRESETS, daysAgoIso, fmtDate, todayIso } from '../analytics/analytics-f
 const ALL = '__all__'
 const initial = () => ({ from: daysAgoIso(29), to: todayIso(), outletId: '', terminalId: '', operatorId: '', categoryId: '', paymentMethodId: '', productId: '' })
 const FILTER_LABELS = { outletId: 'Sucursal', terminalId: 'Terminal', operatorId: 'Operador', categoryId: 'Categoría', paymentMethodId: 'Forma de pago', productId: 'Producto' }
-const EXPORTABLE = { ventas: 'sales', transacciones: 'transactions', devoluciónes: 'returns', cancelaciónes: 'cancellations', caja: 'cash', inventario: 'inventory' }
+const EXPORTABLE = { ventas: 'sales', transacciones: 'transactions', devoluciones: 'returns', cancelaciones: 'cancellations', caja: 'cash', inventario: 'inventory' }
 
 function ScopeNotice({ scope }) {
   if (!scope) return null
@@ -44,8 +44,8 @@ export default function PosAnalyticsScreen() {
   const products = useAnalytics('sales', { from: filters.from, to: filters.to, group: 'product', pageSize: 200 }, tab !== 'resumen' || true)
 
   const tabs = useMemo(() => [
-    ['resumen', 'Resumen'], ['ventas', 'Ventas'], ['transacciones', 'Transacciones'], ['devoluciónes', 'Devoluciónes'], ['cancelaciónes', 'Cancelaciónes'], ['caja', 'Caja'],
-    ...(can('pos.analytics.all') ? [['inventario', 'Inventario']] : []), ...(can('pos.analytics.costs') ? [['rentabilidad', 'Rentabilidad']] : []),
+    ['resumen', 'Resumen'], ['ventas', 'Ventas'], ['transacciones', 'Transacciones'], ['devoluciones', 'Devoluciones'], ['cancelaciones', 'Cancelaciones'], ['caja', 'Caja'],
+    ...(can('pos.analytics.all') ? [['inventario', 'Inventario']] : []), ...(can('pos.analytics.costs') ? [['rentabilidad', 'Rentabilidad']] : []), ...(can('pos.costs.manage') ? [['costos', 'Costos']] : []),
   ], [userProfile]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const options = (list, label = (x) => x.name) => [{ value: ALL, label: 'Todas' }, ...list.map((x) => ({ value: x.id ?? x.key, label: label(x) }))]
@@ -64,7 +64,7 @@ export default function PosAnalyticsScreen() {
   return (
     <div className="min-h-full bg-[hsl(var(--background))] p-4 sm:p-6 lg:p-8 print:p-0">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
-        <PageHeader eyebrow="Punto de venta" title="Analítica comercial" description="Ventas, devoluciónes, cancelaciónes, caja e inventario del periodo, con las fórmulas del contrato analytics-v1."
+        <PageHeader eyebrow="Punto de venta" title="Analítica comercial" description="Ventas, devoluciones, cancelaciones, caja e inventario del periodo, con las fórmulas del contrato analytics-v1."
           actions={<div className="flex gap-2 print:hidden">
             {EXPORTABLE[tab] && can('pos.analytics.export') ? (
               <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline"><Download className="mr-1.5 h-4 w-4" />Exportar</Button></DropdownMenuTrigger>
@@ -102,8 +102,8 @@ export default function PosAnalyticsScreen() {
         </section>
 
         <ScopeNotice scope={overview.data?.scope} />
-        {tab !== 'resumen' && ['ventas', 'devoluciónes', 'cancelaciónes'].includes(tab) ? (
-          <p className="flex items-start gap-1.5 text-xs text-[hsl(var(--muted-foreground))]"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />Las devoluciónes y cancelaciónes se restan en el periodo en que ocurren, no en el de la venta original.</p>
+        {tab !== 'resumen' && ['ventas', 'devoluciones', 'cancelaciones'].includes(tab) ? (
+          <p className="flex items-start gap-1.5 text-xs text-[hsl(var(--muted-foreground))]"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />Las devoluciones y cancelaciones se restan en el periodo en que ocurren, no en el de la venta original.</p>
         ) : null}
 
         <div className="overflow-x-auto print:hidden">

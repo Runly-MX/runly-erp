@@ -27,8 +27,8 @@ export default function TransactionDialog({ id, onClose }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <section><h4 className="mb-1 text-xs font-medium uppercase text-[hsl(var(--muted-foreground))]">Cobros</h4>
                   {d.payments.map((p) => <p key={p.id} className="flex justify-between text-sm"><span>{p.method}</span><span className="tabular-nums">{fmtMoney(p.amount)}</span></p>)}</section>
-                <section><h4 className="mb-1 text-xs font-medium uppercase text-[hsl(var(--muted-foreground))]">Devoluciónes y cancelación</h4>
-                  {d.refunds.length ? d.refunds.map((r) => <p key={r.id} className="flex justify-between text-sm"><span>{r.kind === 'CANCELLATION' ? 'Cancelación' : 'Devolución'} · {r.reason}</span><span className="tabular-nums">{fmtMoney(r.amount)}</span></p>) : <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin devoluciónes.</p>}</section>
+                <section><h4 className="mb-1 text-xs font-medium uppercase text-[hsl(var(--muted-foreground))]">Devoluciones y cancelación</h4>
+                  {d.refunds.length ? d.refunds.map((r) => <p key={r.id} className="flex justify-between text-sm"><span>{r.kind === 'CANCELLATION' ? 'Cancelación' : 'Devolución'} · {r.reason}</span><span className="tabular-nums">{fmtMoney(r.amount)}</span></p>) : <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin devoluciones.</p>}</section>
               </div>
               <p className="flex justify-between border-t border-[hsl(var(--border))] pt-2 text-sm font-semibold"><span>Total (impuestos incluidos)</span><span className="tabular-nums">{fmtMoney(d.sale.total)}</span></p>
             </>

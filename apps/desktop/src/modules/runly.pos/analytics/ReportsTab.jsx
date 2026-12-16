@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Badge, SegmentedControl } from '@runly/ui'
+import CostsTab from './CostsTab'
 import ReportTable from './ReportTable'
 import TransactionDialog from './TransactionDialog'
 import { useAnalytics } from './useAnalytics'
@@ -8,7 +9,7 @@ import { fmtDate, fmtMoney, fmtQuantities } from './analytics-format'
 const R = { align: 'right' }
 const money = (key, label) => ({ key, label, ...R, render: (r) => fmtMoney(r[key]) })
 const GROUPS = [
-  ['day', 'Día'], ['week', 'Semana'], ['month', 'Mes'], ['hour', 'Hora'], ['product', 'Producto'], ['category', 'Categoría'],
+  ['day', 'Día'], ['week', 'Semana'], ['month', 'Mes'], ['hour', 'Hora'], ['product', 'Producto'], ['category', 'Categoría'], ['brand', 'Marca'],
   ['outlet', 'Sucursal'], ['terminal', 'Terminal'], ['operator', 'Operador'], ['payment', 'Forma de pago'], ['channel', 'Origen'],
 ]
 const CHANNELS = { 'IN_STORE/ONLINE': 'Mostrador', 'IN_STORE/EDGE': 'Mostrador (Edge)', 'IN_STORE/DEVICE': 'Mostrador (sin conexion)' }
@@ -19,8 +20,8 @@ const salesCols = (group) => (group === 'payment' ? [
 ] : [
   { key: 'label', label: GROUPS.find((g) => g[0] === group)?.[1] ?? '', render: (r) => (group === 'channel' ? CHANNELS[r.key] ?? r.key : group === 'hour' ? `${r.key}:00` : r.label) },
   { key: 'transactions', label: 'Trans.', ...R }, { key: 'quantities', label: 'Cantidades', render: (r) => fmtQuantities(r.quantities) },
-  money('grossSales', 'Brutas'), money('discounts', 'Descuentos'), { key: 'ret', label: 'Devoluciónes', ...R, ...nested('returns', 'total') },
-  { key: 'can', label: 'Cancelaciónes', ...R, ...nested('cancellations', 'total') }, money('tax', 'Impuestos'), money('netTotal', 'Netas (c/imp.)'),
+  money('grossSales', 'Brutas'), money('discounts', 'Descuentos'), { key: 'ret', label: 'Devoluciones', ...R, ...nested('returns', 'total') },
+  { key: 'can', label: 'Cancelaciones', ...R, ...nested('cancellations', 'total') }, money('tax', 'Impuestos'), money('netTotal', 'Netas (c/imp.)'),
 ])
 
 const txCols = [
@@ -46,24 +47,34 @@ const cashCols = [
   { key: 'difference', label: 'Diferencia', ...R, render: (r) => (r.difference == null ? '-' : fmtMoney(r.difference)) },
   { key: 'status', label: 'Estado', render: (r) => (r.status === 'OPEN' ? <Badge variant="default">Abierta</Badge> : r.consistent ? <Badge variant="secondary">Cerrada</Badge> : <Badge variant="destructive">Revisar</Badge>) },
 ]
-const invCols = [
-  { key: 'name', label: 'Producto' }, { key: 'sku', label: 'SKU', render: (r) => r.sku ?? '-' }, { key: 'category', label: 'Categoría', render: (r) => r.category ?? '-' },
-  { key: 'stock', label: 'Existencia actual', ...R }, { key: 'delegated', label: 'Delegado (incluido)', ...R }, { key: 'availableCentral', label: 'Disponible central', ...R },
-  { key: 'soldInPeriod', label: 'Vendido en el periodo', ...R }, { key: 'noSales', label: 'Rotación', render: (r) => (r.noSales ? <Badge variant="secondary">Sin ventas</Badge> : 'Con ventas') },
+const costCell = (key, fmt) => ({ key, ...R, render: (r) => (r.cost?.[key] == null ? '-' : fmt(r.cost[key])) })
+const STATUS = { COMPLETE: <Badge variant="secondary">Completo</Badge>, PARTIAL: <Badge variant="outline">Costo parcial</Badge>, UNAVAILABLE: <Badge variant="outline">Sin costo</Badge> }
+const invCols = (valued) => [
+  { key: 'name', label: 'Producto' }, { key: 'sku', label: 'SKU', render: (r) => r.sku ?? '-' }, { key: 'brand', label: 'Marca', render: (r) => r.brand ?? '-' }, { key: 'category', label: 'Categoría', render: (r) => r.category ?? '-' },
+  { key: 'stock', label: 'Existencia actual', ...R }, { key: 'minStock', label: 'Mínimo', ...R, render: (r) => r.minStock ?? '-' }, { key: 'delegated', label: 'Delegado (incluido)', ...R }, { key: 'availableCentral', label: 'Disponible central', ...R },
+  { key: 'soldInPeriod', label: 'Vendido en el periodo', ...R },
+  { key: 'flags', label: 'Estado', render: (r) => (r.low ? <Badge variant="destructive">Stock bajo</Badge> : r.noSales ? <Badge variant="secondary">Sin ventas</Badge> : r.lowRotation ? <Badge variant="outline">Baja rotación</Badge> : 'Normal') },
+  ...(valued ? [{ key: 'unitCost', label: 'Costo actual', ...R, render: (r) => (r.unitCost == null ? 'Sin costo' : fmtMoney(r.unitCost)) }, { key: 'value', label: 'Valor', ...R, render: (r) => (r.value == null ? '-' : fmtMoney(r.value)) }] : []),
 ]
 const profitCols = [
   { key: 'label', label: 'Elemento' }, money('netSales', 'Ingreso neto (sin imp.)'),
-  { key: 'cost', label: 'Costo historico', ...R, render: () => 'No disponible' }, { key: 'grossProfit', label: 'Utilidad bruta', ...R, render: () => '-' },
-  { key: 'margin', label: 'Margen', ...R, render: () => '-' }, { key: 'costStatus', label: 'Información', render: () => <Badge variant="secondary">Costo incompleto</Badge> },
+  { ...costCell('cost', fmtMoney), label: 'Costo histórico' }, { ...costCell('grossProfit', fmtMoney), label: 'Utilidad bruta' },
+  { ...costCell('margin', (v) => `${v}%`), label: 'Margen' }, { ...costCell('coverage', (v) => `${v}%`), label: 'Cobertura' },
+  { key: 'costStatus', label: 'Información', render: (r) => STATUS[r.cost?.status] ?? '-' },
 ]
 
 const REPORTS = {
   ventas: { call: 'sales', empty: 'No hay ventas para los filtros elegidos.' },
   transacciones: { call: 'transactions', search: true },
-  devoluciónes: { call: 'returns' }, cancelaciónes: { call: 'cancellations' }, caja: { call: 'cash' }, inventario: { call: 'inventory', search: true }, rentabilidad: { call: 'profitability' },
+  devoluciones: { call: 'returns' }, cancelaciones: { call: 'cancellations' }, caja: { call: 'cash' }, inventario: { call: 'inventory', search: true }, rentabilidad: { call: 'profitability' }, costos: { call: 'costs' },
 }
 
 export default function ReportsTab({ report, filters }) {
+  if (report === 'costos') return <CostsTab />
+  return <ReportsBody report={report} filters={filters} />
+}
+
+function ReportsBody({ report, filters }) {
   const spec = REPORTS[report]
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
@@ -72,15 +83,23 @@ export default function ReportsTab({ report, filters }) {
   const [group, setGroup] = useState('day')
   const [sort, setSort] = useState({ key: 'paidAt', dir: 'desc' })
   const [open, setOpen] = useState(null)
+  const [invFilter, setInvFilter] = useState('all')
   useEffect(() => { const t = setTimeout(() => { setSearch(text.trim()); setPage(1) }, 300); return () => clearTimeout(t) }, [text])
   useEffect(() => setPage(1), [report, group, filters])
-  const q = useAnalytics(spec.call, { ...filters, page, pageSize, ...(spec.search ? { search } : {}), ...(report === 'ventas' || report === 'rentabilidad' ? { group: report === 'ventas' ? group : (['product', 'category', 'outlet'].includes(group) ? group : 'product') } : {}), ...(report === 'transacciones' ? { sort: sort.key, dir: sort.dir } : {}) })
-  const columns = { ventas: salesCols(group), transacciones: txCols, devoluciónes: docCols(false), cancelaciónes: docCols(true), caja: cashCols, inventario: invCols, rentabilidad: profitCols }[report]
+  const q = useAnalytics(spec.call, { ...filters, page, pageSize, ...(spec.search ? { search } : {}), ...(report === 'inventario' && invFilter !== 'all' ? { [invFilter]: 'true' } : {}), ...(report === 'ventas' || report === 'rentabilidad' ? { group: report === 'ventas' ? group : (['product', 'category', 'brand', 'outlet'].includes(group) ? group : 'product') } : {}), ...(report === 'transacciones' ? { sort: sort.key, dir: sort.dir } : {}) })
   const data = q.data
+  const columns = { ventas: salesCols(group), transacciones: txCols, devoluciones: docCols(false), cancelaciones: docCols(true), caja: cashCols, inventario: invCols(Boolean(data?.valuation)), rentabilidad: profitCols }[report]
   return (
     <div className="flex flex-col gap-3">
       {report === 'ventas' || report === 'rentabilidad' ? (
-        <SegmentedControl ariaLabel="Agrupar por" value={group} onChange={setGroup} size="sm" options={(report === 'ventas' ? GROUPS : GROUPS.filter((g) => ['product', 'category', 'outlet'].includes(g[0]))).map(([value, label]) => ({ value, label }))} />
+        <SegmentedControl ariaLabel="Agrupar por" value={group} onChange={setGroup} size="sm" options={(report === 'ventas' ? GROUPS : GROUPS.filter((g) => ['product', 'category', 'brand', 'outlet'].includes(g[0]))).map(([value, label]) => ({ value, label }))} />
+      ) : null}
+      {report === 'inventario' ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <SegmentedControl ariaLabel="Filtro de inventario" size="sm" value={invFilter} onChange={(v) => { setInvFilter(v); setPage(1) }}
+            options={[{ value: 'all', label: 'Todos' }, { value: 'lowOnly', label: 'Stock bajo' }, { value: 'lowRotationOnly', label: 'Baja rotación' }, { value: 'noSalesOnly', label: 'Sin ventas' }]} />
+          {data?.valuation ? <p className="text-sm text-[hsl(var(--muted-foreground))]">Valor actual del inventario: <strong className="text-[hsl(var(--foreground))]">{fmtMoney(data.valuation.totalValue)}</strong>{data.valuation.productsWithoutCost ? ` · ${data.valuation.productsWithoutCost} productos con existencia y sin costo no se valoran` : ''}</p> : null}
+        </div>
       ) : null}
       <ReportTable columns={columns} rows={data?.rows} total={data?.total ?? 0} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(n) => { setPageSize(n); setPage(1) }}
         loading={q.isLoading || q.isFetching && !data} error={q.error} onRetry={q.refetch} search={spec.search ? text : undefined} onSearch={spec.search ? setText : undefined}

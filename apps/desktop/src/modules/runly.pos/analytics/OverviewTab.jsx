@@ -1,5 +1,5 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Banknote, Percent, Receipt, RotateCcw, ShoppingBag, Store, Tag, TrendingUp, Ban, CreditCard, Boxes, Monitor } from 'lucide-react'
+import { Banknote, Coins, Percent, Receipt, RotateCcw, ShoppingBag, Store, Tag, TrendingUp, Ban, CreditCard, Boxes, Monitor } from 'lucide-react'
 import { EmptyState, Skeleton, StatCard } from '@runly/ui'
 import { ChartTooltip, Panel, vizColor } from '../../runly.inventory/components/dashboard/dashboard-theme.jsx'
 import { UNIT_LABELS, deltaPct, fmtCompact, fmtInt, fmtMoney, fmtQuantities } from './analytics-format'
@@ -43,13 +43,21 @@ export default function OverviewTab({ data, loading, onOpenReport, onFilter, can
         <Kpi label="Transacciones" value={fmtInt(c.transactions)} icon={Receipt} trend={deltaPct(c.transactions, p.transactions)} onOpen={() => onOpenReport('transacciones')} />
         <Kpi label="Ticket promedio" value={c.avgTicket == null ? '-' : fmtMoney(c.avgTicket)} icon={ShoppingBag} trend={deltaPct(c.avgTicket, p.avgTicket)} />
         <Kpi label="Descuentos" value={fmtMoney(c.discounts)} icon={Tag} trend={trend('discounts')} />
-        <Kpi label="Devoluciónes" value={fmtMoney(c.returns.total)} icon={RotateCcw} onOpen={() => onOpenReport('devoluciónes')} />
-        <Kpi label="Cancelaciónes" value={fmtMoney(c.cancellations.total)} icon={Ban} onOpen={() => onOpenReport('cancelaciónes')} />
+        <Kpi label="Devoluciones" value={fmtMoney(c.returns.total)} icon={RotateCcw} onOpen={() => onOpenReport('devoluciones')} />
+        <Kpi label="Cancelaciones" value={fmtMoney(c.cancellations.total)} icon={Ban} onOpen={() => onOpenReport('cancelaciones')} />
         <Kpi label="Impuestos (netos)" value={fmtMoney(c.netTax)} icon={Percent} />
       </div>
-      {canCosts ? (
-        <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-4 text-sm text-[hsl(var(--muted-foreground))]">
-          <strong className="text-[hsl(var(--foreground))]">Costo y utilidad bruta: información incompleta.</strong> {data.cost?.reason} Cobertura de costo: {data.cost?.coverage ?? '0.00'}%.
+      {data.cost ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi label="Costo histórico" value={data.cost.cost == null ? 'No disponible' : fmtMoney(data.cost.cost)} icon={Coins} onOpen={() => onOpenReport('rentabilidad')} />
+          <Kpi label="Utilidad bruta" value={data.cost.grossProfit == null ? 'No disponible' : fmtMoney(data.cost.grossProfit)} icon={TrendingUp} onOpen={() => onOpenReport('rentabilidad')} />
+          <Kpi label="Margen" value={data.cost.margin == null ? '-' : `${data.cost.margin}%`} icon={Percent} onOpen={() => onOpenReport('rentabilidad')} />
+          <Kpi label="Cobertura de costo" value={data.cost.coverage == null ? '-' : `${data.cost.coverage}%`} icon={Tag} onOpen={() => onOpenReport('costos')} />
+          {data.cost.status !== 'COMPLETE' ? (
+            <p className="text-xs text-[hsl(var(--muted-foreground))] sm:col-span-2 xl:col-span-4" role="status">
+              {data.cost.status === 'UNAVAILABLE' ? 'Ninguna venta del periodo tiene costo histórico; la utilidad no se calcula.' : 'Utilidad y margen consideran solo las ventas con costo histórico; las demás se excluyen, no se cuentan como costo cero.'}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {!hasSales ? <EmptyState icon={Receipt} title="Sin ventas en el periodo" description="Cuando haya ventas confirmadas veras aqui su evolucion, formas de pago y productos." /> : (
@@ -69,7 +77,7 @@ export default function OverviewTab({ data, loading, onOpenReport, onFilter, can
             </div>
           </Panel>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Formas de pago" subtitle="Cobros menos devoluciónes" icon={CreditCard} tone="#10b981">
+            <Panel title="Formas de pago" subtitle="Cobros menos devoluciones" icon={CreditCard} tone="#10b981">
               {data.payments.length ? (
                 <div className="grid items-center gap-4 sm:grid-cols-[10rem_1fr]">
                   <div className="h-40" role="img" aria-label="Distribucion por forma de pago">
