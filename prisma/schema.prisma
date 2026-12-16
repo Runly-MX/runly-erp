@@ -3677,6 +3677,7 @@ model PosOrder {
   @@unique([companyId, orderNumber])
   @@index([companyId, status])
   @@index([companyId, salesChannel])
+  @@index([companyId, paidAt])
   @@index([waiterId])
   @@map("pos_order")
 }
@@ -7230,6 +7231,7 @@ model PosRefund {
   lines PosRefundLine[]
   payments PosRefundPayment[]
   @@index([companyId, orderId])
+  @@index([companyId, createdAt])
   @@map("pos_refund")
 }
 

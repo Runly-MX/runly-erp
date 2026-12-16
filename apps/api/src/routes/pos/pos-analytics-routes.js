@@ -1,0 +1,71 @@
+// F05-A Commerce Analytics routes. Permissions are enforced here (never only in the UI); the service restricts every
+// query (aggregates, lists, details, exports) to the actor's own operations unless pos.analytics.all (or admin).
+import { Hono } from 'hono';
+import ExcelJS from 'exceljs';
+import { createPosAnalyticsService } from './pos-analytics-service.js';
+import { getActorId, getCompanyId, PosServiceError } from './service-helpers.js';
+
+const csvCell = (v) => {
+  if (v == null) return '';
+  let s = String(v);
+  // Spreadsheet formula injection: a leading = + - @ is neutralised with a quote.
+  if (/^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s))) s = `'${s}`;
+  return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function createPosAnalyticsRouter({ prisma, requireAnyPermission }) {
+  const app = new Hono();
+  const svc = createPosAnalyticsService({ prisma });
+  const can = (c, key) => { const u = c.get('userContext'); return Boolean(u?.isAdmin || u?.permissionSet?.has(key)); };
+  const scopeOf = (c) => ({ actorId: getActorId(c), all: can(c, 'pos.analytics.all'), costs: can(c, 'pos.analytics.costs') });
+  const guard = requireAnyPermission(['pos.analytics.read']);
+  const run = (fn) => async (c) => {
+    try { return c.json({ data: await fn(getCompanyId(c), c.req.query(), scopeOf(c), c) }); }
+    catch (err) {
+      if (err instanceof PosServiceError) return c.json({ error: err.message }, err.status);
+      console.error('[pos/analytics]', err?.message ?? err);
+      return c.json({ error: 'No se pudo generar el reporte.' }, 500);
+    }
+  };
+  // Cost fields only travel to actors who may read them.
+  const withoutCost = (scope, data) => { if (!scope.costs && data && typeof data === 'object') { const { cost: _c, ...rest } = data; return rest; } return data; };
+
+  app.get('/pos/analytics/overview', guard, run(async (id, q, s) => withoutCost(s, await svc.overview(id, q, s))));
+  app.get('/pos/analytics/sales', guard, run(async (id, q, s) => withoutCost(s, await svc.sales(id, q, s))));
+  app.get('/pos/analytics/transactions', guard, run((id, q, s) => svc.transactions(id, q, s, { query: q })));
+  app.get('/pos/analytics/transactions/:id', guard, run((id, _q, s, c) => svc.transactionDetail(id, c.req.param('id'), s)));
+  app.get('/pos/analytics/returns', guard, run((id, q, s) => svc.returns(id, q, s)));
+  app.get('/pos/analytics/cancellations', guard, run((id, q, s) => svc.cancellations(id, q, s)));
+  app.get('/pos/analytics/cash', guard, run((id, q, s) => svc.cash(id, q, s)));
+  app.get('/pos/analytics/inventory', guard, run((id, q, s) => svc.inventory(id, q, s)));
+  app.get('/pos/analytics/profitability', requireAnyPermission(['pos.analytics.costs']), run((id, q, s) => svc.profitability(id, q, s)));
+
+  app.get('/pos/analytics/export', requireAnyPermission(['pos.analytics.export']), async (c) => {
+    try {
+      const scope = scopeOf(c);
+      const q = c.req.query();
+      const format = q.format === 'xlsx' ? 'xlsx' : 'csv';
+      const out = await svc.exportRows(getCompanyId(c), q.report, q, scope);
+      const columns = out.rows.length ? Object.keys(out.rows[0]) : [];
+      const head = [`Reporte,${csvCell(out.title)}`, `Periodo,${out.filters.from} a ${out.filters.to}`, `Alcance,${out.scope.partial ? 'Parcial' : 'Completo'}${out.scope.pendingSync ? ` (${out.scope.pendingSync} operaciones pendientes de sincronizar)` : ''}`];
+      const name = `analitica-${q.report}-${out.filters.from}-${out.filters.to}`;
+      if (format === 'csv') {
+        const lines = [...head, '', columns.map(csvCell).join(','), ...out.rows.map((r) => columns.map((k) => csvCell(r[k])).join(','))];
+        return new Response(`﻿${lines.join('\r\n')}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"`, 'Cache-Control': 'no-store' } });
+      }
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet(out.title.slice(0, 31));
+      ws.addRow([out.title]); ws.addRow([`Periodo: ${out.filters.from} a ${out.filters.to}`]); ws.addRow([head[2].replace('Alcance,', 'Alcance: ')]); ws.addRow([]);
+      ws.addRow(columns).font = { bold: true };
+      // Text cells keep exact decimals as written; formula-looking text is neutralised like CSV.
+      for (const r of out.rows) ws.addRow(columns.map((k) => { const v = r[k]; return typeof v === 'string' && /^[=+\-@]/.test(v) && Number.isNaN(Number(v)) ? `'${v}` : v; }));
+      const buffer = await wb.xlsx.writeBuffer();
+      return new Response(buffer, { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${name}.xlsx"`, 'Cache-Control': 'no-store' } });
+    } catch (err) {
+      if (err instanceof PosServiceError) return c.json({ error: err.message }, err.status);
+      console.error('[pos/analytics/export]', err?.message ?? err);
+      return c.json({ error: 'No se pudo exportar el reporte.' }, 500);
+    }
+  });
+  return app;
+}

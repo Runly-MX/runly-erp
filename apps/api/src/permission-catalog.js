@@ -1554,6 +1554,30 @@ export const PERMISSION_CATALOG = {
     groupKey: "pos",
     order: 310,
   },
+  "pos.analytics.read": {
+    displayNameEs: "Ver analitica comercial POS",
+    descriptionEs: "Permite consultar ventas, transacciones, devoluciones, cancelaciones, caja e inventario en la analitica POS.",
+    groupKey: "pos",
+    order: 320,
+  },
+  "pos.analytics.costs": {
+    displayNameEs: "Ver costos y rentabilidad POS",
+    descriptionEs: "Permite ver costos, utilidad bruta y margen en la analitica POS.",
+    groupKey: "pos",
+    order: 330,
+  },
+  "pos.analytics.export": {
+    displayNameEs: "Exportar analitica POS",
+    descriptionEs: "Permite exportar los reportes de analitica POS a CSV y Excel.",
+    groupKey: "pos",
+    order: 340,
+  },
+  "pos.analytics.all": {
+    displayNameEs: "Ver analitica de todas las sucursales y operadores",
+    descriptionEs: "Sin este permiso la analitica solo muestra las operaciones propias del usuario.",
+    groupKey: "pos",
+    order: 350,
+  },
 
   "canvas.access": {
     displayNameEs: "Acceder a Canvas", descriptionEs: "Permite abrir el módulo Runly Canvas.", groupKey: "canvas", order: 10,

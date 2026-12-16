@@ -1,0 +1,205 @@
+import { before, after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Hono } from 'hono';
+import { createPosAnalyticsRouter } from '../pos-analytics-routes.js';
+
+// Synthetic ledger with an independently computed oracle (expected numbers are literals worked out by hand, see comments).
+const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
+if (url && (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname) || new URL(url).pathname !== '/commerce_test')) throw new Error('Usa commerce_test local desechable.');
+
+describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
+  let db, f, n = 0;
+  const uuid = async () => (await db.$queryRaw`SELECT uuidv7()::text AS id`)[0].id;
+  const at = (s) => new Date(s);
+  before(async () => { db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }); f = await seed(); });
+  after(async () => { await db?.$disconnect(); });
+
+  async function seed(tag = 'a') {
+    const company = await db.company.create({ data: { id: await uuid(), name: `Co ${tag}`, slug: `co-${tag}-${Date.now()}` } });
+    const mkUser = async (name) => db.userProfile.create({ data: { id: await uuid(), authUserId: await uuid(), displayName: name, email: `${name}-${tag}-${++n}@example.test` } });
+    const opA = await mkUser('Ana'), opB = await mkUser('Beto'), boss = await mkUser('Jefe');
+    const centro = await db.posOutlet.create({ data: { companyId: company.id, name: 'Centro', mode: 'RETAIL', timezone: 'America/Mexico_City' } });
+    const norte = await db.posOutlet.create({ data: { companyId: company.id, name: 'Norte', mode: 'RETAIL', timezone: 'America/Tijuana' } });
+    const t1 = await db.posTerminal.create({ data: { companyId: company.id, outletId: centro.id, name: 'Caja 1' } });
+    const t2 = await db.posTerminal.create({ data: { companyId: company.id, outletId: norte.id, name: 'Caja 2' } });
+    const cash = await db.posPaymentMethod.create({ data: { companyId: company.id, name: 'Efectivo', code: 'cash', kind: 'CASH' } });
+    const card = await db.posPaymentMethod.create({ data: { companyId: company.id, name: 'Tarjeta', code: 'card', kind: 'CARD' } });
+    const cat = await db.catalogCategory.create({ data: { id: await uuid(), companyId: company.id, name: 'Abarrotes', slug: 'abarrotes' } });
+    const prod = async (name, sku, unit, categoryId) => db.catalogProduct.create({ data: { id: await uuid(), companyId: company.id, name, slug: sku, sku, price: 10, currency: 'MXN', trackStock: true, quantityUnit: unit, categoryId } });
+    const pan = await prod('Pan', 'PAN', 'PIECE', cat.id), queso = await prod('Queso', 'QUE', 'KILOGRAM', null), leche = await prod('Leche', 'LEC', 'LITER', null), sal = await prod('Sal', 'SAL', 'PIECE', null);
+    const sess1 = await db.posSession.create({ data: { companyId: company.id, outletId: centro.id, terminalId: t1.id, openedById: opA.id, closedById: opA.id, status: 'CLOSED', currency: 'MXN', openingCashAmount: 500,
+      expectedCashAmount: 824, countedCashAmount: 820, differenceAmount: -4, openedAt: at('2026-12-01T12:00:00Z'), closedAt: at('2026-12-05T02:00:00Z') } });
+    const sess2 = await db.posSession.create({ data: { companyId: company.id, outletId: norte.id, terminalId: t2.id, openedById: opB.id, status: 'OPEN', currency: 'MXN', openingCashAmount: 200, openedAt: at('2026-12-07T10:00:00Z') } });
+    const sess0 = await db.posSession.create({ data: { companyId: company.id, outletId: centro.id, terminalId: t1.id, openedById: opA.id, closedById: opA.id, status: 'CLOSED', currency: 'MXN', openingCashAmount: 0,
+      expectedCashAmount: 58, countedCashAmount: 58, differenceAmount: 0, openedAt: at('2026-11-26T12:00:00Z'), closedAt: at('2026-11-27T02:00:00Z') } });
+    let num = 0;
+    const sale = async ({ outlet, terminal, session, op, paidAt, lines, pays }) => {
+      const mapped = lines.map((l) => { const net = l.q * l.p - (l.d ?? 0); const tax = +(net * (l.t ?? 0) / 100).toFixed(2); return { ...l, tax, total: +(net + tax).toFixed(2) }; });
+      const total = mapped.reduce((s, l) => s + l.total, 0), tax = mapped.reduce((s, l) => s + l.tax, 0);
+      const order = await db.posOrder.create({ data: { companyId: company.id, outletId: outlet.id, terminalId: terminal.id, sessionId: session.id, orderNumber: ++num, status: 'PAID', currency: 'MXN',
+        createdById: op.id, openedAt: at(paidAt), paidAt: at(paidAt), subtotalAmount: total - tax, taxAmount: tax, totalAmount: total, paidAmount: total, salesChannel: 'IN_STORE' } });
+      const created = [];
+      for (const l of mapped) created.push(await db.posOrderLine.create({ data: { orderId: order.id, productId: l.prod.id, productName: l.prod.name, sku: l.prod.sku, quantity: l.q, quantityUnit: l.prod.quantityUnit,
+        unitPrice: l.p, discountAmount: l.d ?? 0, taxRate: l.t ?? 0, taxAmount: l.tax, totalAmount: l.total } }));
+      for (const [m, amount] of pays) await db.posPayment.create({ data: { companyId: company.id, orderId: order.id, paymentMethodId: m.id, amount, status: 'CAPTURED', paidAt: at(paidAt), createdById: op.id, sessionId: session.id } });
+      return { order, lines: created, total };
+    };
+    const refund = async (s, { session, at: when, lineIdx, qty, sub, tax, method, cancel = false, reason }) => {
+      const amount = sub + tax;
+      const r = await db.posRefund.create({ data: { companyId: company.id, orderId: s.order.id, sessionId: session.id, amount, currency: 'MXN', reason, createdById: boss.id, createdAt: at(when) } });
+      await db.posRefundLine.create({ data: { refundId: r.id, orderLineId: s.lines[lineIdx].id, quantity: qty, amount, subtotalAmount: sub, taxAmount: tax, restock: true } });
+      const pay = await db.posPayment.findFirst({ where: { orderId: s.order.id, paymentMethodId: method.id } });
+      await db.posRefundPayment.create({ data: { refundId: r.id, paymentId: pay.id, amount } });
+      if (cancel) await db.posSaleCancellation.create({ data: { companyId: company.id, orderId: s.order.id, refundId: r.id, receiptId: await uuid(), sessionId: session.id, reason, createdById: boss.id, createdAt: at(when) } });
+      return r;
+    };
+    // S1 Centro/Caja1/Ana 2026-12-02 10:00Z: Pan 2x50 +16% (116.00), Queso 1.250kg x80 -10 desc, 0% (90.00). cash 100 + card 106.
+    const s1 = await sale({ outlet: centro, terminal: t1, session: sess1, op: opA, paidAt: '2026-12-02T10:00:00Z', lines: [{ prod: pan, q: 2, p: 50, t: 16 }, { prod: queso, q: 1.25, p: 80, d: 10 }], pays: [[cash, 100], [card, 106]] });
+    // S2 Centro/Beto 2026-12-02T05:30Z = 2026-12-01 23:30 local (day boundary): Pan 1x50 +16% = 58.00, cash.
+    const s2 = await sale({ outlet: centro, terminal: t1, session: sess1, op: opB, paidAt: '2026-12-02T05:30:00Z', lines: [{ prod: pan, q: 1, p: 50, t: 16 }], pays: [[cash, 58]] });
+    // S3 Norte(Tijuana)/Beto 2026-12-08T07:30Z = 2026-12-07 23:30 local (in period, UTC date outside): Leche 3 L x20 = 60.00 cash.
+    const s3 = await sale({ outlet: norte, terminal: t2, session: sess2, op: opB, paidAt: '2026-12-08T07:30:00Z', lines: [{ prod: leche, q: 3, p: 20 }], pays: [[cash, 60]] });
+    // S4 Centro/Ana 2026-12-03: Pan 4x50 +16% = 232.00 card; CANCELLED 2026-12-03T16:00Z.
+    const s4 = await sale({ outlet: centro, terminal: t1, session: sess1, op: opA, paidAt: '2026-12-03T15:00:00Z', lines: [{ prod: pan, q: 4, p: 50, t: 16 }], pays: [[card, 232]] });
+    await refund(s4, { session: sess1, at: '2026-12-03T16:00:00Z', lineIdx: 0, qty: 4, sub: 200, tax: 32, method: card, cancel: true, reason: 'Error de captura' });
+    // S5 Centro/Ana 2026-12-04: Pan 3x50 +16% = 174.00 cash; partial return of 1 on 12-04 and of 1 more on 12-09 (outside the period).
+    const s5 = await sale({ outlet: centro, terminal: t1, session: sess1, op: opA, paidAt: '2026-12-04T15:00:00Z', lines: [{ prod: pan, q: 3, p: 50, t: 16 }], pays: [[cash, 174]] });
+    await refund(s5, { session: sess1, at: '2026-12-04T18:00:00Z', lineIdx: 0, qty: 1, sub: 50, tax: 8, method: cash, reason: 'Producto danado' });
+    await db.posCashMovement.create({ data: { companyId: company.id, sessionId: sess1.id, kind: 'REFUND_OUT', amount: 58, reason: 'Devolucion', createdById: boss.id } });
+    await refund(s5, { session: sess1, at: '2026-12-09T18:00:00Z', lineIdx: 0, qty: 1, sub: 50, tax: 8, method: cash, reason: 'Cliente' });
+    // S6 previous period (2026-11-26): Pan 1x50 +16% = 58.00 cash.
+    await sale({ outlet: centro, terminal: t1, session: sess0, op: opA, paidAt: '2026-11-26T15:00:00Z', lines: [{ prod: pan, q: 1, p: 50, t: 16 }], pays: [[cash, 58]] });
+    await db.posCashMovement.createMany({ data: [
+      { companyId: company.id, sessionId: sess1.id, kind: 'IN', amount: 100, reason: 'Fondo', createdById: boss.id },
+      { companyId: company.id, sessionId: sess1.id, kind: 'OUT', amount: 50, reason: 'Retiro', createdById: boss.id },
+    ] });
+    // inventory: Pan 30 in Centro, 10 delegated of which 3 consumed.
+    await db.catalogStockBalance.create({ data: { companyId: company.id, productId: pan.id, outletId: centro.id, scope: 'OUTLET', quantity: 30 } });
+    await db.posTerminalStockQuota.create({ data: { companyId: company.id, outletId: centro.id, terminalId: t1.id, productId: pan.id, assigned: 10, consumed: 3 } });
+    return { company, opA, opB, boss, centro, norte, t1, t2, cash, card, cat, pan, queso, leche, sal, s1, s2, s3, s4, s5 };
+  }
+
+  function app(fx, { perms = 'pos.analytics.read,pos.analytics.all', actor, company } = {}) {
+    const a = new Hono();
+    a.use('*', async (c, next) => {
+      c.set('companyId', c.req.header('X-Test-Company') ?? company ?? fx.company.id); c.set('userId', c.req.header('X-Test-Actor') ?? actor ?? fx.boss.id);
+      c.set('userContext', { isAdmin: false, permissionSet: new Set((c.req.header('X-Test-Permissions') ?? perms).split(',')) }); return next();
+    });
+    const any = (keys) => async (c, next) => (keys.some((k) => c.get('userContext').permissionSet.has(k)) ? next() : c.json({ error: 'Sin permiso' }, 403));
+    a.route('', createPosAnalyticsRouter({ prisma: db, requireAnyPermission: any }));
+    return a;
+  }
+  const get = async (a, path, headers = {}) => { const r = await a.request(path, { headers }); return { status: r.status, body: r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text(), headers: r.headers }; };
+  const P = 'from=2026-12-01&to=2026-12-07';
+
+  it('overview follows the metric contract: cancellation is not a return, boundaries use the outlet timezone, comparison uses the previous period', async () => {
+    const r = await get(app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.costs' }), `/pos/analytics/overview?${P}`); assert.equal(r.status, 200, JSON.stringify(r.body));
+    const c = r.body.data.current;
+    assert.deepEqual([c.grossSales, c.discounts, c.salesAfterDiscounts, c.tax, c.salesTotal], ['660.00', '10.00', '650.00', '80.00', '730.00']);
+    assert.deepEqual(c.returns, { documents: 1, subtotal: '50.00', tax: '8.00', total: '58.00' });
+    assert.deepEqual(c.cancellations, { documents: 1, subtotal: '200.00', tax: '32.00', total: '232.00' });
+    assert.deepEqual([c.netSales, c.netTax, c.netTotal], ['400.00', '40.00', '440.00']);
+    assert.deepEqual([c.transactions, c.cancelledTransactions, c.avgTicket], [5, 1, '110.00']);
+    assert.equal(r.body.data.previous.salesTotal, '58.00'); assert.equal(r.body.data.previous.transactions, 1);
+    assert.deepEqual(r.body.data.previousPeriod, { from: '2026-11-24', to: '2026-11-30' });
+    const q = Object.fromEntries(r.body.data.quantities.map((u) => [u.unit, u])); // units never mixed
+    assert.equal(q.PIECE.sold, '10.000'); assert.equal(q.PIECE.returned, '5.000'); assert.equal(q.PIECE.net, '5.000');
+    assert.equal(q.KILOGRAM.net, '1.250'); assert.equal(q.LITER.net, '3.000');
+    assert.equal(r.body.data.cost.status, 'UNAVAILABLE'); assert.equal(r.body.data.cost.grossProfit, null);
+    const pay = Object.fromEntries(r.body.data.payments.map((p) => [p.name, p]));
+    assert.deepEqual([pay.Efectivo.collected, pay.Efectivo.refunded, pay.Efectivo.net], ['392.00', '58.00', '334.00']);
+    assert.deepEqual([pay.Tarjeta.collected, pay.Tarjeta.refunded, pay.Tarjeta.net], ['338.00', '232.00', '106.00']);
+  });
+
+  it('aggregates reconcile with the documents that originate them (days, products, outlets, transactions, returns)', async () => {
+    const a = app(f), sum = (rows, k) => rows.reduce((s, x) => s + Number(x[k]), 0);
+    const total = (await get(a, `/pos/analytics/overview?${P}`)).body.data.current;
+    for (const group of ['day', 'week', 'month', 'hour', 'product', 'category', 'outlet', 'terminal', 'operator', 'channel']) {
+      const g = (await get(a, `/pos/analytics/sales?${P}&group=${group}&pageSize=200`)).body.data;
+      assert.equal(sum(g.rows, 'netTotal').toFixed(2), total.netTotal, `netTotal by ${group}`);
+      assert.equal(sum(g.rows, 'salesTotal').toFixed(2), total.salesTotal, `salesTotal by ${group}`);
+    }
+    const days = Object.fromEntries((await get(a, `/pos/analytics/sales?${P}&group=day`)).body.data.rows.map((r) => [r.key, r]));
+    assert.equal(days['2026-12-01'].salesTotal, '58.00'); assert.equal(days['2026-12-02'].salesTotal, '206.00'); assert.equal(days['2026-12-07'].salesTotal, '60.00');
+    assert.equal(days['2026-12-03'].cancellations.total, '232.00'); assert.equal(days['2026-12-04'].returns.total, '58.00'); assert.equal(days['2026-12-04'].netTotal, '116.00');
+    const tx = (await get(a, `/pos/analytics/transactions?${P}`)).body.data;
+    assert.equal(tx.total, 5); assert.equal(sum(tx.rows, 'total').toFixed(2), total.salesTotal);
+    assert.equal(tx.rows.filter((r) => r.status === 'CANCELLED').length, 1);
+    const cancelled = tx.rows.find((r) => r.status === 'CANCELLED'); assert.equal(cancelled.returned, '0.00');
+    const s5 = tx.rows.find((r) => r.orderNumber === f.s5.order.orderNumber); assert.equal(s5.returned, '116.00', 'returned to date (both returns), not only the period');
+    const ret = (await get(a, `/pos/analytics/returns?${P}`)).body.data, can = (await get(a, `/pos/analytics/cancellations?${P}`)).body.data;
+    assert.equal(ret.total, 1); assert.equal(ret.rows[0].amount, '58.00'); assert.equal(ret.rows[0].coverage, 'PARTIAL'); assert.equal(ret.rows[0].orderId, f.s5.order.id);
+    assert.equal(can.total, 1); assert.equal(can.rows[0].amount, '232.00'); assert.equal(can.rows[0].coverage, 'TOTAL'); assert.equal(can.rows[0].reason, 'Error de captura');
+    assert.equal((await get(a, `/pos/analytics/returns?from=2026-12-01&to=2026-12-31`)).body.data.total, 2, 'a return made in a later period appears in that period');
+    const prod = (await get(a, `/pos/analytics/sales?${P}&group=product`)).body.data.rows.find((r) => r.label === 'Queso');
+    assert.deepEqual(prod.quantities, { KILOGRAM: '1.250' }); assert.equal(prod.discounts, '10.00'); assert.equal(prod.salesAfterDiscounts, '90.00');
+  });
+
+  it('filters affect every metric consistently', async () => {
+    const a = app(f), o = async (q) => (await get(a, `/pos/analytics/overview?${P}&${q}`)).body.data.current;
+    assert.equal((await o(`outletId=${f.norte.id}`)).salesTotal, '60.00');
+    assert.equal((await o(`terminalId=${f.t1.id}`)).netTotal, '380.00'); // 206+58+232+174 = 670 sold, less 58 returned and 232 cancelled
+    assert.equal((await o(`operatorId=${f.opB.id}`)).salesTotal, '118.00');
+    assert.equal((await o(`productId=${f.queso.id}`)).salesTotal, '90.00');
+    const pan = await o(`categoryId=${f.cat.id}`); // Pan only: 116+58+232+174
+    assert.deepEqual([pan.salesTotal, pan.tax], ['580.00', '80.00']);
+  });
+
+  it('cash report keeps the cash contract (expected = opening + cash + in - out - refund out) and flags no drift', async () => {
+    const rows = (await get(app(f), `/pos/analytics/cash?${P}`)).body.data.rows;
+    const s1 = rows.find((r) => r.terminal === 'Caja 1'), s2 = rows.find((r) => r.terminal === 'Caja 2');
+    assert.deepEqual([s1.opening, s1.cashSales, s1.cashIn, s1.cashOut, s1.refundOut, s1.expected, s1.counted, s1.difference, s1.consistent], ['500.00', '332.00', '100.00', '50.00', '58.00', '824.00', '820.00', '-4.00', true]);
+    assert.equal(s1.cancelledTotal, '232.00'); assert.equal(s1.returnedTotal, '116.00');
+    assert.deepEqual([s2.status, s2.expected, s2.counted], ['OPEN', '260.00', null]);
+  });
+
+  it('inventory: current stock, delegation is part of the balance (never added), no-sales products', async () => {
+    const r = (await get(app(f), `/pos/analytics/inventory?${P}`)).body.data;
+    const pan = r.rows.find((x) => x.name === 'Pan'), sal = r.rows.find((x) => x.name === 'Sal');
+    assert.deepEqual([pan.stock, pan.delegated, pan.availableCentral, pan.soldInPeriod, pan.noSales], ['30.000', '7.000', '23.000', '5.000', false]);
+    assert.equal(sal.noSales, true); assert.equal(r.valuation.status, 'UNAVAILABLE');
+  });
+
+  it('permissions: own-operations restriction on aggregates, lists, details and exports; costs and export are separate; companies are isolated', async () => {
+    const own = app(f, { perms: 'pos.analytics.read', actor: f.opB.id });
+    const o = (await get(own, `/pos/analytics/overview?${P}`)).body.data;
+    assert.equal(o.current.salesTotal, '118.00'); assert.equal(o.scope.restrictedToOwn, true); assert.equal(o.cost, undefined, 'no cost field without pos.analytics.costs');
+    const tx = (await get(own, `/pos/analytics/transactions?${P}`)).body.data; assert.equal(tx.total, 2);
+    assert.equal((await get(own, `/pos/analytics/transactions/${f.s1.order.id}`)).status, 404, 'detail of another operator');
+    assert.equal((await get(own, `/pos/analytics/transactions/${f.s2.order.id}`)).status, 200);
+    assert.equal((await get(own, `/pos/analytics/inventory?${P}`)).status, 403, 'consolidated inventory needs all-outlet access');
+    assert.equal((await get(own, `/pos/analytics/sales?${P}&operatorId=${f.opA.id}`)).body.data.totals.salesTotal, '0.00', 'filtering by someone else yields nothing');
+    assert.equal((await get(own, `/pos/analytics/profitability?${P}`)).status, 403);
+    assert.equal((await get(own, `/pos/analytics/export?report=sales&${P}`)).status, 403);
+    assert.equal((await get(app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.costs' }), `/pos/analytics/profitability?${P}`)).body.data.rows[0].costStatus, 'INCOMPLETE');
+    assert.equal((await get(app(f, { perms: 'pos.access' }), `/pos/analytics/overview?${P}`)).status, 403);
+    const other = await seed('b');
+    const foreign = app(other); // company B reads: nothing of company A
+    assert.equal((await get(foreign, `/pos/analytics/overview?${P}`)).body.data.current.salesTotal, '730.00', 'own company only (same fixture shape)');
+    assert.equal((await get(foreign, `/pos/analytics/transactions/${f.s1.order.id}`)).status, 404, 'cross-company detail');
+    assert.equal((await get(app(f, { company: other.company.id }), `/pos/analytics/sales?${P}&outletId=${f.centro.id}`)).body.data.totals.salesTotal, '0.00', 'cross-company outlet filter');
+    assert.equal((await get(app(f), `/pos/analytics/overview?from=bad`)).status, 400);
+  });
+
+  it('exports respect filters, scope and formula injection; xlsx opens', async () => {
+    const a = app(f, { perms: 'pos.analytics.read,pos.analytics.export,pos.analytics.all' });
+    const csv = await get(a, `/pos/analytics/export?report=transactions&format=csv&${P}`);
+    assert.equal(csv.status, 200); assert.match(csv.headers.get('content-disposition'), /\.csv/);
+    const lines = csv.body.replace(/^﻿/, '').trim().split('\r\n'); assert.equal(lines.length, 3 + 1 + 1 + 5, 'header block + column row + 5 sales');
+    const own = await get(app(f, { perms: 'pos.analytics.read,pos.analytics.export', actor: f.opB.id }), `/pos/analytics/export?report=transactions&${P}`);
+    assert.equal(own.body.trim().split('\r\n').length, 3 + 1 + 1 + 2, 'export honours the own-operations restriction');
+    const x = await a.request(`/pos/analytics/export?report=sales&group=day&format=xlsx&${P}`);
+    assert.equal(x.status, 200); assert.equal((await x.arrayBuffer()).byteLength > 1000, true);
+    assert.equal((await get(a, `/pos/analytics/export?report=nope&${P}`)).status, 400);
+  });
+
+  it('scope reports pending synchronization and rejected operations (partial data is never presented as complete)', async () => {
+    const dev = await uuid();
+    await db.posCommerceInbox.create({ data: { companyId: f.company.id, deviceId: dev, opId: await uuid(), opType: 'SALE', entityId: await uuid(), seq: 1, payloadHash: 'h1', payload: {}, state: 'WAITING_DEPENDENCY' } });
+    await db.posCommerceInbox.create({ data: { companyId: f.company.id, deviceId: dev, opId: await uuid(), opType: 'SALE', entityId: await uuid(), seq: 2, payloadHash: 'h2', payload: {}, state: 'DUPLICATE', appliedAt: at('2026-12-05T00:00:00Z') } });
+    const s = (await get(app(f), `/pos/analytics/overview?${P}`)).body.data.scope;
+    assert.equal(s.kind, 'CENTRAL'); assert.equal(s.pendingSync, 1); assert.equal(s.partial, true); assert.equal(s.rejectedSync, 0);
+  });
+});
