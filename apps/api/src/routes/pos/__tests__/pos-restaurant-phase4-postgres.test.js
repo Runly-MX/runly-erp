@@ -333,6 +333,18 @@ describe('Restaurant phase 4: same commerce engine, real PostgreSQL/API/SDK',{sk
     await assert.rejects(f.api.updateRestaurantOrder(o.id,{expectedVersion:bill.data.version,guestCount:1},'token',opt()),{code:'INVALID_TRANSITION'});
   });
 
+  it('a dine-in account moves to a free table: statuses follow, occupied or same table are refused',async()=>{
+    const f=await fixture({mode:'HYBRID'});await session(f);
+    const o=await add(f,await order(f)),free=(await f.api.createTable({outletId:f.outlet.id,name:'Mesa 2',capacity:2},'token',opt())).data;
+    await assert.rejects(f.api.transferTable(o.id,{expectedVersion:o.version,tableId:f.table.id},'token',opt()),{code:'INVALID_TRANSITION'});
+    const moved=(await f.api.transferTable(o.id,{expectedVersion:o.version,tableId:free.id},'token',opt())).data;
+    const status=async(id)=>(await f.api.tables({outletId:f.outlet.id},'token')).data.find(t=>t.id===id).status;
+    assert.equal(await status(free.id),'OCCUPIED');assert.equal(await status(f.table.id),'AVAILABLE');
+    const other=await add(f,await order(f));
+    await assert.rejects(f.api.transferTable(other.id,{expectedVersion:other.version,tableId:free.id},'token',opt()),{code:'TABLE_OCCUPIED'});
+    assert.equal(moved.id,o.id);
+  });
+
   it('Caja lists only pending restaurant accounts with table/origin labels and drops paid accounts from the filtered count',async()=>{
     const f=await fixture({mode:'HYBRID'}),s=await session(f);
     let o=await add(f,await order(f));

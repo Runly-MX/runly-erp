@@ -90,6 +90,7 @@ export const commandSchemas = {
   allocatePayment: z.object({expectedVersion:version,paymentId:id,allocations:z.array(z.object({orderLineId:id,amount:positiveCash}).strict()).max(100)}).strict(),
   seatReservation: z.object({sessionId:id.optional()}).strict(),
   requestBill: z.object({expectedVersion:version}).strict(),
+  transferTable: z.object({expectedVersion:version,tableId:id}).strict(),
   kitchenPrint: z.object({transport:z.enum(['BROWSER','BLUETOOTH']),reason:reason.optional()}).strict(),
 };
 

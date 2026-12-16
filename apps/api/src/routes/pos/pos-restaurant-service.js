@@ -98,5 +98,22 @@ export function createPosRestaurantService({commands,store,prisma}) {
     await commands.audit(tx,{...ctx,entityType:'PosOrder',entityId:orderId,action:'pos.restaurant.request_bill',after});
     return after;
   }
-  return {outlet,tables,createTable,updateTable,updateRestaurantOrder,seatReservation,requestBill};
+  // Moves an open dine-in account to a free table of the same outlet. The statuses follow the account; both rows are locked in id order.
+  async function transferTable(tx,ctx,data,{orderId}){
+    const o=await store.order(tx,ctx.companyId,orderId,data.expectedVersion);
+    await outlet(tx,ctx.companyId,o.outletId);
+    if(o.experience!=='RESTAURANT'||!o.tableId||terminal.includes(o.status))fail('INVALID_TRANSITION','Sólo una cuenta de mesa activa puede cambiar de mesa.');
+    if(data.tableId===o.tableId)fail('INVALID_TRANSITION','La cuenta ya está en esa mesa.');
+    for(const id of [o.tableId,data.tableId].sort())await tx.$queryRaw`SELECT id FROM pos_table WHERE id=${id}::uuid AND company_id=${ctx.companyId}::uuid FOR UPDATE`;
+    const from=await tx.posTable.findFirst({where:{id:o.tableId,companyId:ctx.companyId}}),to=await tx.posTable.findFirst({where:{id:data.tableId,companyId:ctx.companyId,outletId:o.outletId,enabled:true}});
+    if(!to)fail('NOT_FOUND','La mesa destino no existe en esta sucursal.',404);
+    if(to.status!=='AVAILABLE'||await tx.posOrder.count({where:{companyId:ctx.companyId,tableId:to.id,status:{notIn:terminal}}}))fail('TABLE_OCCUPIED','La mesa destino no está libre.');
+    await store.advanceOrder(tx,o,{tableId:to.id});
+    await tx.posTable.update({where:{id:to.id},data:{status:from?.status==='BILL_REQUESTED'?'BILL_REQUESTED':'OCCUPIED',waiterId:o.waiterId??from?.waiterId??null,version:{increment:1}}});
+    await tx.posTable.update({where:{id:o.tableId},data:{status:'AVAILABLE',waiterId:null,version:{increment:1}}});
+    const after=await store.dto(tx,ctx.companyId,orderId);
+    await commands.audit(tx,{...ctx,entityType:'PosOrder',entityId:orderId,action:'pos.restaurant.transfer_table',before:o,after});
+    return after;
+  }
+  return {outlet,tables,createTable,updateTable,updateRestaurantOrder,seatReservation,requestBill,transferTable};
 }

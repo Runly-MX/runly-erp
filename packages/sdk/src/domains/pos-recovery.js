@@ -16,6 +16,7 @@ export function createPosRecoveryDomain({ request, withAuthHeaders, toQueryStrin
     updateTable:(id,data,token,options)=>write(`/tables/${path(id)}`,data,token,options,'PATCH'),
     updateRestaurantOrder:(id,data,token,options)=>write(`/orders/${path(id)}/restaurant`,data,token,options,'PATCH'),
     requestBill:(id,data,token,options)=>write(`/orders/${path(id)}/request-bill`,data,token,options),
+    transferTable:(id,data,token,options)=>write(`/orders/${path(id)}/transfer-table`,data,token,options),
     modifiers:(id,token)=>get(`/sellables/${path(id)}/modifiers`,token),
     dispatchKitchen:(id,data,token,options)=>write(`/orders/${path(id)}/kitchen-dispatches`,data,token,options),
     kitchenTickets:(query,token)=>get(`/kitchen/tickets${toQueryString(query)}`,token),

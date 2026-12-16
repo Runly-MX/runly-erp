@@ -151,6 +151,7 @@ export function createPosV2Router({ prisma, requirePermission, requireAnyPermiss
     ['patch','/tables/:tableId','updateTable',['pos.floor.manage','pos.admin.update']],
     ['patch','/orders/:orderId/restaurant','updateRestaurantOrder',orderEdit],
     ['post','/orders/:orderId/request-bill','requestBill',orderEdit],
+    ['post','/orders/:orderId/transfer-table','transferTable',orderEdit],
     ['post','/orders/:orderId/kitchen-dispatches','dispatch',orderEdit],
     ['post','/orders/:orderId/lines/:lineId/void-preparation','voidPreparation',['pos.orders.cancel']],
     ['post','/orders/:orderId/payment-allocations','allocatePayment',['pos.payments.create','pos.caja.operate']],
