@@ -1312,6 +1312,7 @@ export const runlyPosManifest = createModuleManifest({
     { key: "pos.analytics.costs", name: "Ver costos y rentabilidad POS" },
     { key: "pos.analytics.export", name: "Exportar analitica POS" },
     { key: "pos.analytics.all", name: "Ver analitica de todas las sucursales y operadores" },
+    { key: "pos.costs.manage", name: "Administrar costos de productos POS" },
     { key: "pos.receiptDesign.testPrint", name: "Imprimir prueba de diseño" },
   ],
   acl: {
@@ -1359,6 +1360,7 @@ export const runlyPosManifest = createModuleManifest({
       "pos.analytics.costs": "pos.analytics.costs",
       "pos.analytics.export": "pos.analytics.export",
       "pos.analytics.all": "pos.analytics.all",
+      "pos.costs.manage": "pos.costs.manage",
       "pos.receiptDesign.testPrint": "pos.receiptDesign.testPrint",
     },
   },

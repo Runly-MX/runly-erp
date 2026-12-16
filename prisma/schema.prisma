@@ -3247,6 +3247,9 @@ model CatalogCategory {
 }
 
 model CatalogProduct {
+  brand String?
+  minStock Decimal? @db.Decimal(14, 3) @map("min_stock")
+  costHistory CatalogProductCost[]
   websiteSites WebsiteCatalogProduct[]
   revision Int @default(1)
   posEnabled Boolean @default(true) @map("pos_enabled")
@@ -3683,6 +3686,8 @@ model PosOrder {
 }
 
 model PosOrderLine {
+  unitCost Decimal? @db.Decimal(14, 4) @map("unit_cost")
+  costStampedAt DateTime? @map("cost_stamped_at")
   dispatchedAt DateTime? @map("dispatched_at")
   preparationTracked Boolean @default(false) @map("preparation_tracked")
   variantLabel String? @map("variant_label")
@@ -8494,4 +8499,25 @@ model EdgeStockRelease {
   ackedAt      DateTime? @map("acked_at")
 
   @@map("edge_stock_release")
+}
+
+// F05-A: append-only cost history per product (optionally per variant / outlet). A confirmed sale line is stamped once, in the
+// database, with the cost effective at the sale's commercial date; later cost changes never touch stamped lines.
+model CatalogProductCost {
+  id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId String @db.Uuid @map("company_id")
+  productId String @db.Uuid @map("product_id")
+  variantId String? @db.Uuid @map("variant_id")
+  outletId String? @db.Uuid @map("outlet_id")
+  unitCost Decimal @db.Decimal(14, 4) @map("unit_cost")
+  currency String
+  effectiveFrom DateTime @map("effective_from")
+  source String @default("MANUAL")
+  note String?
+  createdById String? @db.Uuid @map("created_by_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  product CatalogProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, productId, effectiveFrom(sort: Desc)])
+  @@map("catalog_product_cost")
 }

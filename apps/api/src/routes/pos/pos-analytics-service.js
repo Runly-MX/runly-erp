@@ -26,6 +26,7 @@ const KEYS = {
   hour: "to_char(local_at,'HH24')",
   product: "COALESCE(product_id::text, 'custom:' || product_name)",
   category: "COALESCE(category_id::text,'none')",
+  brand: "COALESCE(brand,'none')",
   outlet: 'outlet_id::text',
   terminal: "COALESCE(terminal_id::text,'none')",
   operator: 'operator_id::text',
@@ -53,6 +54,8 @@ export function parseFilters(query = {}, { today = new Date().toLocaleDateString
     from, to, group, page, pageSize, search,
     outletId: id('outletId'), terminalId: id('terminalId'), operatorId: id('operatorId'),
     categoryId: id('categoryId'), productId: id('productId'), paymentMethodId: id('paymentMethodId'),
+    brand: typeof query.brand === 'string' && query.brand.trim() ? query.brand.trim().slice(0, 80) : null,
+    lowOnly: query.lowOnly === 'true', noSalesOnly: query.noSalesOnly === 'true', lowRotationOnly: query.lowRotationOnly === 'true',
     channel: typeof query.channel === 'string' && /^[A-Z_]+\/[A-Z]+$/.test(query.channel) ? query.channel : null,
   };
 }
@@ -75,9 +78,10 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
                (o.paid_at AT TIME ZONE 'UTC') AT TIME ZONE ${tz} AS local_at,
                o.outlet_id, o.terminal_id, o.created_by_id AS operator_id,
                (o.sales_channel::text || '/' || o.source) AS channel,
-               l.product_id, l.product_name, p.category_id, l.quantity_unit AS unit, l.quantity AS qty,
+               l.product_id, l.product_name, p.category_id, p.brand, l.quantity_unit AS unit, l.quantity AS qty,
                (l.total_amount - l.tax_amount + l.discount_amount) AS gross, l.discount_amount AS discount,
-               (l.total_amount - l.tax_amount) AS net_after, l.tax_amount AS tax, l.total_amount AS total
+               (l.total_amount - l.tax_amount) AS net_after, l.tax_amount AS tax, l.total_amount AS total,
+               (l.unit_cost IS NOT NULL) AS cost_known, l.unit_cost * l.quantity AS cost_total
         FROM pos_order o
         JOIN pos_outlet ou ON ou.id = o.outlet_id
         JOIN pos_order_line l ON l.order_id = o.id AND NOT l.voided
@@ -88,8 +92,8 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
         SELECT CASE WHEN c.id IS NULL THEN 'RETURN' ELSE 'CANCEL' END, o.id, r.id, l.id,
                (r.created_at AT TIME ZONE 'UTC') AT TIME ZONE ${tz},
                o.outlet_id, o.terminal_id, o.created_by_id, (o.sales_channel::text || '/' || o.source),
-               l.product_id, l.product_name, p.category_id, l.quantity_unit, rl.quantity,
-               0, 0, rl.subtotal_amount, rl.tax_amount, rl.amount
+               l.product_id, l.product_name, p.category_id, p.brand, l.quantity_unit, rl.quantity,
+               0, 0, rl.subtotal_amount, rl.tax_amount, rl.amount, (l.unit_cost IS NOT NULL), l.unit_cost * rl.quantity
         FROM pos_refund r
         JOIN pos_refund_line rl ON rl.refund_id = r.id
         JOIN pos_order_line l ON l.id = rl.order_line_id
@@ -109,11 +113,19 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     if (f.operatorId) parts.push(sql`operator_id = ${f.operatorId}::uuid`);
     if (f.categoryId) parts.push(sql`category_id = ${f.categoryId}::uuid`);
     if (f.productId) parts.push(sql`product_id = ${f.productId}::uuid`);
+    if (f.brand) parts.push(sql`brand = ${f.brand}`);
     if (f.channel) parts.push(sql`channel = ${f.channel}`);
     return sql`WHERE ${join(parts, ' AND ')}${ownOnly(scope)}`;
   }
 
-  const METRICS = sql`
+  const COST_METRICS = sql`,
+    COALESCE(SUM(net_after) FILTER (WHERE kind='SALE' AND cost_known),0)::text AS r_sale,
+    COALESCE(SUM(cost_total) FILTER (WHERE kind='SALE' AND cost_known),0)::text AS c_sale,
+    COALESCE(SUM(net_after) FILTER (WHERE kind='RETURN' AND cost_known),0)::text AS r_ret,
+    COALESCE(SUM(cost_total) FILTER (WHERE kind='RETURN' AND cost_known),0)::text AS c_ret,
+    COALESCE(SUM(net_after) FILTER (WHERE kind='CANCEL' AND cost_known),0)::text AS r_can,
+    COALESCE(SUM(cost_total) FILTER (WHERE kind='CANCEL' AND cost_known),0)::text AS c_can`;
+  const BASE_METRICS = sql`
     COALESCE(SUM(gross) FILTER (WHERE kind='SALE'),0)::text AS gross,
     COALESCE(SUM(discount) FILTER (WHERE kind='SALE'),0)::text AS discount,
     COALESCE(SUM(net_after) FILTER (WHERE kind='SALE'),0)::text AS after,
@@ -131,6 +143,8 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     COALESCE(SUM(qty) FILTER (WHERE kind='SALE'),0)::text AS qty_sold,
     COALESCE(SUM(qty) FILTER (WHERE kind<>'SALE'),0)::text AS qty_ret,
     MAX(product_name) AS pname`;
+  // Cost columns are only part of the statement for actors with pos.analytics.costs: the data never leaves the database otherwise.
+  const metrics = (scope) => sql`${BASE_METRICS}${scope.costs ? COST_METRICS : empty}`;
 
   function shape(r) {
     const net = decimal(r.after).minus(r.ret_excl).minus(r.can_excl);
@@ -144,6 +158,21 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
       netSales: money(net), netTax: money(netTax), netTotal: money(netTotal),
       transactions: r.transactions, cancelledTransactions: r.cancel_docs,
       avgTicket: netTx > 0 ? money(netTotal.div(netTx)) : null,
+      ...(r.r_sale === undefined ? {} : { cost: profitOf(r, net) }),
+    };
+  }
+  // Profit only over lines whose historical cost is known; coverage says how much of the net revenue that is.
+  // A line without a stamped cost is UNKNOWN, never zero: it is left out of cost and of the revenue it is compared with.
+  function profitOf(r, net) {
+    const covered = decimal(r.r_sale).minus(r.r_ret).minus(r.r_can);
+    const cost = decimal(r.c_sale).minus(r.c_ret).minus(r.c_can);
+    const anyKnown = decimal(r.r_sale).gt(0) || decimal(r.r_ret).gt(0) || decimal(r.r_can).gt(0);
+    const coverage = net.gt(0) ? covered.div(net).times(100) : null;
+    const profit = anyKnown ? covered.minus(cost) : null;
+    return {
+      status: !anyKnown ? 'UNAVAILABLE' : coverage != null && coverage.gte(99.995) ? 'COMPLETE' : 'PARTIAL',
+      coverage: coverage == null ? null : coverage.toFixed(2), coveredRevenue: money(covered), cost: anyKnown ? money(cost) : null,
+      grossProfit: profit == null ? null : money(profit), margin: profit != null && covered.gt(0) ? profit.div(covered).times(100).toFixed(2) : null,
     };
   }
   const EMPTY = { gross: 0, discount: 0, after: 0, tax: 0, total: 0, ret_excl: 0, ret_tax: 0, ret_total: 0, can_excl: 0, can_tax: 0, can_total: 0, transactions: 0, return_docs: 0, cancel_docs: 0 };
@@ -155,10 +184,10 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     return new Map(found.map((r) => [r.id, r.name]));
   }
   async function labelRows(companyId, group, rows) {
-    const lookup = { outlet: ['pos_outlet', 'name'], terminal: ['pos_terminal', 'name'], operator: ['user_profile', 'display_name'], category: ['catalog_category', 'name'] }[group];
-    if (!lookup) return rows;
+    const lookup = group === 'brand' ? null : { outlet: ['pos_outlet', 'name'], terminal: ['pos_terminal', 'name'], operator: ['user_profile', 'display_name'], category: ['catalog_category', 'name'] }[group];
+    if (!lookup) return group === 'brand' ? rows.map((r) => ({ ...r, label: r.key === 'none' ? 'Sin marca' : r.key })) : rows;
     const map = await names(companyId, rows, 'key', lookup[0], lookup[1]);
-    return rows.map((r) => ({ ...r, label: map.get(r.key) ?? (r.key === 'none' ? 'Sin asignar' : r.key) }));
+    return rows.map((r) => ({ ...r, label: map.get(r.key) ?? (r.key === 'none' ? (group === 'brand' ? 'Sin marca' : 'Sin asignar') : r.key) }));
   }
 
   async function pending(companyId) {
@@ -175,7 +204,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
   }
 
   async function totals(companyId, f, scope) {
-    const [r] = await prisma.$queryRaw(sql`WITH ${movementsCte(companyId, f)} SELECT ${METRICS} FROM m ${where(f, scope)}`);
+    const [r] = await prisma.$queryRaw(sql`WITH ${movementsCte(companyId, f)} SELECT ${metrics(scope)} FROM m ${where(f, scope)}`);
     return shape(r ?? EMPTY);
   }
 
@@ -187,7 +216,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     // (each sale / return / cancellation belongs to exactly one local day), so the ledger is scanned once.
     const dims = { ...KEYS, unit: 'unit' };
     const branches = ['day', 'product', 'category', 'outlet', 'terminal', 'unit'].map((g) =>
-      sql`SELECT ${g}::text AS dim, ${raw(dims[g])} AS key, ${METRICS} FROM f GROUP BY 2`);
+      sql`SELECT ${g}::text AS dim, ${raw(dims[g])} AS key, ${metrics(scope)} FROM f GROUP BY 2`);
     const [rows, previous, payments] = await Promise.all([
       prisma.$queryRaw(sql`WITH ${movementsCte(companyId, f)}, f AS MATERIALIZED (SELECT * FROM m ${where(f, scope)}) ${join(branches, ' UNION ALL ')}`),
       totals(companyId, prev, scope), paymentBreakdown(companyId, f, scope),
@@ -195,6 +224,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     const by = (dim) => rows.filter((r) => r.dim === dim).map((r) => ({ key: r.key, ...shape(r) }));
     const sumDays = rows.filter((r) => r.dim === 'day').reduce((acc, r) => {
       for (const k of Object.keys(EMPTY)) acc[k] = decimal(acc[k]).plus(r[k]).toString();
+      if (scope.costs) for (const k of ['r_sale', 'c_sale', 'r_ret', 'c_ret', 'r_can', 'c_can']) acc[k] = decimal(acc[k] ?? 0).plus(r[k]).toString();
       return acc;
     }, { ...EMPTY });
     for (const k of ['transactions', 'return_docs', 'cancel_docs']) sumDays[k] = Number(sumDays[k]);
@@ -212,12 +242,8 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
       outlets: await labelRows(companyId, 'outlet', rank(by('outlet'))),
       terminals: await labelRows(companyId, 'terminal', rank(by('terminal'))),
       payments, quantities: units.map((u) => ({ unit: u.key, sold: decimal(u.qty_sold).toFixed(3), returned: decimal(u.qty_ret).toFixed(3), net: decimal(u.qty_sold).minus(u.qty_ret).toFixed(3) })).sort((a, b) => a.unit.localeCompare(b.unit)),
-      cost: costStatus(),
+      ...(scope.costs ? { cost: current.cost } : {}),
     };
-  }
-
-  function costStatus() {
-    return { status: 'UNAVAILABLE', coverage: '0.00', reason: 'No existe costo historico capturado en las ventas; no se estima con el costo actual.', grossProfit: null, margin: null };
   }
 
   // Collections by method (captured payments dated by paid_at) and money returned by method (dated by the refund).
@@ -256,7 +282,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     const searchPart = f.search && ['product', 'category'].includes(f.group) ? sql` AND product_name ILIKE ${`%${f.search.replace(/[%_\\]/g, '\\$&')}%`}` : empty;
     const rows = await prisma.$queryRaw(sql`
       WITH ${movementsCte(companyId, f)}, f AS MATERIALIZED (SELECT * FROM m ${where(f, scope)}${searchPart}),
-      a AS (SELECT ${raw(key)} AS key, ${METRICS} FROM f GROUP BY 1),
+      a AS (SELECT ${raw(key)} AS key, ${metrics(scope)} FROM f GROUP BY 1),
       u AS (SELECT key, jsonb_object_agg(unit, q) AS quantities FROM (
               SELECT ${raw(key)} AS key, unit, (COALESCE(SUM(qty) FILTER (WHERE kind='SALE'),0) - COALESCE(SUM(qty) FILTER (WHERE kind<>'SALE'),0))::text AS q
               FROM f GROUP BY 1, 2) x GROUP BY key)
@@ -267,7 +293,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     return {
       contract: CONTRACT, filters: f, scope: await scopeInfo(companyId, scope, f), group: f.group,
       rows: labelled.map((r) => ({ key: r.key, label: r.label, quantities: r.quantities ?? {}, ...shape(r) })),
-      total: rows[0]?.n ?? 0, totals: await totals(companyId, f, scope), cost: costStatus(),
+      total: rows[0]?.n ?? 0, totals: await totals(companyId, f, scope),
     };
   }
 
@@ -414,10 +440,24 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
 
   // ---- inventory -----------------------------------------------------------------------------------------------
   // Current figures (not historical). Delegation is carved out of the outlet balance: shown as a part of it, never added.
-  async function inventory(companyId, rawFilters, scope) {
+  // Value = balance x the cost effective NOW (current valuation, not a historical one); only for actors with pos.analytics.costs.
+  async function inventory(companyId, rawFilters, scope, listOpts = {}) {
     const f = parseFilters(rawFilters);
     if (!scope.all) throw new PosServiceError('El inventario consolidado requiere acceso a todas las sucursales.', 403);
     const like = f.search ? `%${f.search.replace(/[%_\\]/g, '\\$&')}%` : null;
+    const limit = listOpts.limit ?? f.pageSize, offset = listOpts.limit ? 0 : (f.page - 1) * f.pageSize;
+    const costCols = scope.costs
+      ? sql`, cst.unit_cost::text AS unit_cost, (COALESCE(b.stock, 0) * cst.unit_cost)::text AS value`
+      : sql`, NULL::text AS unit_cost, NULL::text AS value`;
+    const costJoin = scope.costs
+      ? sql`LEFT JOIN LATERAL (SELECT c.unit_cost FROM catalog_product_cost c WHERE c.company_id = p.company_id AND c.product_id = p.id AND c.variant_id IS NULL
+              AND (c.outlet_id IS NULL ${f.outletId ? sql`OR c.outlet_id = ${f.outletId}::uuid` : empty}) AND c.effective_from <= now()
+              ORDER BY (c.outlet_id IS NOT NULL) DESC, c.effective_from DESC, c.created_at DESC LIMIT 1) cst ON true`
+      : empty;
+    const having = [];
+    if (f.lowOnly) having.push(sql`x.min_stock IS NOT NULL AND x.stock <= x.min_stock`);
+    if (f.noSalesOnly) having.push(sql`x.no_sales`);
+    if (f.lowRotationOnly) having.push(sql`NOT x.no_sales AND x.stock > 0 AND x.sold * 10 <= x.stock`);
     const rows = await prisma.$queryRaw(sql`
       WITH ${movementsCte(companyId, f)},
       sold AS (SELECT product_id, unit, COALESCE(SUM(qty) FILTER (WHERE kind='SALE'),0) - COALESCE(SUM(qty) FILTER (WHERE kind<>'SALE'),0) AS net_qty
@@ -425,31 +465,41 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
       bal AS (SELECT product_id, SUM(quantity) AS stock FROM catalog_stock_balance WHERE company_id = ${companyId}::uuid AND scope = 'OUTLET'
               ${f.outletId ? sql`AND outlet_id = ${f.outletId}::uuid` : empty} GROUP BY 1),
       del AS (SELECT product_id, SUM(assigned - consumed) AS delegated FROM pos_terminal_stock_quota WHERE company_id = ${companyId}::uuid AND status = 'ACTIVE'
-              ${f.outletId ? sql`AND outlet_id = ${f.outletId}::uuid` : empty} GROUP BY 1)
-      SELECT p.id::text AS id, p.name, p.sku, p.quantity_unit AS unit, c.name AS category, p.track_stock,
-             COALESCE(b.stock, 0)::text AS stock, COALESCE(d.delegated, 0)::text AS delegated,
-             (COALESCE(b.stock, 0) - COALESCE(d.delegated, 0))::text AS available_central,
-             COALESCE(s.net_qty, 0)::text AS sold, (s.product_id IS NULL) AS no_sales, COUNT(*) OVER()::int AS n
-      FROM catalog_product p LEFT JOIN catalog_category c ON c.id = p.category_id LEFT JOIN bal b ON b.product_id = p.id LEFT JOIN del d ON d.product_id = p.id
-      LEFT JOIN sold s ON s.product_id = p.id AND s.unit = p.quantity_unit
-      WHERE p.company_id = ${companyId}::uuid AND p.enabled AND p.pos_enabled AND p.track_stock
-        ${f.categoryId ? sql`AND p.category_id = ${f.categoryId}::uuid` : empty}${f.productId ? sql`AND p.id = ${f.productId}::uuid` : empty}
-        ${like ? sql`AND (p.name ILIKE ${like} OR p.sku ILIKE ${like})` : empty}
-      ORDER BY (s.product_id IS NULL) DESC, p.name, p.id LIMIT ${f.pageSize} OFFSET ${(f.page - 1) * f.pageSize}`);
+              ${f.outletId ? sql`AND outlet_id = ${f.outletId}::uuid` : empty} GROUP BY 1),
+      x AS (
+        SELECT p.id, p.name, p.sku, p.brand, p.quantity_unit AS unit, p.min_stock, c.name AS category,
+               COALESCE(b.stock, 0) AS stock, COALESCE(d.delegated, 0) AS delegated, COALESCE(s.net_qty, 0) AS sold, (s.product_id IS NULL) AS no_sales
+               ${costCols}
+        FROM catalog_product p LEFT JOIN catalog_category c ON c.id = p.category_id LEFT JOIN bal b ON b.product_id = p.id LEFT JOIN del d ON d.product_id = p.id
+        LEFT JOIN sold s ON s.product_id = p.id AND s.unit = p.quantity_unit ${costJoin}
+        WHERE p.company_id = ${companyId}::uuid AND p.enabled AND p.pos_enabled AND p.track_stock
+          ${f.categoryId ? sql`AND p.category_id = ${f.categoryId}::uuid` : empty}${f.productId ? sql`AND p.id = ${f.productId}::uuid` : empty}${f.brand ? sql`AND p.brand = ${f.brand}` : empty}
+          ${like ? sql`AND (p.name ILIKE ${like} OR p.sku ILIKE ${like} OR p.brand ILIKE ${like})` : empty})
+      SELECT x.*, (x.stock - x.delegated)::text AS available_central, COUNT(*) OVER()::int AS n,
+             (SELECT COALESCE(SUM(value::numeric), 0)::text FROM x y WHERE y.value IS NOT NULL) AS total_value,
+             (SELECT COUNT(*) FROM x y WHERE y.stock > 0 AND y.unit_cost IS NULL)::int AS uncosted
+      FROM x ${having.length ? sql`WHERE ${join(having, ' AND ')}` : empty}
+      ORDER BY x.no_sales DESC, x.name, x.id LIMIT ${limit} OFFSET ${offset}`);
+    const first = rows[0];
     return {
-      contract: CONTRACT, filters: f, scope: await scopeInfo(companyId, scope, f), total: rows[0]?.n ?? 0, asOf: new Date().toISOString(),
-      note: 'Existencias y delegacion son valores actuales, no historicos. La delegacion forma parte de la existencia de la sucursal; no se suma. Sin stock minimo ni costo en el catalogo: no se muestran.',
-      valuation: { status: 'UNAVAILABLE', reason: 'Sin costo confiable.' },
-      rows: rows.map((r) => ({ id: r.id, name: r.name, sku: r.sku, unit: r.unit, category: r.category, stock: decimal(r.stock).toFixed(3), delegated: decimal(r.delegated).toFixed(3),
-        availableCentral: decimal(r.available_central).toFixed(3), soldInPeriod: decimal(r.sold).toFixed(3), noSales: r.no_sales })),
+      contract: CONTRACT, filters: f, scope: await scopeInfo(companyId, scope, f), total: first?.n ?? 0, asOf: new Date().toISOString(),
+      note: 'Existencias, delegacion y valor son valores actuales, no historicos. La delegacion forma parte de la existencia de la sucursal; no se suma.',
+      valuation: scope.costs ? { status: first ? (first.uncosted === 0 ? 'COMPLETE' : 'PARTIAL') : 'UNAVAILABLE', totalValue: money(first?.total_value ?? 0), productsWithoutCost: first?.uncosted ?? 0 } : undefined,
+      rows: rows.map((r) => ({ id: r.id, name: r.name, sku: r.sku, brand: r.brand, unit: r.unit, category: r.category, stock: decimal(r.stock).toFixed(3), delegated: decimal(r.delegated).toFixed(3),
+        availableCentral: decimal(r.available_central).toFixed(3), soldInPeriod: decimal(r.sold).toFixed(3), noSales: r.no_sales,
+        minStock: r.min_stock == null ? null : decimal(r.min_stock).toFixed(3), low: r.min_stock != null && decimal(r.stock).lte(r.min_stock),
+        lowRotation: !r.no_sales && decimal(r.stock).gt(0) && decimal(r.sold).times(10).lte(r.stock),
+        ...(scope.costs ? { unitCost: r.unit_cost == null ? null : decimal(r.unit_cost).toFixed(4), value: r.value == null ? null : money(r.value) } : {}) })),
     };
   }
 
   async function profitability(companyId, rawFilters, scope) {
+    if (!scope.costs) throw new PosServiceError('Sin permiso para ver costos.', 403);
     const f = parseFilters(rawFilters);
     const s = await sales(companyId, { ...rawFilters, group: ['product', 'category', 'outlet'].includes(rawFilters.group) ? rawFilters.group : 'product' }, scope);
-    return { contract: CONTRACT, filters: f, scope: s.scope, group: s.group, cost: costStatus(), total: s.total,
-      rows: s.rows.map((r) => ({ key: r.key, label: r.label, netSales: r.netSales, cost: null, grossProfit: null, margin: null, costStatus: 'INCOMPLETE' })) };
+    return { contract: CONTRACT, filters: f, scope: s.scope, group: s.group, total: s.total, totals: s.totals,
+      note: 'Utilidad bruta = ingreso neto sin impuestos - costo historico de las lineas con costo conocido. Las lineas sin costo no se consideran cero: bajan la cobertura.',
+      rows: s.rows.map((r) => ({ key: r.key, label: r.label, netSales: r.netSales, cost: r.cost })) };
   }
 
   // ---- export --------------------------------------------------------------------------------------------------
@@ -464,7 +514,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     else if (report === 'returns') data = await refundDocuments(companyId, rawFilters, scope, 'RETURN', opts);
     else if (report === 'cancellations') data = await refundDocuments(companyId, rawFilters, scope, 'CANCEL', opts);
     else if (report === 'cash') data = await cash(companyId, rawFilters, scope, opts);
-    else data = await inventory(companyId, { ...rawFilters, pageSize: '200' }, scope);
+    else data = await inventory(companyId, rawFilters, scope, opts);
     if (data.rows.length > EXPORT_ROW_CAP) throw bad(`La exportacion excede ${EXPORT_ROW_CAP} filas; reduce el periodo o agrega filtros.`);
     const flat = data.rows.map((r) => Object.fromEntries(Object.entries(r).flatMap(([k, v]) => {
       if (v && typeof v === 'object' && !(v instanceof Date)) return k === 'quantities' ? [[k, Object.entries(v).map(([u, q]) => `${q} ${u}`).join('; ')]] : Object.entries(v).map(([k2, v2]) => [`${k}.${k2}`, v2]);

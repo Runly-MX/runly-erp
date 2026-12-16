@@ -1578,6 +1578,12 @@ export const PERMISSION_CATALOG = {
     groupKey: "pos",
     order: 350,
   },
+  "pos.costs.manage": {
+    displayNameEs: "Administrar costos de productos POS",
+    descriptionEs: "Permite registrar costos historicos de productos para calcular utilidad.",
+    groupKey: "pos",
+    order: 360,
+  },
 
   "canvas.access": {
     displayNameEs: "Acceder a Canvas", descriptionEs: "Permite abrir el módulo Runly Canvas.", groupKey: "canvas", order: 10,

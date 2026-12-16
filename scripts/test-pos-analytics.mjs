@@ -27,6 +27,9 @@ try {
   run(process.execPath, [resolve(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-empty', '--to-schema', resolve(root, 'prisma/schema.prisma'), '--script', '--output', sqlFile], { env: { ...process.env, DIRECT_URL: url } });
   run('docker', ['cp', sqlFile, `${name}:/tmp/schema.sql`]);
   run('docker', ['exec', name, 'psql', '-U', 'postgres', '-d', 'commerce_test', '-v', 'ON_ERROR_STOP=1', '-q', '-f', '/tmp/schema.sql']);
+  // Triggers live in a migration of their own because `migrate diff` only emits tables and indexes.
+  run('docker', ['cp', resolve(root, 'prisma/migrations/20270302000100_pos_cost_triggers/migration.sql'), `${name}:/tmp/triggers.sql`]);
+  run('docker', ['exec', name, 'psql', '-U', 'postgres', '-d', 'commerce_test', '-v', 'ON_ERROR_STOP=1', '-q', '-f', '/tmp/triggers.sql']);
   const files = process.argv.slice(2).length ? process.argv.slice(2) : ['apps/api/src/routes/pos/__tests__/pos-analytics-postgres.test.js'];
   status = spawnSync(process.execPath, ['--test', ...files], { cwd: root, env: { ...process.env, RUNLY_COMMERCE_TEST_DATABASE_URL: url }, stdio: 'inherit' }).status ?? 1;
 } finally {

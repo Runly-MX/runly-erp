@@ -30,6 +30,8 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     const cat = await db.catalogCategory.create({ data: { id: await uuid(), companyId: company.id, name: 'Abarrotes', slug: 'abarrotes' } });
     const prod = async (name, sku, unit, categoryId) => db.catalogProduct.create({ data: { id: await uuid(), companyId: company.id, name, slug: sku, sku, price: 10, currency: 'MXN', trackStock: true, quantityUnit: unit, categoryId } });
     const pan = await prod('Pan', 'PAN', 'PIECE', cat.id), queso = await prod('Queso', 'QUE', 'KILOGRAM', null), leche = await prod('Leche', 'LEC', 'LITER', null), sal = await prod('Sal', 'SAL', 'PIECE', null);
+    // Historical cost: Pan 20.00 each and Queso 50.00/kg from November; Leche has no cost (unknown, never zero).
+    for (const [pr, c] of [[pan, 20], [queso, 50]]) await db.catalogProductCost.create({ data: { companyId: company.id, productId: pr.id, unitCost: c, currency: 'MXN', effectiveFrom: at('2026-11-01T00:00:00Z') } });
     const sess1 = await db.posSession.create({ data: { companyId: company.id, outletId: centro.id, terminalId: t1.id, openedById: opA.id, closedById: opA.id, status: 'CLOSED', currency: 'MXN', openingCashAmount: 500,
       expectedCashAmount: 824, countedCashAmount: 820, differenceAmount: -4, openedAt: at('2026-12-01T12:00:00Z'), closedAt: at('2026-12-05T02:00:00Z') } });
     const sess2 = await db.posSession.create({ data: { companyId: company.id, outletId: norte.id, terminalId: t2.id, openedById: opB.id, status: 'OPEN', currency: 'MXN', openingCashAmount: 200, openedAt: at('2026-12-07T10:00:00Z') } });
@@ -108,7 +110,8 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     const q = Object.fromEntries(r.body.data.quantities.map((u) => [u.unit, u])); // units never mixed
     assert.equal(q.PIECE.sold, '10.000'); assert.equal(q.PIECE.returned, '5.000'); assert.equal(q.PIECE.net, '5.000');
     assert.equal(q.KILOGRAM.net, '1.250'); assert.equal(q.LITER.net, '3.000');
-    assert.equal(r.body.data.cost.status, 'UNAVAILABLE'); assert.equal(r.body.data.cost.grossProfit, null);
+    // cost oracle (independent): covered net revenue 340.00 = 590 sold - 200 cancelled - 50 returned; cost 262.50 - 80.00 - 20.00 = 162.50; Leche (60.00) has no cost
+    assert.deepEqual(r.body.data.cost, { status: 'PARTIAL', coverage: '85.00', coveredRevenue: '340.00', cost: '162.50', grossProfit: '177.50', margin: '52.21' });
     const pay = Object.fromEntries(r.body.data.payments.map((p) => [p.name, p]));
     assert.deepEqual([pay.Efectivo.collected, pay.Efectivo.refunded, pay.Efectivo.net], ['392.00', '58.00', '334.00']);
     assert.deepEqual([pay.Tarjeta.collected, pay.Tarjeta.refunded, pay.Tarjeta.net], ['338.00', '232.00', '106.00']);
@@ -160,7 +163,7 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     const r = (await get(app(f), `/pos/analytics/inventory?${P}`)).body.data;
     const pan = r.rows.find((x) => x.name === 'Pan'), sal = r.rows.find((x) => x.name === 'Sal');
     assert.deepEqual([pan.stock, pan.delegated, pan.availableCentral, pan.soldInPeriod, pan.noSales], ['30.000', '7.000', '23.000', '5.000', false]);
-    assert.equal(sal.noSales, true); assert.equal(r.valuation.status, 'UNAVAILABLE');
+    assert.equal(sal.noSales, true); assert.equal(r.valuation, undefined, 'valuation needs pos.analytics.costs');
   });
 
   it('permissions: own-operations restriction on aggregates, lists, details and exports; costs and export are separate; companies are isolated', async () => {
@@ -174,7 +177,8 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     assert.equal((await get(own, `/pos/analytics/sales?${P}&operatorId=${f.opA.id}`)).body.data.totals.salesTotal, '0.00', 'filtering by someone else yields nothing');
     assert.equal((await get(own, `/pos/analytics/profitability?${P}`)).status, 403);
     assert.equal((await get(own, `/pos/analytics/export?report=sales&${P}`)).status, 403);
-    assert.equal((await get(app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.costs' }), `/pos/analytics/profitability?${P}`)).body.data.rows[0].costStatus, 'INCOMPLETE');
+    const prof = (await get(app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.costs' }), `/pos/analytics/profitability?${P}`)).body.data.rows;
+    assert.equal(prof.find((x) => x.label === 'Leche').cost.status, 'UNAVAILABLE');
     assert.equal((await get(app(f, { perms: 'pos.access' }), `/pos/analytics/overview?${P}`)).status, 403);
     const other = await seed('b');
     const foreign = app(other); // company B reads: nothing of company A
@@ -196,6 +200,32 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     assert.equal((await get(a, `/pos/analytics/export?report=nope&${P}`)).status, 400);
   });
 
+  it('costs: stamped once at the sale-date cost, later changes never rewrite history, returns use the original cost, unknown stays unknown', async () => {
+    const full = 'pos.analytics.read,pos.analytics.all,pos.analytics.costs';
+    const stamped = await db.posOrderLine.findFirst({ where: { orderId: f.s1.order.id, productName: 'Pan' } });
+    assert.equal(stamped.unitCost.toFixed(4), '20.0000');
+    await db.catalogProductCost.create({ data: { companyId: f.company.id, productId: f.pan.id, unitCost: 35, currency: 'MXN', effectiveFrom: at('2026-12-06T00:00:00Z') } });
+    await assert.rejects(() => db.posOrderLine.update({ where: { id: stamped.id }, data: { unitCost: 1 } }), /LINE_COST_IMMUTABLE/);
+    await assert.rejects(() => db.$executeRaw`UPDATE catalog_product_cost SET unit_cost = 1 WHERE product_id = ${f.pan.id}::uuid`);
+    const after = (await get(app(f), `/pos/analytics/overview?${P}`)); // no costs permission: no cost field at all
+    assert.equal(after.body.data.cost, undefined);
+    const withCost = (await get(app(f, { perms: full }), `/pos/analytics/overview?${P}`)).body.data.cost;
+    assert.equal(withCost.cost, '162.50', 'a later cost change does not move past profit');
+    // a sale paid before the change gets 20.00, one paid after it gets 35.00, fractional quantities multiply exactly
+    const mk = async (paidAt, q) => { const o = await db.posOrder.create({ data: { companyId: f.company.id, outletId: f.centro.id, terminalId: f.t1.id, orderNumber: 9000 + Math.floor(Math.random() * 999), status: 'PAID', currency: 'MXN', createdById: f.opA.id, openedAt: at(paidAt), paidAt: at(paidAt), subtotalAmount: 10, totalAmount: 10, paidAmount: 10 } });
+      return db.posOrderLine.create({ data: { orderId: o.id, productId: f.queso.id, productName: 'Queso', sku: 'QUE', quantity: q, quantityUnit: 'KILOGRAM', unitPrice: 80, totalAmount: 10 } }); };
+    const l1 = await mk('2026-12-20T10:00:00Z', 0.333);
+    assert.equal(l1.unitCost, null); // trigger fires on the order insert, lines are stamped by their own trigger
+    const re = await db.posOrderLine.findUnique({ where: { id: l1.id } });
+    assert.equal(re.unitCost.toFixed(4), '50.0000');
+    // backfill: a cost dated before an old sale, recorded afterwards, stamps with the sale-date cost (never today's)
+    const leche = await db.posOrderLine.findFirst({ where: { orderId: f.s3.order.id } }); assert.equal(leche.unitCost, null);
+    await db.catalogProductCost.create({ data: { companyId: f.company.id, productId: f.leche.id, unitCost: 12, currency: 'MXN', effectiveFrom: at('2026-12-01T00:00:00Z') } });
+    await db.$executeRaw`SELECT pos_stamp_line_cost(${f.s3.order.id}::uuid)`;
+    assert.equal((await db.posOrderLine.findUnique({ where: { id: leche.id } })).unitCost.toFixed(4), '12.0000');
+    assert.equal((await get(app(f, { perms: full }), `/pos/analytics/overview?${P}`)).body.data.cost.status, 'COMPLETE');
+  });
+
   it('scope reports pending synchronization and rejected operations (partial data is never presented as complete)', async () => {
     const dev = await uuid();
     await db.posCommerceInbox.create({ data: { companyId: f.company.id, deviceId: dev, opId: await uuid(), opType: 'SALE', entityId: await uuid(), seq: 1, payloadHash: 'h1', payload: {}, state: 'WAITING_DEPENDENCY' } });
@@ -211,7 +241,7 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     assert.equal(perm.status, 200, JSON.stringify(perm.body));
     assert.deepEqual([perm.body.data.current.salesTotal, perm.body.data.current.netTotal, perm.body.data.current.transactions], ['670.00', '380.00', 4]);
     assert.deepEqual([perm.body.data.scope.kind, perm.body.data.scope.pendingSync, perm.body.data.scope.partial, perm.body.data.scope.localOnly], ['EDGE_PERMANENT', 0, false, true]);
-    assert.equal(perm.body.data.cost, undefined);
+    assert.deepEqual([perm.body.data.cost.status, perm.body.data.cost.grossProfit], ['COMPLETE', '177.50']);
     const hyb = await get(mk('HYBRID', async () => ({ pendingEvents: 2, lastSuccessAt: '2026-12-05T00:00:00.000Z' })), `/edge/analytics/transactions?${P}`);
     assert.deepEqual([hyb.body.data.scope.kind, hyb.body.data.scope.pendingSync, hyb.body.data.scope.partial, hyb.body.data.total], ['EDGE_HYBRID', 2, true, 4]);
     assert.equal((await get(mk('PERMANENT', null), `/edge/analytics/transactions/${f.s3.order.id}`)).status, 404, 'another outlet is not reachable by id');

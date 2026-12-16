@@ -15,7 +15,7 @@ export function createEdgeAnalyticsRouter({ prisma, admin, scope, mode, upstream
   } })
   const run = (fn) => async (c) => {
     try {
-      const actor = { actorId: c.get('actorId'), all: true, costs: false, outletId: scope.outletId }
+      const actor = { actorId: c.get('actorId'), all: true, costs: true, outletId: scope.outletId }
       return c.json({ data: await fn(scope.companyId, { ...c.req.query(), outletId: scope.outletId }, actor, c) })
     } catch (err) {
       if (err instanceof PosServiceError) return c.json({ error: err.message }, err.status)
@@ -23,9 +23,8 @@ export function createEdgeAnalyticsRouter({ prisma, admin, scope, mode, upstream
       return c.json({ error: 'No se pudo generar el reporte.' }, 500)
     }
   }
-  const strip = (d) => { const { cost: _c, ...rest } = d; return rest }
-  app.get('/edge/analytics/overview', admin, run(async (id, q, s) => strip(await svc.overview(id, q, s))))
-  app.get('/edge/analytics/sales', admin, run(async (id, q, s) => strip(await svc.sales(id, q, s))))
+  app.get('/edge/analytics/overview', admin, run((id, q, s) => svc.overview(id, q, s)))
+  app.get('/edge/analytics/sales', admin, run((id, q, s) => svc.sales(id, q, s)))
   app.get('/edge/analytics/transactions', admin, run((id, q, s) => svc.transactions(id, q, s, { query: q })))
   app.get('/edge/analytics/transactions/:id', admin, run((id, _q, s, c) => svc.transactionDetail(id, c.req.param('id'), s)))
   app.get('/edge/analytics/returns', admin, run((id, q, s) => svc.returns(id, q, s)))
