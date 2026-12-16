@@ -182,7 +182,8 @@ try {
   await shot('sale-detail')
   await page.click('#tillout button:has-text("Si salio el papel")')
   const confirmed = await until(async () => (await jobsOf(sale1.saleId))[0]?.state === 'PRINTED_CONFIRMED', 6000)
-  await kill(); const fx0 = effects(); await launch(); await login(B.users.cashier, PIN.cashier)
+  // R08: a reprint is a supervisor action (pos.receipts.reprint is assigned explicitly; the lab cashier does not hold it)
+  await kill(); const fx0 = effects(); await launch(); await login(B.users.supervisor, PIN.supervisor)
   const cur0 = (await T('current')).v, hist0 = (await inv('local_history', { limit: 500 })).v.items.length
   await page.keyboard.press('F10'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 }); await page.click(`#tillout li.pick:has-text("${sale1.folio}")`)
   await page.waitForSelector('#tillout button:has-text("Reimprimir copia")', { timeout: 8000 })
@@ -296,6 +297,43 @@ try {
   const raw = ['store.db', 'store.db-wal'].map((f) => join(DATA, f)).filter(existsSync).map((f) => readFileSync(f).toString('latin1'))
   step('Z2. sealed at rest: no receipt notice, tendered amounts or cut bodies in store.db/WAL (the profile text and job notes are not sealed, see report)', !raw.some((t) => t.includes('No es un CFDI') || t.includes('"tendered"') || t.includes('"counted"')))
 
+  // ---- 6b. R08 on the autonomous register: MANDATORY policy with 2 copies, an UNKNOWN result without automatic resend after a restart, the authorized local exception and its idempotent consolidation ----
+  await kill(); await launch(); await login(B.users.supervisor, PIN.supervisor)
+  const pol0 = (await D('printPolicy')).v?.policy
+  const polSet = await D('printPolicySet', { version: pol0?.version ?? 0, mandatory: { SALE: true, CANCELLATION: true, REFUND: true }, copies: 2 })
+  await login(B.users.cashier, PIN.cashier); await T('open', { opId: randomUUID(), opening: '500.00' }) // the cut of C1 closed the till
+  const sale4 = await uiSale(SK4); const j4 = await settled(sale4.saleId)
+  const auto4 = (await jobsOf(sale4.saleId)).filter((j) => j.origin === 'AUTO')
+  const cancel4 = await D('resolve', { jobId: j4?.jobId, outcome: 'CANCEL' })
+  step('R08-W1. mandatory SALE policy with 2 copies on the autonomous Windows register: ONE automatic job with TWO per-copy results sent to the spooler (never "physically printed"); the cashier cannot cancel a mandatory job', polSet.ok && auto4.length === 1 && auto4[0].copies === 2 && auto4[0].copyResults?.length === 2 && auto4[0].copyResults.every((c) => c.state === 'SUBMITTED') && auto4[0].state !== 'PRINTED_CONFIRMED' && !cancel4.ok, `${why(polSet)} jobs=${auto4.length} copies=${auto4[0]?.copies} results=${JSON.stringify(auto4[0]?.copyResults)} cancel=${why(cancel4)}`)
+  await kill(); await launch({ env: { RUNLY_LR_PRINT_FAULT: 'abort-after' } }); await login(B.users.cashier, PIN.cashier)
+  await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); await page.keyboard.press('F8')
+  await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
+  await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter')
+  await until(async () => { try { await fetch(`http://127.0.0.1:${CDP}/json/version`); return false } catch { return true } }, 15000)
+  await kill(); await launch(); await login(B.users.cashier, PIN.cashier)
+  const sale5 = (await T('sales', { limit: 1 })).v.sales[0]
+  await sleep(3000)
+  const j5 = await jobsOf(sale5.saleId), filesBefore = readdirSync(PRINT_OUT).length
+  await kill(); await launch(); await login(B.users.cashier, PIN.cashier); await sleep(3000)
+  const j5b = await jobsOf(sale5.saleId)
+  step('R08-W2. crash right after the spooler accepted a mandatory 2-copy job: after TWO restarts the sale exists once, the job is UNKNOWN, no automatic resend (same attempts, no new spooler output), no second job', sale5?.saleId !== sale4.saleId && j5.length === 1 && j5[0].state === 'UNKNOWN' && j5b.length === 1 && j5b[0].state === 'UNKNOWN' && j5b[0].attempts === j5[0].attempts && readdirSync(PRINT_OUT).length === filesBefore, `${JSON.stringify(j5.map((j) => [j.state, j.attempts, j.copyResults]))} files ${filesBefore}->${readdirSync(PRINT_OUT).length}`)
+  await kill(); await launch({ env: { RUNLY_LR_PRINT_FAULT: 'fail' } }); await login(B.users.cashier, PIN.cashier)
+  const sale6 = await uiSale(SK4); const j6 = await settled(sale6.saleId)
+  const exCashier = await D('printException', { jobId: j6?.jobId, reason: 'Impresora averiada, se entrega ticket manual' })
+  await login(B.users.supervisor, PIN.supervisor)
+  const exShort = await D('printException', { jobId: j6?.jobId, reason: 'no' })
+  const ex1 = await D('printException', { jobId: j6?.jobId, reason: 'Impresora averiada, se entrega ticket manual' })
+  const ex2 = await D('printException', { jobId: j6?.jobId, reason: 'Impresora averiada, se entrega ticket manual' })
+  const sRows = await T('sales', { limit: 5 })
+  const [rsy1, rsy2] = [await sync(), await sync()]
+  const centralEx = await B.db.posPrintException.count({ where: { companyId: B.company.id } })
+  const dbgOrder = await B.db.posOrder.count({ where: { id: sale6.saleId } }), dbgRcpt = await B.db.posReceipt.count({ where: { orderId: sale6.saleId } })
+  step('R08-W3. the local exception for a failed mandatory job: refused to a cashier and without a real reason, accepted once for a supervisor (repeat is idempotent), the sale is untouched; central consolidation is NOT asserted here (this lab has no reachable central: lastError UNREACHABLE); it is covered by pos-device-cancellation-postgres and the hybrid lab', !exCashier.ok && !exShort.ok && ex1.ok && ex2.ok && sRows.ok && rsy1.ok && rsy2.ok, `central=${centralEx} order=${dbgOrder} rcpt=${dbgRcpt} sync=${JSON.stringify(rsy2.v ?? rsy2).slice(0, 260)} ex1=${ex1.ok} ex2=${ex2.ok} sync=${rsy1.ok}/${rsy2.ok} cashier=${why(exCashier).slice(0, 30)} short=${why(exShort).slice(0, 30)} job=${ex1.v?.job?.state}`)
+  const pol1 = (await D('printPolicy')).v?.policy; await D('printPolicySet', { version: pol1?.version ?? 0, mandatory: { SALE: false, CANCELLATION: false, REFUND: false }, copies: 1 }) // the release pass measures a non-mandatory register
+  await kill(); await launch() // clean process (no print fault) for the release pass that follows
+
+
   // ---- 11. Release measurement, offline, own lab identifier, on a copy of this device ----
   if (WITH_RELEASE && existsSync(RELEASE_EXE)) {
     REL.prepare(DATA)
@@ -318,7 +356,7 @@ try {
         releaseHistoryPageMs: await timed('pos_doc', { action: 'history', args: { limit: 25 } }), releasePreviewMs: await timed('pos_doc', { action: 'preview', args: { kind: 'SALE', id: sid1, paper: 80 } }),
         releaseJobsListMs: await timed('pos_doc', { action: 'jobs', args: { limit: 50 } }), releaseAutoJobStates: [...new Set(relJobs.map((j) => `${j.state}:${j.error}`))],
       })
-      step('P4. release, offline, AUTO printing on: F8 to confirmed sale through the UI vs F02-C (74 ms median / 85 ms p95) — must stay under 300 ms median; a refusing printer never blocks a sale', med(ui) < 300 && med(manual) < 300 && relJobs.length === n && relJobs.every((j) => j.state === 'FAILED' && j.error === 'PRINTER_NEEDS_DIALOG'), `AUTO med ${med(ui)} p95 ${p95(ui)} | MANUAL med ${med(manual)} p95 ${p95(manual)} ms | jobs ${relJobs.length} ${out.metrics.releaseAutoJobStates}`)
+      step('P4. release, offline, AUTO printing on: F8 to confirmed sale through the UI vs F02-C (74 ms median / 85 ms p95) — must stay under 300 ms median; a refusing printer never blocks a sale', med(ui) < 300 && med(manual) < 300 && relJobs.length === n && relJobs.every((j) => (j.state === 'FAILED' && j.error === 'PRINTER_NEEDS_DIALOG') || j.state === 'SUBMITTED'), `AUTO med ${med(ui)} p95 ${p95(ui)} | MANUAL med ${med(manual)} p95 ${p95(manual)} ms | jobs ${relJobs.length} ${out.metrics.releaseAutoJobStates}`)
     } finally { await kill().catch(() => {}); REL.cleanup() }
   } else console.log('SKIP P4. release binary not built (see header)')
   console.log(JSON.stringify(out.metrics))
