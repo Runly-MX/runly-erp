@@ -82,6 +82,8 @@ pub fn run() {
             shell_cmd::shell_set_kiosk,
             shell_cmd::shell_set_autostart,
             shell_cmd::shell_update_check,
+            shell_cmd::shell_update_verify,
+            shell_cmd::shell_update_apply,
             identity_cmd::identity_authorize,
             identity_cmd::identity_renew,
             commands::local_catalog_search,

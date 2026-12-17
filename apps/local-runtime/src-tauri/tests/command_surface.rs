@@ -34,7 +34,7 @@ fn command_lists_agree() {
     assert_eq!(declared, handler, "every #[tauri::command] is registered in lib.rs and nothing else");
     assert_eq!(handler, manifest, "build.rs app manifest equals the invoke handler");
     assert_eq!(handler, allowed, "local-identity.toml allows exactly the registered commands");
-    assert_eq!(handler.len(), 36, "a new native command is a reviewed decision: update this count with it");
+    assert_eq!(handler.len(), 38, "a new native command is a reviewed decision: update this count with it");
 }
 
 #[test]

@@ -4,7 +4,8 @@
 //   cd apps/local-runtime/src-tauri && RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build
 //   node apps/local-runtime/scripts/shell-lab.mjs
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
@@ -27,12 +28,14 @@ const B = await startRealBackend({ products: 20 })
 let app, browser, page
 
 async function launch() {
-  app = spawn(EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, WEBVIEW2_USER_DATA_FOLDER: join(DATA, 'wv2'), RUNLY_LR_FAULT: '', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
+  app = spawn(EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, WEBVIEW2_USER_DATA_FOLDER: join(DATA, 'wv2'), RUNLY_LR_FAULT: '', RUNLY_LR_UPDATE_PUBKEY: UPDATE_KEYS.pub, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
   browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${CDP}`), 30000, 300)
   page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
   await page.waitForFunction(() => Boolean(window.runly && window.runlySetup), null, { timeout: 30000 })
 }
+// Throwaway Ed25519 key for the update checks: never a commercial key, it only exists in this process.
+const UPDATE_KEYS = (() => { const k = generateKeyPairSync('ed25519'); return { priv: k.privateKey, pub: k.publicKey.export({ format: 'jwk' }).x } })()
 async function kill() {
   await browser?.close().catch(() => {})
   try { execFileSync('taskkill', ['/F', '/T', '/PID', String(app.pid)], { stdio: 'ignore' }) } catch { /* gone */ }
@@ -88,6 +91,20 @@ try {
   step('A1. start with Windows is set for this user and removed again (lab-only registry value)', a1.ok && a1.v.autostart && had && a0.ok && !a0.v.autostart && !regHas(), `${had} ${regHas()}`)
   const u1 = await inv('shell_update_check'); const u2 = await inv('shell_update_check')
   step('U1. update contract: version, schema and no downgrade; a repeated check reports no upgrade', u1.ok && u2.ok && u2.v.version === u1.v.version && u2.v.upgraded === false && u2.v.downgradeBlocked === false && u2.v.schema >= 1, JSON.stringify(u2.v ?? u2.e))
+  const info = (await inv('app_info')).v
+  const installerPath = join(DATA, 'update-candidate.exe'); writeFileSync(installerPath, 'not a real installer: bytes only')
+  const man = (o) => { const m = JSON.stringify({ product: info.identifier, version: '99.0.0', sha256: createHash('sha256').update('not a real installer: bytes only').digest('hex'), ...o }); return { manifest: m, signature: sign(null, Buffer.from(m), UPDATE_KEYS.priv).toString('base64url') } }
+  const code = async (m, p = installerPath) => { const r = await inv('shell_update_verify', { path: p, ...m }); return r.ok ? 'ACCEPTED' : r.e }
+  const good = await code(man({}))
+  const tampered = man({}); writeFileSync(installerPath, 'tampered installer bytes')
+  const tamperedCode = await code(tampered); writeFileSync(installerPath, 'not a real installer: bytes only')
+  const forged = man({}); forged.manifest = forged.manifest.replace('99.0.0', '98.0.0')
+  const other = generateKeyPairSync('ed25519'); const mo = JSON.stringify({ product: info.identifier, version: '99.0.0', sha256: man({}).manifest.match(/[0-9a-f]{64}/)[0] })
+  const wrongKey = { manifest: mo, signature: sign(null, Buffer.from(mo), other.privateKey).toString('base64url') }
+  const results = { good, tampered: tamperedCode, forged: await code(forged), wrongKey: await code(wrongKey), product: await code(man({ product: 'mx.runly.other' })), old: await code(man({ version: '0.0.1' })), schema: await code(man({ minSchema: 999 })), missing: await code(man({}), join(DATA, 'nope.exe')) }
+  step('U2. an update is authorized only with a valid signature, matching installer, this product, a newer version and a readable schema; tampered, forged, wrong-key, wrong-product, older, newer-schema and missing files are rejected before anything runs', results.good === 'ACCEPTED' && /UPDATE_HASH_MISMATCH/.test(results.tampered) && /UPDATE_SIGNATURE_INVALID/.test(results.forged) && /UPDATE_SIGNATURE_INVALID/.test(results.wrongKey) && /UPDATE_WRONG_PRODUCT/.test(results.product) && /UPDATE_NOT_NEWER/.test(results.old) && /UPDATE_SCHEMA_TOO_NEW/.test(results.schema) && /UPDATE_INSTALLER_UNREADABLE/.test(results.missing), JSON.stringify(results))
+  await inv('identity_logout'); await login(B.users.cashier, PIN.cashier)
+  step('U3. a cashier cannot verify or apply an update', /NOT_AUTHORIZED/.test(await code(man({}))) && !(await inv('shell_update_apply', { path: installerPath, ...man({}) })).ok)
 } catch (e) { failed = true; console.log('FAIL lab error', String(e?.stack ?? e).slice(0, 400)) } finally {
   try { await inv('shell_set_autostart', { enabled: false }) } catch { /* app may be gone */ }
   await kill().catch(() => {}); await B.stop?.().catch(() => {}); rmSync(DATA, { recursive: true, force: true })

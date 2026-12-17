@@ -113,5 +113,37 @@ pub fn shell_update_check(window: WebviewWindow, app: tauri::AppHandle, rt: Rt) 
     let upgraded = prev.as_deref().map_or(false, |p| p != now_v) && !downgrade;
     if !downgrade { cfg["lastVersion"] = json!(now_v); cfg["lastSchema"] = json!(schema); write(r.dir(), &cfg)?; }
     Ok(json!({ "version": now_v, "previous": prev, "upgraded": upgraded, "schema": schema, "dataSchema": prev_schema.max(schema as i64), "downgradeBlocked": downgrade,
-        "channel": "manual-installer", "signedUpdater": false }))
+        "channel": "manual-installer", "signedUpdater": !crate::update_sig::pinned_key().is_empty() }))
+}
+
+const MAX_INSTALLER: u64 = 256 * 1024 * 1024;
+
+fn authorize_update(app: &tauri::AppHandle, r: &crate::runtime::Runtime, path: &str, manifest: &str, signature: &str) -> Result<Value, String> {
+    supervisor(r, "shell.update")?;
+    let meta = std::fs::metadata(path).map_err(|_| "UPDATE_INSTALLER_UNREADABLE".to_string())?;
+    if !meta.is_file() || meta.len() > MAX_INSTALLER { return Err("UPDATE_INSTALLER_UNREADABLE".into()); }
+    let bytes = std::fs::read(path).map_err(|_| "UPDATE_INSTALLER_UNREADABLE".to_string())?;
+    let schema = crate::store::migrations::MIGRATIONS.last().map(|m| m.version).unwrap_or(0) as i64;
+    crate::update_sig::authorize(manifest, signature, &crate::update_sig::pinned_key(), &bytes, &app.config().identifier, &app.package_info().version.to_string(), schema)
+}
+
+/// Manual update flow, step 1: verify a downloaded installer against its signed manifest. Nothing is executed.
+#[tauri::command]
+pub fn shell_update_verify(window: WebviewWindow, app: tauri::AppHandle, rt: Rt, path: String, manifest: String, signature: String) -> Result<Value, String> {
+    guard(&window)?;
+    let r = lock(&rt)?;
+    let m = authorize_update(&app, &*r, &path, &manifest, &signature)?;
+    Ok(json!({ "ok": true, "version": m["version"] }))
+}
+
+/// Step 2: verifies again (the file may have changed since step 1) and only then starts the installer. The runtime data directory is
+/// never touched; pending operations survive the update (install-lab I4).
+#[tauri::command]
+pub fn shell_update_apply(window: WebviewWindow, app: tauri::AppHandle, rt: Rt, path: String, manifest: String, signature: String) -> Result<Value, String> {
+    guard(&window)?;
+    let r = lock(&rt)?;
+    let m = authorize_update(&app, &*r, &path, &manifest, &signature)?;
+    #[cfg(windows)] { std::process::Command::new(&path).spawn().map_err(|_| "UPDATE_LAUNCH_FAILED".to_string())?; }
+    #[cfg(not(windows))] { return Err("UPDATE_UNSUPPORTED_PLATFORM".into()); }
+    #[allow(unreachable_code)] Ok(json!({ "ok": true, "version": m["version"], "launched": true }))
 }
