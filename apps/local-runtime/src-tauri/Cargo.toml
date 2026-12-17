@@ -7,7 +7,7 @@ publish = false
 
 [lib]
 name = "runly_local_runtime_lib"
-crate-type = ["rlib"]
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -26,6 +26,10 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Storage_Xps", "Win32_System_Time", "Win32_Storage_FileSystem", "Win32_Devices_Communication", "Win32_System_Registry", "Win32_System_IO"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+libc = "0.2"
 
 [features]
 # Laboratory build: may add one lab CA root (RUNLY_LR_LAB_CA_PEM) and use a marked lab data directory

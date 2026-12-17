@@ -10,6 +10,12 @@ use tauri::WebviewWindow;
 static KIOSK: AtomicBool = AtomicBool::new(false);
 pub fn kiosk_on() -> bool { KIOSK.load(Ordering::Relaxed) }
 
+fn fullscreen(w: &tauri::WebviewWindow, on: bool) -> Result<(), String> {
+    #[cfg(desktop)] { w.set_fullscreen(on).map_err(|e| e.to_string()) }
+    // Android: the window is already full screen; screen pinning is an operating-system setting (docs/RUNLY_POS_ANDROID_F07.md).
+    #[cfg(mobile)] { let _ = (w, on); Ok(()) }
+}
+
 fn file(dir: &std::path::Path) -> std::path::PathBuf { dir.join("shell.json") }
 fn read(dir: &std::path::Path) -> Value { std::fs::read(file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| json!({})) }
 fn write(dir: &std::path::Path, v: &Value) -> Result<(), String> {
@@ -20,7 +26,7 @@ fn write(dir: &std::path::Path, v: &Value) -> Result<(), String> {
 
 /// At start: restore the kiosk lock after a restart or a crash (the register comes back as it was left).
 pub fn restore(window: &tauri::WebviewWindow, dir: &std::path::Path) {
-    if read(dir)["kiosk"].as_bool() == Some(true) { KIOSK.store(true, Ordering::Relaxed); let _ = window.set_fullscreen(true); }
+    if read(dir)["kiosk"].as_bool() == Some(true) { KIOSK.store(true, Ordering::Relaxed); let _ = fullscreen(window, true); }
 }
 
 #[cfg(windows)]
@@ -78,7 +84,7 @@ pub fn shell_set_kiosk(window: WebviewWindow, rt: Rt, enabled: bool) -> Result<V
     cfg["kioskBy"] = json!(r.session.as_ref().map(|s| s.user_id.clone()));
     write(r.dir(), &cfg)?;
     KIOSK.store(enabled, Ordering::Relaxed);
-    window.set_fullscreen(enabled).map_err(|e| e.to_string())?;
+    fullscreen(&window, enabled)?;
     Ok(status_json(&*r))
 }
 

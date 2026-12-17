@@ -1,0 +1,40 @@
+// Camera scanning for phones and tablets (F07): the WebView camera + the platform BarcodeDetector feed the SAME scan engine as
+// the keyboard wedge (origin CAMERA), so duplicates, blocking during payments/PINs and the sale context behave identically.
+// Offered only where the platform supports both; nothing leaves the device and no frame is stored.
+(() => {
+  const supported = !!(navigator.mediaDevices?.getUserMedia && 'BarcodeDetector' in window)
+  if (!supported) return
+  const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code']
+  const $ = (id) => document.getElementById(id)
+  const el = (tag, props = {}, ...kids) => {
+    const e = document.createElement(tag)
+    for (const [k, v] of Object.entries(props)) k.includes('-') ? e.setAttribute(k, v) : (e[k] = v)
+    e.append(...kids); return e
+  }
+  let stream = null, timer = null, overlay = null
+  const stop = () => { clearInterval(timer); timer = null; stream?.getTracks().forEach((t) => t.stop()); stream = null; overlay?.remove(); overlay = null }
+  async function start() {
+    if (overlay) return
+    const say = (t, k = 'bad') => window.runlyPos?.say(t, k)
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }) } catch (e) { return say(e?.name === 'NotAllowedError' ? 'Permite el acceso a la camara para escanear.' : 'No se pudo abrir la camara.') }
+    let formats = FORMATS
+    try { const have = await BarcodeDetector.getSupportedFormats(); formats = FORMATS.filter((f) => have.includes(f)); if (!formats.length) throw new Error('none') } catch { stop(); return say('Este equipo no puede leer codigos con la camara.') }
+    const det = new BarcodeDetector({ formats })
+    const video = el('video', { autoplay: true, muted: true, playsInline: true, srcObject: stream, style: 'width:100%;max-height:60vh;background:#000' })
+    overlay = el('div', { role: 'dialog', 'aria-label': 'Escanear con la camara', style: 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);display:flex;flex-direction:column;gap:8px;padding:12px' },
+      video, el('div', { className: 'sub', textContent: 'Apunta al codigo de barras. Se agrega solo.', style: 'color:#fff' }), el('button', { type: 'button', textContent: 'Cerrar camara', onclick: stop }))
+    document.body.append(overlay)
+    let last = '', lastAt = 0, busy = false
+    timer = setInterval(async () => {
+      if (busy || video.readyState < 2) return
+      busy = true
+      try {
+        const [hit] = await det.detect(video)
+        const raw = hit?.rawValue
+        if (raw && (raw !== last || Date.now() - lastAt > 2000)) { last = raw; lastAt = Date.now(); window.runlyScan.engine.submit({ raw, origin: 'CAMERA', transport: 'CAMERA' }) }
+      } catch { /* a frame that cannot be read is skipped */ } finally { busy = false }
+    }, 250)
+  }
+  const row = $('scan')?.parentElement
+  if (row) row.append(el('button', { type: 'button', id: 'scanCamera', className: 'secondary', textContent: 'Camara', 'aria-label': 'Escanear con la camara', onclick: start }))
+})()

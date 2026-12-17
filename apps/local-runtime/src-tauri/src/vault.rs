@@ -2,7 +2,7 @@
 //! entropy (a sealed file cannot be swapped for another one). Other platforms: not implemented yet, so the
 //! runtime refuses to store anything (fail closed) instead of writing plain files.
 
-pub const BACKEND: &str = if cfg!(windows) { "windows-dpapi-user" } else { "unavailable" };
+pub const BACKEND: &str = if cfg!(windows) { "windows-dpapi-user" } else if cfg!(target_os = "android") { "android-keystore-aes-gcm" } else { "unavailable" };
 
 #[cfg(windows)]
 mod imp {
@@ -33,7 +33,10 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "android")]
+mod imp { pub use crate::vault_android::{open, seal}; }
+
+#[cfg(not(any(windows, target_os = "android")))]
 mod imp {
     pub fn seal(_: &str, _: &[u8]) -> Result<Vec<u8>, String> {
         Err("PROTECTED_STORAGE_UNAVAILABLE".into())

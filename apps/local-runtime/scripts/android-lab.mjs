@@ -1,0 +1,140 @@
+// F07 Android lab: the REAL Runly POS APK on a disposable emulator (AVD RunlyPosLab, created and removed by this lab's caller),
+// driven through the WebView DevTools socket forwarded by adb, against the real offline-device backend on a disposable PostgreSQL
+// reached through `adb reverse` (loopback, so the debug build's http loopback rule applies; never a production URL).
+//   build: see docs/RUNLY_POS_ANDROID_F07.md ; run: ADB_SERIAL=emulator-5590 node apps/local-runtime/scripts/android-lab.mjs
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+
+const SDK = join(process.env.LOCALAPPDATA, 'Android/Sdk')
+const ADB = join(SDK, 'platform-tools/adb.exe')
+const SERIAL = process.env.ADB_SERIAL ?? 'emulator-5590'
+const APK = resolve(process.env.LAB_APK ?? 'apps/local-runtime/src-tauri/gen/android/app/build/outputs/apk/x86_64/debug/app-x86_64-debug.apk')
+const PKG = 'mx.runly.pos'
+const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-android-shots'); mkdirSync(SHOTS, { recursive: true })
+const PIN = { cashier: '735204' }
+let failed = false
+const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 260)}` : ''}`) }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function until(fn, ms = 30000, every = 200) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
+const adb = (...a) => execFileSync(ADB, ['-s', SERIAL, ...a], { encoding: 'utf8', timeout: 120000 }).replace(/\r/g, '')
+const PORT_CDP = 9344
+if (!existsSync(APK)) throw new Error('build the APK first (docs/RUNLY_POS_ANDROID_F07.md)')
+const B = await startRealBackend({ products: 20 })
+const apiPort = new URL(B.apiUrl).port
+// Playwright cannot attach to an Android WebView (no browser-context management), so this is a minimal CDP client:
+// Runtime.evaluate over the page target's WebSocket, which is all the lab needs.
+let sku, ws, msgId = 0; const pending = new Map()
+const cdp = (method, params = {}) => new Promise((res, rej) => { const id = ++msgId; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })) })
+const page = {
+  async evaluate(fn, args) {
+    const expr = `(${fn.toString()})(${JSON.stringify(args === undefined ? undefined : args)})`.replace('(undefined)', '()')
+    const r = await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+    return r.result.value
+  },
+  async waitForFunction(fn, _a, { timeout = 30000 } = {}) { const v = await until(() => this.evaluate(fn), timeout); if (!v) throw new Error('waitForFunction timeout') },
+}
+
+async function launch() {
+  adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`)
+  const pid = await until(async () => adb('shell', 'pidof', PKG).trim().split(/\s+/)[0] || null, 20000)
+  const sock = await until(async () => adb('shell', 'cat', '/proc/net/unix').split('\n').map((l) => l.trim().split(/\s+/).pop()).find((n) => n?.startsWith(`@webview_devtools_remote_${pid}`))?.slice(1) ?? null, 30000)
+  adb('forward', `tcp:${PORT_CDP}`, `localabstract:${sock}`)
+  const target = await until(async () => (await (await fetch(`http://127.0.0.1:${PORT_CDP}/json`)).json()).find((t) => t.type === 'page' && t.url.includes('tauri.localhost')), 30000, 400)
+  ws = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej })
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); const p = pending.get(d.id); if (p) { pending.delete(d.id); d.error ? p.rej(new Error(d.error.message)) : p.res(d.result) } }
+  await page.waitForFunction(() => Boolean(window.runly && window.runlySetup && window.runlyPos && window.runlyTill), null, { timeout: 40000 })
+}
+async function stop() { try { ws?.close() } catch { /* closed */ }; adb('shell', 'am', 'force-stop', PKG); await sleep(800) }
+const wrap = (fn) => (...a) => page.evaluate(fn, a).catch((e) => ({ ok: false, e: `EVAL:${String(e).slice(0, 120)}` }))
+const inv = wrap(([c, a]) => window.runly.invoke(c, a ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })))
+const cartCmd = wrap(([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })))
+const T = wrap(([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })))
+const shot = (name) => { try { writeFileSync(join(SHOTS, `android-${name}.png`), execFileSync(ADB, ['-s', SERIAL, 'exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })) } catch { /* optional */ } }
+async function sell(sku, qty) {
+  const c = (await cartCmd('create')).v
+  const a = await cartCmd('add', { cartId: c.cartId, code: sku, qty }); if (!a.ok) return a
+  const g = (await cartCmd('get', { cartId: c.cartId })).v
+  const p = (await cartCmd('prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })).v
+  const attemptId = randomUUID()
+  const b = await T('chargeBegin', { attemptId, cartId: p.cartId, hash: p.preparedHash }); if (!b.ok) return b
+  return T('charge', { attemptId, payments: [{ method: 'CASH', tendered: '1000.00' }] })
+}
+
+try {
+  const auth = { authorization: 'Bearer lab-token', 'content-type': 'application/json' }
+  const admin = async (path, body) => { const r = await fetch(B.apiUrl + path, { method: 'POST', headers: auth, body: JSON.stringify(body) }); return r.status }
+  const T1 = await B.uuid()
+  await B.db.posTerminal.create({ data: { id: T1, companyId: B.company.id, outletId: B.outletA, name: 'Caja Android' } })
+  await B.db.posPaymentMethod.create({ data: { companyId: B.company.id, name: 'Efectivo', code: 'cash', kind: 'CASH' } })
+  sku = (await B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[3] } })).sku
+  step('S0. lab setup: device series for the Android terminal', await admin('/pos/commercial/series', { outletId: B.outletA, terminalId: T1, code: 'LAB-AND', issuer: 'DEVICE' }) === 200)
+
+} catch (e) { failed = true; console.log('FAIL setup', String(e).slice(0, 300)) }
+try { adb('uninstall', PKG) } catch { /* not installed yet */ }
+try {
+  adb('reverse', `tcp:${apiPort}`, `tcp:${apiPort}`)
+  adb('install', '-r', '-g', APK)
+  adb('shell', 'pm', 'grant', PKG, 'android.permission.CAMERA')
+  await launch()
+  const id0 = (await inv('identity_status')).v
+  step('A1. the APK starts the shared runtime; protected storage is the Android Keystore and the database is healthy', id0?.protectedStorage === 'android-keystore-aes-gcm' && id0.storage?.ok === true && id0.provisioned === false, JSON.stringify({ b: id0?.protectedStorage, s: id0?.storage }))
+  await page.evaluate(() => window.runly.refresh())
+  const wiz = await until(() => page.evaluate(() => !document.getElementById('setup').hidden), 8000)
+  step('A2. the unlinked terminal shows the setup wizard', !!wiz, JSON.stringify(await page.evaluate(() => ({ hidden: document.getElementById('setup').hidden, app: window.runly.identity?.appId, body: document.getElementById('setupBody').textContent.slice(0, 60) }))))
+  shot('wizard')
+  const T1 = (await B.db.posTerminal.findFirst({ where: { name: 'Caja Android' } })).id
+  const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: B.company.id, label: 'Caja Android', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [{ userId: B.users.cashier, pin: PIN.cashier }] } })
+  const first = await inv('sync_run', { baseUrl: B.apiUrl, real: true })
+  step('A3. provisioned on the emulator; first sync installs catalog and folio range', prov.ok && first.v?.summary?.pull?.verdict?.state === 'COMPLETE' && first.v.summary.commercial?.folio?.ok === true, JSON.stringify(first.v?.summary?.commercial ?? prov.e).slice(0, 200))
+  // Restart: identity (Keystore-sealed) and catalog survive.
+  await stop(); await launch()
+  const id1 = (await inv('identity_status')).v
+  step('A4. after killing and relaunching the app the linked identity and grant are still valid (Keystore unseal)', id1?.provisioned === true && id1.grant?.exp > Date.now() && id1.storage?.ok === true)
+  B.faults.offline = true
+  await inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  const open = await T('open', { opId: randomUUID(), opening: '500.00' })
+  const s1 = await sell(sku, 2), s2 = await sell(sku, 1)
+  step('A5. offline: open the till and sell twice with folios from the leased range', open.ok && s1.ok && s2.ok, `${open.e ?? ''} ${s1.e ?? s1.v?.reason ?? ''}`)
+  await stop(); await launch(); await inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  const sales = (await T('sales', { limit: 20 })).v?.sales ?? []
+  const st0 = (await inv('commerce_status')).v
+  step('A6. after another restart both sales are still local and pending delivery', sales.length === 2 && st0.status.pending >= 2, JSON.stringify(st0))
+  B.faults.offline = false
+  const sync = await inv('sync_run', { baseUrl: B.apiUrl, real: true })
+  const st1 = (await inv('commerce_status')).v
+  const central = await B.db.posOrder.count({ where: { companyId: B.company.id, source: 'OFFLINE_DEVICE' } }).catch(() => -1)
+  step('A7. reconnecting consolidates the sales in the central instance', sync.ok && st1.status.consolidated >= 2 && st1.status.pending === 0, `${JSON.stringify(st1)} central=${central}`)
+  const cam = await page.evaluate(async () => { try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); const ok = s.getVideoTracks().length > 0; s.getTracks().forEach((t) => t.stop()); return { ok, bd: typeof BarcodeDetector } } catch (e) { return { ok: false, e: String(e) } } })
+  step('A8. the camera opens inside the app WebView (virtual scene camera)', cam.ok, JSON.stringify(cam))
+  await page.evaluate(() => window.runly.refresh()); await sleep(500)
+  await page.evaluate(() => window.runlyPos.clear?.())
+  const hasBtn = await page.evaluate(() => !!document.getElementById('scanCamera'))
+  await page.evaluate(() => document.getElementById('scanCamera')?.click())
+  const live = await until(() => page.evaluate(() => { const v = document.querySelector('[aria-label="Escanear con la camara"] video'); return v && v.readyState >= 2 && v.videoWidth > 0 && !v.paused }), 8000)
+  const said = await page.evaluate(() => document.getElementById('posmsg')?.textContent ?? '')
+  const diag = await page.evaluate(async () => { const v = document.querySelector('[aria-label="Escanear con la camara"] video'); let f = null; try { f = await BarcodeDetector.getSupportedFormats() } catch (e) { f = String(e) } return { overlay: !!document.querySelector('[aria-label="Escanear con la camara"]'), rs: v?.readyState, vw: v?.videoWidth, paused: v?.paused, formats: f } })
+  const gum = await page.evaluate(async () => { const t = Date.now(); try { const st = await Promise.race([navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 8000))]); st.getTracks().forEach((x) => x.stop()); return { ok: true, ms: Date.now() - t } } catch (e) { return { ok: false, e: String(e), ms: Date.now() - t } } })
+  shot('camera')
+  await page.evaluate(() => [...document.querySelectorAll('[aria-label="Escanear con la camara"] button')].find((b) => /Cerrar/.test(b.textContent))?.click())
+  // Barcode decoding is a platform feature (Play Services): where the image has none the app says so instead of failing silently.
+  step('A10. the camera scanner opens a live preview, or states clearly that this device cannot decode codes (real decoding: F08 physical check)', hasBtn && (!!live || /no puede leer codigos/i.test(said)), `button=${hasBtn} live=${!!live} msg=${said.slice(0, 80)} ${JSON.stringify(diag)} gum=${JSON.stringify(gum)}`)
+  const lines0 = await page.evaluate(() => document.querySelectorAll('#lines li').length)
+  await page.evaluate((code) => window.runlyScan.engine.submit({ raw: code, origin: 'CAMERA', transport: 'CAMERA' }), sku)
+  const added = await until(() => page.evaluate((n) => document.querySelectorAll('#lines li').length > n, lines0), 8000)
+  step('A11. a CAMERA-origin read goes through the same scan engine and adds the product to the sale', !!added, `lines before=${lines0}`)
+  const small = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, over: document.documentElement.scrollWidth > innerWidth + 1 }))
+  step('A9. the phone layout does not overflow horizontally', !small.over, JSON.stringify(small))
+  shot('till')
+} catch (e) { failed = true; console.log('FAIL lab error', String(e?.stack ?? e).slice(0, 500)) } finally {
+  try { ws?.close() } catch { /* closed */ }
+  try { adb('shell', 'am', 'force-stop', PKG); adb('forward', '--remove', `tcp:${PORT_CDP}`); adb('reverse', '--remove', `tcp:${apiPort}`) } catch { /* emulator may be gone */ }
+  await B.stop?.().catch(() => {})
+  console.log(failed ? 'ANDROID LAB FAILED' : 'ANDROID LAB OK')
+  process.exit(failed ? 1 : 0)
+}

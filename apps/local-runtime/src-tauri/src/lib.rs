@@ -28,9 +28,12 @@ pub mod shell_cmd;
 pub mod store;
 pub mod transport;
 pub mod vault;
+#[cfg(target_os = "android")]
+pub mod vault_android;
 
 use tauri::Manager;
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {

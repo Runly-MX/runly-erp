@@ -165,6 +165,10 @@ pub fn flush(app: &AppHandle) {
 
 /// Opens (or reuses: never two) the customer window on the configured monitor. `auto` respects an operator's close.
 /// `cfg` is the display's validated options plus "monitor".
+/// Android has one screen: there is no second window (the operator sees DISPLAY_UNSUPPORTED, never a fake open).
+#[cfg(mobile)]
+pub fn open(_: &AppHandle, _: (&str, &str), _: &Value, _: bool) -> Value { json!({ "ok": false, "reason": "DISPLAY_UNSUPPORTED" }) }
+#[cfg(desktop)]
 pub fn open(app: &AppHandle, owner: (&str, &str), cfg: &Value, auto: bool) -> Value {
     let monitor = cfg["monitor"].as_str().unwrap_or("");
     if auto && state().closed_by_operator { return json!({ "ok": false, "reason": "DISPLAY_CLOSED_BY_OPERATOR" }); }
