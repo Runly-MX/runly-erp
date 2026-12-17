@@ -1,6 +1,7 @@
 // Services that produce output for people: email and CSV/Excel reports. Both
 // are `system: true` so company automations can use them in the background;
 // they never read anything beyond the active company.
+import { assertReportRecipients, isCommercialReport } from './report-recipient-policy.js'
 import ExcelJS from 'exceljs'
 import { toLocalIso } from '@runly/core'
 import { createCompanyMailer } from '../smtp-service.js'
@@ -105,6 +106,9 @@ export function createCommunicationHandlers({ prisma, ServiceError, filesService
 
       const attachments = []
       if (args.fileId) {
+        // A commercial report only goes to company members who may read that information.
+        const meta = await prisma.fileAsset?.findFirst?.({ where: { id: args.fileId, entityId: companyId, enabled: true }, select: { metadata: true } }).catch(() => null)
+        if (isCommercialReport(meta?.metadata)) await assertReportRecipients({ prisma, companyId, recipients, ServiceError })
         const file = await requireFiles().readForCompany({ companyId, id: args.fileId })
         if (file.content.length > MAX_ATTACHMENT_BYTES) throw new ServiceError('El archivo adjunto supera 10 MB.', 400, 'attachment_too_large')
         attachments.push({ filename: file.name, content: file.content, contentType: file.mimeType })
