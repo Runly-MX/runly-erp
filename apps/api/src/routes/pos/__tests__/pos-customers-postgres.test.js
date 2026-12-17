@@ -216,12 +216,19 @@ describe('F05-C customers, credit book and points on PostgreSQL', { skip: !url }
     assert.ok(await db.auditLog.findFirst({ where: { companyId: f.company.id, action: 'pos.quote.refresh', entityId: q2.id } }));
   });
 
+  // The current schema opens a LEGACY_UNALLOCATED balance for a tracked product; move it to the outlet instead of adding a second one
+  // (a second balance made the aggregate disagree with its locations: a fixture defect, not an inventory defect).
+  const place = async (p, outletId, units) => {
+    const legacy = await db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: null } });
+    if (legacy) await db.catalogStockBalance.update({ where: { id: legacy.id }, data: { outletId, scope: 'OUTLET', quantity: units } });
+    else await db.catalogStockBalance.create({ data: { companyId: p.companyId, productId: p.id, variantId: null, outletId, scope: 'OUTLET', quantity: units } });
+  };
   it('layaway holds and terminal quotas are mutually exclusive in both orders and when racing for the last units', async () => {
     const f = await fixture();
     const q = createPosQuoteService({ prisma: db, recovery: svc }), quotas = createPosQuotaService({ prisma: db }), future = new Date(Date.now() + 7 * 86_400_000).toISOString();
     const tracked = async (name, units = 5) => {
       const p = await db.catalogProduct.create({ data: { id: await uuid(), companyId: f.company.id, name, slug: name, price: 100, currency: 'MXN', trackStock: true, stock: units } });
-      await db.catalogStockBalance.create({ data: { companyId: f.company.id, productId: p.id, variantId: null, outletId: f.outlet.id, scope: 'OUTLET', quantity: units } });
+      await place(p, f.outlet.id, units);
       return p;
     };
     const mk = async (p, qty) => {
@@ -257,7 +264,7 @@ describe('F05-C customers, credit book and points on PostgreSQL', { skip: !url }
     const q = createPosQuoteService({ prisma: db, recovery: svc }), future = new Date(Date.now() + 7 * 86_400_000).toISOString();
     const tracked = async (name) => {
       const p = await db.catalogProduct.create({ data: { id: await uuid(), companyId: f.company.id, name, slug: name, price: 100, currency: 'MXN', trackStock: true, stock: 5 } });
-      await db.catalogStockBalance.create({ data: { companyId: f.company.id, productId: p.id, variantId: null, outletId: f.outlet.id, scope: 'OUTLET', quantity: 5 } });
+      await place(p, f.outlet.id, 5);
       return p;
     };
     const mk = async (p, qty) => {
