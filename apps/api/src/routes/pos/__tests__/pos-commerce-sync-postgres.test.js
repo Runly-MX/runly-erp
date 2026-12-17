@@ -155,6 +155,32 @@ describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () =>
     assert.equal(await db.posOrder.count({ where: { companyId: f.company.id } }), 1, 'only the genuine sale exists');
   });
 
+  it('a reviewed excess that a layaway hold blocks stays reviewable and loses nothing; releasing the hold lets the reviewer accept it', async () => {
+    const f = await tenant({ stock: 10, quota: 2 });
+    const { importer, recon } = services();
+    const before = await outlet(f);
+    // A layaway holds 7 of the 8 units the quota left free: the terminal's excess (2 beyond quota) cannot take them.
+    const order = await db.posOrder.create({ data: { companyId: f.company.id, outletId: f.outlet.id, orderNumber: 9001, status: 'OPEN', fulfillmentType: 'TAKEAWAY', createdById: f.actor.id } });
+    const contact = await db.contact.create({ data: { id: randomUUID(), companyId: f.company.id, type: 'PERSON', name: 'Cliente apartado' } });
+    await db.posLayaway.create({ data: { orderId: order.id, companyId: f.company.id, contactId: contact.id, dueDate: new Date(Date.now() + 7 * 86_400_000) } });
+    await db.posLayawayReservation.create({ data: { companyId: f.company.id, orderId: order.id, outletId: f.outlet.id, productId: f.product.id, quantity: '7.000' } });
+    f.term.open(); f.term.sale([f.line('4')]);
+    const acks = await importer.ingest(f.device, f.term.ops);
+    assert.equal(acks[1].reasonCode, 'QUOTA_EXCEEDED');
+    const row = await db.posCommerceInbox.findFirst({ where: { opId: acks[1].opId } });
+    const blocked = await recon.resolve({ companyId: f.company.id, actorId: f.actor.id, id: row.id, action: 'ACCEPT_REVIEWED', note: 'Verificado con el ticket físico' });
+    assert.equal(blocked.state, 'RECONCILE');
+    assert.equal(blocked.reasonCode, 'QUOTA_EXCEEDED', 'still reviewable: not trapped behind a ledger reason that cannot be accepted');
+    assert.match(blocked.reason, /apartad|asignad|libres/i, 'the reviewer is told why and what to release');
+    assert.equal(await outlet(f), before, 'nothing moved'); assert.equal((await quotaOf(f)).consumed.toNumber(), 0);
+    assert.equal(await db.posLayawayReservation.count({ where: { orderId: order.id } }), 1, 'the customer\'s reservation is untouched');
+    await db.posLayaway.update({ where: { orderId: order.id }, data: { status: 'CANCELLED' } });
+    const done = await recon.resolve({ companyId: f.company.id, actorId: f.actor.id, id: row.id, action: 'ACCEPT_REVIEWED', note: 'Apartado cancelado; se acepta la venta' });
+    assert.equal(done.state, 'APPLIED');
+    assert.equal(await outlet(f), before - 4); assert.equal((await quotaOf(f)).consumed.toNumber(), 2);
+    assert.equal((await recon.detail({ companyId: f.company.id, id: row.id })).resolutions.length, 2, 'both decisions are traced');
+  });
+
   it('stock: over-quota sales go to reconciliation; a reviewer accepts with free stock and it is traced; untracked items never move', async () => {
     const f = await tenant({ stock: 10, quota: 2 });
     const { importer, recon } = services();

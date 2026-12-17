@@ -255,6 +255,12 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
           await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: decimal(line.quantity).neg(),
             operationKey: `sale:${order.id}:${line.id}`, sourceType: 'POS_SALE', sourceId: order.id, sourceLineId: line.id, reason: `Venta sin conexión ${p.folio.text}` });
         } catch (err) {
+          // A reviewed excess draws on the outlet's FREE stock, which layaway holds, other quotas and Edge delegations legitimately own. Nothing
+          // is forced and nothing is lost: the sale stays reviewable (QUOTA_EXCEEDED, not an unacceptable ledger reason) so the reviewer can
+          // release stock and accept again, or reject it, with the cause spelled out.
+          if (err instanceof CommerceError && reviewed && qty.gt(left) && err.code === 'INSUFFICIENT_STOCK') {
+            reconcile('QUOTA_EXCEEDED', `La terminal vendió ${qty} de ${snap.sku} con ${left} de cupo pendiente y las existencias libres de la sucursal no alcanzan para el excedente: están apartadas o asignadas a otra caja o Edge. Libera existencias (cancela o acorta el apartado, devuelve cupo o ajusta el inventario) y acepta de nuevo.`);
+          }
           if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
           throw err;
         }

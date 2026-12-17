@@ -5,6 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { createPosRecoveryService } from '../pos-recovery-service.js';
 import { createPosCustomerService } from '../pos-customer-service.js';
 import { createPosQuoteService } from '../pos-quote-service.js';
+import { createPosQuotaService } from '../pos-quota-service.js';
 import { createCatalogPriceRules } from '../../catalog/catalog-price-rules.js';
 
 const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
@@ -213,6 +214,42 @@ describe('F05-C customers, credit book and points on PostgreSQL', { skip: !url }
     const fresh = await q.refresh(f.company.id, f.actor.id, q2.id, {});
     assert.equal(fresh.status, 'DRAFT'); assert.equal(fresh.totalAmount, '100.00');
     assert.ok(await db.auditLog.findFirst({ where: { companyId: f.company.id, action: 'pos.quote.refresh', entityId: q2.id } }));
+  });
+
+  it('layaway holds and terminal quotas are mutually exclusive in both orders and when racing for the last units', async () => {
+    const f = await fixture();
+    const q = createPosQuoteService({ prisma: db, recovery: svc }), quotas = createPosQuotaService({ prisma: db }), future = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    const tracked = async (name, units = 5) => {
+      const p = await db.catalogProduct.create({ data: { id: await uuid(), companyId: f.company.id, name, slug: name, price: 100, currency: 'MXN', trackStock: true, stock: units } });
+      await db.catalogStockBalance.create({ data: { companyId: f.company.id, productId: p.id, variantId: null, outletId: f.outlet.id, scope: 'OUTLET', quantity: units } });
+      return p;
+    };
+    const mk = async (p, qty) => {
+      let o = await f.run('createOrder', { outletId: f.outlet.id, terminalId: f.terminal.id, sessionId: f.session.id, experience: 'RETAIL', fulfillmentType: 'TAKEAWAY' });
+      o = await f.run('orderCustomer', { expectedVersion: o.version, contactId: f.contact.id }, { orderId: o.id });
+      return f.run('addLine', { expectedVersion: o.version, productId: p.id, quantity: qty }, { orderId: o.id });
+    };
+    const assign = (p, qty) => quotas.assign({ companyId: f.company.id, actorId: f.actor.id, outletId: f.outlet.id, terminalId: f.terminal.id, productId: p.id, quantity: qty, requestId: crypto.randomUUID() });
+    // quota first: the layaway can only take what the terminal does not hold
+    const a = await tracked('excl-a');
+    await assign(a, '3');
+    await assert.rejects(q.createLayaway(f.ctx, { orderId: (await mk(a, '3')).id, dueDate: future }), (e) => e.code === 'INSUFFICIENT_STOCK');
+    await q.createLayaway(f.ctx, { orderId: (await mk(a, '2')).id, dueDate: future });
+    await assert.rejects(assign(a, '1'), (e) => e.code === 'INSUFFICIENT_STOCK', 'the reserved units are not assignable');
+    // layaway first: the terminal can only be assigned what is not reserved
+    const b = await tracked('excl-b');
+    await q.createLayaway(f.ctx, { orderId: (await mk(b, '4')).id, dueDate: future });
+    await assert.rejects(assign(b, '2'), (e) => e.code === 'INSUFFICIENT_STOCK');
+    await assign(b, '1');
+    // racing for the last units: exactly one authority wins, never both
+    const c = await tracked('excl-c');
+    const order = await mk(c, '5');
+    const [hold, quota] = await Promise.allSettled([q.createLayaway(f.ctx, { orderId: order.id, dueDate: future }), assign(c, '5')]);
+    assert.equal([hold, quota].filter((r) => r.status === 'fulfilled').length, 1, 'one winner');
+    assert.equal([hold, quota].find((r) => r.status === 'rejected').reason.code, 'INSUFFICIENT_STOCK');
+    const held = Number((await db.$queryRaw`SELECT COALESCE(SUM(quantity),0)::text AS n FROM pos_layaway_reservation WHERE product_id = ${c.id}::uuid`)[0].n);
+    const quoted = Number((await db.$queryRaw`SELECT COALESCE(SUM(assigned - consumed),0)::text AS n FROM pos_terminal_stock_quota WHERE product_id = ${c.id}::uuid`)[0].n);
+    assert.ok(held + quoted <= 5, `reserved ${held} + quota ${quoted} never exceed the 5 on hand`);
   });
 
   it('layaway holds real stock: others cannot consume it, cancel/expiry release it, settlement consumes it, lines are locked to the hold', async () => {

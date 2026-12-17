@@ -20,9 +20,10 @@ try {
   // The suites connect as postgres; the copy was created by supabase_admin. Triggers stay enabled.
   await psql('commerce_test', 'GRANT ALL ON SCHEMA public TO postgres; GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres; GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO postgres')
   const url = new URL(s.dbUrl); url.pathname = '/commerce_test'
-  const files = ['apps/api/src/routes/pos/__tests__', 'apps/api/src/routes/catalog/__tests__']
-    .flatMap((folder) => readdirSync(resolve(folder)).filter((f) => f.endsWith('.test.js')).map((f) => `${folder}/${f}`))
-    .concat(['apps/api/src/manifests/official/__tests__/runly-pos-contract.test.js', 'apps/api/src/routes/__tests__/commerce-sync-guard.test.js',
+  const only = process.argv.slice(2) // optional: run just these test files on the same disposable schema
+  const files = only.length ? only : ['apps/api/src/routes/pos/__tests__', 'apps/api/src/routes/catalog/__tests__']
+    .flatMap((folder) => folder.endsWith('.test.js') ? [folder] : readdirSync(resolve(folder)).filter((f) => f.endsWith('.test.js')).map((f) => `${folder}/${f}`))
+    .concat(only.length ? [] : ['apps/api/src/manifests/official/__tests__/runly-pos-contract.test.js', 'apps/api/src/routes/__tests__/commerce-sync-guard.test.js',
       'apps/api/src/services/__tests__/sync-push-service.test.js', 'packages/sdk/src/__tests__/pos-recovery.test.js', 'packages/sdk/src/__tests__/catalog-integrity.test.js',
       'apps/desktop/src/modules/runly.pos/lib/plannerObjects.test.js', 'apps/desktop/src/modules/runly.pos/lib/floorObjects.test.js'])
   const result = spawnSync(process.execPath, ['--test', ...files], { env: { ...process.env, RUNLY_COMMERCE_TEST_DATABASE_URL: url.toString() }, stdio: 'inherit' })
