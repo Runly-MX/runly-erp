@@ -126,7 +126,7 @@ describe('F02-A commercial foundation on PostgreSQL', { skip: !url }, () => {
   });
 
   // ---- a real online sale through the POS routers, with and without a series ----
-  const grants = 'pos.caja.operate,pos.caja.close,pos.orders.cancel,pos.refunds.create';
+  const grants = 'pos.caja.operate,pos.caja.close,pos.orders.cancel,pos.refunds.create,pos.receipts.reprint';
   function router(f) {
     const app = new Hono();
     app.use('*', async (c, next) => { c.set('companyId', f.company.id); c.set('userId', f.actor.id); c.set('userContext', { isAdmin: false, permissionSet: new Set((c.req.header('X-Test-Permissions') ?? grants).split(',')) }); return next(); });

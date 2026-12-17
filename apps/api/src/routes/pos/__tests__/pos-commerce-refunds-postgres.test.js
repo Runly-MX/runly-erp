@@ -37,7 +37,7 @@ const forge = (op, edit) => {
 
 describe('F02-E2 offline refunds on PostgreSQL', { skip: !url }, () => {
   let db; let n = 0;
-  const key = () => `f02e2-${Date.now()}-${++n}`;
+  const key = () => `f02e2-${process.pid}-${Date.now()}-${++n}`;
   const instance = generateKeyPairSync('ed25519');
   const sign = async (m) => ({ kid: 'k1', sig: edSign(null, Buffer.from(m), instance.privateKey).toString('base64url') });
   before(() => { db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }); });

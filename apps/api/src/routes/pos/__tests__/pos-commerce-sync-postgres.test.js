@@ -23,7 +23,7 @@ const raw = (pub) => pub.export({ format: 'der', type: 'spki' }).subarray(12).to
 
 describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () => {
   let db, peer; let n = 0;
-  const key = () => `f02e-${Date.now()}-${++n}`;
+  const key = () => `f02e-${process.pid}-${Date.now()}-${++n}`;
   const instance = generateKeyPairSync('ed25519');
   const instancePub = raw(instance.publicKey);
   const sign = async (m) => ({ kid: 'k1', sig: edSign(null, Buffer.from(m), instance.privateKey).toString('base64url') });

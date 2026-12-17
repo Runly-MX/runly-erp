@@ -13,7 +13,7 @@ const url=process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
 if(url&&(!['localhost','127.0.0.1','[::1]'].includes(new URL(url).hostname)||new URL(url).pathname!=='/commerce_test'))throw new Error('Requiere commerce_test local desechable.');
 describe('Restaurant phase 4: same commerce engine, real PostgreSQL/API/SDK',{skip:!url},()=>{
   let db,peer,n=0;
-  const key=()=>`restaurant-p4-${Date.now()}-${++n}`;
+  const key=()=>`restaurant-p4-${process.pid}-${Date.now()}-${++n}`;
   const opt=()=>({idempotencyKey:key()});
   const uuid=async()=>(await db.$queryRaw`SELECT uuidv7()::text AS id`)[0].id;
   const grants='pos.admin.update,pos.floor.manage,pos.orders.read,pos.orders.create,pos.orders.update,pos.orders.cancel,pos.caja.operate,pos.caja.close,pos.comandas.read,pos.comandas.create,pos.cocina.read,pos.cocina.operate,pos.refunds.create';

@@ -23,7 +23,7 @@ const money = (c) => `${c / 100n}.${String(c % 100n).padStart(2, '0')}`;
 
 describe('F05-C0 autonomous fractional sales on PostgreSQL', { skip: !url }, () => {
   let db, peer; let n = 0;
-  const key = () => `f05c0-${Date.now()}-${++n}`;
+  const key = () => `f05c0-${process.pid}-${Date.now()}-${++n}`;
   const instance = generateKeyPairSync('ed25519');
   const sign = async (m) => ({ kid: 'k1', sig: edSign(null, Buffer.from(m), instance.privateKey).toString('base64url') });
   before(() => { db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }); peer = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }); });
