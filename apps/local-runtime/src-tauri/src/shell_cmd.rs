@@ -1,0 +1,111 @@
+//! F06/F07 Windows shell: kiosk mode, optional start with Windows and the update contract. All of it is reversible and
+//! authorized by the runtime (a supervisor holding `device.recover`), never by the web layer. Kiosk is a presentation lock
+//! (fullscreen, no close) and NOT an operating-system security boundary: Alt+Tab, Ctrl+Alt+Del and a locked-down Windows
+//! account are the owner's job (docs/RUNLY_POS_WINDOWS_KIOSK.md).
+use crate::commands::{guard, lock, now, Rt};
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::WebviewWindow;
+
+static KIOSK: AtomicBool = AtomicBool::new(false);
+pub fn kiosk_on() -> bool { KIOSK.load(Ordering::Relaxed) }
+
+fn file(dir: &std::path::Path) -> std::path::PathBuf { dir.join("shell.json") }
+fn read(dir: &std::path::Path) -> Value { std::fs::read(file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| json!({})) }
+fn write(dir: &std::path::Path, v: &Value) -> Result<(), String> {
+    let tmp = dir.join("shell.json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec(v).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, file(dir)).map_err(|e| e.to_string())
+}
+
+/// At start: restore the kiosk lock after a restart or a crash (the register comes back as it was left).
+pub fn restore(window: &tauri::WebviewWindow, dir: &std::path::Path) {
+    if read(dir)["kiosk"].as_bool() == Some(true) { KIOSK.store(true, Ordering::Relaxed); let _ = window.set_fullscreen(true); }
+}
+
+#[cfg(windows)]
+mod autostart {
+    use windows_sys::Win32::System::Registry::*;
+    const KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    fn w(s: &str) -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() }
+    // Lab builds use their own value so a lab never touches the installed product's start-up entry.
+    fn name() -> Vec<u16> { w(if crate::net::LAB_OVERRIDES { "RunlyPOS-Lab" } else { "RunlyPOS" }) }
+    pub fn get() -> bool {
+        unsafe {
+            let mut k: HKEY = std::ptr::null_mut();
+            if RegOpenKeyExW(HKEY_CURRENT_USER, w(KEY).as_ptr(), 0, KEY_READ, &mut k) != 0 { return false }
+            let r = RegQueryValueExW(k, name().as_ptr(), std::ptr::null(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+            RegCloseKey(k); r == 0
+        }
+    }
+    pub fn set(on: bool) -> Result<(), String> {
+        unsafe {
+            let mut k: HKEY = std::ptr::null_mut();
+            if RegOpenKeyExW(HKEY_CURRENT_USER, w(KEY).as_ptr(), 0, KEY_SET_VALUE, &mut k) != 0 { return Err("AUTOSTART_UNAVAILABLE".into()) }
+            let r = if on {
+                let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+                let v = w(&format!("\"{}\"", exe.display()));
+                RegSetValueExW(k, name().as_ptr(), 0, REG_SZ, v.as_ptr() as *const u8, (v.len() * 2) as u32)
+            } else { let r = RegDeleteValueW(k, name().as_ptr()); if r == 2 { 0 } else { r } };
+            RegCloseKey(k);
+            if r == 0 { Ok(()) } else { Err("AUTOSTART_FAILED".into()) }
+        }
+    }
+}
+#[cfg(not(windows))]
+mod autostart { pub fn get() -> bool { false } pub fn set(_: bool) -> Result<(), String> { Err("AUTOSTART_UNAVAILABLE".into()) } }
+
+fn status_json(rt: &crate::runtime::Runtime) -> Value {
+    let cfg = read(rt.dir());
+    json!({ "kiosk": kiosk_on(), "autostart": autostart::get(), "lastVersion": cfg["lastVersion"], "kioskBy": cfg["kioskBy"] })
+}
+
+fn supervisor(rt: &crate::runtime::Runtime, intent: &str) -> Result<(), String> {
+    match rt.authorize("device.recover", intent, now())? { (true, _) => Ok(()), (false, why) => Err(format!("NOT_AUTHORIZED:{why}")) }
+}
+
+#[tauri::command]
+pub fn shell_status(window: WebviewWindow, rt: Rt) -> Result<Value, String> { guard(&window)?; Ok(status_json(&*lock(&rt)?)) }
+
+/// Kiosk on/off. Both directions need a signed-in supervisor (device.recover); a cashier cannot leave or enter it.
+#[tauri::command]
+pub fn shell_set_kiosk(window: WebviewWindow, rt: Rt, enabled: bool) -> Result<Value, String> {
+    guard(&window)?;
+    let r = lock(&rt)?;
+    supervisor(&*r, "shell.kiosk")?;
+    let mut cfg = read(r.dir());
+    cfg["kiosk"] = json!(enabled);
+    cfg["kioskBy"] = json!(r.session.as_ref().map(|s| s.user_id.clone()));
+    write(r.dir(), &cfg)?;
+    KIOSK.store(enabled, Ordering::Relaxed);
+    window.set_fullscreen(enabled).map_err(|e| e.to_string())?;
+    Ok(status_json(&*r))
+}
+
+/// Start with Windows (current user only, reversible; no service, no machine-wide change).
+#[tauri::command]
+pub fn shell_set_autostart(window: WebviewWindow, rt: Rt, enabled: bool) -> Result<Value, String> {
+    guard(&window)?;
+    let r = lock(&rt)?;
+    supervisor(&*r, "shell.autostart")?;
+    autostart::set(enabled)?;
+    Ok(status_json(&*r))
+}
+
+/// Update contract: the runtime records the version it ran last; a newer build reports `upgraded` once and a build older
+/// than the data refuses to open it (the migrations are forward-only, see the upgrade runbook). The data directory is never touched.
+#[tauri::command]
+pub fn shell_update_check(window: WebviewWindow, app: tauri::AppHandle, rt: Rt) -> Result<Value, String> {
+    guard(&window)?;
+    let r = lock(&rt)?;
+    let mut cfg = read(r.dir());
+    let now_v = app.package_info().version.to_string();
+    let schema = crate::store::migrations::MIGRATIONS.last().map(|m| m.version).unwrap_or(0);
+    let prev = cfg["lastVersion"].as_str().map(String::from);
+    let prev_schema = cfg["lastSchema"].as_i64().unwrap_or(0);
+    let downgrade = prev_schema > schema as i64;
+    let upgraded = prev.as_deref().map_or(false, |p| p != now_v) && !downgrade;
+    if !downgrade { cfg["lastVersion"] = json!(now_v); cfg["lastSchema"] = json!(schema); write(r.dir(), &cfg)?; }
+    Ok(json!({ "version": now_v, "previous": prev, "upgraded": upgraded, "schema": schema, "dataSchema": prev_schema.max(schema as i64), "downgradeBlocked": downgrade,
+        "channel": "manual-installer", "signedUpdater": false }))
+}

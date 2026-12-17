@@ -108,7 +108,7 @@
       try {
         await invoke('identity_provision', { input: { ...creds, companyId: options.companyId, ...target, operators: chosen.map((r) => ({ userId: r.u.userId, pin: r.pin.value })) } })
         for (const r of rows) { r.pin.value = ''; r.pin2.value = '' }
-        $('setup').dataset.after = '1'
+        $('setup').dataset.after = '1'; delete $('setup').dataset.relink
         localStorage.setItem(KEY, creds.apiUrl)
         creds = null
         await firstDownload()
@@ -117,35 +117,47 @@
     show(el('p', { className: 'sub', textContent: 'Elige quien usara esta caja. Cada persona escribe su PIN en este equipo (6 a 12 digitos).' }), el('ul', { className: 'setup-users' }, ...rows.map((r) => r.node)), el('div', { className: 'row' }, go))
   }
 
+  // Readiness step: download what is missing (idempotent, safe to repeat after an interruption), then explain every
+  // check with the way out. "Ir a la caja" is only enabled when nothing blocking is left; the runtime refuses sales anyway.
   async function firstDownload() {
     const url = localStorage.getItem(KEY)
     status('Descargando catalogo, folios, cupos y formato de comprobante...')
     let r
     try { r = await invoke('sync_run', { baseUrl: url, real: true }) } catch (err) { r = { error: String(err) } }
+    await readinessStep(r)
+  }
+
+  async function readinessStep(run = null) {
+    const identity = await invoke('identity_status').catch(() => null)
     const st = (await invoke('sync_status').catch(() => null))?.status
-    const c = r?.summary?.commercial ?? {}
-    const items = [
-      ['Catalogo', st?.projection?.state === 'COMPLETE', st?.projection?.state === 'COMPLETE' ? `${st.catalogItems} articulos` : (r?.summary?.pull?.error ?? st?.projection?.state ?? r?.error ?? 'sin descargar')],
-      ['Folios', c.folio?.ok === true, c.folio?.ok ? `del ${c.folio.from} al ${c.folio.to}` : c.folio?.error ?? c.folio?.reason ?? 'sin folios'],
-      ['Cupos de existencias', !c.quotas?.error, c.quotas?.error ?? 'al dia'],
-      ['Formato de comprobante', !c.receiptProfile?.error, c.receiptProfile?.error ?? 'instalado'],
-    ]
-    const ready = items[0][1] && items[1][1]
-    show(el('ul', { className: 'setup-check' }, ...items.map(([n, ok, d]) => el('li', {}, el('span', { textContent: n }), el('span', { className: `pill ${ok ? 'ok' : 'bad'}`, textContent: d })))),
-      el('p', { className: `sub ${ready ? 'ok' : 'warn'}`, textContent: ready ? 'La caja esta lista. Un operador inicia sesion con su PIN.' : 'Falta informacion indispensable: la caja no vendera hasta completarla. Revisa la configuracion en el ERP y reintenta.' }),
-      el('div', { className: 'row' }, el('button', { type: 'button', className: ready ? 'secondary' : '', textContent: 'Reintentar descarga', onclick: firstDownload }), el('button', { type: 'button', textContent: 'Ir a la caja', disabled: !ready, onclick: () => { delete $('setup').dataset.after; window.runly.refresh() } })))
+    const c = run?.summary?.commercial ?? {}
+    const folio = c.folio ? { series: c.folio.ok ? [{ remaining: Math.max(0, (c.folio.to ?? 0) - (c.folio.from ?? 0) + 1) }] : [] } : undefined
+    const r = window.runlyReadiness.readiness(identity, st, { online: navigator.onLine, folio, quotasError: c.quotas?.error, mode: identity?.edge ? 'EDGE' : 'CENTRAL' })
+    const why = run && !run.summary ? msg(run.error ?? 'UNREACHABLE') : null
+    show(el('ul', { className: 'setup-check' }, ...r.items.map((i) => el('li', {}, el('span', { textContent: i.label }), el('span', { className: `pill ${i.ok ? 'ok' : i.blocking ? 'bad' : 'warn'}`, textContent: i.detail }), i.ok || !i.fix ? '' : el('span', { className: 'sub', textContent: i.fix })))),
+      el('p', { className: `sub ${r.ready ? 'ok' : 'warn'}`, textContent: r.ready ? 'La caja esta lista. Un operador inicia sesion con su PIN.' : `La caja no vendera hasta resolver: ${r.blocking.map((b) => b.label.toLowerCase()).join(', ')}.${why ? ` ${why}` : ''}` }),
+      el('div', { className: 'row' }, el('button', { type: 'button', className: r.ready ? 'secondary' : '', textContent: 'Reintentar descarga', onclick: firstDownload }),
+        r.needsLink ? el('button', { type: 'button', className: 'secondary', textContent: 'Vincular de nuevo', onclick: () => { delete $('setup').dataset.after; $('setup').dataset.relink = '1'; stepConnect() } }) : '',
+        el('button', { type: 'button', textContent: 'Ir a la caja', disabled: r.needsLink, onclick: () => { delete $('setup').dataset.after; $('setup').dataset.skip = '1'; window.runly.refresh() } })))
     status('')
   }
 
-  // `after`: provisioned but the first download is still on screen; the wizard stays until "Ir a la caja".
-  function toggle(st) {
+  // The wizard shows while the terminal is not linked, while its first download is on screen, and again at start when a
+  // linked terminal still lacks something blocking (an interrupted setup resumes here instead of a silent empty cashier).
+  async function toggle(st) {
     const box = $('setup')
-    const on = st?.appId === 'runly.pos' && (!st.provisioned || box.dataset.after === '1')
+    const pos = st?.appId === 'runly.pos'
+    let resume = false
+    if (pos && st.provisioned && !box.dataset.skip && box.dataset.after !== '1' && !box.dataset.relink) {
+      const sync = (await invoke('sync_status').catch(() => null))?.status
+      resume = !window.runlyReadiness.readiness(st, sync, { online: navigator.onLine }).ready
+    }
+    const on = pos && (!st.provisioned || box.dataset.after === '1' || box.dataset.relink === '1' || resume)
     const was = !box.hidden
     box.hidden = !on
     if (on) $('pos').hidden = true
-    if (on && !was && !st.provisioned) stepConnect()
+    if (on && !was) { if (!st.provisioned || box.dataset.relink) stepConnect(); else readinessStep() }
   }
   window.runlySetup = { show: toggle, firstDownload }
-  window.runlyRefreshed.push((st) => window.runlySetup.show(st))
+  window.runlyRefreshed.push((st) => { window.runlySetup.show(st) })
 })()

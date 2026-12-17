@@ -24,6 +24,7 @@ pub mod receipt;
 pub mod receipt_template;
 pub mod runtime;
 pub mod scale;
+pub mod shell_cmd;
 pub mod store;
 pub mod transport;
 pub mod vault;
@@ -48,11 +49,15 @@ pub fn run() {
                 }
                 None => app.path().app_local_data_dir()?.join("local-identity"),
             };
-            app.manage(std::sync::Mutex::new(runtime::Runtime::new(dir)?));
+            let rt = runtime::Runtime::new(dir)?;
+            if let Some(w) = app.get_webview_window("main") { shell_cmd::restore(&w, rt.dir()); }
+            app.manage(std::sync::Mutex::new(rt));
             Ok(())
         })
         // F04-D: the customer display never outlives the POS window (it would also keep the process alive).
         .on_window_event(|w, e| {
+            // Kiosk: the window cannot be closed from the keyboard or the title bar; a supervisor leaves kiosk first.
+            if let (true, tauri::WindowEvent::CloseRequested { api, .. }) = (w.label() == "main" && shell_cmd::kiosk_on(), e) { api.prevent_close(); return; }
             if w.label() == "main" && matches!(e, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
                 if let Some(c) = w.app_handle().get_webview_window(display::LABEL) { let _ = c.destroy(); }
             }
@@ -65,6 +70,10 @@ pub fn run() {
             identity_cmd::identity_provision_options,
             identity_cmd::identity_login,
             identity_cmd::identity_logout,
+            shell_cmd::shell_status,
+            shell_cmd::shell_set_kiosk,
+            shell_cmd::shell_set_autostart,
+            shell_cmd::shell_update_check,
             identity_cmd::identity_authorize,
             identity_cmd::identity_renew,
             commands::local_catalog_search,

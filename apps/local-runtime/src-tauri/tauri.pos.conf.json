@@ -10,6 +10,7 @@
     "active": true,
     "targets": ["nsis"],
     "publisher": "Runly",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
     "copyright": "Runly",
     "category": "Business",
     "shortDescription": "Punto de venta Runly para Windows",

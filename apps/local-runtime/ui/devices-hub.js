@@ -276,10 +276,10 @@
     // Evidence needs printer.manage; an operator without it simply sees no evidence rows (no error message).
     evidenceById = Object.fromEntries(((await printCmd('diagnostics').catch(() => null))?.devices ?? []).map((d) => [d.deviceId, d]))
     // F04-D: devices first (tickets, drawer, readers, scales, customer display, labels), then activity and diagnostics.
-    const tabs = [['printers', 'Impresoras'], ['drawer', 'Cajon de dinero'], ['scan', 'Lectores'], ['scales', 'Basculas'], ['display', 'Pantalla del cliente'], ['labels', 'Etiquetas'], ['designs', 'Disenos de comprobante'], ['jobs', 'Trabajos e incidencias'], ['diag', 'Diagnostico']]
+    const tabs = [['printers', 'Impresoras'], ['drawer', 'Cajon de dinero'], ['scan', 'Lectores'], ['scales', 'Basculas'], ['display', 'Pantalla del cliente'], ['labels', 'Etiquetas'], ['designs', 'Disenos de comprobante'], ['jobs', 'Trabajos e incidencias'], ['shell', 'Caja y Windows'], ['diag', 'Diagnostico']]
     const body = el('div', { className: 'hubpanel' })
     hub.replaceChildren(el('strong', { textContent: 'Dispositivos de la caja' }), el('div', { className: 'row', role: 'tablist' }, ...tabs.map(([k, t]) => { const b = btn(t, () => { tab = k; render() }, tab !== k); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k)); return b })), body)
-    body.append(tab === 'printers' ? printersTab(data) : tab === 'drawer' ? drawerTab(data) : tab === 'jobs' ? await jobsTab(data) : tab === 'scan' ? await window.runlyHubScan.tab(render) : tab === 'scales' ? await window.runlyHubScale.tab(render) : tab === 'display' ? await window.runlyHubDisplay.tab(render) : tab === 'labels' ? await window.runlyHubLabels.tab(render) : tab === 'designs' ? await designsTab() : await diagTab())
+    body.append(tab === 'printers' ? printersTab(data) : tab === 'drawer' ? drawerTab(data) : tab === 'jobs' ? await jobsTab(data) : tab === 'scan' ? await window.runlyHubScan.tab(render) : tab === 'scales' ? await window.runlyHubScale.tab(render) : tab === 'display' ? await window.runlyHubDisplay.tab(render) : tab === 'labels' ? await window.runlyHubLabels.tab(render) : tab === 'shell' ? await window.runlyHubShell.tab(render) : tab === 'designs' ? await designsTab() : await diagTab())
     void keep
   }
   function mount(container) { hub = container; tab = 'printers'; return render() }
