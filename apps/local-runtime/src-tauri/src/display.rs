@@ -165,6 +165,12 @@ pub fn flush(app: &AppHandle) {
 
 /// Opens (or reuses: never two) the customer window on the configured monitor. `auto` respects an operator's close.
 /// `cfg` is the display's validated options plus "monitor".
+/// B3-19: every WebView2 window of the process must share the main window's browser arguments (same user-data folder), and those
+/// contain the network: no resolution but loopback, and a dead local proxy for anything that would still try (tauri.pos.conf.json).
+#[cfg(windows)]
+fn browser_args(app: &AppHandle) -> String {
+    app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()).unwrap_or_default()
+}
 /// Android has one screen: there is no second window (the operator sees DISPLAY_UNSUPPORTED, never a fake open).
 #[cfg(mobile)]
 pub fn open(_: &AppHandle, _: (&str, &str), _: &Value, _: bool) -> Value { json!({ "ok": false, "reason": "DISPLAY_UNSUPPORTED" }) }
@@ -192,11 +198,14 @@ pub fn open(app: &AppHandle, owner: (&str, &str), cfg: &Value, auto: bool) -> Va
         state().status = "OPEN";
         return json!({ "ok": true, "open": true, "reused": true, "simulatedMonitor": m.simulated });
     }
-    let built = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("customer.html".into()))
+    let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("customer.html".into()))
         .title("Pantalla del cliente").focused(false).position(lx + 40.0, ly + 40.0).inner_size(800.0, 600.0).fullscreen(full)
         .on_navigation(|u| crate::commands::local_ui(u) && u.path() == "/customer.html")
         .on_page_load(|w, p| if p.event() == tauri::webview::PageLoadEvent::Finished { push_to(&w) })
-        .build();
+        ;
+    #[cfg(windows)]
+    { let a = browser_args(app); if !a.is_empty() { builder = builder.additional_browser_args(&a); } }
+    let built = builder.build();
     match built {
         Ok(_) => { state().status = "OPEN"; json!({ "ok": true, "open": true, "reused": false, "simulatedMonitor": m.simulated }) }
         Err(e) => { state().status = "FAILED"; json!({ "ok": false, "reason": "DISPLAY_OPEN_FAILED", "detail": e.to_string().chars().take(160).collect::<String>() }) }

@@ -14,6 +14,7 @@ pub mod label;
 pub mod localtime;
 pub mod money;
 pub mod net;
+pub mod net_contain;
 pub mod pos;
 pub mod peripherals_cmd;
 pub mod pricing;
@@ -27,6 +28,7 @@ pub mod scale;
 pub mod shell_cmd;
 pub mod store;
 pub mod transport;
+pub mod update_sig;
 pub mod vault;
 #[cfg(target_os = "android")]
 pub mod vault_android;
@@ -35,7 +37,10 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // B3-19: contain the WebView2 process tree while it is spawned; restored when the main page has loaded.
+    net_contain::arm();
     tauri::Builder::default()
+        .on_page_load(|w, p| if w.label() == "main" && p.event() == tauri::webview::PageLoadEvent::Finished { net_contain::release() })
         .setup(|app| {
             // Laboratory builds only (debug, or release with --features lab): each run points at its own disposable
             // directory. A release lab build only accepts a directory its lab marked as its own, so it can never be
