@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Runly POS, tres direcciones visuales</title>
+<style>
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 300 900; }
+@font-face { font-family: Archivo; src: url(fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: "SN Pro"; src: url(fonts/sn-pro.woff2) format("woff2"); font-weight: 200 900; }
+* { box-sizing: border-box; } body { margin: 0; background: #eceeef; color: #1c1f23; font: 450 17px/1.55 Figtree, system-ui, sans-serif; } main { max-width: 1680px; margin: 0 auto; padding: 48px 32px 96px; }
+h1 { font-size: clamp(34px, 4vw, 54px); line-height: 1.08; letter-spacing: -.025em; margin: 0 0 14px; max-width: 18ch; } h2 { font-size: 30px; letter-spacing: -.015em; margin: 88px 0 8px; line-height: 1.2; } h3 { font-size: 21px; margin: 0 0 4px; } p { max-width: 72ch; margin: 0 0 14px; } .sub { color: #50565e; }
+a { color: #123f9c; font-weight: 620; } .cta { display: inline-block; margin: 10px 12px 0 0; padding: 14px 22px; border-radius: 10px; background: #1c1f23; color: #fff; text-decoration: none; } :focus-visible { outline: 3px solid #2d68ea; outline-offset: 3px; }
+.concept { display: grid; grid-template-columns: minmax(300px, 1fr) 2.6fr; gap: 36px; align-items: center; margin-top: 44px; } .concept h3 { font-size: 46px; line-height: 1.05; letter-spacing: -.02em; margin-bottom: 12px; } .concept dl { margin: 18px 0; } .concept dt { font-weight: 680; } .concept dd { margin: 0 0 10px; color: #3d434a; }
+img { display: block; width: 100%; height: auto; background: #d5d8da; } .shot { display: block; border: 0; padding: 0; background: none; cursor: zoom-in; border-radius: 10px; overflow: hidden; width: 100%; }
+.tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 0; background: #eceeef; } .tabs button { font: inherit; font-weight: 620; font-size: 15px; padding: 8px 14px; border: 0; border-radius: 8px; background: none; color: #3d434a; cursor: pointer; } .tabs button[aria-pressed=true] { background: #1c1f23; color: #fff; }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; } .trio figure { margin: 0; } .trio figcaption { font-weight: 660; margin-bottom: 6px; } .trio.tall { max-width: 1180px; }
+table { border-collapse: collapse; width: 100%; background: #fff; border-radius: 12px; overflow: hidden; margin-top: 16px; } th, td { text-align: left; vertical-align: top; padding: 13px 18px; border-bottom: 1px solid #e0e3e5; } thead th { background: #1c1f23; color: #fff; } tbody th { font-weight: 660; width: 21%; } td { color: #333940; } .scroll { overflow-x: auto; }
+.reco { background: #fff; border-radius: 16px; padding: 30px 34px; margin-top: 18px; } .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 48px; } pre { background: #1c1f23; color: #e9ecef; padding: 20px 22px; border-radius: 12px; overflow-x: auto; font: 14px/1.6 ui-monospace, Consolas, monospace; } code { font: .92em ui-monospace, Consolas, monospace; background: #e3e6e8; padding: 1px 5px; border-radius: 4px; } pre code { background: none; padding: 0; } li { max-width: 72ch; margin-bottom: 6px; } ul, ol { padding-left: 22px; }
+dialog { border: 0; padding: 0; max-width: 96vw; max-height: 96vh; background: none; } dialog img { width: auto; max-width: 96vw; max-height: 94vh; border-radius: 8px; } dialog::backdrop { background: rgba(15, 18, 22, .86); }
+@media (max-width: 900px) { main { padding: 28px 16px 60px; } .concept, .cols { grid-template-columns: 1fr; } .trio:not(.tall) { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tres direcciones para Runly POS</h1>
+  <p>Elige cómo debe verse y sentirse el producto. Las tres venden los mismos productos, en la misma tienda ficticia y con el mismo total, para que compares el diseño y no el contenido.</p>
+  <p class="sub">Son demostraciones visuales con datos inventados. No están conectadas al motor, no cobran y no guardan nada. Los productos son ilustraciones hechas para esta prueba, en lugar de fotografías.</p>
+  <a class="cta" href="lab.html">Abrir el laboratorio interactivo</a>
+
+  <section class="concept"><div><h3 style="font-family:Figtree;font-weight:740">Air</h3><p>La venta es el ticket del cliente. Se llena a la derecha, se queda en su lugar mientras cobras y termina impreso.</p><dl><dt>Navegación</dt><dd>Barra lateral con nombre en cada sección</dd><dt>Color</dt><dd>Azul para elegir, verde solo para cobrar</dd><dt>Detalle propio</dt><dd>Tocas los billetes que recibes y se van sumando</dd></dl><a href="lab.html?c=air">Probar Air</a></div><button type="button" class="shot"><img src="shots/air-sale.jpg" alt="Air, pantalla de venta" /></button></section>
+  <section class="concept"><div><h3 style="font-family:Archivo;font-weight:700;font-stretch:112%">Studio</h3><p>Un instrumento de mostrador. La lista de la venta es lo principal y el catálogo funciona como un tablero de teclas a un lado.</p><dl><dt>Navegación</dt><dd>Un solo botón abre todas las áreas; vender ocupa toda la pantalla</dd><dt>Color</dt><dd>Marco grafito y azul profundo</dd><dt>Detalle propio</dt><dd>Con lector, la última lectura llena un panel completo. Las teclas F siempre están a la vista</dd></dl><a href="lab.html?c=studio">Probar Studio</a></div><button type="button" class="shot"><img src="shots/studio-sale.jpg" alt="Studio, pantalla de venta" /></button></section>
+  <section class="concept"><div><h3 style="font-family:'SN Pro';font-weight:740">Flow</h3><p>El catálogo llena la pantalla y lo demás flota encima: buscador, venta y navegación son piezas de vidrio.</p><dl><dt>Navegación</dt><dd>Barra flotante, al alcance del pulgar en el teléfono</dd><dt>Color</dt><dd>Tinta petróleo y verde azulado</dd><dt>Detalle propio</dt><dd>En el teléfono, la venta vive en una cápsula que sube y se abre</dd></dl><a href="lab.html?c=flow">Probar Flow</a></div><button type="button" class="shot"><img src="shots/flow-sale.jpg" alt="Flow, pantalla de venta" /></button></section>
+
+  <h2>La misma pantalla en las tres</h2>
+  <p class="sub">Laptop de 1366 x 768 y escritorio de 1920 x 1080. Toca una imagen para verla completa.</p>
+  <div class="tabs" id="t1"></div><div class="trio" id="g1"></div>
+
+  <h2>Teléfono, tableta y terminal táctil</h2>
+  <p class="sub">Cada tamaño tiene su propia distribución. El total y Cobrar siempre quedan a la vista durante la venta, y el contenido respeta la barra de estado y la de gestos.</p>
+  <div class="tabs" id="t2"></div><div class="trio tall" id="g2"></div>
+
+  <h2>Comparación</h2>
+  <div class="scroll"><table><thead><tr><th></th><th>Air</th><th>Studio</th><th>Flow</th></tr></thead><tbody>
+    <tr><th>Mejor para</th><td>Tiendas, cafeterías y boutiques con personal que cambia</td><td>Abarrotes y ferreterías con lector, filas y cajeros expertos</td><td>Boutiques y marcas que enseñan la pantalla al cliente</td></tr>
+    <tr><th>Aprenderla</th><td>La más directa: todo tiene nombre</td><td>Pide conocer el botón de áreas y las teclas</td><td>Familiar para quien usa un teléfono moderno</td></tr>
+    <tr><th>Vender con lector y teclado</th><td>Muy bien</td><td>La mejor: más líneas visibles, con precio y cantidad en columnas</td><td>Bien, con menos líneas a la vista</td></tr>
+    <tr><th>Vender tocando</th><td>Muy bien, productos grandes</td><td>Correcto, teclas más compactas</td><td>Muy bien en teléfono. En laptop la barra flotante tapa parte de la última fila</td></tr>
+    <tr><th>Equipos modestos</th><td>Sin efectos costosos</td><td>Sin efectos costosos</td><td>El desenfoque tiene costo gráfico. Incluye un modo sin él, pero pierde parte de su carácter</td></tr>
+    <tr><th>Inventario, reportes y configuración</th><td>Se extiende con naturalidad</td><td>Excelente para tablas densas</td><td>Las tablas largas conviven peor con elementos flotantes</td></tr>
+    <tr><th>Riesgo principal</th><td>Puede parecer genérica si se descuida el ticket y los billetes</td><td>Puede sentirse seria para negocios pequeños</td><td>Más trabajo para mantener legible cada pantalla nueva</td></tr>
+  </tbody></table></div>
+
+  <div class="reco"><h3>Mi recomendación: Air, con el modo de lector de Studio</h3><p>Air es la más fácil de enseñar, funciona igual de bien con dedo, ratón y teclado, y es la que menos cuesta extender a inventario, clientes y reportes. Lo mejor de Studio, la lista en columnas con la última lectura en grande y las teclas a la vista, puede ser la distribución que Air usa cuando el negocio trabaja con lector. Así no mantienes dos identidades, solo dos formas de acomodar la venta.</p><p>Elegiría Studio completo si tu cliente principal es el abarrote de alto volumen. Flow es la más llamativa, pero también la más cara de cuidar para una sola persona.</p></div>
+
+  <h2>Componentes y tokens</h2>
+  <p>Las tres usan los mismos componentes y los mismos nombres de token. Solo cambian los valores y el acomodo, así que la dirección que elijas no obliga a rehacer las piezas.</p>
+  <div class="trio" id="g3"></div>
+  <div class="scroll"><table><thead><tr><th>Grupo</th><th>Tokens</th><th>Para qué</th></tr></thead><tbody>
+    <tr><th>Superficies</th><td><code>--bg --surface --sunken --line</code></td><td>Fondo, hojas, zonas hundidas y divisiones</td></tr>
+    <tr><th>Texto</th><td><code>--ink --ink-2 --font</code></td><td>Principal y secundario; una sola familia por concepto, incluida en la app</td></tr>
+    <tr><th>Acciones</th><td><code>--primary --primary-soft --pay</code></td><td>Cobrar tiene su propio token y nada más lo usa como botón</td></tr>
+    <tr><th>Estados</th><td><code>--ok --warn --bad</code> y sus fondos</td><td>Siempre con icono y texto, nunca solo color</td></tr>
+    <tr><th>Forma y tacto</th><td><code>--r-s --r-m --r-l --r-ctl --tap --stroke</code></td><td>Radios, trazo de iconos y tamaño táctil: 44 px con ratón, 48 px con dedo</td></tr>
+    <tr><th>Movimiento</th><td><code>--fast --mid --ease</code></td><td>140 y 240 ms; se anula si el sistema pide menos movimiento</td></tr>
+    <tr><th>Gráficas</th><td><code>--c1 --c2 --c3 --c-mute</code></td><td>Comprobados para daltonismo en claro y oscuro</td></tr>
+  </tbody></table></div>
+  <p style="margin-top:16px"><b>Componentes ya dibujados:</b> botón, selector, campo, interruptor, diálogo, teclado numérico, importe, producto, línea de venta, total, última lectura, estado, aviso, vacío, carga, tabla, gráfica por hora, barra de reparto, ticket, navegación y selector de áreas.</p>
+
+  <h2>Cómo llevarla al producto real</h2>
+  <p>Conviene crear <code>@runly/pos-ui</code>: un paquete React pequeño con tokens, componentes y pantallas que no sabe de dónde vienen los datos. Cada aplicación le entrega un puerto, es decir, un objeto con las mismas funciones.</p>
+<pre><code>packages/pos-ui
+  tokens.css        colores, radios, tipografía (sirve también sin React)
+  components.css    estilos de las piezas
+  src/              componentes, pantallas y atajos de teclado
+  fonts/            incluidas, sin descargas
+
+apps/local-runtime   puerto IPC:  pos_cart, pos_till, pos_doc, pos_print   Windows y Android
+apps/desktop         puerto SDK:  @runly/sdk hacia la API central          POS web
+apps/edge-dist       tokens.css + components.css                           Administración Edge</code></pre>
+  <div class="cols">
+    <div><h3>Por qué esta opción</h3><ul><li>Un solo lugar para cambiar el diseño. Hoy la app instalada y el POS web son dos interfaces distintas.</li><li>React, los iconos y la herramienta de empaquetado ya están en el monorepo: no entra ninguna dependencia nueva.</li><li>Este prototipo corre con la misma política de seguridad del runtime (<code>script-src 'self'</code>), abierto desde el disco y sin red. Todo su JavaScript pesa 96 KB comprimido.</li><li>El motor no cambia: Rust y la API siguen calculando totales, permisos y folios. La interfaz solo muestra y pide.</li></ul></div>
+    <div><h3>Lo que descarté</h3><ul><li><b>Reusar <code>@runly/ui</code>.</b> Arrastra decenas de dependencias del ERP (video, editor, PDF, gráficas) al instalador y conserva su aspecto.</li><li><b>Compartir solo CSS y seguir con HTML a mano.</b> Es más barato al inicio, pero el carrito, el cobro y el teclado se escribirían dos veces.</li><li><b>Cargar el POS web dentro de la app.</b> Rompe la operación sin internet.</li></ul></div>
+  </div>
+  <h3 style="margin-top:28px">Lo que el diseño muestra y el motor instalado aún no ofrece</h3>
+  <p>No lo oculto detrás de una pantalla bonita. Son decisiones aparte, y la interfaz real debe esconder lo que no exista.</p>
+  <div class="scroll"><table><thead><tr><th>En el prototipo</th><th>Hoy en Windows y Android</th></tr></thead><tbody>
+    <tr><th>Tarjeta, transferencia y pago dividido</th><td>Solo un pago en efectivo por venta. El POS web sí los tiene</td></tr>
+    <tr><th>Fotografías de producto</th><td>El catálogo local no guarda imágenes. Las categorías sí están guardadas</td></tr>
+    <tr><th>Elegir cliente</th><td>No existe en la venta local</td></tr>
+    <tr><th>Sugerencia «Agrega 1 más»</th><td>El motor aplica reglas de precio, pero no anuncia la siguiente</td></tr>
+    <tr><th>F9 cobra en un paso</th><td>Son dos: preparar (F8) y cobrar (F9). La interfaz puede encadenarlos sin tocar el motor</td></tr>
+  </tbody></table></div>
+  <h3 style="margin-top:28px">Orden de trabajo, cuando elijas</h3>
+  <ol><li>Paquete con la dirección elegida, más venta, cobro y ticket en la variante de laboratorio de la app.</li><li>Caja, devoluciones, equipos, configuración inicial y diagnóstico. La interfaz actual se retira cuando sus laboratorios pasen: 22 archivos de pruebas buscan elementos del HTML actual y hay que migrarlos con cada pantalla.</li><li>POS web y Edge adoptan el mismo paquete, y de ahí el resto de las áreas.</li></ol>
+  <p class="sub">Los pendientes de certificación de F08 siguen igual. Nada de esto declara el producto apto para producción ni para piloto.</p>
+
+  <h2>Qué se comprobó y qué falta</h2>
+  <ul><li>Una venta completa en cada concepto, con teclado: lectura de código, producto por peso, promoción, pago dividido y bloqueo de tarjeta sin internet.</li><li>38 vistas por concepto sin desbordes, con contraste de texto suficiente sobre fondos sólidos y tamaños táctiles de 44 px o más en las piezas principales.</li><li><b>Falta</b> probarlo en equipos físicos: una caja modesta, una tableta y un teléfono Android reales, con lector de pantalla y con cajeros. El costo del vidrio de Flow no está medido.</li></ul>
+</main>
+<dialog id="zoom" aria-label="Imagen ampliada"></dialog>
+<script>
+const NAMES = { air: 'Air', studio: 'Studio', flow: 'Flow' }
+const fill = (el, shot, label) => { el.innerHTML = Object.keys(NAMES).map((c) => `<figure><figcaption>${NAMES[c]}</figcaption><button type="button" class="shot"><img src="shots/${c}-${shot}.jpg" alt="${NAMES[c]}, ${label}"></button></figure>`).join('') }
+function tabs(bar, grid, list) {
+  bar.innerHTML = list.map(([s, t], i) => `<button type="button" data-s="${s}" aria-pressed="${!i}">${t}</button>`).join('')
+  bar.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; for (const x of bar.children) x.setAttribute('aria-pressed', x === b); fill(grid, b.dataset.s, b.textContent) }
+  fill(grid, list[0][0], list[0][1])
+}
+tabs(t1, g1, [['sale-desk', 'Venta, escritorio'], ['sale-dark', 'Venta, oscuro'], ['list', 'Con lector'], ['weight', 'Por peso'], ['charge-cash', 'Efectivo'], ['charge-card', 'Tarjeta'], ['charge-mixed', 'Pago mixto'], ['charge-dark', 'Cobro, oscuro'], ['done', 'Comprobante'], ['login', 'PIN'], ['setup', 'Configuración'], ['analytics', 'Analítica'], ['analytics-dark', 'Analítica, oscuro'], ['devices', 'Equipos'], ['products', 'Productos'], ['menu', 'Todas las áreas'], ['offline', 'Sin internet'], ['empty', 'Vacío'], ['loading', 'Cargando'], ['noresults', 'Sin resultados']])
+tabs(t2, g2, [['phone-sale', 'Teléfono, venta'], ['phone-cart', 'Ticket'], ['phone-charge', 'Cobro'], ['phone-mixed', 'Pago mixto'], ['phone-done', 'Comprobante'], ['phone-sale-dark', 'Oscuro'], ['phone-login', 'PIN'], ['phone-setup', 'Configuración'], ['phone-analytics', 'Analítica'], ['phone-devices', 'Equipos'], ['tabv-sale', 'Tableta vertical'], ['tabv-charge', 'Tableta, cobro'], ['tabh-sale', 'Tableta horizontal'], ['term-sale', 'Terminal táctil'], ['term-charge', 'Terminal, cobro']])
+fill(g3, 'kit', 'componentes')
+document.addEventListener('click', (e) => { const i = e.target.closest('.shot')?.querySelector('img'); if (i) { zoom.replaceChildren(Object.assign(new Image(), { src: i.src, alt: i.alt })); zoom.showModal() } else if (zoom.open) zoom.close() })
+</script>
+</body>
+</html>

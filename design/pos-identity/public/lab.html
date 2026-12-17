@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Runly POS, laboratorio interactivo</title>
+<style>
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 300 900; }
+* { box-sizing: border-box; } body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: #dcdee0; color: #1c1f23; font: 500 15px/1.35 Figtree, system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; background: #fff; }
+header a { color: inherit; font-weight: 650; } fieldset { border: 0; padding: 3px; margin: 0; display: flex; gap: 2px; background: #eceef0; border-radius: 9px; }
+fieldset label { position: relative; } fieldset input { position: absolute; opacity: 0; inset: 0; cursor: pointer; } fieldset span { display: block; padding: 8px 13px; border-radius: 7px; font-weight: 620; } fieldset input:checked + span { background: #1c1f23; color: #fff; } fieldset input:focus-visible + span { outline: 3px solid #2d68ea; outline-offset: 1px; }
+select, button { font: inherit; font-weight: 620; min-height: 38px; padding: 0 12px; border: 1px solid #c3c7cc; border-radius: 8px; background: #fff; color: inherit; cursor: pointer; } .check { display: flex; gap: 6px; align-items: center; min-height: 38px; } .check input { width: 18px; height: 18px; }
+#stage { flex: 1; min-height: 0; position: relative; overflow: hidden; } #frame { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; background: #000; } #frame[data-hand] { border: 10px solid #17191c; border-radius: 44px; overflow: hidden; box-sizing: content-box; } #frame[data-hand=tab] { border-radius: 30px; border-width: 14px; } iframe { border: 0; display: block; width: 100%; height: 100%; }
+#hint { padding: 7px 16px 9px; font-size: 14px; color: #474c53; background: #fff; border-top: 1px solid #d5d8db; }
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">Volver a la galería</a>
+  <fieldset aria-label="Concepto"><label><input type="radio" name="concept" value="air" checked /><span>Air</span></label><label><input type="radio" name="concept" value="studio" /><span>Studio</span></label><label><input type="radio" name="concept" value="flow" /><span>Flow</span></label></fieldset>
+  <fieldset aria-label="Tema"><label><input type="radio" name="theme" value="light" checked /><span>Claro</span></label><label><input type="radio" name="theme" value="dark" /><span>Oscuro</span></label></fieldset>
+  <select id="size" aria-label="Pantalla"><option value="1366x768">Laptop 1366 x 768</option><option value="1920x1080">Escritorio 1920 x 1080</option><option value="1024x768">Terminal táctil 1024 x 768</option><option value="1280x800:tab">Tableta horizontal</option><option value="820x1180:tab">Tableta vertical</option><option value="390x844:phone">Teléfono Android</option></select>
+  <select id="screen" aria-label="Ir a"><option value="login">Entrada con PIN</option><option value="setup">Configuración inicial</option><option value="sale" selected>Venta</option><option value="charge">Cobro</option><option value="done">Venta completada</option><option value="analytics">Analítica</option><option value="devices">Equipos</option><option value="products">Productos</option><option value="kit">Componentes</option></select>
+  <label class="check"><input type="checkbox" id="offline" />Sin internet</label>
+  <label class="check" title="Quita el desenfoque de Flow"><input type="checkbox" id="lite" />Equipo modesto</label>
+  <button type="button" id="scan">Simular lector</button>
+</header>
+<div id="stage"><div id="frame"><iframe id="app" title="Prototipo de Runly POS"></iframe></div></div>
+<div id="hint">Demostración visual con datos ficticios, nada se guarda ni se cobra. Prueba: escanea, toca un producto por kg, presiona F9, escribe 200 y Enter para dividir el pago. La venta se conserva al cambiar de concepto.</div>
+<script>
+const $ = (i) => document.getElementById(i), app = $('app'), val = (n) => document.querySelector(`[name=${n}]:checked`).value, q = new URLSearchParams(location.search)
+for (const [k, n] of [['c', 'concept'], ['t', 'theme']]) { const e = document.querySelector(`[name=${n}][value="${CSS.escape(q.get(k) ?? '')}"]`); if (e) e.checked = true }
+for (const k of ['size', 'screen']) if ([...$(k).options].some((o) => o.value === q.get(k))) $(k).value = q.get(k)
+const send = (m) => app.contentWindow.postMessage({ runlyLab: true, ...m }, '*')
+const patch = (p) => send({ patch: p })
+function fit() {
+  const [wh, hand] = $('size').value.split(':'), [w, h] = wh.split('x').map(Number), f = $('frame'), s = $('stage').getBoundingClientRect(), b = hand ? 28 : 0
+  f.style.width = `${w}px`; f.style.height = `${h}px`; if (hand) f.dataset.hand = hand; else delete f.dataset.hand
+  const k = Math.min(1, (s.width - 24) / (w + b), (s.height - 24) / (h + b)); f.style.transform = `scale(${k}) translate(-50%, -50%)`
+}
+const safe = () => $('size').value.includes(':')
+app.src = `app.html?c=${val('concept')}&t=${val('theme')}&s=${$('screen').value}${safe() ? '&safe=1' : ''}`
+document.querySelectorAll('[name=concept]').forEach((e) => { e.onchange = () => patch({ concept: val('concept'), sel: null }) })
+document.querySelectorAll('[name=theme]').forEach((e) => { e.onchange = () => patch({ theme: val('theme') }) })
+$('size').onchange = () => { fit(); patch({ safe: safe(), cartOpen: false }) }
+$('screen').onchange = () => patch({ screen: $('screen').value, dialog: null, cartOpen: false })
+$('offline').onchange = (e) => patch({ online: !e.target.checked, pending: e.target.checked ? 3 : 0 })
+$('lite').onchange = (e) => patch({ lite: e.target.checked })
+const codes = ['agua', 'choco', 'leche', 'concha', 'miel', 'te']; let n = 0
+$('scan').onclick = () => send({ scan: codes[n++ % codes.length] })
+addEventListener('message', (e) => { if (e.source === app.contentWindow && e.data?.runlyApp && [...$('screen').options].some((o) => o.value === e.data.screen)) $('screen').value = e.data.screen })
+addEventListener('resize', fit); fit()
+</script>
+</body>
+</html>

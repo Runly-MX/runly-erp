@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <!-- Same policy as apps/local-runtime/src-tauri/tauri.conf.json, plus nothing: this proves a bundled React UI runs under it. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Runly POS, demostración visual</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body><div id="root"></div><script src="app.js"></script></body>
+</html>
