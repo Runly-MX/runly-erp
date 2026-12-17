@@ -30,7 +30,7 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     const card = await db.posPaymentMethod.create({ data: { companyId: company.id, name: 'Tarjeta', code: 'card', kind: 'CARD' } });
     const cat = await db.catalogCategory.create({ data: { id: await uuid(), companyId: company.id, name: 'Abarrotes', slug: 'abarrotes' } });
     const prod = async (name, sku, unit, categoryId) => db.catalogProduct.create({ data: { id: await uuid(), companyId: company.id, name, slug: sku, sku, price: 10, currency: 'MXN', trackStock: true, quantityUnit: unit, categoryId } });
-    const pan = await prod('Pan', 'PAN', 'PIECE', cat.id), queso = await prod('Queso', 'QUE', 'KILOGRAM', null), leche = await prod('Leche', 'LEC', 'LITER', null), sal = await prod('Sal', 'SAL', 'PIECE', null);
+    const pan = await prod('Pan', 'PAN', 'PIECE', cat.id), queso = await prod('Queso', 'QUE', 'KG', null), leche = await prod('Leche', 'LEC', 'L', null), sal = await prod('Sal', 'SAL', 'PIECE', null);
     // Historical cost: Pan 20.00 each and Queso 50.00/kg from November; Leche has no cost (unknown, never zero).
     for (const [pr, c] of [[pan, 20], [queso, 50]]) await db.catalogProductCost.create({ data: { companyId: company.id, productId: pr.id, unitCost: c, currency: 'MXN', effectiveFrom: at('2026-11-01T00:00:00Z') } });
     const sess1 = await db.posSession.create({ data: { companyId: company.id, outletId: centro.id, terminalId: t1.id, openedById: opA.id, closedById: opA.id, status: 'CLOSED', currency: 'MXN', openingCashAmount: 500,
@@ -110,7 +110,7 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     assert.deepEqual(r.body.data.previousPeriod, { from: '2026-11-24', to: '2026-11-30' });
     const q = Object.fromEntries(r.body.data.quantities.map((u) => [u.unit, u])); // units never mixed
     assert.equal(q.PIECE.sold, '10.000'); assert.equal(q.PIECE.returned, '5.000'); assert.equal(q.PIECE.net, '5.000');
-    assert.equal(q.KILOGRAM.net, '1.250'); assert.equal(q.LITER.net, '3.000');
+    assert.equal(q.KG.net, '1.250'); assert.equal(q.L.net, '3.000');
     // cost oracle (independent): covered net revenue 340.00 = 590 sold - 200 cancelled - 50 returned; cost 262.50 - 80.00 - 20.00 = 162.50; Leche (60.00) has no cost
     assert.deepEqual(r.body.data.cost, { status: 'PARTIAL', coverage: '85.00', coveredRevenue: '340.00', cost: '162.50', grossProfit: '177.50', margin: '52.21' });
     const pay = Object.fromEntries(r.body.data.payments.map((p) => [p.name, p]));
@@ -139,7 +139,7 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     assert.equal(can.total, 1); assert.equal(can.rows[0].amount, '232.00'); assert.equal(can.rows[0].coverage, 'TOTAL'); assert.equal(can.rows[0].reason, 'Error de captura');
     assert.equal((await get(a, `/pos/analytics/returns?from=2026-12-01&to=2026-12-31`)).body.data.total, 2, 'a return made in a later period appears in that period');
     const prod = (await get(a, `/pos/analytics/sales?${P}&group=product`)).body.data.rows.find((r) => r.label === 'Queso');
-    assert.deepEqual(prod.quantities, { KILOGRAM: '1.250' }); assert.equal(prod.discounts, '10.00'); assert.equal(prod.salesAfterDiscounts, '90.00');
+    assert.deepEqual(prod.quantities, { KG: '1.250' }); assert.equal(prod.discounts, '10.00'); assert.equal(prod.salesAfterDiscounts, '90.00');
   });
 
   it('filters affect every metric consistently', async () => {
@@ -214,7 +214,7 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     assert.equal(withCost.cost, '162.50', 'a later cost change does not move past profit');
     // a sale paid before the change gets 20.00, one paid after it gets 35.00, fractional quantities multiply exactly
     const mk = async (paidAt, q) => { const o = await db.posOrder.create({ data: { companyId: f.company.id, outletId: f.centro.id, terminalId: f.t1.id, orderNumber: 9000 + Math.floor(Math.random() * 999), status: 'PAID', currency: 'MXN', createdById: f.opA.id, openedAt: at(paidAt), paidAt: at(paidAt), subtotalAmount: 10, totalAmount: 10, paidAmount: 10 } });
-      return db.posOrderLine.create({ data: { orderId: o.id, productId: f.queso.id, productName: 'Queso', sku: 'QUE', quantity: q, quantityUnit: 'KILOGRAM', unitPrice: 80, totalAmount: 10 } }); };
+      return db.posOrderLine.create({ data: { orderId: o.id, productId: f.queso.id, productName: 'Queso', sku: 'QUE', quantity: q, quantityUnit: 'KG', unitPrice: 80, totalAmount: 10 } }); };
     const l1 = await mk('2026-12-20T10:00:00Z', 0.333);
     assert.equal(l1.unitCost, null); // trigger fires on the order insert, lines are stamped by their own trigger
     const re = await db.posOrderLine.findUnique({ where: { id: l1.id } });
@@ -251,8 +251,11 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
 
   it('waste (merma): closed reason, exits outlet stock exactly once, valued at the cost of its date, hidden values without cost permission', async () => {
     const co = f.company.id, today = new Date().toLocaleDateString('sv-SE');
-    const cafe = await db.catalogProduct.create({ data: { id: await uuid(), companyId: co, name: 'Cafe', slug: 'cafe', sku: 'CAF', price: 30, currency: 'MXN', trackStock: true, quantityUnit: 'KILOGRAM', stock: 10 } });
-    await db.catalogStockBalance.create({ data: { companyId: co, productId: cafe.id, outletId: f.centro.id, scope: 'OUTLET', quantity: 10 } });
+    const cafe = await db.catalogProduct.create({ data: { id: await uuid(), companyId: co, name: 'Cafe', slug: 'cafe', sku: 'CAF', price: 30, currency: 'MXN', trackStock: true, quantityUnit: 'KG', stock: 10 } });
+    // The schema opens a LEGACY_UNALLOCATED balance for a tracked product: move it to the outlet instead of adding a second one.
+    const legacy = await db.catalogStockBalance.findFirst({ where: { productId: cafe.id, outletId: null } });
+    if (legacy) await db.catalogStockBalance.update({ where: { id: legacy.id }, data: { outletId: f.centro.id, scope: 'OUTLET', quantity: 10 } });
+    else await db.catalogStockBalance.create({ data: { companyId: co, productId: cafe.id, outletId: f.centro.id, scope: 'OUTLET', quantity: 10 } });
     await db.catalogProductCost.create({ data: { companyId: co, productId: cafe.id, unitCost: 120, currency: 'MXN', effectiveFrom: at('2026-11-01T00:00:00Z') } });
     const stock = createCatalogCommerceStock({ prisma: db }), ctx = { companyId: co, actorId: f.boss.id };
     const input = { outletId: f.centro.id, quantity: '1.500', wasteCode: 'EXPIRED', note: 'Caducado' };
@@ -272,8 +275,8 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
 
   it('scope reports pending synchronization and rejected operations (partial data is never presented as complete)', async () => {
     const dev = await uuid();
-    await db.posCommerceInbox.create({ data: { companyId: f.company.id, deviceId: dev, opId: await uuid(), opType: 'SALE', entityId: await uuid(), seq: 1, payloadHash: 'h1', payload: {}, state: 'WAITING_DEPENDENCY' } });
-    await db.posCommerceInbox.create({ data: { companyId: f.company.id, deviceId: dev, opId: await uuid(), opType: 'SALE', entityId: await uuid(), seq: 2, payloadHash: 'h2', payload: {}, state: 'DUPLICATE', appliedAt: at('2026-12-05T00:00:00Z') } });
+    await db.posCommerceInbox.create({ data: { companyId: f.company.id, deviceId: dev, opId: await uuid(), opType: 'SALE', entityId: await uuid(), seq: 1, payloadHash: 'a'.repeat(64), payload: {}, state: 'WAITING_DEPENDENCY' } });
+    await db.posCommerceInbox.create({ data: { companyId: f.company.id, deviceId: dev, opId: await uuid(), opType: 'SALE', entityId: await uuid(), seq: 2, payloadHash: 'b'.repeat(64), payload: {}, state: 'DUPLICATE', appliedAt: at('2026-12-05T00:00:00Z') } });
     const s = (await get(app(f), `/pos/analytics/overview?${P}`)).body.data.scope;
     assert.equal(s.kind, 'CENTRAL'); assert.equal(s.pendingSync, 1); assert.equal(s.partial, true); assert.equal(s.rejectedSync, 0);
   });

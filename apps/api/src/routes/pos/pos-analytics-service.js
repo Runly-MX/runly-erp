@@ -514,7 +514,8 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
               AND (c.outlet_id IS NULL OR c.outlet_id = sm.outlet_id) AND c.effective_from <= sm.created_at ORDER BY (c.outlet_id IS NOT NULL) DESC, c.effective_from DESC, c.created_at DESC LIMIT 1) cst ON true`
       : empty;
     const base = sql`
-      w AS (SELECT sm.id, sm.created_at, (sm.created_at AT TIME ZONE 'UTC') AT TIME ZONE COALESCE(NULLIF(ou.timezone,''), ${DEFAULT_TZ}) AS local_at, sm.outlet_id, ou.name AS outlet, sm.product_id, p.name AS product, p.sku, p.brand, p.category_id,
+      -- catalog_stock_movement.created_at is TIMESTAMPTZ (unlike the naive timestamps of pos_order): one conversion, not two.
+      w AS (SELECT sm.id, sm.created_at, sm.created_at AT TIME ZONE COALESCE(NULLIF(ou.timezone,''), ${DEFAULT_TZ}) AS local_at, sm.outlet_id, ou.name AS outlet, sm.product_id, p.name AS product, p.sku, p.brand, p.category_id,
                    p.quantity_unit AS unit, (-sm.quantity_delta) AS qty, sm.reason AS code, sm.note, up.display_name AS who
                    ${scope.costs ? sql`, cst.unit_cost AS unit_cost, (-sm.quantity_delta) * cst.unit_cost AS value` : sql`, NULL::numeric AS unit_cost, NULL::numeric AS value`}
             FROM catalog_stock_movement sm JOIN catalog_product p ON p.id = sm.product_id LEFT JOIN pos_outlet ou ON ou.id = sm.outlet_id LEFT JOIN user_profile up ON up.id = sm.user_id ${costJoin}
