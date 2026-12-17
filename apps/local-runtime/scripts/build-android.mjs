@@ -37,5 +37,5 @@ const jni = join(gen, 'app/src/main/jniLibs', ABI[0]); mkdirSync(jni, { recursiv
 cpSync(so, join(jni, 'librunly_local_runtime_lib.so'))
 run(join(NDK, 'toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-strip.exe'), ['--strip-debug', join(jni, 'librunly_local_runtime_lib.so')], TAURI)
 // 2) Gradle packaging without the Rust task.
-run(process.platform === 'win32' ? 'gradlew.bat' : './gradlew', [`assemble${ABI[2]}Debug`, `-x`, `rustBuild${ABI[2]}Debug`, '--rerun-tasks'], gen)
+run(process.platform === 'win32' ? '.\\gradlew.bat' : './gradlew', [`assemble${ABI[2]}Debug`, `-x`, `rustBuild${ABI[2]}Debug`, '--rerun-tasks'], gen)
 console.log(`[build-android] APK: ${join(gen, 'app/build/outputs/apk', ABI[0], 'debug')} (debug build: signed with the debug key; release signing and Play publication belong to F08)`)
