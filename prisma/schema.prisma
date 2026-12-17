@@ -8671,3 +8671,21 @@ model PosLayaway {
   @@index([companyId, status])
   @@map("pos_layaway")
 }
+
+model PosAppDomain {
+  hostname          String    @id
+  companyId         String    @db.Uuid @map("company_id")
+  kind              String
+  state             String
+  ready             Boolean   @default(false)
+  verificationToken String?   @map("verification_token")
+  verifiedAt        DateTime? @db.Timestamptz @map("verified_at")
+  dnsTarget         String?   @map("dns_target")
+  httpsState        String?   @map("https_state")
+  httpsCheckedAt    DateTime? @db.Timestamptz @map("https_checked_at")
+  lastError         String?   @map("last_error")
+  createdAt         DateTime  @default(now()) @db.Timestamptz @map("created_at")
+
+  @@index([companyId])
+  @@map("pos_app_domain")
+}

@@ -128,6 +128,8 @@ import { createPosRouter } from "./routes/pos/index.js";
 import { offlinePosCompatFor } from "./lib/pos-offline-compat.js";
 import { createPosDeviceService } from "./routes/pos/pos-device-service.js";
 import { createPosDevicePublicRouter } from "./routes/pos/pos-device-routes.js";
+import { createPosHostPublicRoutes } from "./routes/pos/pos-app-domain-routes.js";
+import { createPosHostGuard } from "./services/pos-host-guard.js";
 import { createCalendarRouter } from "./routes/calendar/index.js";
 import { createProjectsRouter } from "./routes/projects/index.js";
 import { createCanvasRouter, createCanvasPublicRouter } from "./routes/canvas/index.js";
@@ -329,6 +331,7 @@ if (websitePublication.registry) {
   setInterval(syncHostnames, Number(process.env.RUNLY_REGISTRY_SYNC_MS) || 60_000).unref();
 }
 app.use('*', createWebsitePreviewHandler({ ...websitePublication, prisma }));
+app.use('*', createPosHostGuard({ domains: websitePublication.posDomains, gateway: websitePublication.gateway }));
 app.use('*', createWebsiteOriginGuard({ prisma, gateway: websitePublication.gateway,
   adminHosts: [process.env.RUNLY_APP_URL,process.env.RUNLY_API_URL??process.env.ATLAS_API_URL].filter(Boolean).map(url=>new URL(url).hostname) }));
 const distServeService = createDistServeService({ prisma, supabaseAdmin, publicationContext: websitePublication });
@@ -2352,6 +2355,7 @@ app.route("/", createAttendancePublicRouter({ prisma, supabaseAdmin, bucket: STO
 
 // POS registers opened from a link: /public/pos/devices/* (link + device token, no user auth).
 app.route("/", createPosDevicePublicRouter({ deviceService: posDeviceService }));
+app.route("/", createPosHostPublicRoutes({ prisma }));
 
 // Reservaciones: public Booking Portal, /public/bookings/* (no user auth; rate limited, own origins only).
 // Reservaciones mirror onto Calendario after each committed change (the worker re-projects what this misses).
@@ -2733,7 +2737,7 @@ mountWithAuth(app, createFleetRouter({ prisma, requirePermission, broadcaster, e
 mountWithAuth(app, createCatalogRouter({ prisma, requirePermission, requireAnyPermission, supabaseAdmin }));
 // The diagnostic endpoint is outside /pos/*, so the schema guard it reports on never blocks it.
 app.get("/pos-compat", authMiddleware, async (c) => c.json({ data: await posCompat.check() }));
-mountWithAuth(app, createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster, deviceService: posDeviceService }));
+mountWithAuth(app, createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster, deviceService: posDeviceService, appDomains: websitePublication.posDomains }));
 mountWithAuth(app, createCalendarRouter({ prisma, requirePermission, broadcaster, supabaseAdmin }));
 mountWithAuth(app, createProjectsRouter({ prisma, requirePermission, notificationService, enrichFileAssets: filesService.enrichFileAssets.bind(filesService), broadcaster, relationTargets }));
 mountWithAuth(app, createCanvasRouter({ prisma, requirePermission, broadcaster, entityResolver: resolveCanvasEntityLink, dataSources: createCanvasDataSources({ prisma, relationTargets }), removeFiles: createCanvasFileRemover({ prisma, supabaseAdmin }) }));

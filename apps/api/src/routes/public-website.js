@@ -6,6 +6,7 @@ import { createCatalogPublicService } from './catalog/catalog-public-service.js'
 import { createDistServeService } from '../services/dist-serve-service.js'
 import { resolvePublicSupabaseUrl } from '../lib/supabase-public-url.js'
 import { getCompanySlugHeader } from '../lib/public-request-headers.js'
+import { posShellGateDecision } from './pos/pos-app-domain-routes.js'
 
 const ERP_PREFIXES = ['runly.', 'atlas.', 'website.', 'contacts.', 'hr.', 'finance.', 'fleet.']
 
@@ -17,7 +18,10 @@ export function createPublicWebsiteRouter({ prisma, supabaseAdmin, publicationCo
   app.get('/admin-origin-check',async c=>{
     const host=await publication.gateway.authority(c)
     const configured=process.env.RUNLY_APP_URL?new URL(process.env.RUNLY_APP_URL).hostname:null
-    return c.body(null, host===configured||host==='localhost'||host==='127.0.0.1'?204:403)
+    if(host===configured||host==='localhost'||host==='127.0.0.1')return c.body(null,204)
+    // A bound Runly POS host may fetch only the POS shell's static files; the full ERP stays 403 (spec F06a).
+    const posHost=await publication.posDomains?.resolveHost(host)
+    return c.body(null, posShellGateDecision({posHost,originalUri:c.req.header('X-Original-URI')})?204:403)
   })
 
   app.get('/desktop/config', async (c) => {

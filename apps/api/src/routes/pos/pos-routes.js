@@ -11,6 +11,7 @@ import { createPosFloorRoutes } from "./pos-floor-routes.js";
 import { createPosAppointmentRoutes } from "./pos-appointment-routes.js";
 import { createPosBookingsRoutes } from "./pos-bookings-routes.js";
 import { createPosDeviceRoutes } from "./pos-device-routes.js";
+import { createPosAppDomainAdminRoutes } from "./pos-app-domain-routes.js";
 import { createPosModifierService } from "./pos-modifier-service.js";
 import { getActorId, getCompanyId, PosServiceError } from "./service-helpers.js";
 import {
@@ -54,7 +55,7 @@ function handleError(c, err, fallback) {
   return c.json({ error: fallback }, 500);
 }
 
-export function createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster = null, deviceService = null }) {
+export function createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster = null, deviceService = null, appDomains = null }) {
   const app = new Hono();
   app.route('', createPosV2Router({ prisma, requirePermission, requireAnyPermission, broadcaster }));
   app.route('', createPosCommercialRouter({ prisma, requirePermission }));
@@ -72,6 +73,7 @@ export function createPosRouter({ prisma, requirePermission, requireAnyPermissio
   app.route("", createPosFloorRoutes({ prisma, requirePermission }));
   if (requireAnyPermission) app.route("", createPosAppointmentRoutes({ prisma, requireAnyPermission }));
   if (deviceService) app.route("", createPosDeviceRoutes({ deviceService, requirePermission }));
+  if (appDomains) app.route("", createPosAppDomainAdminRoutes({ domains: appDomains, requirePermission }));
 
   app.patch("/pos/settings", requirePermission("pos.settings.manage"), async (c) => {
     try {

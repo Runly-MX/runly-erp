@@ -4,7 +4,7 @@ export function createWebsiteOriginGuard({gateway,adminHosts=[]}) {
  return async(c,next)=>{
    try {
      const host=await gateway.authority(c)
-     if(admin.has(host))return next()
+     if(admin.has(host)||c.get('posHost'))return next()
      // Operational worker endpoints authenticate their own dedicated secret and
      // lease. Internal Docker DNS is not a published website/admin hostname.
      if(c.req.path.startsWith('/content/worker/'))return next()

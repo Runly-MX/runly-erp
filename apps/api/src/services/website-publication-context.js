@@ -10,6 +10,7 @@ import {createWebsiteGatewayService} from './website-gateway-service.js'
 import {createRegistryClientFromEnvSafe} from './website-registry-client.js'
 import {createWebsiteHostnameService} from './website-hostname-service.js'
 import {createWebsiteCustomDomainService} from './website-custom-domain-service.js'
+import {createPosAppDomainService} from './pos-app-domain-service.js'
 import {createGrowthDomainMonitorsHook} from '../routes/growth/growth-domain-monitors.js'
 import {WebsiteServiceError} from '../routes/website/service-helpers.js'
 import {createWebsiteImportService} from './website-import-service.js'
@@ -44,9 +45,10 @@ export function createWebsitePublicationContext({prisma,supabaseAdmin,storage:pr
  const registry=options.registry===undefined?createRegistryClientFromEnvSafe(process.env):options.registry
  const hostnames=createWebsiteHostnameService({prisma,registry,registryConfigured:Boolean(process.env.RUNLY_REGISTRY_URL),namespaceRoot:process.env.RUNLY_WEBSITE_NAMESPACE_ROOT,adminHosts:[adminUrl,process.env.RUNLY_API_URL??process.env.ATLAS_API_URL].filter(Boolean).map(url=>new URL(url).host)})
  const customDomains=options.customDomains??createWebsiteCustomDomainService({prisma,onVerified:createGrowthDomainMonitorsHook({prisma}),namespaceRoot:process.env.RUNLY_WEBSITE_NAMESPACE_ROOT,adminHosts:[adminUrl,process.env.RUNLY_API_URL??process.env.ATLAS_API_URL].filter(Boolean).map(url=>new URL(url).host)})
+ const posDomains=options.posDomains??createPosAppDomainService({prisma,adminHosts:[adminUrl,process.env.RUNLY_API_URL??process.env.ATLAS_API_URL].filter(Boolean).map(url=>new URL(url).host)})
  const staticServing=createWebsiteStaticServing({prisma,storage,isolation})
  gateway.staticContent=staticServing.serve
  const previews=createWebsitePreviewService({prisma,isolation,storage,releases})
  const contracts=createWebsiteAdminContractService({prisma,isolation,readFile,namespaceRoot:process.env.RUNLY_WEBSITE_NAMESPACE_ROOT,...options})
- return {storage,releases,gateway,hostnames,customDomains,registry,runtime,ssr,imports,isolation,previews,contracts}
+ return {storage,releases,gateway,hostnames,customDomains,posDomains,registry,runtime,ssr,imports,isolation,previews,contracts}
 }
