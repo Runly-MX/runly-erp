@@ -27,8 +27,8 @@ describe('POS host guard (F06a)', () => {
   })
 
   it('serves only shell files to the nginx gate, never ERP routes or traversal', () => {
-    for (const uri of ['/', '/app/', '/app/assets/index-abc.js', '/app/pos/ventas', '/app/pos', '/app/login', '/app/p/pos/token', '/runtime-config.js', '/app/bootstrap.css']) assert.ok(posShellStaticAllowed(uri), uri)
-    for (const uri of ['/app/m/runly.core/modules', '/app/home', '/app/profile', '/app/pos/../home', '/app/%2e%2e/home', '/app/assets//x', '/shims/react.js', '', '/app/pos-evil']) assert.ok(!posShellStaticAllowed(uri), uri)
+    for (const uri of ['/', '/app/', '/app/assets/index-abc.js', '/app/m/runly.pos/pos/caja', '/app/m/runly.pos', '/app/m/runly.catalog', '/app/login', '/app/p/pos/token', '/runtime-config.js', '/app/bootstrap.css']) assert.ok(posShellStaticAllowed(uri), uri)
+    for (const uri of ['/app/m/runly.core/modules', '/app/home', '/app/profile', '/app/m/runly.pos/../runly.core', '/app/%2e%2e/home', '/app/assets//x', '/shims/react.js', '', '/app/m/runly.pos-evil', '/app/m/runly.identity/identity/users']) assert.ok(!posShellStaticAllowed(uri), uri)
     assert.equal(posShellGateDecision({ posHost: null, originalUri: '/app/assets/a.js' }), false)
     assert.equal(posShellGateDecision({ posHost: HOSTS['pos.runly.test'], originalUri: '/app/m/runly.core/modules' }), false)
     assert.equal(posShellGateDecision({ posHost: HOSTS['pos.runly.test'], originalUri: '/app/assets/a.js' }), true)

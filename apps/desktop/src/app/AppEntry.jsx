@@ -54,6 +54,8 @@ import { useThemeStore } from "../stores/theme";
 import { ServerSetup } from "./ServerSetup.jsx";
 import { native } from '../native/index.js';
 import { AppRouteGuard } from "./AppRouteGuard.jsx";
+import { getPosHost, resolvePosHost } from "../shell/pos/posHost.js";
+const PosShellRoutes = lazy(() => import("../shell/pos/PosShellRoutes.jsx").then((m) => ({ default: m.PosShellRoutes })));
 
 const StandaloneSiteEditor = lazy(() => import("../modules/runly.website/screens/sites/StandaloneSiteEditor.jsx"));
 const GuestCallScreen = lazy(() => import("../modules/runly.chat/calls/guest/GuestCallScreen.jsx"));
@@ -108,6 +110,18 @@ function App({ initialServerUrl = null, requiresServerSetup = false, bootstrapEr
     ? false
     : !isAtlasInternalPath(window.location.pathname) || window.location.pathname.startsWith('/app/p/reservar/') || window.location.pathname.startsWith('/app/p/boletos/');
 
+  // F06a: a bound Runly POS host mounts the independent POS shell instead of the ERP routes. The lookup runs in
+  // parallel with the brand fetch and only where an ERP/POS entry can live ("/" and /app/*, never public pages).
+  const posLookupNeeded = typeof window !== 'undefined' && (window.location.pathname === '/' || (isAtlasInternalPath(window.location.pathname) && !window.location.pathname.startsWith('/app/p/')));
+  const [posResolved, setPosResolved] = useState(!posLookupNeeded);
+  useEffect(() => {
+    if (requiresServerSetup || !posLookupNeeded) return undefined;
+    let mounted = true;
+    resolvePosHost().finally(() => { if (mounted) setPosResolved(true); });
+    return () => { mounted = false; };
+  }, [requiresServerSetup, posLookupNeeded]);
+  const posHost = posResolved ? getPosHost() : null;
+
   useCallSoundUnlock();
   useBootLoader('brand', !requiresServerSetup && !brandReady && !skipBrandWait);
 
@@ -149,7 +163,7 @@ function App({ initialServerUrl = null, requiresServerSetup = false, bootstrapEr
     )
   }
 
-  const ready = brandReady || skipBrandWait;
+  const ready = (brandReady || skipBrandWait) && posResolved;
 
   return (
     <>
@@ -183,7 +197,7 @@ function App({ initialServerUrl = null, requiresServerSetup = false, bootstrapEr
                     ApiErrorScreen calls requestBugReport() with no listener
                     left registered and silently does nothing. */}
                 <ErrorBoundary>
-                <Routes>
+                {posHost ? <Suspense fallback={null}><PosShellRoutes /></Suspense> : <Routes>
                   <Route path="/" element={<Suspense fallback={null}><PublicWebsiteEntry /></Suspense>} />
                   {MiraiLab && <Route path="/app/mirai-lab" element={<Suspense fallback={null}><MiraiLab /></Suspense>} />}
                   {UiLab && <Route path="/app/ui-lab" element={<Suspense fallback={null}><UiLab /></Suspense>} />}
@@ -262,7 +276,7 @@ function App({ initialServerUrl = null, requiresServerSetup = false, bootstrapEr
                     <Route path="*" element={<Suspense fallback={null}><PublicModuleOutlet /></Suspense>} />
                   </Route>
                   <Route path="*" element={<Suspense fallback={null}><PublicWebsiteEntry /></Suspense>} />
-                </Routes>
+                </Routes>}
                 </ErrorBoundary>
                 </ViewerContentProvider>
                 </ViewerSharingProvider>

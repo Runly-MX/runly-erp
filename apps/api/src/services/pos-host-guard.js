@@ -6,11 +6,12 @@
 const API_PREFIXES = [
   "/pos/", "/catalog/", "/contacts", "/files/", "/auth/", "/user/me", "/profile/", "/memberships", "/companies",
   "/company/", "/runtime/", "/blueprints", "/instance/", "/health", "/realtime/", "/notifications", "/desktop/config",
-  "/public/pos/", "/public/website/desktop/config", "/identity/devices",
+  "/public/pos/", "/public/website/desktop/config", "/public/website/admin-origin-check", "/identity/devices",
 ];
 // Static files and SPA routes the web server may serve on a POS host (checked by the nginx gate through the API).
 const STATIC_EXACT = new Set(["/", "/app", "/app/", "/app/index.html", "/app/login", "/runtime-config.js", "/sw-notifications.js", "/pwa-bootstrap.js", "/site.webmanifest", "/favicon.ico"]);
-const STATIC_PREFIXES = ["/app/assets/", "/app/pos", "/app/p/pos/", "/runly/", "/module-logos/"];
+const STATIC_PREFIXES = ["/app/assets/", "/app/p/pos/", "/runly/", "/module-logos/"];
+const SHELL_MODULES = ["/app/m/runly.pos", "/app/m/runly.catalog"];
 const STATIC_FILE = /^\/app\/[A-Za-z0-9._-]+\.(?:js|mjs|css|svg|png|jpe?g|webp|ico|woff2?|json|webmanifest)$/;
 
 const pathOf = (value) => { try { return new URL(String(value ?? ""), "http://x").pathname; } catch { return ""; } };
@@ -25,7 +26,8 @@ export function posShellStaticAllowed(originalUri) {
   const path = pathOf(originalUri);
   if (!path || path.includes("..") || path.includes("//") || /%2e|%2f|%5c/i.test(path)) return false;
   if (STATIC_EXACT.has(path)) return true;
-  if (STATIC_PREFIXES.some((prefix) => (prefix === "/app/pos" ? path === prefix || path.startsWith(`${prefix}/`) : path.startsWith(prefix)))) return true;
+  if (STATIC_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
+  if (SHELL_MODULES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) return true;
   return STATIC_FILE.test(path);
 }
 

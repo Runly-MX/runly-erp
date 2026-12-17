@@ -13,6 +13,7 @@ import { ErrorState, Button } from '@runly/ui'
 import { guardNavigation } from '../lib/navigation-guard.js'
 import { fetchMemberships } from './membershipsQuery.js'
 import { bootMark } from '../lib/bootTrace.js'
+import { getBoundCompanyId } from '../shell/pos/posHost.js'
 
 const STORAGE_KEY = 'runly-active-company'
 
@@ -86,9 +87,11 @@ export function ActiveCompanyProvider({ children }) {
     }
     if (previous?.companyId !== activeCompanyId || previous?.revision !== revision) refreshProfile(session)
   }, [revision, activeCompanyId, activeMembership, queryClient, refreshProfile, session])
+  // A company-bound POS host narrows the choice to its company; the user still needs their own membership in it.
+  const boundCompanyId = getBoundCompanyId()
   const companies = useMemo(
-    () => memberships.map((m) => m.company ?? m).filter((c) => c && c.name),
-    [memberships],
+    () => memberships.map((m) => m.company ?? m).filter((c) => c && c.name && (!boundCompanyId || String(c.id) === String(boundCompanyId))),
+    [memberships, boundCompanyId],
   )
 
   const applyActiveCompany = useCallback((id) => {
