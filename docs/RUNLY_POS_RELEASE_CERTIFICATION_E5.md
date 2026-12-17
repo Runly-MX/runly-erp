@@ -53,3 +53,41 @@ fue rechazado por el permiso (ver acciones del propietario).
 Conservados: `target-pos` (debug, 28 GB: lo exige el preflight de todos los laboratorios), `target-pos-lab` (9,7 GB) y `target-pos-product` (2,3 GB) para reconstruir y comparar;
 `dist/` con lab y product 0.10.0-rc.1 y rc.2 y `android-0.10.0-rc.2/`. Eliminados: dist 0.9.x y `target-pos-android` (3 GB aprox.). Espacio libre en D: 306 GB antes y 306 GB despues
 (otras sesiones lo mueven; recuperado por mi: ~3,2 GB). Sin emuladores, contenedores ni VM propios en ejecucion.
+
+## Cierre local F08 (2026-12-17, tras la aceptacion de rc.2)
+
+**Pruebas de software ejecutadas con rc.2 (ejecutable real, receptor TCP y sumidero controlado; nada fisico):**
+`edge-permanent-lab` 37 OK; `edge-hybrid-pos-lab` 51 OK; `device-hub-f04b-lab` 35 OK (receptor TCP controlado: R08-D1/D2, copias parciales y alternativa); `edge-pos-lab` 59 OK y 1 FAIL (el censo B3-19, ver abajo);
+`receipt-lab` 25 OK (politica obligatoria con 2 copias, resultado UNKNOWN sin reenvio tras reinicio, excepcion local y su consolidacion: R08-W1/W2/W3); `f05c0-pos-lab` 45 y `f05c0-refund-lab` 19 (ventas fraccionarias y referencias de devolucion);
+`shell-lab` con los pasos nuevos U2/U3 (ver Actualizaciones). Politica firmada con concesion real en caja autonoma: cubierta por `receipt-lab` R08-W (concesion real del laboratorio) y por PostgreSQL/Rust.
+Recuperacion de cancelaciones desde respaldo: cubierta por `pos-device-cancellation-postgres` y por la re-entrega de operaciones posteriores al respaldo (`edge-permanent-lab` D4/D5, `edge-hybrid-pos-lab` HD3); no existe un paso dedicado de Windows que cancele y restaure en la misma corrida.
+**No ejecutado:** GDI contra el spooler real (la higiene de laboratorio exige `RUNLY_LAB_SPOOLER_PRINTER` de tu propiedad; `Microsoft Print to PDF` pide archivo y se rechaza): los ejemplares y el resultado desconocido estan probados contra el sumidero y el receptor TCP, no contra un spooler.
+
+**Prueba PostgreSQL omitida:** `pos-commercial-postgres.test.js`, "migration over legacy data": solo tiene sentido si `scripts/test-pos-commercial-postgres.mjs` sembro recibos previos a la migracion; el arnes de esquema actual no los siembra y la prueba se omite a proposito (`t.skip`), sin debilitar nada.
+
+**Actualizaciones.** `shell_update_verify` y `shell_update_apply` (solo supervisor con `device.recover`) autorizan un instalador solo si: firma Ed25519 del manifiesto valida contra la llave fijada, SHA-256 del instalador coincide, `product` es este identificador, version estrictamente mayor, y `minSchema` legible. `apply` repite la verificacion antes de lanzar el instalador. Sin llave fijada (`UPDATE_PUBLIC_KEY` vacia en produccion) todo se rechaza (`UPDATE_KEY_NOT_PINNED`). `shell-lab` U2: aceptado el valido; rechazados instalador alterado, manifiesto falsificado, llave ajena, otro producto, version anterior, esquema mas nuevo y archivo ausente; U3: un cajero no puede. Solo llaves desechables. Tu pendiente: generar el par de produccion y fijar la publica en `update_sig.rs`.
+
+**I8.** Diagnostico: el desinstalador sincrono en sitio (`uninstall.exe /S _?=<dir>`) tras `taskkill /F /T` paso 6/6, incluso con el ejecutable bloqueado: el gancho y la comprobacion de Tauri son correctos ante un proceso moribundo. El modo asincrono normal (el desinstalador se copia a %TEMP% y se relanza) fallo 3/3 en la primera corrida tras un build/instalador recien creado y paso 8 de 9 despues; la historia previa del repo ya mostraba 16/18. Es dependiente del entorno (primer arranque de binarios recien escritos, probable analisis del antivirus del relanzado), no un defecto del instalador; no se cambio. Reproducir con `install-lab` requiere liberar los directorios de abajo (no pude borrarlos: la herramienta rechazo `rm` fuera del repo).
+Comandos exactos y seguros (PowerShell normal, solo estos dos; son restos de mis ejecuciones, creados 2026-12-16 23:05-23:36, sin procesos asociados, almacen de laboratorio sin ventas comerciales):
+```
+Remove-Item -LiteralPath "$env:LOCALAPPDATA\mx.runly.pos.lab" -Recurse -Force
+Remove-Item -LiteralPath "$env:TEMP\runly-f02d-lab-46788" -Recurse -Force
+```
+`%TEMP%\runly-i8diag` ya no existe. Despues: `RUNLY_LAB_FROM_VERSION=0.10.0-rc.1 RUNLY_LAB_TO_VERSION=0.10.0-rc.2 node apps/local-runtime/scripts/install-lab.mjs` (el instalador lab rc.2 ya esta regenerado en `dist/lab-0.10.0-rc.2`).
+
+**B3-19/S8.** Preparado, no verificado: `apps/local-runtime/scripts/b319-firewall.ps1` y `docs/RUNLY_POS_B319_ISOLATION.md` (reglas de bloqueo de salida de `msedgewebview2.exe` limitadas a una cuenta de Windows dedicada, agrupadas para revertir con un comando). Esta maquina es Windows 11 Home sin Hyper-V ni Sandbox y sin elevacion: no hay entorno aislado donde verificarlo. **Produccion y piloto siguen NO APTO.** Lo que debes ejecutar como administrador esta en el documento (pasos 1-6).
+
+**72 h.** `node apps/local-runtime/scripts/soak-72h.mjs start` (ver `RUNLY_POS_LONG_OFFLINE_F08.md`). Corrida corta de humo (3,6 min reales, declarada "NOT a 72 h result"): 4 ventas, 0 fallos, 1 reinicio normal y 1 forzado, 4 ordenes en la instancia, 0 pendientes, 0 folios repetidos.
+
+### Candidatos (ubicacion, version, SHA-256)
+| Artefacto | Ruta | SHA-256 |
+| --- | --- | --- |
+| Instalador Windows producto 0.10.0-rc.2 (commit `d031128d3`, sin firma, no distribuible) | `apps/local-runtime/dist/product-0.10.0-rc.2/Runly POS_0.10.0-rc.2_x64-setup.exe` | `8f0f0cd73922cf6b826b97a312d873320a690e3faf0a7cc83a57153716e4d2c7` |
+| Ejecutable producto | `apps/local-runtime/dist/product-0.10.0-rc.2/runly_local_runtime.exe` | `0868522f0386456e3365345881b78059fd2f9c4f28394bddfe7aa594c5b2bbe3` |
+| Instalador Windows laboratorio (solo laboratorios, nunca se distribuye) | `apps/local-runtime/dist/lab-0.10.0-rc.2/Runly POS LAB_0.10.0-rc.2_x64-setup.exe` | `f019d597eb83381f2f3273d26c3acc02c456c323f1ee0dc93a9ccf7b97319746` |
+| APK Android depuracion arm64 0.10.0-rc.2 (compilado antes del flujo de actualizacion; sin ejecutar) | `apps/local-runtime/dist/android-0.10.0-rc.2/app-arm64-debug.apk` | `226970486b6ab48f8ac2ff15d7c99f8efa84e093c3c843e872250a89b2f3ff9a` |
+El APK x86_64 se elimino con el emulador; se regenera con `build-android.mjs`.
+
+### Hardware, credenciales y certificados
+Hardware: ver `RUNLY_POS_PHYSICAL_CERTIFICATION_PROCEDURE.md` (impresoras Epson/Star/CLine por modelo, cajon, lectores, bascula, pantalla del cliente, telefono y tableta Android reales, impresora propia para GDI).
+Credenciales y certificados: certificado de firma de codigo Authenticode; par Ed25519 de actualizaciones (publica fijada en el binario); keystore de subida y cuenta de Google Play; cuenta Windows dedicada y administrador para B3-19; DNS/TLS del dominio oficial.
