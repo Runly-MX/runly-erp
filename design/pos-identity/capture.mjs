@@ -18,14 +18,14 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
 const base = `http://127.0.0.1:${server.address().port}/app.html`
 
 const SIZE = { desk: [1920, 1080], lap: [1366, 768], term: [1024, 768, 1], tabh: [1280, 800, 1], tabv: [820, 1180, 1], phone: [390, 844, 1] }
-// name: [size, query, theme]
+// name: [size, query]. Every view is captured in light and dark (suffix "-dark").
 const VIEWS = {
-  'login': ['lap', 's=login'], 'setup': ['lap', 's=setup&step=1'], 'sale': ['lap', 's=sale&sel=leche'], 'sale-dark': ['lap', 's=sale&sel=leche', 'dark'], 'sale-desk': ['desk', 's=sale&sel=leche'],
-  'list': ['lap', 's=sale&view=list'], 'weight': ['lap', 's=sale&d=weight&id=queso'], 'charge-cash': ['lap', 's=charge&pay=cash'], 'charge-card': ['lap', 's=charge&pay=card'], 'charge-mixed': ['lap', 's=charge&pay=mixed'], 'charge-dark': ['lap', 's=charge&pay=cash', 'dark'],
-  'done': ['lap', 's=done'], 'analytics': ['lap', 's=analytics'], 'analytics-dark': ['desk', 's=analytics', 'dark'], 'devices': ['lap', 's=devices'], 'products': ['lap', 's=products'], 'menu': ['lap', 's=sale&d=menu'], 'kit': ['desk', 's=kit'], 'kit-dark': ['desk', 's=kit', 'dark'],
-  'offline': ['lap', 's=sale&net=off&d=status'], 'empty': ['lap', 's=sale&cart=empty'], 'noresults': ['lap', 's=sale&q=galletas'], 'loading': ['lap', 's=sale&loading=1'],
-  'term-sale': ['term', 's=sale'], 'term-charge': ['term', 's=charge&pay=cash'], 'tabh-sale': ['tabh', 's=sale'], 'tabv-sale': ['tabv', 's=sale&safe=1'], 'tabv-charge': ['tabv', 's=charge&pay=cash&safe=1'],
-  'phone-login': ['phone', 's=login&safe=1'], 'phone-setup': ['phone', 's=setup&step=0&safe=1'], 'phone-sale': ['phone', 's=sale&safe=1'], 'phone-sale-dark': ['phone', 's=sale&safe=1', 'dark'], 'phone-cart': ['phone', 's=sale&cartopen=1&sel=leche&safe=1'], 'phone-charge': ['phone', 's=charge&pay=cash&safe=1'], 'phone-mixed': ['phone', 's=charge&pay=mixed&safe=1'], 'phone-done': ['phone', 's=done&safe=1'], 'phone-analytics': ['phone', 's=analytics&safe=1'], 'phone-devices': ['phone', 's=devices&safe=1'],
+  'login': ['lap', 's=login'], 'setup': ['lap', 's=setup&step=1'], 'sale': ['lap', 's=sale&sel=leche'], 'sale-desk': ['desk', 's=sale&sel=leche'], 'list': ['lap', 's=sale&view=list'], 'list-desk': ['desk', 's=sale&view=list'],
+  'weight': ['lap', 's=sale&d=weight&id=queso'], 'customer': ['lap', 's=sale&d=customer&cust=lucia'], 'charge-cash': ['lap', 's=charge&pay=cash&cust=lucia'], 'charge-card': ['lap', 's=charge&pay=card&cust=lucia'], 'charge-transfer': ['lap', 's=charge&pay=transfer&cust=lucia'], 'charge-mixed': ['lap', 's=charge&pay=mixed&cust=lucia'], 'charge-desk': ['desk', 's=charge&pay=mixed&cust=lucia'],
+  'done': ['lap', 's=done'], 'done-mixed': ['lap', 's=done&pay=mixed&cust=lucia'], 'analytics': ['lap', 's=analytics'], 'analytics-desk': ['desk', 's=analytics'], 'devices': ['lap', 's=devices'], 'products': ['lap', 's=products'], 'menu': ['lap', 's=sale&d=menu'], 'kit': ['desk', 's=kit'],
+  'offline': ['lap', 's=sale&net=off&d=status'], 'offline-charge': ['lap', 's=charge&pay=cash&net=off'], 'empty': ['lap', 's=sale&cart=empty'], 'noresults': ['lap', 's=sale&q=galletas'], 'loading': ['lap', 's=sale&loading=1'],
+  'term-sale': ['term', 's=sale'], 'term-charge': ['term', 's=charge&pay=cash'], 'tabh-sale': ['tabh', 's=sale'], 'tabh-charge': ['tabh', 's=charge&pay=mixed&cust=lucia'], 'tabh-analytics': ['tabh', 's=analytics'], 'tabv-sale': ['tabv', 's=sale&safe=1'], 'tabv-charge': ['tabv', 's=charge&pay=cash&safe=1'], 'tabv-analytics': ['tabv', 's=analytics&safe=1'],
+  ...Object.fromEntries(Object.entries({ login: 's=login', setup: 's=setup&step=0', sale: 's=sale', list: 's=sale&view=list', cart: 's=sale&cartopen=1&sel=leche', customer: 's=sale&cartopen=1&d=customer&cust=lucia', charge: 's=charge&pay=cash', card: 's=charge&pay=card', mixed: 's=charge&pay=mixed', done: 's=done&pay=mixed&cust=lucia', analytics: 's=analytics', devices: 's=devices', menu: 's=sale&d=menu' }).map(([k, q]) => [`phone-${k}`, ['phone', `${q}&safe=1`]])),
 }
 
 /** Runs in the page. Contrast is computed for text over solid ancestors; translucent layers are composited down to the base. */
@@ -55,18 +55,24 @@ function audit({ touch, needPay }) {
 }
 
 const browser = await chromium.launch(), report = {}, errors = []
-for (const c of ['air', 'studio', 'flow']) for (const [name, [size, q, theme = 'light']] of Object.entries(VIEWS)) {
-  const id = `${c}-${name}`
-  if (!id.includes(filter)) continue
+async function shoot(id, c, theme, [size, q]) {
   const [width, height, touch] = SIZE[size]
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: !!touch, isMobile: !!touch, deviceScaleFactor: size === 'phone' ? 2 : 1 }), page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(`${id}: ${e.message}`)); page.on('console', (m) => m.type() === 'error' && errors.push(`${id}: ${m.text()}`))
   page.on('request', (r) => r.url().startsWith(base.slice(0, 21)) || errors.push(`${id}: external request ${r.url()}`))
   await page.goto(`${base}?c=${c}&t=${theme}&${q}`); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(650)
-  const found = await page.evaluate(audit, { touch: !!touch, needPay: /sale|charge|cart|mixed/.test(name) })
+  const found = await page.evaluate(audit, { touch: !!touch, needPay: /charge/.test(q) || (/s=sale/.test(q) && !/[?&]d=/.test(q)) })
   if (found.length) report[id] = found
-  await page.screenshot({ path: join(OUT, `${id}.jpg`), type: 'jpeg', quality: 88 }); await ctx.close()
+  await page.screenshot({ path: join(OUT, `${id}.jpg`), type: 'jpeg', quality: 92 }); await ctx.close()
 }
+let count = 0
+await Promise.all(['air', 'studio', 'flow'].map(async (c) => {
+  for (const [name, view] of Object.entries(VIEWS)) for (const theme of ['light', 'dark']) {
+    const id = `${c}-${name}${theme === 'dark' ? '-dark' : ''}`
+    if (id.includes(filter)) { await shoot(id, c, theme, view); count++ }
+  }
+}))
+console.log(`${count} capturas`)
 await browser.close(); server.close()
 writeFileSync(join(OUT, 'audit.json'), JSON.stringify({ report, errors }, null, 1))
 for (const [k, v] of Object.entries(report)) console.log(k, '|', v.join(' ; ').slice(0, 400))

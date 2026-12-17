@@ -62,7 +62,7 @@ export function Dialog({ title, sub, icon, onClose, children, footer, wide }) {
   useEffect(() => {
     if (!ref.current.open) ref.current.showModal()
     const q = (x) => ref.current.querySelector(x)
-    ;(q('input') ?? q('footer .btn-primary') ?? q('.dialog-body button'))?.focus() // Enter does the main thing; never land on "close"
+    ;(q('.dialog-body [aria-pressed=true]') ?? q('input') ?? q('footer .btn-primary') ?? q('.dialog-body button'))?.focus() // Enter does the main thing; never land on "close"
   }, [])
   return (
     <dialog ref={ref} aria-label={title} className={`dialog ${wide ? 'dialog-wide' : ''}`} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === ref.current && onClose()}>

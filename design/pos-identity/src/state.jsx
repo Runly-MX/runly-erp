@@ -8,17 +8,19 @@ export const useApp = () => useContext(Ctx)
 
 const PAY0 = { method: 'cash', entry: '', ref: '', paid: [] }
 const PAY_DEMO = {
-  cash: { ...PAY0, entry: '500' }, card: { ...PAY0, method: 'card', ref: '084213' },
+  cash: { ...PAY0, entry: '500' }, card: { ...PAY0, method: 'card', ref: '084213' }, transfer: { ...PAY0, method: 'transfer', ref: '5520187' },
   mixed: { ...PAY0, method: 'card', paid: [{ method: 'cash', amount: 20000, given: 20000 }] },
 }
+
+const SPLIT_DEMO = [{ method: 'cash', amount: 20000, given: 20000 }, { method: 'card', amount: 24397, given: 24397, ref: '084213' }]
 
 export function initial(q) {
   return {
     concept: q.get('c') ?? 'air', theme: q.get('t') ?? 'light', screen: q.get('s') ?? 'login', lite: q.get('lite') === '1', online: q.get('net') !== 'off', loading: q.get('loading') === '1',
     safe: q.get('safe') === '1', pending: q.get('net') === 'off' ? 3 : 0, op: 'sofia', cart: q.get('cart') === 'empty' ? [] : START_CART, sel: q.get('sel'), held: [], q: q.get('q') ?? '', cat: 'all',
-    view: q.get('view') ?? 'grid', dialog: q.get('d') ? { type: q.get('d'), id: q.get('id') } : null, cartOpen: q.get('cartopen') === '1', customer: null, toast: null,
+    view: q.get('view') ?? 'grid', dialog: q.get('d') ? { type: q.get('d'), id: q.get('id') } : null, cartOpen: q.get('cartopen') === '1', customer: q.get('cust'), toast: null,
     scanned: q.get('view') === 'list' ? 'agua' : null, step: Number(q.get('step') ?? 0), pay: PAY_DEMO[q.get('pay')] ?? PAY0, folio: 1248,
-    sale: { cart: START_CART, paid: [{ method: 'cash', amount: 44397, given: 50000 }], folio: 'C2-001247' },
+    sale: { cart: START_CART, paid: q.get('pay') === 'mixed' ? SPLIT_DEMO : [{ method: 'cash', amount: 44397, given: 50000 }], customer: q.get('cust'), folio: 'C2-001247' },
   }
 }
 export const remaining = (s) => totals(s.cart).total - s.pay.paid.reduce((a, p) => a + p.amount, 0)
@@ -52,7 +54,7 @@ export function reducer(s, a) {
       if (!given || (!cash && given > due)) return s
       const paid = [...s.pay.paid, { method: s.pay.method, amount: Math.min(given, due), given, ref: s.pay.ref }]
       if (given < due) return { ...s, pay: { ...PAY0, method: s.online && cash ? 'card' : 'cash', paid } }
-      return { ...s, sale: { cart: s.cart, paid, folio: `C2-00${s.folio}` }, folio: s.folio + 1, cart: [], sel: null, pay: PAY0, screen: 'done', cartOpen: false, customer: null, pending: s.online ? 0 : s.pending + 1 }
+      return { ...s, sale: { cart: s.cart, paid, customer: s.customer, folio: `C2-00${s.folio}` }, folio: s.folio + 1, cart: [], sel: null, pay: PAY0, screen: 'done', cartOpen: false, customer: null, pending: s.online ? 0 : s.pending + 1 }
     }
     default: return s
   }

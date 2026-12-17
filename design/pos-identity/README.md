@@ -13,6 +13,7 @@ Visual prototypes with fictitious data. They are not connected to the engine and
 node design/pos-identity/build.mjs
 node design/pos-identity/capture.mjs
 node design/pos-identity/check.mjs
+node design/pos-identity/package.mjs   # runly-pos-identity-review.zip (git-ignored)
 node --test design/pos-identity/src/engine.test.mjs
 ```
 
@@ -22,4 +23,6 @@ node --test design/pos-identity/src/engine.test.mjs
 - `public/app.html` carries the same CSP as `apps/local-runtime/src-tauri/tauri.conf.json`.
 - Fonts are OFL and bundled (`public/fonts`). Product pictures are drawn in `src/art.jsx`.
 
-Status: waiting for the owner to choose a direction. Implementation needs its own approved spec.
+`REQUISITOS.md` holds the integration requirements the owner confirmed (payment methods, split payments, local product photos, customers).
+
+Status: no direction approved. Preliminary preference: Air clarity, Studio productivity, Flow finish. Implementation needs its own approved spec.

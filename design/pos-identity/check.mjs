@@ -17,9 +17,10 @@ for (const c of ['air', 'studio', 'flow']) {
   await key('F2'); await page.keyboard.type('7501055305'); await key('Enter'); assert.equal(await total(), '$455.97') // third water: 3 por $50
   await key('F2'); await page.keyboard.type('queso'); await key('Enter'); await page.waitForSelector('dialog[open]'); await key('Enter'); assert.equal(await total(), '$623.28')
   await key('F2'); await key('ArrowUp'); await key('Delete'); await page.getByText('Deshacer').click(); assert.equal(await total(), '$623.28')
+  await page.locator('.customer').first().click(); await page.getByRole('button', { name: /Lucía/ }).click()
   await key('F9'); await page.waitForSelector('#amount'); await page.keyboard.type('300'); await key('Enter') // partial cash
   assert.equal(await page.locator('.ch-due strong').innerText(), '$323.28'); assert.equal(await page.getByRole('radio', { name: 'Tarjeta' }).getAttribute('aria-checked'), 'true')
-  await key('Enter'); assert.equal(await screen(), 'done'); assert.match(await page.locator('.receipt').innerText(), /Efectivo[\s\S]*\$300\.00[\s\S]*Tarjeta[\s\S]*\$323\.28/)
+  await key('Enter'); assert.equal(await screen(), 'done'); assert.match(await page.locator('.receipt').innerText(), /Cliente: Lucía Ferrer[\s\S]*Efectivo[\s\S]*\$300\.00[\s\S]*Tarjeta[\s\S]*\$323\.28/)
   await page.goto(`${url}?c=${c}&s=charge&net=off`); assert.equal(await page.getByRole('radio', { name: 'Tarjeta' }).isDisabled(), true)
   assert.deepEqual(errors, []); await page.close(); console.log(`${c}: venta completa correcta`)
 }

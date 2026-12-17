@@ -1,5 +1,5 @@
 import { Btn, Field, Icon, IconBtn, Keypad, Seg, applyKey } from './kit.jsx'
-import { STORE } from './data.js'
+import { CUSTOMERS, STORE } from './data.js'
 import { money, qtyText, suggestions, toCents, totals } from './engine.js'
 import { remaining, useApp } from './state.jsx'
 import { Mark } from './art.jsx'
@@ -61,11 +61,13 @@ export function Charge() {
   )
 }
 
+const buyer = (sale) => CUSTOMERS.find((c) => c.id === sale.customer)
+
 export function Receipt({ sale }) {
   const t = totals(sale.cart)
   return (
     <div className="receipt" aria-label="Comprobante">
-      <div className="rc-head"><Mark size={30} /><b>{STORE.name}</b><span>{STORE.branch}, {STORE.till}</span><span>17/12/2026 15:42</span><span>Folio {sale.folio}</span></div>
+      <div className="rc-head"><Mark size={30} /><b>{STORE.name}</b><span>{STORE.branch}, {STORE.till}</span><span>17/12/2026 15:42</span><span>Folio {sale.folio}</span>{sale.customer && <span>Cliente: {buyer(sale).name}</span>}</div>
       <ul>{t.lines.map((l) => <li key={l.id}><span>{l.p.name}<small>{qtyText(l)} x {money(l.p.price)}</small></span><span>{money(l.gross)}</span>{l.off + l.disc > 0 && <em>{l.off ? l.p.promo.label : 'Descuento'}<i>−{money(l.off + l.disc)}</i></em>}</li>)}</ul>
       <dl><div className="rc-total"><dt>Total</dt><dd>{money(t.total)}</dd></div>{sale.paid.map((p, i) => <div key={i}><dt>{METHOD[p.method][0]}</dt><dd>{money(p.given)}</dd></div>)}<div><dt>Cambio</dt><dd>{money(sale.paid.reduce((a, p) => a + p.given - p.amount, 0))}</dd></div><div><dt>IVA incluido</dt><dd>{money(t.tax)}</dd></div></dl>
       <p>Gracias por tu compra</p><p className="rc-demo">Comprobante de demostración</p>
@@ -82,7 +84,7 @@ export function Done() {
         <svg className="tick" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="33" /><path d="M22 37l10 10 19-21" /></svg>
         <h1>Venta cobrada</h1>
         <div className="done-change"><span>{change ? 'Entrega de cambio' : 'Cobro exacto, sin cambio'}</span><strong>{money(change || total)}</strong></div>
-        <dl className="facts"><div><dt>Total</dt><dd>{money(total)}</dd></div>{sale.paid.map((p, i) => <div key={i}><dt>{METHOD[p.method][0]}</dt><dd>{money(p.given)}</dd></div>)}<div><dt>Folio</dt><dd>{sale.folio}</dd></div></dl>
+        <dl className="facts"><div><dt>Total</dt><dd>{money(total)}</dd></div>{sale.paid.map((p, i) => <div key={i}><dt>{METHOD[p.method][0]}</dt><dd>{money(p.given)}</dd></div>)}{sale.customer && <div><dt>Cliente</dt><dd>{buyer(sale).name}</dd></div>}<div><dt>Folio</dt><dd>{sale.folio}</dd></div></dl>
         <div className="done-acts"><Btn kind="primary" size="xl" kbd="Enter" onClick={() => d({ type: 'set', patch: { screen: 'sale', scanned: null } })}>Nueva venta</Btn><Btn size="xl" icon="Printer" onClick={() => d({ type: 'set', patch: { toast: { text: 'Demostración: aquí se imprimiría el ticket' } } })}>Imprimir ticket</Btn></div>
         {!s.online && <p className="note"><Icon n="CloudOff" size={18} />Guardada en esta caja. Se enviará sola cuando vuelva internet.</p>}
       </section>

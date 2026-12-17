@@ -97,6 +97,7 @@ main { min-width: 0; min-height: 0; height: 100%; animation: enter var(--mid) va
 .seg button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: calc(var(--tap) - 4px); padding: 0 14px; border-radius: calc(var(--r-ctl) - 2px); font-weight: 600; color: var(--ink-2); text-align: center; }
 .seg button[aria-checked=true] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(10, 25, 40, .2); }
 .app[data-theme=dark] .seg button[aria-checked=true] { background: color-mix(in srgb, var(--ink) 17%, var(--surface)); }
+.app .seg button[aria-checked=true] small { color: inherit; }
 .seg-fill { display: flex; } .seg-fill button { flex: 1; min-height: 52px; }
 .viewtoggle button { padding: 0 12px; min-width: var(--tap); }
 
@@ -145,7 +146,7 @@ main { min-width: 0; min-height: 0; height: 100%; animation: enter var(--mid) va
 
 .toast { position: absolute; left: 50%; bottom: calc(96px + var(--sab)); translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: var(--r-m); background: var(--ink); color: var(--bg); font-weight: 600; box-shadow: var(--shadow-pop); z-index: 40; animation: rise var(--mid) var(--ease); max-width: calc(100vw - 32px); width: max-content; }
 .toast button { text-decoration: underline; text-underline-offset: 3px; min-height: 32px; font-weight: 700; } .toast-bad { background: var(--bad); color: var(--surface); }
-.demo-tag { position: absolute; right: 8px; bottom: 4px; z-index: 50; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; background: rgba(15, 25, 35, .74); color: #fff; pointer-events: none; }
+.demo-tag { position: absolute; right: 8px; bottom: 4px; z-index: 61; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; background: rgba(15, 25, 35, .74); color: #fff; pointer-events: none; }
 .sysbar { position: absolute; inset: 0 0 auto; height: 36px; padding: 0 24px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 650; z-index: 60; pointer-events: none; } .sysbar i { width: 24px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; } .sysbar i::after { content: ""; position: absolute; inset: 1.5px 6px 1.5px 1.5px; background: currentColor; border-radius: 1px; }
 .app[data-safe]::after { content: ""; position: absolute; left: 50%; bottom: 7px; width: 128px; height: 5px; margin-left: -64px; border-radius: 9px; background: var(--ink); opacity: .8; z-index: 60; pointer-events: none; }
 .app[data-safe] .demo-tag { bottom: auto; top: 10px; right: 50%; translate: 50% 0; font-size: 10px; }
