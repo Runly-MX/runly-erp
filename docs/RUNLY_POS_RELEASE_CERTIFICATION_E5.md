@@ -73,7 +73,14 @@ Comandos exactos y seguros (PowerShell normal, solo estos dos; son restos de mis
 Remove-Item -LiteralPath "$env:LOCALAPPDATA\mx.runly.pos.lab" -Recurse -Force
 Remove-Item -LiteralPath "$env:TEMP\runly-f02d-lab-46788" -Recurse -Force
 ```
-`%TEMP%\runly-i8diag` ya no existe. Despues: `RUNLY_LAB_FROM_VERSION=0.10.0-rc.1 RUNLY_LAB_TO_VERSION=0.10.0-rc.2 node apps/local-runtime/scripts/install-lab.mjs` (el instalador lab rc.2 ya esta regenerado en `dist/lab-0.10.0-rc.2`).
+`%TEMP%\runly-i8diag` ya no existe. Despues, en PowerShell, desde la raiz del repositorio:
+```
+$env:RUNLY_LAB_FROM_VERSION = '0.10.0-rc.1'
+$env:RUNLY_LAB_TO_VERSION = '0.10.0-rc.2'
+node apps/local-runtime/scripts/install-lab.mjs
+Remove-Item Env:RUNLY_LAB_FROM_VERSION, Env:RUNLY_LAB_TO_VERSION
+```
+El rc.1 de laboratorio se **reconstruyo** desde `0c8d7a5cc` con `--version 0.10.0-rc.1` (el original se habia eliminado y no se reconstruye byte a byte desde su commit sin tocar el arbol compartido): `dist/lab-0.10.0-rc.1/Runly POS LAB_0.10.0-rc.1_x64-setup.exe`, SHA-256 `76d8c8fa904f4df5ff59c75acd385070829c536289bf047458a7dee308b62f0f`. Es el mismo codigo que rc.2 con otro numero de version: prueba el mecanismo de actualizacion, no el contenido historico de la rc.1 original.
 
 **B3-19/S8.** Preparado, no verificado: `apps/local-runtime/scripts/b319-firewall.ps1` y `docs/RUNLY_POS_B319_ISOLATION.md` (reglas de bloqueo de salida de `msedgewebview2.exe` limitadas a una cuenta de Windows dedicada, agrupadas para revertir con un comando). Esta maquina es Windows 11 Home sin Hyper-V ni Sandbox y sin elevacion: no hay entorno aislado donde verificarlo. **Produccion y piloto siguen NO APTO.** Lo que debes ejecutar como administrador esta en el documento (pasos 1-6).
 
@@ -85,9 +92,12 @@ Remove-Item -LiteralPath "$env:TEMP\runly-f02d-lab-46788" -Recurse -Force
 | Instalador Windows producto 0.10.0-rc.2 (commit `d031128d3`, sin firma, no distribuible) | `apps/local-runtime/dist/product-0.10.0-rc.2/Runly POS_0.10.0-rc.2_x64-setup.exe` | `8f0f0cd73922cf6b826b97a312d873320a690e3faf0a7cc83a57153716e4d2c7` |
 | Ejecutable producto | `apps/local-runtime/dist/product-0.10.0-rc.2/runly_local_runtime.exe` | `0868522f0386456e3365345881b78059fd2f9c4f28394bddfe7aa594c5b2bbe3` |
 | Instalador Windows laboratorio (solo laboratorios, nunca se distribuye) | `apps/local-runtime/dist/lab-0.10.0-rc.2/Runly POS LAB_0.10.0-rc.2_x64-setup.exe` | `f019d597eb83381f2f3273d26c3acc02c456c323f1ee0dc93a9ccf7b97319746` |
-| APK Android depuracion arm64 0.10.0-rc.2 (compilado antes del flujo de actualizacion; sin ejecutar) | `apps/local-runtime/dist/android-0.10.0-rc.2/app-arm64-debug.apk` | `226970486b6ab48f8ac2ff15d7c99f8efa84e093c3c843e872250a89b2f3ff9a` |
+| APK Android depuracion arm64 0.10.0-rc.2 (recompilado en `0c8d7a5cc`, contiene el flujo de actualizacion; sin ejecutar) | `apps/local-runtime/dist/android-0.10.0-rc.2/app-arm64-debug.apk` | `50b433805772098eab163ea217053db1a5baf0838a5bb684e9c90892be09219f` |
 El APK x86_64 se elimino con el emulador; se regenera con `build-android.mjs`.
 
 ### Hardware, credenciales y certificados
 Hardware: ver `RUNLY_POS_PHYSICAL_CERTIFICATION_PROCEDURE.md` (impresoras Epson/Star/CLine por modelo, cajon, lectores, bascula, pantalla del cliente, telefono y tableta Android reales, impresora propia para GDI).
 Credenciales y certificados: certificado de firma de codigo Authenticode; par Ed25519 de actualizaciones (publica fijada en el binario); keystore de subida y cuenta de Google Play; cuenta Windows dedicada y administrador para B3-19; DNS/TLS del dominio oficial.
+
+### Correspondencia artefactos / commit (verificada 2026-12-17)
+Producto rc.2: compilado en `d031128d3` con arbol limpio; desde entonces solo cambio documentacion. Laboratorio rc.2: compilado en `f2baffb13` (arbol marcado `dirty` solo por scripts sin seguimiento); no hay cambios en `src-tauri` ni `ui` posteriores. Los SHA-256 de disco coinciden con cada `artifacts.json`. APK: el anterior se habia compilado antes del flujo de actualizacion y se **reemplazo**; el nuevo contiene `UPDATE_NOT_NEWER`. Limitaciones y pendientes de certificacion sin cambios; la prueba omitida de migracion sobre datos historicos sigue omitida a proposito. Produccion y piloto: NO APTO.
