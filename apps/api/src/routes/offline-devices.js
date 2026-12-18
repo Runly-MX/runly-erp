@@ -113,6 +113,16 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       return c.json({ quotas: await createPosQuotaService({ prisma }).forDevice({ companyId: device.companyId, terminalId: device.terminalId, exact: c.req.header('x-runly-quantity') === 'exact-v1' }), serverTime: Date.now() })
     } catch (err) { return fail(c, err) }
   })
+  // AirFlow D2: the company's POS customers, minimal (id, display name, price group): no phone, email, address, credit or points.
+  app.get('/offline-devices/sync/customers', async (c) => {
+    try {
+      const device = await deviceFor(c)
+      // shortcut: full list capped at 5000 on every sync; page it by cursor when a company has more POS customers.
+      const rows = await prisma.$queryRaw`SELECT p.contact_id::text AS id, c.name, p.price_group AS "priceGroup" FROM pos_customer_profile p JOIN contact c ON c.id = p.contact_id
+        WHERE p.company_id = ${device.companyId}::uuid AND p.enabled = true AND c.company_id = ${device.companyId}::uuid AND c.enabled = true ORDER BY c.name, p.contact_id LIMIT 5000`
+      return c.json({ customers: rows, serverTime: Date.now() })
+    } catch (err) { return fail(c, err) }
+  })
   // AirFlow D2: one product photo as a small WebP for the register's cache (verified by the SHA-256 it is sent with).
   app.get('/offline-devices/sync/catalog-image', async (c) => {
     try {

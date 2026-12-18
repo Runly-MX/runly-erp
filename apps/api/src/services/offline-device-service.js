@@ -229,7 +229,9 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     const printing = printPolicyClaim(await prisma.posPrintPolicy.findMany({ where: { companyId: device.companyId } }), { outletId: device.branchId, terminalId: device.terminalId })
     // AirFlow D2 (I8): a register records externally approved cards only if this instance imports them into an enabled card method.
     const card = Boolean(await prisma.posPaymentMethod.findFirst({ where: { companyId: device.companyId, kind: 'CARD', enabled: true }, select: { id: true } }))
-    const posPolicy = { ...(device.capabilities?.includes('pos.return.create') ? { refunds: normalizeRefundPolicy(device.policy?.refunds) } : {}), ...(printing ? { printing } : {}), ...(card ? { payments: { card: true } } : {}) }
+    // AirFlow D2: sales may name a customer (id + price group) only where this instance has customers to import them against (never an Edge's own store).
+    const customers = Boolean(await prisma.posCustomerProfile.findFirst({ where: { companyId: device.companyId, enabled: true }, select: { contactId: true } }))
+    const posPolicy = { ...(device.capabilities?.includes('pos.return.create') ? { refunds: normalizeRefundPolicy(device.policy?.refunds) } : {}), ...(printing ? { printing } : {}), ...(card ? { payments: { card: true } } : {}), ...(customers ? { customers: true } : {}) }
     const claims = {
       v: GRANT_VERSION, iss: { instanceId: inst, kid: ring.current.kid }, instanceId: inst, companyId: device.companyId,
       appId: device.appId, deviceId: device.id, deviceKey: device.publicKey, mode: 'OFFLINE_AUTHORIZED', serial,

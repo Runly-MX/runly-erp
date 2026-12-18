@@ -65,6 +65,9 @@ export function checkIntegrity(type, p, attachments) {
     if (pays.some(({ processedBy: _by, ...x }) => /\d{12,}/.test(JSON.stringify(x).replace(/[\s-]/g, '')))) bad('CARD_DATA_FORBIDDEN', 'El pago contiene datos de tarjeta.');
     if (!sum(pays, 'applied').eq(decimal(p.totals.totalAmount))) bad('PAYMENT_INVALID', 'El pago aplicado no coincide con el total.');
     if (cashPays.some((x) => !decimal(x.tendered).minus(x.change).eq(decimal(x.applied)))) bad('PAYMENT_INVALID', 'Recibido menos cambio no coincide con lo aplicado.');
+    // AirFlow D2: a sale may name its customer by id and the price group the register priced with; nothing else travels.
+    if (p.customer != null && (typeof p.customer !== 'object' || !UUID.test(p.customer.id ?? '') || Object.keys(p.customer).some((k) => !['id', 'priceGroup'].includes(k))
+      || !(p.customer.priceGroup == null || (typeof p.customer.priceGroup === 'string' && p.customer.priceGroup.length >= 1 && p.customer.priceGroup.length <= 60)))) bad('CUSTOMER_INVALID', 'Cliente de la venta inválido.');
     const perItem = new Map();
     for (const l of p.lines) perItem.set(l.snapshot.itemId, decimal(perItem.get(l.snapshot.itemId) ?? 0).plus(l.quantity));
     for (const c of p.consumption ?? []) {
@@ -326,11 +329,20 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
   }
   const refunds = createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject, sharedStock, exactShared });
 
+  async function customerGroupOf(tx, companyId, customer, reviewed) {
+    const profile = await tx.posCustomerProfile.findUnique({ where: { companyId_contactId: { companyId, contactId: customer.id } } });
+    if (!reviewed && !profile?.enabled) reconcile('CUSTOMER_UNKNOWN', 'El cliente de la venta no está activo en la instancia.');
+    if (!reviewed && (profile?.priceGroup ?? null) !== (customer.priceGroup ?? null)) reconcile('CUSTOMER_GROUP_CHANGED', 'El grupo de precios del cliente cambió desde la última sincronización de la caja.');
+    return customer.priceGroup ?? undefined;
+  }
+
   async function applySale(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;
     if (sharedStock) await authorizeEdgeSale(device, p);
     // F05-C: rule discounts are verified against the rule-set version the register held, never re-priced with today's rules.
-    const ruleProblem = await createCatalogPriceRules({ prisma: tx }).verifySale(tx, companyId, p.outletId, p.lines);
+    // AirFlow D2: the customer must be a known, enabled customer of the company whose price group is the one the register used.
+    const group = p.customer ? await customerGroupOf(tx, companyId, p.customer, reviewed) : undefined;
+    const ruleProblem = await createCatalogPriceRules({ prisma: tx }).verifySale(tx, companyId, p.outletId, p.lines, group);
     if (ruleProblem) reconcile('PRICE_RULE_MISMATCH', ruleProblem, 'REVIEW');
     // F05-C0: a sale of a measured item (kg, L, m) is applied only when the terminal declared the exact-quantity contract in the SIGNED
     // operation, the instance is not under a shared (Edge) ledger or contingency (CP3), and every quantity honors the product's rule.
@@ -369,7 +381,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     const last = await tx.posOrder.findFirst({ where: { companyId }, orderBy: { orderNumber: 'desc' }, select: { orderNumber: true } });
     const discount = p.lines.reduce((t, l) => t.plus(l.discountAmount ?? '0'), decimal(0));
     const order = await tx.posOrder.create({ data: { id: p.saleId, companyId, outletId: p.outletId, sessionId: session.id, terminalId: device.terminalId, orderNumber: (last?.orderNumber ?? 0) + 1,
-      status: 'PAID', fulfillmentType: 'TAKEAWAY', salesChannel: 'IN_STORE', currency, experience: 'RETAIL', subtotalAmount: p.totals.netBase, discountAmount: amount(discount),
+      status: 'PAID', fulfillmentType: 'TAKEAWAY', salesChannel: 'IN_STORE', currency, ...(p.customer ? { customerId: p.customer.id } : {}), experience: 'RETAIL', subtotalAmount: p.totals.netBase, discountAmount: amount(discount),
       taxAmount: p.totals.taxAmount, totalAmount: p.totals.totalAmount, paidAmount: p.totals.totalAmount, openedAt: at, paidAt: at, createdById: p.operatorId, stockStatus: 'APPLIED',
       taxSnapshot: { source: 'OFFLINE_DEVICE', lines: p.lines.map((l) => ({ itemId: l.snapshot.itemId, rate: l.snapshot.tax.rate, included: l.snapshot.tax.included })) },
       source: 'OFFLINE_DEVICE', deviceId: device.id, importedAt: new Date(now()),

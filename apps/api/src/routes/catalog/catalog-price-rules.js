@@ -72,7 +72,7 @@ export function createCatalogPriceRules({ prisma }) {
   }
   // Re-evaluates a consolidated offline sale with the exact rule set version its register held. Returns null when it checks
   // out (or no rule was involved) and a message when a line's rule discount differs: the caller reconciles, never reprices.
-  async function verifySale(db, companyId, outletId, lines) {
+  async function verifySale(db, companyId, outletId, lines, customerGroup = undefined) {
     const priced = lines.find((l) => l.pricing?.ruleSetVersion != null);
     if (!priced && !lines.some((l) => parseScaled(l.ruleDiscount ?? '0', 2) > 0n)) return null;
     if (!priced) return 'Descuento de regla sin versión de reglas.';
@@ -80,7 +80,7 @@ export function createCatalogPriceRules({ prisma }) {
     if (!snap) return 'La versión de reglas de precio de la caja no existe en la instancia.';
     const products = await db.catalogProduct.findMany({ where: { companyId, id: { in: lines.map((l) => l.snapshot.productId) } }, select: { id: true, categoryId: true } });
     const cat = new Map(products.map((p) => [p.id, p.categoryId]));
-    const out = priceCart({ version: snap.version, rules: snap.body }, { at: priced.pricing.at, outletId, offline: true },
+    const out = priceCart({ version: snap.version, rules: snap.body }, { at: priced.pricing.at, outletId, offline: true, customerGroup },
       lines.map((l, i) => ({ lineId: String(i), productId: l.snapshot.productId, categoryId: cat.get(l.snapshot.productId) ?? undefined, quantity: l.quantity, unitPrice: l.snapshot.unitPrice })));
     for (const [i, l] of lines.entries()) {
       const g = (u) => (parseScaled(u, 2) * parseScaled(l.quantity, 3, 'INVALID_QUANTITY') + 500n) / 1000n;

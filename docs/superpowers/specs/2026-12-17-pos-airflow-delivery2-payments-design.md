@@ -68,6 +68,22 @@ code; mixed shows the paid ledger with each tender and the remaining due, then c
 - Customers: minimal authorized local data (id, display name, price group) synced with the catalog; selection on the cart
   and on the receipt. Store credit and points remain online-only (I9) until a central authority path is specified.
 
+Implemented (2026-12-17):
+
+- Photos: rows carry `imageRef` = `<assetId>.<contentRevision>` only where the instance has storage (an Edge keeps
+  monograms). `GET /offline-devices/sync/catalog-image?ref=` (device proof) returns a 320 px WebP of a cover of the
+  device's own company with `x-runly-sha256`; stale revisions (409) and foreign assets (404) are refused. The register
+  keeps at most 48 MiB (256 KiB per photo, WebP only, SHA-256 checked on store and on every read; a damaged entry is
+  dropped and fetched again), evicts least recently shown first, forgets refs the catalog no longer names, and waits a
+  day before retrying a refused photo. A cover replaced in place reaches the register with the next product change.
+- Customers: `GET /offline-devices/sync/customers` lists enabled `pos_customer_profile` rows as `{ id, name, priceGroup }`
+  (no phone, email, address, credit or points; capped at 5000). The grant carries `posPolicy.customers` only when the
+  company has customer profiles, so older instances and Edges never receive customer sales. A cart may name a customer;
+  its price group enters the offline rule evaluation; the sale envelope carries `customer: { id, priceGroup }` and the
+  receipt the name. The import accepts only those two keys (`CUSTOMER_INVALID` otherwise), verifies rule discounts with
+  the group, links the order, and sends to review (`CUSTOMER_UNKNOWN`, `CUSTOMER_GROUP_CHANGED`) a customer that is no
+  longer enabled or whose group changed since the register synced.
+
 ## 5. Verification
 
 Rust store tests for I1-I7 before and after; API import tests for I1, I2, I5 and I8; `till-lab`/`pos-lab`/
