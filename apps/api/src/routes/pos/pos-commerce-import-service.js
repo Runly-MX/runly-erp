@@ -14,10 +14,13 @@ import { createPosFolioService } from './pos-folio-service.js';
 import { createCatalogCommerceStock } from '../catalog/catalog-commerce-stock.js';
 import { createCatalogSellablesService } from '../catalog/catalog-sellables-service.js';
 import { checkRefundIntegrity, createRefundAppliers } from './pos-commerce-refund-import.js';
+import { createPosCustomerService } from './pos-customer-service.js';
+import { createPosPaymentReviewService } from './pos-payment-review-service.js';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
+const ONLINE_TENDERS = ['CREDIT', 'POINTS', 'TRANSFER'];
 const CARD_CODE = /^[A-Z0-9]{4,12}$/;
 const NIL = '00000000-0000-0000-0000-000000000000';
 export const OP_TYPES = Object.freeze({ 'commerce.session.open': 'CASH_SESSION_OPEN', 'commerce.sale.commit': 'SALE', 'commerce.cash.movement': 'CASH_MOVEMENT', 'commerce.session.close': 'CASH_SESSION_CLOSE',
@@ -58,11 +61,16 @@ export function checkIntegrity(type, p, attachments) {
     if (!UUID.test(p.sessionId ?? '') || p.dependsOn?.[0] !== p.sessionId) bad('ENVELOPE_INVALID', 'La venta no indica su caja.');
     const pays = p.payments ?? [];
     const cashPays = pays.filter((x) => x.method === 'CASH'), cards = pays.filter((x) => x.method === 'CARD');
-    if (!pays.length || pays.length > 6 || cashPays.length + cards.length !== pays.length || cashPays.length > 1) bad('PAYMENT_INVALID', 'Formas de pago no admitidas.');
+    // AirFlow closure: credit, points and transfers travel only with the id the central gave online (hold or confirmed request).
+    const online = pays.filter((x) => ONLINE_TENDERS.includes(x.method));
+    if (!pays.length || pays.length > 6 || cashPays.length + cards.length + online.length !== pays.length || cashPays.length > 1) bad('PAYMENT_INVALID', 'Formas de pago no admitidas.');
+    if (online.some((x) => !MONEY.test(x.applied ?? '') || decimal(x.applied).lte(0) || !UUID.test(x.reference?.centralId ?? '') || Object.keys(x.reference ?? {}).length !== 1 || x.tendered != null || x.change != null)) bad('PAYMENT_INVALID', 'Pago autorizado en línea inválido.');
+    if (online.some((x) => x.method !== 'TRANSFER') && !UUID.test(p.customer?.id ?? '')) bad('PAYMENT_INVALID', 'El crédito y los puntos necesitan al cliente de la venta.');
     if (cashPays.some((x) => !MONEY.test(x.applied ?? '') || !MONEY.test(x.tendered ?? '') || !MONEY.test(x.change ?? ''))) bad('PAYMENT_INVALID', 'Pago en efectivo con importes inválidos.');
     // A card here is an approval the bank's own terminal gave; only its code and last four digits may travel (never card data).
     if (cards.some((x) => !MONEY.test(x.applied ?? '') || decimal(x.applied).lte(0) || !CARD_CODE.test(x.reference?.authCode ?? '') || !(x.reference?.last4 == null || /^\d{4}$/.test(x.reference.last4)) || x.tendered != null || x.change != null)) bad('PAYMENT_INVALID', 'Pago con tarjeta inválido.');
-    if (pays.some(({ processedBy: _by, ...x }) => /\d{12,}/.test(JSON.stringify(x).replace(/[\s-]/g, '')))) bad('CARD_DATA_FORBIDDEN', 'El pago contiene datos de tarjeta.');
+    // The central id of an online tender is a UUID (its hex digits can form a long digit run): checked by shape above, not here.
+    if (pays.some(({ processedBy: _by, ...x }) => /\d{12,}/.test(JSON.stringify(ONLINE_TENDERS.includes(x.method) ? { ...x, reference: null } : x).replace(/[\s-]/g, '')))) bad('CARD_DATA_FORBIDDEN', 'El pago contiene datos de tarjeta.');
     if (!sum(pays, 'applied').eq(decimal(p.totals.totalAmount))) bad('PAYMENT_INVALID', 'El pago aplicado no coincide con el total.');
     if (cashPays.some((x) => !decimal(x.tendered).minus(x.change).eq(decimal(x.applied)))) bad('PAYMENT_INVALID', 'Recibido menos cambio no coincide con lo aplicado.');
     // AirFlow D2: a sale may name its customer by id and the price group the register priced with; nothing else travels.
@@ -134,6 +142,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
   const exactShared = () => (typeof exactSharedIn === 'function' ? exactSharedIn() : Boolean(exactSharedIn));
   const commands = createPosCommandService({ prisma });
   const folios = createPosFolioService({ prisma });
+  const customers = createPosCustomerService({ prisma });
+  const reviews = createPosPaymentReviewService({ prisma });
   const stock = createCatalogCommerceStock({ prisma });
   const sellables = sharedStock ? createCatalogSellablesService({ prisma, supabaseAdmin: null }) : null;
   const may = (device, userId, capability) => (device.users ?? []).find((u) => u.userId === userId)?.capabilities?.includes(capability) === true;
@@ -397,9 +407,19 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
         taxAmount: l.taxAmount, totalAmount: l.totalAmount, kitchenStatus: 'DELIVERED', sourceLineId: typeof l.lineId === 'string' ? l.lineId : null,
         ...(l.pricing ? { pricing: { ...l.pricing, ruleDiscount: l.ruleDiscount ?? '0.00' } } : {}) } }));
     }
+    const methodOf = new Map([['CASH', cash], ['CARD', card]]);
+    for (const kind of new Set(p.payments.map((x) => x.method).filter((m) => ONLINE_TENDERS.includes(m)))) {
+      const m = await tx.posPaymentMethod.findFirst({ where: { companyId, kind, enabled: true }, orderBy: { createdAt: 'asc' } });
+      if (!m) reconcile('METHOD_DISABLED', 'La empresa desactivó un método de pago de esta venta.');
+      methodOf.set(kind, m);
+    }
+    const ctxOf = { companyId, actorId: p.operatorId };
     for (const pay of p.payments) {
-      await tx.posPayment.create({ data: { companyId, orderId: order.id, paymentMethodId: pay.method === 'CARD' ? card.id : cash.id, amount: pay.applied, tenderedAmount: pay.tendered ?? null, changeAmount: pay.change ?? null,
-        reference: cardReference(pay), status: 'CAPTURED', paidAt: at, createdById: UUID.test(pay.processedBy ?? '') ? pay.processedBy : p.operatorId, sessionId: session.id } });
+      const row = await tx.posPayment.create({ data: { companyId, orderId: order.id, paymentMethodId: methodOf.get(pay.method).id, amount: pay.applied, tenderedAmount: pay.tendered ?? null, changeAmount: pay.change ?? null,
+        reference: cardReference(pay) ?? pay.reference?.centralId ?? null, status: 'CAPTURED', paidAt: at, createdById: UUID.test(pay.processedBy ?? '') ? pay.processedBy : p.operatorId, sessionId: session.id } });
+      if (pay.method === 'CARD') await reviews.cardCaptured(tx, { companyId, paymentId: row.id, amount: pay.applied, reference: cardReference(pay), deviceId: device.id });
+      else if (pay.method === 'TRANSFER') { if (!await reviews.consumeTransfer(tx, { companyId, deviceId: device.id, reviewId: pay.reference.centralId, amount: pay.applied, paymentId: row.id })) reconcile('TRANSFER_UNCONFIRMED', 'La transferencia no está confirmada por una persona o no corresponde a esta venta.', 'GRAVE'); }
+      else if (ONLINE_TENDERS.includes(pay.method) && !await customers.consumeHold(tx, ctxOf, { deviceId: device.id, holdId: pay.reference.centralId, method: pay.method, contactId: p.customer.id, amount: pay.applied, orderId: order.id, paymentId: row.id })) reconcile('HOLD_INVALID', 'La autorización de crédito o puntos no corresponde a esta venta o ya se usó.', 'GRAVE');
     }
     await consumeStock(tx, device, p, order, lines, reviewed);
     // Same counter lock as online receipts; the folio is the one the device printed (never renumbered).
@@ -559,7 +579,9 @@ export function serverDocument(p, r, { order, receiptNumber, cashName, cardName 
       receiptNumber, orderId: order.id, orderNumber: order.orderNumber, currency: r.currency ?? null, issuedAt: new Date(p.localAt).toISOString(), folioText: p.folio.text, folioNumber: String(p.folio.number) },
     lines: p.lines.map((l) => ({ orderLineId: null, productId: l.snapshot.productId, variantId: l.snapshot.variantId ?? null, name: l.snapshot.name, variantLabel: l.snapshot.variantLabel ?? null, sku: l.snapshot.sku,
       quantity: decimal(l.quantity).toFixed(3), unitPrice: amount(l.snapshot.unitPrice), discountAmount: amount(l.discountAmount ?? 0), subtotalAmount: amount(l.netBase), taxAmount: amount(l.taxAmount), totalAmount: amount(l.totalAmount) })),
-    payments: p.payments.map((x) => (x.method === 'CARD'
+    payments: p.payments.map((x) => (ONLINE_TENDERS.includes(x.method)
+      ? { paymentId: null, paymentMethodId: null, name: { CREDIT: 'Crédito', POINTS: 'Puntos', TRANSFER: 'Transferencia' }[x.method], kind: x.method, amount: amount(x.applied), tenderedAmount: amount(x.applied), changeAmount: '0.00', reference: x.reference.centralId }
+      : x.method === 'CARD'
       ? { paymentId: null, paymentMethodId: null, name: cardName ?? 'Tarjeta', kind: 'CARD', amount: amount(x.applied), tenderedAmount: amount(x.applied), changeAmount: '0.00', reference: cardReference(x) }
       : { paymentId: null, paymentMethodId: null, name: cashName ?? 'Efectivo', kind: 'CASH', amount: amount(x.applied), tenderedAmount: amount(x.tendered), changeAmount: amount(x.change), reference: null })),
     refundId: null,

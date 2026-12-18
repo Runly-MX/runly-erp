@@ -1323,6 +1323,7 @@ export const runlyPosManifest = createModuleManifest({
     { key: "pos.customers.read", name: "Ver clientes del POS" },
     { key: "pos.customers.manage", name: "Administrar clientes del POS" },
     { key: "pos.credit.collect", name: "Cobrar abonos de clientes" },
+    { key: "pos.payments.verify", name: "Verificar transferencias y conciliar tarjetas" },
     { key: "pos.receiptDesign.testPrint", name: "Imprimir prueba de diseño" },
   ],
   acl: {
@@ -1374,6 +1375,7 @@ export const runlyPosManifest = createModuleManifest({
       "pos.customers.read": "pos.customers.read",
       "pos.customers.manage": "pos.customers.manage",
       "pos.credit.collect": "pos.credit.collect",
+      "pos.payments.verify": "pos.payments.verify",
       "pos.receiptDesign.testPrint": "pos.receiptDesign.testPrint",
     },
   },

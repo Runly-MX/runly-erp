@@ -9,6 +9,9 @@ import { createHash } from 'node:crypto'
 import { verifyB64 } from '@runly/local-identity/node'
 import { createPosCommerceImportService } from './pos/pos-commerce-import-service.js'
 import { createPosCommerceRecoveryService } from './pos/pos-commerce-recovery-service.js'
+import { createPosCustomerService } from './pos/pos-customer-service.js'
+import { createPosPaymentReviewService } from './pos/pos-payment-review-service.js'
+import { resolveCompanyPermissions, hasCompanyPermission } from '../lib/company-scoped-permissions.js'
 
 // F01-C device provisioning. Every route needs a signed-in user and a resolved company; the service checks
 // identity.devices.* (or, for renewal, that the caller is a user of the device's grant).
@@ -205,6 +208,32 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       return c.json({ ...(await recovery.receive({ companyId: device.companyId, pkg: parse(raw), expectDeviceId: device.id })), serverTime: clock() })
     } catch (err) { return fail(c, err) }
   })
+  // ---- AirFlow closure D1/D2: online-only tenders. The device proof covers the body (operator included); the central still
+  // checks that operator's permission and that the company has the method enabled. An Edge never mounts these paths.
+  const customers = createPosCustomerService({ prisma })
+  const reviews = createPosPaymentReviewService({ prisma })
+  const tenderGate = async (device, operatorId, kind) => {
+    if (!/^[0-9a-f-]{36}$/i.test(operatorId ?? '')) throw new OfflineDeviceError('Operador inválido.', 400, 'VALIDATION_ERROR')
+    if (!hasCompanyPermission(await resolveCompanyPermissions({ prisma, profileId: operatorId, companyId: device.companyId }), 'pos.payments.create')) throw new OfflineDeviceError('El operador no puede cobrar con este método.', 403, 'CAPABILITY_DENIED')
+    if (!await prisma.posPaymentMethod.findFirst({ where: { companyId: device.companyId, kind, enabled: true }, select: { id: true } })) throw new OfflineDeviceError('La empresa no tiene activo este método de pago.', 409, 'METHOD_DISABLED')
+  }
+  const signedRoute = (path, fn) => app.post(path, async (c) => {
+    try {
+      const raw = await rawBody(c)
+      const device = await proven(c, raw)
+      return c.json({ ...(await fn(device, parse(raw))), serverTime: clock() })
+    } catch (err) { return fail(c, err) }
+  })
+  signedRoute('/offline-devices/sync/tender-authorize', async (device, b) => {
+    await tenderGate(device, b.operatorId, b.method)
+    return { hold: await customers.authorizeHold({ companyId: device.companyId, deviceId: device.id, operatorId: b.operatorId, attemptId: b.attemptId, method: b.method, contactId: b.contactId, amount: b.amount }) }
+  })
+  signedRoute('/offline-devices/sync/tender-release', async (device, b) => ({ hold: await customers.releaseHold({ companyId: device.companyId, actorId: null, deviceId: device.id, attemptId: String(b.attemptId ?? ''), method: b.method === 'POINTS' ? 'POINTS' : 'CREDIT', note: 'Liberada por la caja' }) }))
+  signedRoute('/offline-devices/sync/transfer-request', async (device, b) => {
+    await tenderGate(device, b.operatorId, 'TRANSFER')
+    return { transfer: await reviews.requestTransfer({ companyId: device.companyId, deviceId: device.id, operatorId: b.operatorId, attemptId: b.attemptId, amount: b.amount, reference: b.reference, bank: b.bank }) }
+  })
+  signedRoute('/offline-devices/sync/transfer-status', async (device, b) => ({ transfer: await reviews.transferStatus({ companyId: device.companyId, deviceId: device.id, attemptId: b.attemptId }) }))
   // F02-D: receipt profile + outlet/terminal names for offline receipts (signed read, no user session).
   app.get('/offline-devices/sync/receipt-profile', async (c) => {
     try {

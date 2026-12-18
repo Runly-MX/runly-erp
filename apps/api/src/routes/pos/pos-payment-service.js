@@ -2,11 +2,13 @@ import { amount, decimal, fail, json, money, sum } from './pos-contracts.js';
 import {createPosAllocationsService} from './pos-allocations-service.js';
 import { createPosCustomerService } from './pos-customer-service.js';
 import { createLayawayHold } from './pos-layaway-hold.js';
+import { createPosPaymentReviewService } from './pos-payment-review-service.js';
 
 export function createPosPaymentService({ commands, store }) {
   const allocations=createPosAllocationsService({commands,store});
   const customers=createPosCustomerService({prisma:null});
   const layawayHold=createLayawayHold({commands});
+  const reviews=createPosPaymentReviewService({prisma:null});
   async function payment(tx, ctx, data, { orderId }) {
     const initial = await store.row(tx, 'posOrder', ctx.companyId, orderId);
     if(initial.experience==='RETAIL'&&!data.sessionId)fail('VALIDATION_ERROR','Tienda requiere una sesión de caja explícita; no utiliza un turno de mesero.',400);
@@ -49,6 +51,8 @@ export function createPosPaymentService({ commands, store }) {
     } });
     if (method.kind === 'CREDIT') await customers.charge(tx, ctx, { contactId: value.customerId, orderId, amount: applied, key: `charge:${created.id}` });
     if (method.kind === 'POINTS') await customers.redeem(tx, ctx, { contactId: value.customerId, orderId, amount: applied, paymentKey: `redeem:${created.id}` });
+    // AirFlow closure D3: a card starts por conciliar; an ERP transfer is listed por verificar (shortcut: it is still captured at once, see the closure log).
+    if (method.kind === 'CARD' || method.kind === 'TRANSFER') await reviews.cardCaptured(tx, { companyId: ctx.companyId, paymentId: created.id, amount: applied, reference: data.reference, kind: method.kind });
     if(data.allocations.length)await allocations.save(tx,value,created.id,data.allocations);
     if (!data.sessionId && cash) await tx.posWaiterShift.update({ where: { id: container.id }, data: { expectedCashAmount: { increment: amount(applied) } } });
     await store.advanceOrder(tx, value, { paidAmount: amount(paidAmount),

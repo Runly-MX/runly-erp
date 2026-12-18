@@ -65,17 +65,30 @@ export function createPosCustomerService({ prisma }) {
 
   // ---- credit book ----
   // Called inside the payment transaction: the sale on credit and its CHARGE commit together.
-  async function charge(tx, ctx, { contactId, orderId, amount: value, key }) {
+  // `authorized`: the register's hold already passed these checks under the same lock (consumeHold); the charge only lands.
+  async function charge(tx, ctx, { contactId, orderId, amount: value, key, authorized = false }) {
     await lockCustomer(tx, ctx.companyId, contactId);
     const profile = await profileOf(tx, ctx.companyId, contactId);
-    if (!profile?.enabled || D(profile.creditLimit).lte(0)) throw bad('CREDIT_NOT_ENABLED', 'El cliente no tiene crédito habilitado.');
     const v = money(value);
-    const owed = await balance(tx, ctx.companyId, contactId);
-    if (owed.plus(v).gt(profile.creditLimit)) throw bad('CREDIT_LIMIT_EXCEEDED', `La venta excede el límite de crédito (saldo ${owed.toFixed(2)} de ${D(profile.creditLimit).toFixed(2)}).`);
-    const overdue = await overdueAmount(tx, ctx.companyId, contactId);
-    if (overdue.gt(0)) throw bad('CREDIT_OVERDUE', `El cliente tiene ${overdue.toFixed(2)} vencidos: cobra el abono antes de vender a crédito.`);
+    if (!authorized) await creditFits(tx, ctx.companyId, contactId, profile, v);
     const due = new Date(Date.now() + profile.creditDays * 86_400_000);
     return tx.posCreditEntry.create({ data: { companyId: ctx.companyId, contactId, kind: 'CHARGE', amount: amount(v), orderId, dueDate: due, createdById: ctx.actorId ?? null, idempotencyKey: key ?? `charge:${orderId}:${amount(v)}:${Date.now()}` } });
+  }
+  // Holds a register obtained online (pos_payment_review CREDIT/POINTS, state CONFIRMED) count as used until consumed or released.
+  async function heldCredit(db, companyId, contactId) {
+    const r = await db.$queryRaw(sql`SELECT COALESCE(SUM(amount), 0)::text AS h FROM pos_payment_review WHERE company_id = ${companyId}::uuid AND contact_id = ${contactId}::uuid AND kind = 'CREDIT' AND state = 'CONFIRMED'`);
+    return D(r[0].h);
+  }
+  async function heldPoints(db, companyId, contactId) {
+    const r = await db.$queryRaw(sql`SELECT COALESCE(SUM(points), 0)::int AS h FROM pos_payment_review WHERE company_id = ${companyId}::uuid AND contact_id = ${contactId}::uuid AND kind = 'POINTS' AND state = 'CONFIRMED'`);
+    return r[0].h;
+  }
+  async function creditFits(tx, companyId, contactId, profile, v) {
+    if (!profile?.enabled || D(profile.creditLimit).lte(0)) throw bad('CREDIT_NOT_ENABLED', 'El cliente no tiene crédito habilitado.');
+    const owed = (await balance(tx, companyId, contactId)).plus(await heldCredit(tx, companyId, contactId));
+    if (owed.plus(v).gt(profile.creditLimit)) throw bad('CREDIT_LIMIT_EXCEEDED', `La venta excede el límite de crédito (saldo ${owed.toFixed(2)} de ${D(profile.creditLimit).toFixed(2)}).`);
+    const overdue = await overdueAmount(tx, companyId, contactId);
+    if (overdue.gt(0)) throw bad('CREDIT_OVERDUE', `El cliente tiene ${overdue.toFixed(2)} vencidos: cobra el abono antes de vender a crédito.`);
   }
   async function reverse(tx, ctx, { contactId, orderId, refundId, amount: value }) {
     await lockCustomer(tx, ctx.companyId, contactId);
@@ -143,7 +156,7 @@ export function createPosCustomerService({ prisma }) {
     return row;
   }
   // Points redeemed as a payment: value = points x redeemValue; checks the balance under the customer lock.
-  async function redeem(tx, ctx, { contactId, orderId, amount: value, paymentKey }) {
+  async function redeem(tx, ctx, { contactId, orderId, amount: value, paymentKey, authorized = false }) {
     const set = await loyaltySetting(tx, ctx.companyId);
     if (!set?.enabled) throw bad('LOYALTY_DISABLED', 'La fidelización no está habilitada.');
     await lockCustomer(tx, ctx.companyId, contactId);
@@ -151,7 +164,7 @@ export function createPosCustomerService({ prisma }) {
     if (profile && !profile.loyaltyEnabled) throw bad('LOYALTY_DISABLED', 'El cliente no participa en puntos.');
     const pts = money(value).div(set.redeemValue);
     if (!pts.isInteger()) throw bad('VALIDATION_ERROR', `El importe debe ser múltiplo del valor del punto (${D(set.redeemValue).toFixed(4)}).`, 400);
-    if (pts.gt(await points(tx, ctx.companyId, contactId))) throw bad('INSUFFICIENT_POINTS', 'El cliente no tiene puntos suficientes.');
+    if (!authorized && pts.gt((await points(tx, ctx.companyId, contactId)) - await heldPoints(tx, ctx.companyId, contactId))) throw bad('INSUFFICIENT_POINTS', 'El cliente no tiene puntos suficientes.');
     return tx.posLoyaltyEntry.create({ data: { companyId: ctx.companyId, contactId, kind: 'REDEEM', points: -pts.toNumber(), orderId, createdById: ctx.actorId ?? null, idempotencyKey: paymentKey } });
   }
   // On the payment that closes the order. Earned on what the customer paid with value (not with points).
@@ -201,5 +214,63 @@ export function createPosCustomerService({ prisma }) {
     ]);
     return { orders: orders.map((o) => ({ ...o, totalAmount: D(o.totalAmount).toFixed(2), refundedAmount: D(o.refundedAmount).toFixed(2) })), loyalty, points: await points(prisma, companyId, contactId), pointsDebt: debtOf(await points(prisma, companyId, contactId)) };
   }
-  return { saveProfile, profileOf, list, charge, reverse, payment, statement, balance, points, overdueAmount, loyaltySetting, saveLoyaltySetting, redeem, earn, onRefund, history, contactOf };
+  // ---- register holds (AirFlow closure D1) ----
+  // A native register charges credit or points only with a hold the central granted online, under the customer lock,
+  // idempotent per device and charge attempt. The import consumes it and writes the real book entry; an unused hold is
+  // released by the register or by a person, never on its own.
+  const holdKey = (companyId, deviceId, attemptId, kind) => ({ companyId_deviceId_attemptId_kind: { companyId, deviceId, attemptId, kind } });
+  const holdView = (r) => ({ id: r.id, kind: r.kind, state: r.state, contactId: r.contactId, amount: D(r.amount).toFixed(2), points: r.points });
+  async function authorizeHold({ companyId, deviceId, operatorId, attemptId, method, contactId, amount: value }) {
+    if (!['CREDIT', 'POINTS'].includes(method)) throw bad('VALIDATION_ERROR', 'Método inválido.', 400);
+    if (!/^[0-9a-f-]{36}$/i.test(attemptId ?? '')) throw bad('VALIDATION_ERROR', 'Intento de cobro inválido.', 400);
+    await contactOf(prisma, companyId, contactId);
+    const v = money(value);
+    return prisma.$transaction(async (tx) => {
+      await lockCustomer(tx, companyId, contactId);
+      const again = await tx.posPaymentReview.findUnique({ where: holdKey(companyId, deviceId, attemptId, method) });
+      if (again) {
+        if (again.contactId !== contactId || !D(again.amount).eq(v) || again.state !== 'CONFIRMED') throw bad('IDEMPOTENCY_CONFLICT', 'Este cobro ya tiene otra autorización.');
+        return holdView(again);
+      }
+      const profile = await profileOf(tx, companyId, contactId);
+      let pts = null;
+      if (method === 'CREDIT') await creditFits(tx, companyId, contactId, profile, v);
+      else {
+        const set = await loyaltySetting(tx, companyId);
+        if (!set?.enabled || (profile && !profile.loyaltyEnabled)) throw bad('LOYALTY_DISABLED', 'El cliente no participa en puntos.');
+        const p = v.div(set.redeemValue);
+        if (!p.isInteger()) throw bad('VALIDATION_ERROR', `El importe debe ser múltiplo del valor del punto (${D(set.redeemValue).toFixed(4)}).`, 400);
+        if (p.gt((await points(tx, companyId, contactId)) - await heldPoints(tx, companyId, contactId))) throw bad('INSUFFICIENT_POINTS', 'El cliente no tiene puntos suficientes.');
+        pts = p.toNumber();
+      }
+      const row = await tx.posPaymentReview.create({ data: { companyId, kind: method, state: 'CONFIRMED', deviceId, attemptId, contactId, amount: amount(v), points: pts, requestedById: operatorId, decidedAt: new Date() } });
+      await tx.auditLog.create({ data: { companyId, actorId: operatorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_payment_review', entityId: row.id, action: `pos.${method.toLowerCase()}.hold`, metadata: { contactId, amount: amount(v), points: pts, deviceId } } });
+      return holdView(row);
+    });
+  }
+  /** Register (by attempt) or a person in the ERP (by id). Only an unconsumed hold is released. */
+  async function releaseHold({ companyId, actorId, deviceId = null, attemptId = null, method = null, id = null, note = null }) {
+    const where = id ? { id, companyId, kind: { in: ['CREDIT', 'POINTS'] } } : { companyId, deviceId, attemptId, kind: method };
+    const row = await prisma.posPaymentReview.findFirst({ where });
+    if (!row) throw bad('NOT_FOUND', 'Autorización no encontrada.', 404);
+    if (row.state === 'REJECTED') return holdView(row);
+    if (row.state !== 'CONFIRMED') throw bad('INVALID_TRANSITION', 'La autorización ya se usó en una venta.');
+    const done = await prisma.posPaymentReview.updateMany({ where: { id: row.id, state: 'CONFIRMED' }, data: { state: 'REJECTED', decidedById: actorId ?? null, decidedAt: new Date(), note: note ? String(note).slice(0, 300) : 'Liberada' } });
+    if (done.count !== 1) throw bad('INVALID_TRANSITION', 'La autorización ya se usó en una venta.');
+    await prisma.auditLog.create({ data: { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_payment_review', entityId: row.id, action: 'pos.hold.release', metadata: { kind: row.kind, note } } });
+    return holdView({ ...row, state: 'REJECTED' });
+  }
+  /** Import: the CREDIT/POINTS payment names its hold; same device, customer and amount, consumed once, in the sale transaction. */
+  async function consumeHold(tx, ctx, { deviceId, holdId, method, contactId, amount: value, orderId, paymentId }) {
+    const row = UUID.test(holdId ?? '') ? await tx.posPaymentReview.findFirst({ where: { id: holdId, companyId: ctx.companyId, deviceId, kind: method } }) : null;
+    if (!row || row.state !== 'CONFIRMED' || row.contactId !== contactId || !D(row.amount).eq(D(value))) return false;
+    await lockCustomer(tx, ctx.companyId, contactId);
+    const done = await tx.posPaymentReview.updateMany({ where: { id: row.id, state: 'CONFIRMED' }, data: { state: 'CONSUMED', paymentId } });
+    if (done.count !== 1) return false;
+    if (method === 'CREDIT') await charge(tx, ctx, { contactId, orderId, amount: value, key: `charge:${paymentId}`, authorized: true });
+    else await tx.posLoyaltyEntry.create({ data: { companyId: ctx.companyId, contactId, kind: 'REDEEM', points: -row.points, orderId, createdById: ctx.actorId ?? null, idempotencyKey: `redeem:${paymentId}` } });
+    return true;
+  }
+
+  return { authorizeHold, releaseHold, consumeHold, heldCredit, heldPoints, saveProfile, profileOf, list, charge, reverse, payment, statement, balance, points, overdueAmount, loyaltySetting, saveLoyaltySetting, redeem, earn, onRefund, history, contactOf };
 }

@@ -1602,6 +1602,12 @@ export const PERMISSION_CATALOG = {
     groupKey: "pos",
     order: 390,
   },
+  "pos.payments.verify": {
+    displayNameEs: "Verificar transferencias y conciliar tarjetas",
+    descriptionEs: "Permite confirmar o rechazar transferencias contra el banco, conciliar pagos con tarjeta contra el lote de la terminal y liberar autorizaciones de crédito o puntos sin venta.",
+    groupKey: "pos",
+    order: 395,
+  },
 
   "canvas.access": {
     displayNameEs: "Acceder a Canvas", descriptionEs: "Permite abrir el módulo Runly Canvas.", groupKey: "canvas", order: 10,

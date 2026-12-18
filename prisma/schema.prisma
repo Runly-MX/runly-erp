@@ -8658,6 +8658,32 @@ model PosLayawayReservation {
   @@map("pos_layaway_reservation")
 }
 
+/// AirFlow closure D2/D3: card reconciliation and transfer verification, decided by a person (never by Runly).
+model PosPaymentReview {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId     String    @db.Uuid @map("company_id")
+  kind          String
+  state         String    @default("PENDING")
+  paymentId     String?   @unique(map: "pos_payment_review_payment_key") @db.Uuid @map("payment_id")
+  deviceId      String?   @db.Uuid @map("device_id")
+  attemptId     String?   @map("attempt_id")
+  contactId     String?   @db.Uuid @map("contact_id")
+  amount        Decimal   @db.Decimal(12, 2)
+  points        Int?
+  reference     String?
+  bankReference String?   @map("bank_reference")
+  note          String?
+  requestedById String?   @db.Uuid @map("requested_by_id")
+  decidedById   String?   @db.Uuid @map("decided_by_id")
+  decidedAt     DateTime? @map("decided_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@unique([companyId, deviceId, attemptId, kind], map: "pos_payment_review_attempt_key")
+  @@index([companyId, contactId, kind, state], map: "pos_payment_review_hold_idx")
+  @@index([companyId, kind, state])
+  @@map("pos_payment_review")
+}
+
 model PosLayaway {
   orderId     String   @id @db.Uuid @map("order_id")
   companyId   String   @db.Uuid @map("company_id")

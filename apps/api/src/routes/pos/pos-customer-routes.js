@@ -4,6 +4,7 @@ import { CommerceError } from './pos-contracts.js';
 import { createPosCustomerService } from './pos-customer-service.js';
 import { createPosQuoteService } from './pos-quote-service.js';
 import { createPosRecoveryService } from './pos-recovery-service.js';
+import { createPosPaymentReviewService } from './pos-payment-review-service.js';
 import { getActorId, getCompanyId } from './service-helpers.js';
 
 export function createPosCustomerRouter({ prisma, requireAnyPermission }) {
@@ -16,6 +17,8 @@ export function createPosCustomerRouter({ prisma, requireAnyPermission }) {
   const read = requireAnyPermission(['pos.customers.read', 'pos.customers.manage', 'pos.credit.collect']);
   const manage = requireAnyPermission(['pos.customers.manage']);
   const collect = requireAnyPermission(['pos.credit.collect']);
+  const verify = requireAnyPermission(['pos.payments.verify']);
+  const reviews = createPosPaymentReviewService({ prisma });
   const run = (fn) => async (c) => {
     try { return c.json({ data: await fn(c) }); } catch (e) {
       if (e instanceof CommerceError) return c.json({ error: { code: e.code, message: e.message } }, e.status);
@@ -30,6 +33,11 @@ export function createPosCustomerRouter({ prisma, requireAnyPermission }) {
   app.post('/pos/customers/:id/payments', collect, run(async (c) => svc.payment(getCompanyId(c), getActorId(c), c.req.param('id'), await c.req.json(), c.req.header('Idempotency-Key'))));
   app.get('/pos/loyalty/settings', read, run(async (c) => (await svc.loyaltySetting(prisma, getCompanyId(c))) ?? { enabled: false, earnPer100: '5.00', redeemValue: '0.1000' }));
   app.put('/pos/loyalty/settings', manage, run(async (c) => svc.saveLoyaltySetting(getCompanyId(c), getActorId(c), await c.req.json())));
+  // AirFlow closure D2/D3: transfers por verificar, cards por conciliar, register holds without a sale.
+  app.get('/pos/payment-reviews', verify, run((c) => reviews.list(getCompanyId(c), c.req.query())));
+  app.post('/pos/payment-reviews/reconcile', verify, run(async (c) => reviews.reconcile(getCompanyId(c), getActorId(c), await c.req.json())));
+  app.post('/pos/payment-reviews/:id/decide', verify, run(async (c) => reviews.decide(getCompanyId(c), getActorId(c), c.req.param('id'), await c.req.json())));
+  app.post('/pos/payment-reviews/:id/release', verify, run(async (c) => svc.releaseHold({ companyId: getCompanyId(c), actorId: getActorId(c), id: c.req.param('id'), note: (await c.req.json().catch(() => ({}))).note })));
   app.get('/pos/quotes', view, run((c) => quotes.list(getCompanyId(c), c.req.query())));
   app.post('/pos/quotes', sell, run(async (c) => quotes.create(getCompanyId(c), getActorId(c), await c.req.json())));
   app.post('/pos/quotes/:id/send', sell, run((c) => quotes.setStatus(getCompanyId(c), getActorId(c), c.req.param('id'), 'SENT')));
