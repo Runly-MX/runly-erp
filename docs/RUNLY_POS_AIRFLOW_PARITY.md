@@ -35,7 +35,7 @@ engine with no product button (by design); **n/a** not offered by the engine (ne
 | edge_sale_commit, edge_read, edge_refund | AF-gated | sale/refund paths in Edge topology | Edge registers only |
 | edge_contingency_* | AF-gated | Conexión > Edge workspace | Edge topology only |
 | storage_backup, storage_restore, storage_verify, identity_recover_export | hidden | development section (stripped from product builds) | unchanged from pre-AirFlow product; recovery is a support procedure |
-| local_sim_create | hidden | development section | lab only, never in product |
+| local_sim_create | hidden | development section | refused in every POS build (`PREPARATION_ONLY`: compiled with an app id); development section stripped from product |
 
 ## 2. Payment methods
 
