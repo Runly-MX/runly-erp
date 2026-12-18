@@ -18,6 +18,7 @@ import { chromium } from 'playwright'
 import { RELEASE_LAB_EXE, releaseRun, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(DEBUG_EXE, { kind: 'debug' })
@@ -145,7 +146,7 @@ try {
   await login(B.users.cashier, PIN.cashier)
   const cashierSet = await setPrinter({})
   await login(B.users.supervisor, PIN.supervisor)
-  await page.dispatchEvent('#tillPrinter', 'click')
+  await tap(page, '#tillPrinter')
   await page.waitForSelector('#tillform select[aria-label="Impresora"]', { timeout: 8000 })
   const pdfOpt = await page.evaluate((n) => { const o = [...document.querySelectorAll('#tillform select[aria-label="Impresora"] option')].find((x) => x.value === n); return o ? { disabled: o.disabled, text: o.textContent } : null }, PDF_PRINTER)
   await shot('printer-manager')
@@ -273,7 +274,7 @@ try {
   await shot('cut-document')
   const sid = (await T('sessions')).v.sessions.find((s) => s.state === 'CLOSED').sessionId
   await login(B.users.plain, PIN.plain); const plainCut = await D('enqueue', { kind: 'CASH_CLOSE', id: sid }); await login(B.users.cashier, PIN.cashier)
-  await page.dispatchEvent('#tillCloses', 'click'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 }); await page.click('#tillout li.pick')
+  await tap(page, '#tillCloses'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 }); await page.click('#tillout li.pick')
   await page.waitForSelector('#tillout button:has-text("Imprimir corte")', { timeout: 8000 }); await page.keyboard.press('Control+P')
   const cutJob = await until(async () => { const j = (await D('jobs', { docId: sid })).v.jobs[0]; return j && j.state === 'SUBMITTED' && j })
   const c1 = { expected: /Efectivo esperado/.test(cutText), diff: /Diferencia\s+0\.00/.test(cutText), closedBy: /Cerro\s+Cajero/.test(cutText), notice: /No es un comprobante fiscal/.test(cutText.replace(/\s+/g, ' ')) } // the notice wraps at 48 columns

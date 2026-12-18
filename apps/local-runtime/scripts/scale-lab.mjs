@@ -16,6 +16,7 @@ import { claimLabRoot, releaseLabRoot } from './lab-owner.mjs'
 import { startScaleSim } from './scale-sim.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
 
 const EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(EXE, { kind: 'debug' })
@@ -78,7 +79,7 @@ try {
   const fx0 = effects()
 
   // ---- H. Device Hub "Basculas": ports, wizard, save ----
-  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
+  await tap(page, '#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
   await page.click('#devicesHub button[role="tab"]:has-text("Basculas")'); await page.waitForSelector('#devicesHub button:has-text("Agregar bascula")')
   const empty = await hub(); await shot('scales-empty')
   const ports = await PR('scalePorts')

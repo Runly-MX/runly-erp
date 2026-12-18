@@ -4,7 +4,7 @@
   "identifier": "mx.runly.pos",
   "build": { "frontendDist": "../ui-dist" },
   "app": {
-    "windows": [{ "label": "main", "title": "Runly POS", "width": 1280, "height": 800, "minWidth": 640, "minHeight": 480, "center": true, "maximized": true, "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeSmartScreen,NetworkTimeServiceQuerying,OptimizationHints,Translate,AutofillServerCommunication,MediaRouter,msEdgeShoppingAssistant,msExperimentationAndConfigurationService --disable-background-networking --disable-component-update --disable-domain-reliability --no-pings --disable-sync --dns-over-https-mode=off --proxy-server=http://127.0.0.1:9 --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE tauri.localhost\"" }]
+    "windows": [{ "label": "main", "title": "Runly POS", "width": 1280, "height": 800, "minWidth": 640, "minHeight": 480, "center": true, "maximized": true, "visible": false, "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeSmartScreen,NetworkTimeServiceQuerying,OptimizationHints,Translate,AutofillServerCommunication,MediaRouter,msEdgeShoppingAssistant,msExperimentationAndConfigurationService --disable-background-networking --disable-component-update --disable-domain-reliability --no-pings --disable-sync --dns-over-https-mode=off --proxy-server=http://127.0.0.1:9 --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE tauri.localhost\"" }]
   },
   "bundle": {
     "active": true,

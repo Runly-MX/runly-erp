@@ -21,6 +21,7 @@ import { createPosCommerceImportService } from '../../api/src/routes/pos/pos-com
 import { createPosCommerceReconciliationService } from '../../api/src/routes/pos/pos-commerce-reconciliation-service.js'
 import { createRunlyClient } from '../../../packages/sdk/src/index.js'
 import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(DEBUG_EXE, { kind: 'debug' })
@@ -34,7 +35,7 @@ let failed = false
 const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 300)}` : ''}`) }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // AirFlow: commerce sync lives on the connection screen; a revoked register reaches it from the setup checklist (product button).
-const toSync = async () => { await until(async () => (await page.isVisible('#setupRecovery')) || ['sale', 'sync'].includes(await page.evaluate(() => document.getElementById('app').dataset.screen)), 8000); if (await page.isVisible('#setupRecovery')) await page.click('#setupRecovery'); else await page.dispatchEvent('#statusBtn', 'click'); await page.waitForSelector('#instanceUrl', { state: 'visible', timeout: 8000 }) }
+const toSync = async () => { await until(async () => (await page.isVisible('#setupRecovery')) || (await page.isVisible('#statusBtn')) || (await page.evaluate(() => document.getElementById('app').dataset.screen)) === 'sync', 8000); /* D3: wait for a control a person can see */ if (await page.isVisible('#setupRecovery')) await page.click('#setupRecovery'); else if (await page.isVisible('#statusBtn')) await page.click('#statusBtn'); await page.waitForSelector('#instanceUrl', { state: 'visible', timeout: 8000 }).catch(async (e) => { await page.screenshot({ path: join(SHOTS, 'tosync-failed.png') }); throw new Error(`${e.message} | ${JSON.stringify(await page.evaluate(() => ({ screen: document.getElementById('app').dataset.screen, sheet: document.getElementById('app').dataset.sheet, setup: !document.getElementById('setup').hidden, bar: !document.getElementById('commercebar').hidden })))}`) }) }
 async function until(fn, ms = 30000, every = 150) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
 
 if (!existsSync(DEBUG_EXE)) throw new Error('Build the debug POS binary first (see header)')
@@ -186,7 +187,7 @@ try {
 
   // ---- 15. Retry through the cashier UI ("Sincronizar ahora") ----
   await sleep(2500)
-  await toSync(); await page.fill('#instanceUrl', B.apiUrl); await page.dispatchEvent('#commerceSync', 'click')
+  await toSync(); if (await page.inputValue('#instanceUrl') !== B.apiUrl) await page.fill('#instanceUrl', B.apiUrl) /* D1: a linked register shows its stored address, read-only */; await tap(page, '#commerceSync')
   const st15 = await until(async () => { const s = await commerce(); return s.status.pending === 0 && s.status.consolidated === 6 && s }, 30000, 400)
   await page.evaluate(() => window.runly.refresh()); await sleep(500)
   const pill = await page.evaluate(() => document.getElementById('commercePill').textContent)
@@ -232,9 +233,9 @@ try {
   // ---- 25. Supervised recovery: the ERP authorizes, the terminal seals and delivers its journal ----
   const auth25 = await admin('POST', '/pos/commercial/sync/recoveries', { deviceId: devices.t2, reason: 'Recuperar ventas del equipo retirado' })
   await page.evaluate(() => window.runly.refresh()); await sleep(500)
-  await toSync(); await page.fill('#instanceUrl', B.apiUrl); await page.fill('#recoveryToken', auth25.body.data?.token ?? '')
+  await toSync(); if (await page.inputValue('#instanceUrl') !== B.apiUrl) await page.fill('#instanceUrl', B.apiUrl) /* D1: a linked register shows its stored address, read-only */; await page.fill('#recoveryToken', auth25.body.data?.token ?? '')
   await shot('till-revoked-recovery')
-  await page.dispatchEvent('#recoverySend', 'click')
+  await tap(page, '#recoverySend')
   const recMsg = await until(async () => { const t = await page.evaluate(() => document.getElementById('recoveryMsg').textContent); return /Recuperacion entregada/.test(t) && t }, 30000, 300)
   await shot('till-recovery-delivered')
   const inboxT2 = await B.db.posCommerceInbox.findMany({ where: { companyId: A, deviceId: devices.t2 } })

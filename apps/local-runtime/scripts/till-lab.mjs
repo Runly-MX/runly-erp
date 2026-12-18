@@ -19,6 +19,7 @@ import { validateEnvelopeV2 } from '../../../packages/local-identity/src/commerc
 import { lineTotals as serverLineTotals } from '../../api/src/routes/pos/pos-contracts.js'
 import { createPosSessionService } from '../../api/src/routes/pos/pos-session-service.js'
 import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(DEBUG_EXE, { kind: 'debug' })
@@ -254,7 +255,7 @@ try {
   step('F3. the process dies right after the commit: the sale survives, the attempt is CONFIRMED, nothing is pending, a retry only replays it', !dead2.ok && st4.v?.attemptState === 'CONFIRMED' && st4.v.folio === 'LAB-C01-00000005' && pend4.length === 0 && rep4.v?.replayed === true && (await salesN()) === 5, `${st4.v?.attemptState} ${st4.v?.folio} pending=${pend4.length}`)
 
   // ---- 9. Cash movements, roles ----
-  await page.dispatchEvent('#tillMove', 'click'); await answer('E'); await answer('100.00'); await answer('Cambio adicional')
+  await tap(page, '#tillMove'); await answer('E'); await answer('100.00'); await answer('Cambio adicional')
   const mvIn = await until(async () => (await T('movements')).v?.movements?.find((m) => m.kind === 'IN'))
   const outNoSup = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '50.00', reason: 'Pago proveedor' })
   const outSelf = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '50.00', reason: 'Pago proveedor', approver: { userId: B.users.cashier, pin: PIN.cashier } })

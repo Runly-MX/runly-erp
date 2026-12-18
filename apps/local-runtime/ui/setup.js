@@ -26,6 +26,10 @@
   function show(...nodes) { const box = $('setupBody'); box.textContent = ''; box.append(...nodes) }
   function status(text, cls = '') { const s = $('setupMsg'); s.textContent = text; s.className = `sub ${cls}` }
 
+  // A revoked register keeps its sales on disk; its way out is the supervised recovery on the Conexión screen. The wizard
+  // steps aside (skip) or the recovery form stays covered.
+  const recoveryButton = () => el('button', { type: 'button', id: 'setupRecovery', className: 'secondary', textContent: 'Recuperar ventas pendientes',
+    onclick: async () => { delete $('setup').dataset.after; delete $('setup').dataset.relink; $('setup').dataset.skip = '1'; await window.runly.refresh(); window.runlyAirflow?.go('sync') } })
   function stepConnect() {
     const url = el('input', { value: localStorage.getItem(KEY) ?? 'https://', autocomplete: 'off', spellcheck: false })
     const user = el('input', { autocomplete: 'username', placeholder: 'correo@empresa.mx' })
@@ -50,6 +54,7 @@
       } catch (err) { status(msg(err), 'bad') } finally { go.disabled = false }
     }
     show(el('p', { className: 'sub', textContent: 'Un administrador de la instancia vincula esta caja una sola vez. Sus datos de acceso solo se usan para esta vinculacion y no se guardan en el equipo.' }), form)
+    invoke('identity_status').then((id) => { if (id?.revoked && form.isConnected) form.before(el('div', { className: 'alert' }, el('strong', { textContent: 'Esta caja fue revocada.' }), ' Sus ventas siguen guardadas y no se pierden: recupéralas con una autorización del ERP antes de vincularla de nuevo.', el('div', { className: 'row' }, recoveryButton()))) }).catch(() => {})
     url.focus()
   }
 
@@ -137,7 +142,7 @@
     show(el('ul', { className: 'setup-check' }, ...r.items.map((i) => el('li', {}, el('span', { textContent: i.label }), el('span', { className: `pill ${i.ok ? 'ok' : i.blocking ? 'bad' : 'warn'}`, textContent: i.detail }), i.ok || !i.fix ? '' : el('span', { className: 'sub', textContent: i.fix })))),
       el('p', { className: `sub ${r.ready ? 'ok' : 'warn'}`, textContent: r.ready ? 'La caja esta lista. Un operador inicia sesion con su PIN.' : `La caja no vendera hasta resolver: ${r.blocking.map((b) => b.label.toLowerCase()).join(', ')}.${why ? ` ${why}` : ''}` }),
       el('div', { className: 'row' }, el('button', { type: 'button', className: r.ready ? 'secondary' : '', textContent: 'Reintentar descarga', onclick: firstDownload }),
-        identity?.revoked ? el('button', { type: 'button', id: 'setupRecovery', className: 'secondary', textContent: 'Recuperar ventas pendientes', onclick: () => window.runlyAirflow?.go('sync') }) : '',
+        identity?.revoked ? recoveryButton() : '',
         r.needsLink ? el('button', { type: 'button', className: 'secondary', textContent: 'Vincular de nuevo', onclick: () => { delete $('setup').dataset.after; $('setup').dataset.relink = '1'; stepConnect() } }) : '',
         el('button', { type: 'button', textContent: 'Ir a la caja', disabled: r.needsLink, onclick: () => { delete $('setup').dataset.after; $('setup').dataset.skip = '1'; window.runly.refresh() } })))
     status('')
@@ -153,7 +158,8 @@
       const sync = (await invoke('sync_status').catch(() => null))?.status
       resume = !window.runlyReadiness.readiness(st, sync, { online: navigator.onLine }).ready
     }
-    const on = pos && (!st.provisioned || box.dataset.after === '1' || box.dataset.relink === '1' || resume)
+    const recovering = st?.revoked && box.dataset.skip === '1' // a revoked register on its way to the supervised recovery
+    const on = pos && ((!st.provisioned && !recovering) || box.dataset.after === '1' || box.dataset.relink === '1' || resume)
     const was = !box.hidden
     box.hidden = !on
     if (on) $('pos').hidden = true

@@ -18,6 +18,7 @@ import { newBlock } from '../../../packages/local-identity/src/receipt-template.
 import { RELEASE_LAB_EXE, releaseRun, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(DEBUG_EXE, { kind: 'debug' })
@@ -132,7 +133,7 @@ try {
   // ---- 2. Design test print: own capability, demonstration data, no commercial effect, no drawer ----
   const cashierTest = await D('templateTest', { sha256: st1.active.SALE.sha256 })
   await login(B.users.supervisor, PIN.supervisor); await setPrinter({})
-  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(300)
+  await tap(page, '#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(300)
   await page.click('#devicesHub button[role="tab"]:has-text("Disenos de comprobante")')
   await page.waitForSelector('#devicesHub button:has-text("Imprimir prueba del diseno")', { timeout: 8000 })
   const hubText = await page.evaluate(() => document.getElementById('devicesHub').textContent)
@@ -169,6 +170,11 @@ try {
   const on = await sync()
   const s3 = await sell(SK)
   const s3doc = await text(s3.saleId), s1again = await text(s1.saleId)
+  // R08 both ways: the cashier (no pos.receipts.reprint) is refused and no reprint job appears; the supervisor below may reprint.
+  const reprints = async () => ((await D('jobs', { docId: s1.saleId, limit: 50 })).v?.jobs ?? []).filter((j) => j.origin === 'REPRINT').length
+  const rp0 = await reprints()
+  const deniedRj = await D('enqueue', { kind: 'SALE', id: s1.saleId, origin: 'REPRINT', reason: 'Cajero sin permiso' })
+  step('T6a. R08: the cashier, without pos.receipts.reprint, is refused a reprint (CAPABILITY_DENIED) and no reprint job is created', !deniedRj.ok && /CAPABILITY_DENIED/.test(JSON.stringify(deniedRj.v ?? deniedRj.e)) && (await reprints()) === rp0, JSON.stringify(deniedRj.v ?? deniedRj.e))
   await login(B.users.supervisor, PIN.supervisor) /* R08: reprinting needs pos.receipts.reprint, which the lab cashier role does not hold */
   const rj = await D('enqueue', { kind: 'SALE', id: s1.saleId, origin: 'REPRINT', reason: 'Copia de laboratorio' })
   const rjRun = rj.ok ? await PR('print', { jobId: rj.v.jobId }) : rj

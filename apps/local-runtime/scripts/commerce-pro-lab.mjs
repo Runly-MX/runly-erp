@@ -22,6 +22,7 @@ import { startScaleSim } from './scale-sim.mjs'
 import { labCerts, labTlsProxy } from './lab-tls.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
 
 const DEBUG_EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 const WITH_RELEASE = false // this lab uses the debug binary only
@@ -161,7 +162,7 @@ try {
 
   // standalone Analytics panel inside the real executable
   await page.waitForFunction(() => Boolean(document.getElementById('tillAnalytics')), null, { timeout: 10000 })
-  await page.dispatchEvent('#tillAnalytics', 'click')
+  await tap(page, '#tillAnalytics')
   const panel = await until(async () => { const t = await page.evaluate(() => `${document.getElementById('tillform')?.textContent ?? ''} ${document.getElementById('tillout')?.textContent ?? ''}`); return /100\.00/.test(t) ? t : null }, 15000, 200, 'analytics panel')
   step('A1. the local Analytics panel shows this register\'s sale (net 100.00) inside the executable', /100\.00/.test(panel), strip(panel).slice(0, 200))
   step('A2. the panel states that the data is local to this register and shows no cost', /Información local/.test(panel) && /Costo y utilidad: no disponible en caja/.test(panel) && !/Utilidad bruta|Margen \d/.test(panel) && /Descuentos100\.00/.test(panel), strip(panel).slice(0, 160))

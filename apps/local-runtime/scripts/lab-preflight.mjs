@@ -11,6 +11,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// Every lab imports this module: lab binaries then show their window without taking the focus (src-tauri/src/lib.rs show_main).
+process.env.RUNLY_LR_LAB_NOFOCUS ??= '1'
+
 const TAURI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../src-tauri')
 // Same list, same order rules as build.rs INPUTS.
 const INPUTS = ['src', '../ui', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'capabilities', 'permissions/local-identity.toml', 'tauri.conf.json', 'tauri.pos.conf.json']

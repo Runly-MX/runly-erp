@@ -28,6 +28,7 @@ import { freeLabPort } from './lab-release.mjs'
 import { LAB_SINK_PRINTER } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(DEBUG_EXE, { kind: 'debug' })
@@ -139,7 +140,7 @@ try {
   // ================= F04-B =================
   const hshot = async (name) => { for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); const l = page.locator('#devicesHub'); if (await l.count()) await l.screenshot({ path: join(SHOTS, `f04b-${name}-${scheme}.png`) }); else await page.screenshot({ path: join(SHOTS, `f04b-${name}-${scheme}.png`) }) } await page.emulateMedia({ colorScheme: 'light' }) }
   const hubTab = async (t) => { await page.click(`#devicesHub button[role="tab"]:has-text("${t}")`); await sleep(500) }
-  const openHub = async () => { await page.waitForFunction(() => document.getElementById('app').dataset.screen === 'sale', null, { timeout: 10000 }) /* AirFlow: after an operator switch the login screen goes first */; await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { state: 'visible', timeout: 10000 }); await sleep(400) }
+  const openHub = async () => { await page.waitForFunction(() => document.getElementById('app').dataset.screen === 'sale', null, { timeout: 10000 }) /* AirFlow: after an operator switch the login screen goes first */; await tap(page, '#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { state: 'visible', timeout: 10000 }); await sleep(400) }
   const devs = async () => (await D('deviceRegistry')).v
   const named = async (n) => (await devs()).devices.find((d) => d.name === n)
   const pulsesOf = (r) => r.conns.filter((c) => c.buf && c.buf.length <= 12 && c.buf[0] === 0x1b && c.buf[1] === 0x70)

@@ -35,6 +35,20 @@ pub mod vault_android;
 
 use tauri::Manager;
 
+/// The main window is created hidden (tauri.conf.json) and shown here. Lab builds may be asked not to take the focus from
+/// the person working at this machine (RUNLY_LR_LAB_NOFOCUS=1, set by the lab preflight); product builds always show normally.
+fn show_main(w: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    if net::LAB_OVERRIDES && std::env::var("RUNLY_LR_LAB_NOFOCUS").as_deref() == Ok("1") {
+        if let Ok(h) = w.hwnd() {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNA};
+            unsafe { ShowWindow(h.0 as _, SW_SHOWNA) }; // shown in its current state (maximized too), not activated
+            return;
+        }
+    }
+    let _ = w.show();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // B3-19: contain the WebView2 process tree while it is spawned; restored when the main page has loaded.
@@ -58,7 +72,7 @@ pub fn run() {
                 None => app.path().app_local_data_dir()?.join("local-identity"),
             };
             let rt = runtime::Runtime::new(dir)?;
-            if let Some(w) = app.get_webview_window("main") { shell_cmd::restore(&w, rt.dir()); }
+            if let Some(w) = app.get_webview_window("main") { shell_cmd::restore(&w, rt.dir()); show_main(&w); }
             app.manage(std::sync::Mutex::new(rt));
             Ok(())
         })

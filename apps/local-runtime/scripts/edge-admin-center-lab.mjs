@@ -19,6 +19,7 @@ import { createInstallKit, until, why } from './edge-install-kit.mjs'
 import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
 import { edgeFaultProxy } from '../../api/scripts/edge-fault-proxy.mjs'
 import { createKeyStore } from '../../api/src/edge/edge-keystore.js'
+import { tap } from './lab-ui.mjs'
 
 const RUN = `f03e-admin-${process.pid}-${randomUUID().slice(0, 8)}`
 const ROOT = join(tmpdir(), `runly-${RUN}`), EVIDENCE = resolve('.artifacts', RUN)
@@ -127,14 +128,14 @@ try {
   await page.waitForFunction(() => document.querySelector('#km').textContent.length > 0)
   const kmsg = await text(page, '#km')
   const rp = T1.page, wsMsg = () => rp.locator('#edgeWorkspaceMessage').innerText(), wsBody = () => rp.locator('#edgeWorkspaceBody').innerText()
-  await rp.evaluate(() => window.runly.refresh()); await rp.locator('#edgeContingency').dispatchEvent('click')
+  await rp.evaluate(() => window.runly.refresh()); await tap(rp, '#edgeContingency')
   await until(async () => /Conectada al Edge/.test(await wsBody()), 20000)
   const c0 = await wsBody()
   await rp.locator('#edgeWorkspaceBody').getByRole('button', { name: 'Preparar contingencia' }).click()
   await until(async () => /instalados en esta caja/.test(await wsMsg()) && /Cupos vigentes: 1/.test(await wsBody()), 30000)
   const cPrep = await wsMsg()
   hostCli(DATA, ['stop'])
-  await rp.locator('#edgeContingency').dispatchEvent('click')
+  await tap(rp, '#edgeContingency')
   await until(async () => /Lista para contingencia/.test(await wsBody()), 30000, 1000)
   const cReady = await wsBody()
   await rp.screenshot({ path: join(EVIDENCE, 'a4-caja-lista.png') })
@@ -146,11 +147,11 @@ try {
   const local = await sell(T1, 'REF600', 2)
   await rp.screenshot({ path: join(EVIDENCE, 'a4-caja-contingencia.png') })
   startHost(DATA); await waitState(DATA, ['RUNNING']); token = await adminLogin(edgeUrl, ca, ...ADMIN)
-  await rp.locator('#edgeContingency').dispatchEvent('click')
+  await tap(rp, '#edgeContingency')
   await until(async () => (await rp.locator('#edgeWorkspaceBody').getByRole('button', { name: 'Volver al Edge' }).count()) > 0, 20000)
   const back = await until(async () => {
     const b = rp.locator('#edgeWorkspaceBody').getByRole('button', { name: 'Volver al Edge' })
-    if (await b.count()) { await b.click(); await until(async () => /Edge restablecido|Conectada al Edge|Entregando/.test(await wsBody()), 15000) } else await rp.locator('#edgeContingency').dispatchEvent('click')
+    if (await b.count()) { await b.click(); await until(async () => /Edge restablecido|Conectada al Edge|Entregando/.test(await wsBody()), 15000) } else await tap(rp, '#edgeContingency')
     const body = await wsBody(); return /Edge restablecido|Conectada al Edge/.test(body) ? body.split('\n')[0] : null
   }, 120000, 3000)
   const orders = (await call('GET', '/edge/sales?limit=50&paged=1')).body?.data

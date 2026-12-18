@@ -22,6 +22,7 @@ import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-serv
 import { startCentral } from '../../api/scripts/verify-edge-central.mjs'
 import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
 import { createPosReceiptTemplateService } from '../../api/src/routes/pos/pos-receipt-template-service.js'
+import { tap } from './lab-ui.mjs'
 
 const RUN = `f03c-hybrid-pos-${process.pid}-${randomUUID().slice(0, 8)}`
 const ROOT = join(tmpdir(), `runly-${RUN}`)
@@ -270,11 +271,13 @@ try {
     const p = t.page
     await t.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); await t.inv('identity_status')
     await p.evaluate(() => { window.runlyPos.clear(); return window.runly.refresh() })
-    if (await p.locator('#tillRefund').count()) await p.locator('#tillRefund').dispatchEvent('click'); else await p.keyboard.press('F12')
+    if (await p.locator('#tillRefund').count()) await tap(p, '#tillRefund'); else await p.keyboard.press('F12')
     await p.getByLabel('Folio de la venta', { exact: true }).fill(hFolio); await p.getByLabel('Folio de la venta', { exact: true }).press('Enter')
     if (!await until(async () => (await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)) throw new Error('REFUND_LOOKUP_FAILED ' + (await p.locator('#posmsg').textContent().catch(() => '')))
     await p.locator('#refundbox input[inputmode=decimal]').first().waitFor({ timeout: 8000 })
     await p.locator('#refundbox input[inputmode=decimal]').first().fill(qty)
+    // Under an Edge the button turns on only after the Edge quotes the amount: if it never does, say why (the panel's own text).
+    if (!await until(async () => p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).isEnabled(), 20000, 200)) throw new Error('REFUND_QUOTE_FAILED ' + (await p.locator('#refundbox [role=status]').first().textContent().catch(() => '')) + ' | ' + (await p.locator('#posmsg').textContent().catch(() => '')))
     await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
     await uiApproveH(t)
     const text = await until(async () => { const x = await p.locator('#refundbox').textContent(); return /confirmada por Edge|no se pudo|rechaz|excede|supera|REFUND_/i.test(x) ? x : null }, 25000, 200)
@@ -314,7 +317,10 @@ try {
     const p = t.page
     await t.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); await t.inv('identity_status')
     await p.evaluate(() => { window.runlyPos.clear(); return window.runly.refresh() })
-    if (await p.locator('#tillRefund').count()) await p.locator('#tillRefund').dispatchEvent('click'); else await p.keyboard.press('F12')
+    // A finished refund still on screen waits for its cash handover: the cashier closes it before a new return (D3: real path).
+    const handover = p.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true })
+    if (await handover.isVisible().catch(() => false)) { await handover.click(); await sleep(300) }
+    if (await p.locator('#tillRefund').count()) await tap(p, '#tillRefund'); else await p.keyboard.press('F12')
     await p.getByLabel('Folio de la venta', { exact: true }).fill(rhFolio); await p.getByLabel('Folio de la venta', { exact: true }).press('Enter')
     const lookedUp = await until(async () => (await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)
     if (!lookedUp) return { stage: 'lookup', confirmed: false, text: ((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 120) }
@@ -328,18 +334,23 @@ try {
     const shown = text ?? `NO_RESULT posmsg=${(await p.locator('#posmsg').textContent().catch(() => '')) ?? ''} dom=${dom} ${((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').slice(150, 520)} || posmsg=${(await p.locator('#posmsg').textContent().catch(() => '')) ?? ''}`
     return { stage: 'result', text: shown.replace(/\s+/g, ' ').slice(0, 600), confirmed: /confirmada por Edge/.test(text ?? '') }
   }
-  // The loser of CP4H-2 still holds an interrupted refund intent (by design: one unresolved refund blocks that register until it is resolved). It must SAY so inside the panel, not stay silent.
+  // The loser of CP4H-2 may hold an interrupted refund intent (by design: one unresolved refund blocks that register until it
+  // is resolved). Whether it does depends on the race: if its refund was refused cleanly before the commit, there is nothing
+  // to block and the step is SKIPPED with that reason (never faked); edge-pos-lab CP4-C3b covers the blocked case deterministically.
   const rhLoser = hWinner === T1 ? T2 : T1
-  const rhBlocked = await uiCancelH(rhLoser)
-  const rhPanelSays = await rhLoser.page.locator('#refundbox').textContent().catch(() => '')
-  step('R06-H0. a register holding an interrupted refund is refused a new cancellation EXPLICITLY inside the refund panel (not only in the message bar), and nothing is applied', !rhBlocked.confirmed && /sin resolver/.test(rhPanelSays ?? '') && (await E.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } })) === 0, `${rhBlocked.stage}: ${(rhPanelSays ?? '').replace(/\s+/g, ' ').slice(-170)}`)
-  await rhLoser.page.keyboard.press('Escape').catch(() => {})
+  const interrupted = await E.db.posCommerceInbox.count({ where: { opType: 'REFUND', state: 'RECONCILE' } })
+  if (interrupted) {
+    const rhBlocked = await uiCancelH(rhLoser)
+    const rhPanelSays = await rhLoser.page.locator('#refundbox').textContent().catch(() => '')
+    step('R06-H0. a register holding an interrupted refund is refused a new cancellation EXPLICITLY inside the refund panel (not only in the message bar), and nothing is applied', !rhBlocked.confirmed && /sin resolver/.test(rhPanelSays ?? '') && (await E.db.posSaleCancellation.count({ where: { orderId: rhSale.saleId } })) === 0, `${rhBlocked.stage}: ${(rhPanelSays ?? '').replace(/\s+/g, ' ').slice(-170)}`)
+    await rhLoser.page.keyboard.press('Escape').catch(() => {})
+  } else console.log('SKIP R06-H0. CP4H-2 left no interrupted refund this run (the losing refund was refused before its commit); covered by edge-pos-lab CP4-C3b')
   // The Edge administrator decides the losing refund of CP4H-2 (it needs a person: no cash was handed out on that register), exactly as in edge-pos-lab CP4-C3b.
   const rhStuck = await E.db.posCommerceInbox.findMany({ where: { opType: 'REFUND', state: 'RECONCILE' } })
   const rhRejected = []; for (const x of rhStuck) rhRejected.push((await adminCall('POST', `/edge/incidents/${x.id}/resolve`, { action: 'REJECT', note: 'La otra caja ya devolvio esas piezas; no se entrego efectivo en esta caja' })).status)
   step('R06-H0b. the Edge administrator rejects the losing interrupted refund(s) of CP4H-2 from the incidents API (no script, no manual database edit)', rhRejected.every((x) => x === 200), `incidents=${rhStuck.length} statuses=${rhRejected}`)
   for (const t of [T1, T2]) { // the administrator-visible way to settle an interrupted intent: ask the Edge for the original result
-    await t.page.locator('#edgeConfirmations').dispatchEvent('click').catch(() => {}); await sleep(600)
+    await tap(t.page, '#edgeConfirmations').catch(() => {}); await sleep(600)
     const asks = t.page.locator('#edgeWorkspaceBody').getByRole('button', { name: 'Consultar resultado original', exact: true })
     for (let n = 0; n < 6 && await asks.count(); n++) { await asks.first().click().catch(() => {}); await sleep(1500) }
     await t.page.keyboard.press('Escape').catch(() => {})
@@ -404,7 +415,7 @@ try {
   // Lab hygiene: the terminal's own printer is the controlled sink (RUNLY_LR_RAW_SINK_DIR), never a Windows printer.
   const auto = cur ? await D1('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'AUTO', version: cur.version }) : { ok: false, e: 'NO_PRINTER_CONFIG' }
   // The drawer through the Device Hub screen (same clicks as the F04-B lab).
-  await T1.page.dispatchEvent('#tillPrinter', 'click'); await T1.page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(400)
+  await tap(T1.page, '#tillPrinter'); await T1.page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(400)
   await T1.page.click('#devicesHub button[role="tab"]:has-text("Cajon de dinero")'); await sleep(500)
   if (lan) await T1.page.selectOption('#devicesHub select[aria-label="Impresora asociada"]', lan.deviceId)
   await T1.page.click('#devicesHub button:has-text("Configurar cajon")')

@@ -10,7 +10,7 @@
 //   cd apps/local-runtime/src-tauri && RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build
 //   node apps/local-runtime/scripts/device-hub-lab.mjs     LAB_SHOTS=<dir>
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync, rmSync, readFileSync, readdirSync, mkdirSync, cpSync, statSync } from 'node:fs'
+import { existsSync, rmSync, readFileSync, readdirSync, mkdirSync, cpSync, copyFileSync, statSync } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
 import { deflateSync } from 'node:zlib'
 import { DatabaseSync } from 'node:sqlite'
@@ -21,6 +21,7 @@ import { freeLabPort } from './lab-release.mjs'
 import { LAB_SINK_PRINTER, authorizedSpoolerPrinter } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(DEBUG_EXE, { kind: 'debug' })
@@ -53,7 +54,9 @@ function labLogo() {
 }
 /** Row counts of the commercial tables, from a COPY of the store (call it with the process stopped). */
 function peek(fn) {
-  const copy = join(ROOT, `peek-${Date.now()}`); cpSync(DATA, copy, { recursive: true })
+  // Only the database and its WAL: short-lived files of a running store may vanish mid-copy (ENOENT).
+  const copy = join(ROOT, `peek-${Date.now()}`); mkdirSync(copy, { recursive: true })
+  for (const f of ['store.db', 'store.db-wal', 'store.db-shm']) { try { copyFileSync(join(DATA, f), join(copy, f)) } catch (e) { if (e.code !== 'ENOENT' || f === 'store.db') throw e } }
   const db = new DatabaseSync(join(copy, 'store.db'))
   try { return fn(db) } finally { db.close(); rmSync(copy, { recursive: true, force: true }) }
 }
@@ -142,7 +145,7 @@ try {
   await login(B.users.supervisor, PIN.supervisor)
   // The lab destination is not a Windows printer, so it is seeded once; the screen then lists it as the configured one.
   await D('printerSet', { printer: LAB_SINK_PRINTER, paper: 80, mode: 'MANUAL', version: (await D('printer')).v.printer.version })
-  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#tillform select[aria-label="Impresora"]', { timeout: 8000 })
+  await tap(page, '#tillPrinter'); await page.waitForSelector('#tillform select[aria-label="Impresora"]', { timeout: 8000 })
   await shot('hub-initial')
   await pick('Metodo', 'ESCPOS_RAW'); await pick('Perfil', 'generic-58'); await pick('Impresora', LAB_SINK_PRINTER)
   await page.fill('#tillform input[aria-label="Nombre corto"]', 'Caja 1 termica'); await pick('Modo', 'MANUAL')
@@ -155,7 +158,7 @@ try {
   step('C1. configuration from the real screen: method ESC/POS directo shows the profile and hides paper; profile generic-58 fixes 58 mm and 32 columns; alias saved; all of it survives a restart', visible.profile && !visible.paper && visible.cols === '32' && saved.paper === 58 && saved.columns === 32 && saved.alias === 'Caja 1 termica' && reloaded.adapter === 'ESCPOS_RAW' && reloaded.profile === 'generic-58' && reloaded.printer === LAB_SINK_PRINTER && reloaded.alias === 'Caja 1 termica', `${JSON.stringify(visible)} ${JSON.stringify(reloaded)}`)
 
   // ---- test page 58 mm through the screen, then the honest confirmation ----
-  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 })
+  await tap(page, '#tillPrinter'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 })
   await page.click('#tillform button:has-text("Imprimir prueba")')
   await page.waitForSelector('#tillform button:has-text("Si, salio")', { timeout: 15000 })
   const tj = (await D('jobs', { limit: 5 })).v.jobs.find((j) => j.docKind === 'TEST')
@@ -166,7 +169,7 @@ try {
   await page.click('#tillform button:has-text("Si, salio")')
   await until(async () => (await D('devices')).v.devices[0].testLevel === 'OPERATOR_CONFIRMED', 6000)
   const dev = (await D('devices')).v.devices[0]
-  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 }); await shot('hub-confirmed')
+  await tap(page, '#tillPrinter'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 }); await shot('hub-confirmed')
   step('T2. only the operator confirms the paper (OPERATOR_CONFIRMED) and even then the printer is "no certificada fisicamente"; status and unbuilt devices are reported as not available (the drawer is configured separately, F04-B)', dev.testLevel === 'OPERATOR_CONFIRMED' && dev.physicallyCertified === false && dev.capabilities.status === false && dev.capabilities.cut === false && !(await D('devices')).v.notImplemented.includes('cash_drawer') && !(await D('devices')).v.notImplemented.includes('scanner') && (await D('devices')).v.notImplemented.includes('scale'), JSON.stringify(dev.capabilities))
   const afterSwitch = await cfg({ profile: 'generic-80', alias: 'Caja 1 termica' })
   const lvlReset = (await D('devices')).v.devices[0].testLevel
@@ -182,6 +185,15 @@ try {
   const ps = j1 ? payloadSha(j1.jobId) : null
   step('P1. a UI sale confirms first; its AUTO job renders the ISSUED document through ESC/POS: folio, business header, tax id, raster logo (GS v 0), cut at the end; one job, original, SUBMITTED; the stored hash and length are those of the bytes delivered', sale1?.folio === 'LAB-C01-00000001' && j1?.origin === 'AUTO' && j1.copy === false && j1.state === 'SUBMITTED' && (await jobsOf(sale1.saleId)).length === 1 && hasText(b1, sale1.folio) && hasText(b1, 'Abarrotes Laboratorio') && hasText(b1, 'XAXX010101000') && has(b1, 0x1d, 0x76, 0x30, 0x00) && has(b1.subarray(b1.length - 4), 0x1d, 0x56, 66, 3) && ps?.s === sha(b1) && ps.n === b1.length && j1.payloadBytes === b1.length && ps.adapter === 'ESCPOS_RAW', `${sale1?.folio} ${j1?.state} ${b1?.length}B hash ${ps?.s === (b1 && sha(b1))}`)
   await page.click('#chargebox button:has-text("Nueva venta")')
+  // R08 both ways, on screen: the cashier opens the sale and asks for a copy; the engine refuses, the register says so where
+  // the cashier is looking, and no reprint job exists. Then the supervisor (who holds pos.receipts.reprint) reprints.
+  await page.keyboard.press('F10'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 }); await page.click(`#tillout li.pick:has-text("${sale1.folio}")`)
+  await page.waitForSelector('#tillout button:has-text("Reimprimir copia")', { timeout: 8000 })
+  await page.keyboard.press('Control+P'); await answer('Copia sin permiso')
+  const deniedMsg = await until(async () => (await page.locator('#posmsg').isVisible() && /Sin permiso/.test(await page.locator('#posmsg').innerText())) ? await page.locator('#posmsg').innerText() : null, 8000)
+  const deniedJobs = (await jobsOf(sale1.saleId)).filter((j) => j.origin === 'REPRINT').length
+  step('P2a. R08 on screen: the cashier asks for a copy, the register shows "Sin permiso" (visible) and no reprint job is created', Boolean(deniedMsg) && deniedJobs === 0, `${deniedMsg ?? `msg=${await page.locator('#posmsg').innerText().catch(() => '?')} visible=${await page.locator('#posmsg').isVisible().catch(() => '?')}`} jobs=${deniedJobs}`)
+  await page.keyboard.press('Escape')
   await login(B.users.supervisor, PIN.supervisor); await page.waitForFunction(() => document.getElementById('app').dataset.screen === 'sale', null, { timeout: 10000 }) /* R08: reprinting needs pos.receipts.reprint, which the lab cashier role does not hold */
   await page.keyboard.press('F10'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 }); await page.click(`#tillout li.pick:has-text("${sale1.folio}")`)
   await page.waitForSelector('#tillout button:has-text("Reimprimir copia")', { timeout: 8000 })

@@ -17,6 +17,7 @@ import { claimLabRoot, releaseLabRoot } from './lab-owner.mjs'
 import { LAB_SINK_PRINTER } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
 
 const EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(EXE, { kind: 'debug' })
@@ -68,7 +69,7 @@ const PR = wrap(([a, x]) => window.__TAURI_INTERNALS__.invoke('pos_print', { act
 const D = wrap(([a, x]) => window.__TAURI_INTERNALS__.invoke('pos_doc', { action: a, args: x ?? {} }).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })))
 const login = async (user, pin) => { const r = await inv('identity_login', { userId: user, pin }); await page.evaluate(() => window.runly.refresh()); await sleep(400); return r }
 const hub = () => page.locator('#devicesHub').innerText()
-const openLabels = async () => { await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await page.click('#devicesHub button[role="tab"]:has-text("Etiquetas")'); await page.waitForSelector('#devicesHub button:has-text("Agregar impresora de etiquetas")') }
+const openLabels = async () => { await tap(page, '#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await page.click('#devicesHub button[role="tab"]:has-text("Etiquetas")'); await page.waitForSelector('#devicesHub button:has-text("Agregar impresora de etiquetas")') }
 const shot = async (name) => { for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.locator('#devicesHub').screenshot({ path: join(SHOTS, `f04d-labels-${name}-${scheme}.png`) }) } await page.emulateMedia({ colorScheme: 'light' }) }
 const job = async (id) => (await D('job', { jobId: id })).v?.job ?? (await D('job', { jobId: id })).v
 const ZPL = { language: 'ZPL', dpi: 203, widthMm: 50, heightMm: 30, gapMm: 2, marginMm: 1, orientation: 'NORMAL' }
