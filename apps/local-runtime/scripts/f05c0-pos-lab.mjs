@@ -376,7 +376,8 @@ try {
       // CP3-D: the same consolidation, measured with the release build (the n release sales reach the central exactly once)
       B.faults.offline = false
       const rob = await B.db.posOrder.count({ where: { companyId: B.company.id } })
-      const rt = performance.now(); must(await inv('sync_run', { baseUrl: `https://localhost:${tlsProxy.port}`, real: true }), 'sync_run'); const rms = performance.now() - rt
+      // The HTTPS front is a new address of the same instance: a supervisor approves it (D1 refuses silent changes).
+      const rt = performance.now(); must(await inv('sync_run', { baseUrl: `https://localhost:${tlsProxy.port}`, real: true, approver: { userId: B.users.supervisor, pin: PIN.supervisor } }), 'sync_run'); const rms = performance.now() - rt
       const roa = await B.db.posOrder.count({ where: { companyId: B.company.id } })
       metrics.consolidationRelease = { sales: n, ms: Number(rms.toFixed(0)), ordersDelta: roa - rob }
       step('P2. release build: the 50 verified offline sales consolidate at the central exactly once (one order each)', roa - rob === n, JSON.stringify(metrics.consolidationRelease))

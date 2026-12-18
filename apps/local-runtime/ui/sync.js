@@ -8,7 +8,8 @@
   const AUTO_MS = 60_000
   const when = (t) => (t ? new Date(t).toLocaleString('es-MX') : 'nunca')
   const REASONS = { UNREACHABLE: 'sin conexion con la instancia', SCHEMA_INCOMPATIBLE: 'la instancia necesita actualizarse; las operaciones quedan guardadas en esta caja', TLS_CERTIFICATE_REJECTED: 'certificado de la instancia no valido para esta direccion; no se envio nada', TIMEOUT: 'la instancia no respondio a tiempo', REPLY_LOST: 'respuesta perdida; se reenviara igual', REVOKED: 'terminal revocada',
-    INSTANCE_URL_MISSING: 'esta caja no tiene guardada la direccion de su instancia: escribela en Conexion; las ventas siguen guardadas aqui', INSTANCE_MISMATCH: 'esa direccion no es la instancia de esta caja; no se envio nada (cambiar de instancia requiere volver a vincular)',
+    INSTANCE_URL_MISSING: 'esta caja no tiene guardada la direccion de su instancia: escribela en Conexion; las ventas siguen guardadas aqui', INSTANCE_MISMATCH: 'esa direccion no es la guardada; no se envio nada. Si la instancia cambio de direccion, un supervisor autoriza el cambio abajo',
+    INSTANCE_URL_REFUSED: 'esa direccion no acepto a esta caja: no es su instancia; se conserva la direccion anterior', APPROVER_PIN: 'PIN de supervisor incorrecto o bloqueado', APPROVER_NOT_AUTHORIZED: 'ese usuario no puede autorizar el cambio', SUPERVISOR_MUST_DIFFER: 'autoriza otra persona, no quien opera la caja',
     ACK_INVALID: 'confirmacion no verificable; se reenviara', NO_ANSWER: 'sin respuesta; se reenviara', SESSION_PENDING: 'espera la apertura de su caja', SALES_PENDING: 'el corte espera sus ventas' }
   const reason = (code) => (code ? REASONS[code] ?? (code.startsWith('AUTH_PAUSED') ? 'pausado: la instancia rechazo la autorizacion' : code.startsWith('HTTP_') ? `error de la instancia (${code.slice(5)})` : code) : '')
   const RECOVERY = { TOKEN_BAD_SIGNATURE: 'La autorizacion no esta firmada por esta instancia.', TOKEN_UNKNOWN_KEY: 'La autorizacion no esta firmada por esta instancia.', TOKEN_MALFORMED: 'La autorizacion esta incompleta.',
@@ -35,7 +36,8 @@
     $('commercebar').hidden = false
     edge = st.edge ?? null
     // D1: the runtime keeps the instance address; this field only shows it (a device linked before D1 types it once).
-    if (!edge && st.instanceUrl) { $('instanceUrl').value = st.instanceUrl; $('instanceUrl').readOnly = true; localStorage.setItem(KEY, st.instanceUrl) }
+    if (!edge && st.instanceUrl && !changing) { $('instanceUrl').value = st.instanceUrl; $('instanceUrl').readOnly = true; localStorage.setItem(KEY, st.instanceUrl) }
+    urlEdit.hidden = Boolean(edge) || !st.instanceUrl || changing
     $('commerceTitle').textContent = edge ? 'Confirmación comercial con Edge' : 'Sincronización con la instancia'
     $('edgeInfo').hidden = !edge
     if (edge) {
@@ -58,7 +60,41 @@
       if (url) localStorage.setItem(KEY, url)
       const c = r?.summary?.commerce ?? {}
       $('commerceMsg').textContent = c.error ? `Sincronizacion: ${why(c.error)}` : `Sincronizado: ${c.acknowledged ?? 0} consolidadas, ${c.waiting ?? 0} en espera, ${c.reconcile ?? 0} en conciliacion.`
-    } catch (err) { $('commerceMsg').textContent = `Sincronizacion: ${why(String(err).replace(/^Error: /, ''))}` } finally { busy = false; $('commerceSync').disabled = false; window.runly.refresh() }
+    } catch (err) {
+      const code = String(err).replace(/^Error: /, '')
+      $('commerceMsg').textContent = `Sincronizacion: ${why(code)}`
+      if (code === 'INSTANCE_MISMATCH' && manual) askChange()
+    } finally { busy = false; $('commerceSync').disabled = false; window.runly.refresh() }
+  }
+
+  // AirFlow closure: the instance moved (new domain, proxy). A supervisor approves; Rust keeps the new address only if it
+  // accepts this register's signed request, so a typo or another instance never replaces the stored one.
+  let changing = false
+  const urlEdit = Object.assign(document.createElement('button'), { type: 'button', id: 'instanceUrlEdit', className: 'secondary', textContent: 'Cambiar direccion', hidden: true })
+  $('commerceSync').before(urlEdit)
+  urlEdit.onclick = () => { changing = true; urlEdit.hidden = true; $('instanceUrl').readOnly = false; $('instanceUrl').select(); $('instanceUrl').focus() }
+  function askChange() {
+    $('urlChange')?.remove()
+    const box = Object.assign(document.createElement('div'), { id: 'urlChange', className: 'alert' })
+    const field = (id, label, type) => Object.assign(document.createElement('input'), { id, type, autocomplete: 'off', placeholder: label, ariaLabel: label })
+    const who = field('urlChangeUser', 'ID de supervisor', 'text'), pin = field('urlChangePin', 'PIN del supervisor', 'password')
+    const go = Object.assign(document.createElement('button'), { type: 'button', id: 'urlChangeGo', textContent: 'Autorizar cambio' })
+    const cancel = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: 'Cancelar' })
+    const msg = Object.assign(document.createElement('div'), { className: 'sub', role: 'status' })
+    const row = Object.assign(document.createElement('div'), { className: 'row' }); row.style.marginTop = '8px'; row.append(who, pin, go, cancel)
+    box.append(Object.assign(document.createElement('strong'), { textContent: 'Cambiar la direccion de la instancia.' }), ' Un supervisor lo autoriza con su PIN. La caja guarda la nueva direccion solo si la instancia la acepta; las ventas no cambian.', row, msg)
+    $('commerceMsg').after(box); who.focus()
+    const close = () => { box.remove(); changing = false; window.runly.refresh() }
+    cancel.onclick = close
+    go.onclick = async () => {
+      if (!who.value.trim() || !pin.value) { msg.textContent = 'Escribe el ID y el PIN del supervisor.'; return }
+      go.disabled = true; msg.textContent = ''
+      try {
+        await invoke('sync_run', { baseUrl: $('instanceUrl').value.trim(), real: true, approver: { userId: who.value.trim(), pin: pin.value } })
+        close(); $('commerceMsg').textContent = 'Direccion de la instancia actualizada y sincronizada.'
+      } catch (err) { pin.value = ''; msg.textContent = why(String(err).replace(/^Error: /, '')) } finally { go.disabled = false }
+    }
+    pin.onkeydown = (e) => { if (e.key === 'Enter') go.click() }
   }
 
   async function recover(mode) {

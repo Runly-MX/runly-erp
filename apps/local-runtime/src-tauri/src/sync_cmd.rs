@@ -10,8 +10,10 @@ const QUANTITY_CONTRACT: &str = "exact-v1";
 /// One sync round: send due operations (same op ids on every retry), then download catalog changes by cursor.
 /// The runtime lock is never held across a network call.
 #[tauri::command]
-pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real: Option<bool>) -> Result<Value, String> {
+/// `approver` (a supervisor's id and PIN) moves the register to another address of its own instance; see `change_instance_url`.
+pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real: Option<bool>, approver: Option<Value>) -> Result<Value, String> {
     guard(&window)?;
+    if let Some(ap) = approver { change_instance_url(&rt, &base_url, ap).await?; }
     let base = https_or_debug(&lock(&rt)?.resolve_base(&base_url)?)?;
     let http = crate::net::client_pinned(15, lock(&rt)?.edge_pin_for(&base)?.as_deref())?;
     let (device_id, company_id, instance_id) = lock(&rt)?.sync_context()?;
@@ -111,6 +113,39 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
     let r = lock(&rt)?;
     let status = r.store.as_ref().map(|s| s.sync_status(&company_id, now())).transpose()?;
     Ok(json!({ "ok": true, "summary": summary, "status": status }))
+}
+
+/// AirFlow closure: the instance moved to a new domain or behind a proxy. A DIFFERENT enrolled supervisor (device.recover)
+/// approves with their PIN, and the new address must accept this device's signed request (only its own instance knows
+/// the device key) before it replaces the stored one. An Edge-linked register is re-linked instead; nothing else changes.
+async fn change_instance_url(rt: &Rt<'_>, requested: &str, approver: Value) -> Result<(), String> {
+    let base = https_or_debug(requested.trim().trim_end_matches('/'))?;
+    {
+        let mut r = lock(rt)?;
+        let id = r.identity()?;
+        if id.edge.is_some() { return Err("EDGE_LINKED".into()); }
+        if id.instance_url.as_deref() == Some(base.as_str()) { return Ok(()); }
+        let claims = r.claims(&id).ok_or("NOT_PROVISIONED")?;
+        let user = r.session.as_ref().map(|s| s.user_id.clone()).unwrap_or_default();
+        match r.approver(&claims, &user, &json!({ "approver": approver }), "device.recover", "instance-url-change-approved", now())? {
+            Ok(Some(_)) => {}
+            Ok(None) => return Err("SUPERVISOR_REQUIRED".into()),
+            Err(denied) => return Err(denied["reason"].as_str().unwrap_or("APPROVER_NOT_AUTHORIZED").into()),
+        }
+    }
+    let (device_id, _, instance_id) = lock(rt)?.sync_context()?;
+    let http = crate::net::client_pinned(15, None)?;
+    let path = "/offline-devices/sync/catalog?limit=1";
+    let ts = now();
+    let proof = lock(rt)?.sign_sync(&instance_id, &device_id, ts, path.as_bytes())?;
+    match http.get(format!("{base}{path}")).header("x-runly-device", &device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).header("x-runly-quantity", QUANTITY_CONTRACT).send().await {
+        Ok(res) if res.status().is_success() => {}
+        Ok(_) => return Err("INSTANCE_URL_REFUSED".into()),
+        Err(e) => return Err(crate::net::reason(&e).into()),
+    }
+    let r = lock(rt)?;
+    r.set_instance_url(&base, false)?;
+    r.audit(now(), "instance-url-changed", None)
 }
 
 /// AirFlow D2 photos: fetch a bounded batch of missing product thumbnails (each verified by SHA-256 before it is kept),

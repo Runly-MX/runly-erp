@@ -4,6 +4,7 @@
 // and the register refuses another instance address. Synthetic data only; never 4010/5173.
 //   sh apps/local-runtime/scripts/airflow-rebuild.sh
 //   node apps/local-runtime/scripts/instance-lab.mjs     LAB_SHOTS=<dir>
+import { createServer } from 'node:http'
 import { spawn, execFileSync } from 'node:child_process'
 import { rmSync, mkdirSync, existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -22,7 +23,7 @@ const ROOT = join(tmpdir(), `runly-instance-lab-${process.pid}`)
 const WV2 = join(ROOT, 'wv2')
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-instance-shots')
 const CDP = await freeLabPort()
-const PIN = { cashier: '735204' }
+const PIN = { cashier: '735204', supervisor: '482913' }
 let failed = false
 const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 300)}` : ''}`) }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -76,7 +77,7 @@ try {
 
   // ---- I1. Linking keeps the address in the runtime; Conexión shows it read-only ----
   await launch()
-  const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: A, label: 'Caja 1', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [{ userId: B.users.cashier, pin: PIN.cashier }] } })
+  const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: A, label: 'Caja 1', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [{ userId: B.users.cashier, pin: PIN.cashier }, { userId: B.users.supervisor, pin: PIN.supervisor }] } })
   const first = await inv('sync_run', { baseUrl: '', real: true }) // empty: the runtime uses the address it kept
   await login()
   const st1 = (await inv('identity_status')).v
@@ -142,5 +143,27 @@ try {
   const other = await inv('sync_run', { baseUrl: 'https://otra-instancia.example', real: true })
   const rec = await inv('commerce_recovery', { token: 'x', mode: 'network', baseUrl: 'https://otra-instancia.example' })
   step('I6. another instance address is refused before any request (INSTANCE_MISMATCH); the kept one is unchanged', !other.ok && /INSTANCE_MISMATCH/.test(other.e) && (await inv('identity_status')).v?.instanceUrl === B.apiUrl, `${other.e} | recovery: ${JSON.stringify(rec.v ?? rec.e).slice(0, 120)}`)
+
+  // ---- I7. The instance moved: a supervisor changes the address on the Conexión screen; it is kept only if it accepts this register ----
+  const refuser = createServer((_q, r) => { r.statusCode = 401; r.end('{}') }); await new Promise((r) => refuser.listen(0, '127.0.0.1', r))
+  const moved = B.apiUrl.replace('127.0.0.1', 'localhost')
+  const changeTo = async (url, who, pin) => {
+    await page.fill('#instanceUrl', url)
+    if (!(await page.locator('#urlChange').isVisible().catch(() => false))) { await tap(page, '#commerceSync'); await page.waitForSelector('#urlChange', { timeout: 15000 }) }
+    await page.fill('#urlChangeUser', who); await page.fill('#urlChangePin', pin); await page.click('#urlChangeGo')
+    return until(async () => { if (!(await page.locator('#urlChange').isVisible().catch(() => false))) return 'closed'; return (await page.locator('#urlChange [role=status]').textContent()) || null }, 20000)
+  }
+  await tap(page, '#instanceUrlEdit')
+  const editable = await page.evaluate(() => !document.getElementById('instanceUrl').readOnly)
+  const refused = await changeTo(`http://127.0.0.1:${refuser.address().port}`, B.users.supervisor, PIN.supervisor)
+  step('I7a. "Cambiar direccion" unlocks the field; an address that does not accept this register is refused after the supervisor approves, and the kept one stays', editable && /no acepto/.test(refused ?? '') && (await inv('identity_status')).v?.instanceUrl === B.apiUrl, refused)
+  const self = await changeTo(moved, B.users.cashier, PIN.cashier)
+  step('I7b. the operator cannot approve their own change', /otra persona/.test(self ?? '') && (await inv('identity_status')).v?.instanceUrl === B.apiUrl, self)
+  const done = await changeTo(moved, B.users.supervisor, PIN.supervisor)
+  const st7 = (await inv('identity_status')).v
+  const field7 = await page.evaluate(() => ({ value: document.getElementById('instanceUrl').value, readOnly: document.getElementById('instanceUrl').readOnly, msg: document.getElementById('commerceMsg').textContent }))
+  await shot('address-changed')
+  step('I7c. a supervisor moves the register to another address of its own instance: kept by the runtime, shown read-only, the sync runs there', done === 'closed' && st7?.instanceUrl === moved && field7.value === moved && field7.readOnly && /actualizada/.test(field7.msg), JSON.stringify({ done, url: st7?.instanceUrl, field7 }))
+  refuser.close()
 } catch (e) { failed = true; console.log('FAIL unexpected', e?.stack ?? e) }
 finally { await kill().catch(() => {}); await B.stop(); try { rmSync(ROOT, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }) } catch (e) { console.log(`cleanup: ${ROOT} still locked (${e.code})`) } console.log(failed ? 'INSTANCE LAB FAILED' : 'INSTANCE LAB OK'); process.exitCode = failed ? 1 : 0 }
