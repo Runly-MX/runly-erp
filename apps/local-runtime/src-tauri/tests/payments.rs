@@ -165,4 +165,9 @@ fn a_refund_gives_back_each_method_at_most_what_it_took() {
     // The drawer loses only the 85.50 it took.
     let sm = s.till_current(&w, true).unwrap()["summary"].clone();
     assert_eq!((sm["refundsOut"].clone(), sm["expected"].clone(), sm["refundsCount"].clone()), (json!("85.50"), json!("500.00"), json!(1)));
+    // The rest of the sale back to the card only: no cash, no handover to wait for.
+    let sale2 = { begun(&mut s, &w, 2, 101); s.charge_tender(&w, &id(101), &id(501), &card("185.50", "BBBB"), true, 60).unwrap(); confirm(&mut s, &w, 101, json!([])).unwrap() };
+    let r2 = refund(&mut s, 204, &sale2, json!({ "amount": "185.50", "authCode": "REV2" })).unwrap();
+    assert_eq!((r2["handover"].clone(), r2["receipt"]["payments"].as_array().unwrap().len()), (json!("DELIVERED"), 1));
+    assert_eq!(s.till_current(&w, true).unwrap()["summary"]["refundsCount"], 1);
 }

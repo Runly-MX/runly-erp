@@ -48,7 +48,7 @@
       case 'CONFIRMED': {
         const c = el('div', 'center')
         c.append(el('h1', 'ok', 'Gracias por su compra'), el('div', 'total', money(p.totals?.total, p.currency)))
-        if (p.payment?.tendered) c.append(el('div', '', `Efectivo recibido: ${money(p.payment.tendered)}`))
+        if (p.payment?.tendered && p.payment.tendered !== '0.00') c.append(el('div', '', `Efectivo recibido: ${money(p.payment.tendered)}`)) // a sale paid only by card hands over no cash
         if (p.payment?.change) c.append(el('div', 'total', `Cambio: ${money(p.payment.change)}`))
         screen.replaceChildren(c)
         timer = setTimeout(showWelcome, Number(p.returnAfterMs) || 8000)

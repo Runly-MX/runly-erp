@@ -18,7 +18,13 @@
     STORAGE_FULL: 'Almacenamiento lleno: la venta NO se registro', SNAPSHOT_MISMATCH: 'La venta preparada no cuadra: vuelve a prepararla', ATTEMPT_ABANDONED: 'Ese cobro fue cancelado',
     CURRENCY_MISMATCH: 'La caja usa otra moneda', CURRENCY_UNKNOWN: 'Sin moneda de la empresa: sincroniza el catalogo', INVALID_TRANSITION: 'Accion no valida en este estado', SALE_NOT_FOUND: 'Venta no encontrada',
     INSUFFICIENT: 'Efectivo insuficiente', BAD_PIN: 'PIN incorrecto', LOCKED: 'Demasiados intentos: espera', NOT_ENROLLED: 'Operador sin PIN en este equipo',
+    CARD_EXCEEDS_DUE: 'El importe con tarjeta supera lo que falta por cobrar', CARD_DATA_FORBIDDEN: 'No escribas el número de la tarjeta: solo la autorización y los últimos 4 dígitos',
+    INVALID_AUTH_CODE: 'Autorización inválida (4 a 12 letras o números)', INVALID_LAST4: 'Los últimos dígitos deben ser 4 números', PAYMENT_METHOD_NOT_ENABLED: 'Tarjeta no habilitada para esta caja',
+    TENDER_CONFLICT: 'Esa tarjeta ya se registró con otros datos', TOO_MANY_TENDERS: 'Demasiadas tarjetas en una venta', TENDER_UNKNOWN: 'Esa tarjeta ya no está registrada', ATTEMPT_CLOSED: 'Ese cobro ya terminó',
+    REFUND_METHOD_EXCEEDED: 'Cada forma de pago solo puede devolver lo que cobró',
   })
+  /** One line per payment of a stored receipt (card approvals and cash with its change). */
+  const payText = (pays = []) => pays.map((x) => (x.method === 'CARD' ? `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} aut. ${x.reference?.authCode ?? ''} ${x.applied}` : `Efectivo ${x.tendered} · Cambio ${x.change}`)).join(' · ')
   const SYNC = { PENDING_SYNC: 'pendiente de sincronizar', IN_RECONCILIATION: 'en conciliacion', ATTENTION: 'requiere atencion', SYNCED: 'sincronizada' }
   let charging = null // { cartId, attemptId, total, busy }
   let status = null
@@ -39,16 +45,16 @@
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
   const btn = (text, onclick, secondary = false) => el('button', { type: 'button', textContent: text, onclick, className: secondary ? 'secondary' : '' })
   // Inline input row in the till area (no native dialogs).
-  function ask(label, { secret = false, value = '' } = {}) {
+  function ask(label, { secret = false, value = '', into = null } = {}) {
     return new Promise((resolve) => {
       const i = el('input', { type: secret ? 'password' : 'text', placeholder: label, value }); i.setAttribute('aria-label', label)
       const row = el('div', { className: 'row' }, i, btn('Aceptar', () => end(i.value)), btn('Cancelar', () => end(null), true))
       const end = (v) => { row.remove(); resolve(v === null ? null : v.trim()) }
       i.onkeydown = (e) => { if (e.key === 'Enter') end(i.value); if (e.key === 'Escape') end(null) }
-      $('tillform').append(row); i.focus()
+      (into ?? $('tillform')).append(row); i.focus()
     })
   }
-  async function supervisor() { const userId = await ask('ID de supervisor'); if (!userId) return null; const pin = await ask('PIN del supervisor', { secret: true }); return pin ? { userId, pin } : null }
+  async function supervisor(into = null) { const userId = await ask('ID de supervisor', { into }); if (!userId) return null; const pin = await ask('PIN del supervisor', { secret: true, into }); return pin ? { userId, pin } : null }
   const list = (items) => { const ul = $('tillout'); ul.textContent = ''; for (const x of items) ul.append(x) }
   const cents = (s) => (/^\d{1,12}(\.\d{1,2})?$/.test(s) ? Number(s.split('.')[0]) * 100 + Number((s.split('.')[1] ?? '').padEnd(2, '0')) : null)
   const money = (c) => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, '0')}`
@@ -76,60 +82,123 @@
     for (const a of pend?.attempts ?? []) {
       if (!a.interrupted || charging?.attemptId === a.attemptId) continue
       alert.hidden = false
-      alert.append(el('div', { className: 'row' }, `Cobro interrumpido (venta ${a.cartId.slice(-6)}): el resultado no se registro. Si recibiste el efectivo, registralo; si no, indicalo.`,
+      const cards = (a.tenders ?? []).map((x) => `tarjeta ${x.last4 ? `****${x.last4} ` : ''}aut. ${x.authCode} por ${x.amount}`).join(', ')
+      alert.append(el('div', { className: 'row' }, `Cobro interrumpido (venta ${a.cartId.slice(-6)}): el resultado no se registro.${cards ? ` Ya se registro ${cards}.` : ''} Si recibiste el pago, registralo; si no, indicalo.`,
         btn('Registrar cobro', async () => { const r = await P.run('get', { cartId: a.cartId }); if (r) { P.render(r); openCharge(r, a.attemptId) } }),
-        btn('No se cobro', async () => { const why = await ask('Motivo (obligatorio)'); if (why && await t('chargeAbandon', { attemptId: a.attemptId, reason: why }, 'Registrado como incidencia')) window.runly.refresh() }, true)))
+        btn('No se cobro', async () => {
+          const why = await ask('Motivo (obligatorio)'); if (!why) return
+          const approver = cards ? await supervisor() : undefined // a recorded card is dropped only by a supervisor
+          if (cards && !approver) return
+          if (await t('chargeAbandon', { attemptId: a.attemptId, reason: why, approver }, 'Registrado como incidencia')) window.runly.refresh()
+        }, true)))
     }
     await window.runlyRefund?.pending() // F02-E2: interrupted refunds and unrecorded cash handovers
   }
 
   // ---- charge ---------------------------------------------------------------------------------------------------
+  // AirFlow D2: a card is an approval the bank's own terminal already gave. It is recorded at once as a tender of this
+  // attempt (Rust keeps it across a crash) and cash covers the rest. Only methods the signed grant enables are offered.
   async function openCharge(c, attemptId) {
     if (!c || c.state !== 'READY_FOR_PAYMENT') return
     const b = await t('chargeBegin', { attemptId: attemptId ?? (charging?.cartId === c.cartId ? charging.attemptId : crypto.randomUUID()), cartId: c.cartId, hash: c.preparedHash })
     if (!b) return
-    charging = { cartId: c.cartId, attemptId: b.attemptId, total: c.totals.totalAmount, busy: false }
+    const pm = await till('paymentMethods').catch(() => null)
+    const prior = (await till('attempts').catch(() => null))?.attempts?.find((a) => a.attemptId === b.attemptId)
+    charging = { cartId: c.cartId, attemptId: b.attemptId, total: c.totals.totalAmount, busy: false, tenders: prior?.tenders ?? [], card: pm?.card === true }
     const box = $('chargebox'); box.hidden = false; box.textContent = ''
+    const dueC = () => cents(charging.total) - charging.tenders.reduce((n, x) => n + cents(x.amount), 0)
     const cash = h('input.cash', { inputMode: 'decimal', placeholder: '0.00', autocomplete: 'off', attrs: { 'aria-label': 'Efectivo recibido' } })
     const change = h('div.change', {}, h('span', {}, 'Cambio'), h('strong', {}, '-'))
-    const ok = h('button.btn.btn-pay', { type: 'button', onclick: () => confirm(cash.value.trim(), ok) }, 'Confirmar cobro (Enter)')
+    const ok = h('button.btn.btn-pay', { type: 'button', onclick: () => confirm(dueC() > 0 ? cash.value.trim() : null, ok) }, 'Confirmar cobro (Enter)')
     // Preview only (integer cents): the change of record is the one Rust returns after the commit.
     const preview = () => {
-      const due = cents(charging.total), got = cents(cash.value.trim())
+      const due = dueC(), got = cents(cash.value.trim())
       change.replaceChildren(h('span', {}, got != null && got < due ? 'Faltan' : 'Cambio'), h('strong', {}, got == null ? '-' : `$${money(Math.abs(got - due))}`))
       change.className = `change${got != null && got < due ? ' bad' : ''}`; change.toggleAttribute('data-ok', got != null && got >= due)
     }
     cash.oninput = preview
-    const due = cents(charging.total)
-    const quick = [due, ...[20, 50, 100, 200, 500, 1000].map((d) => Math.ceil(due / (d * 100)) * d * 100)].filter((v, i, a) => v >= due && a.indexOf(v) === i).slice(0, 4)
     // A HID scanner types a whole code in a few ms then Enter: in the payment field that must never become an amount.
     let last = 0, fast = 0
     cash.onkeydown = (e) => {
       const now = performance.now(); fast = now - last < 35 ? fast + 1 : 0; last = now
-      if (e.key === 'Enter') { e.preventDefault(); if (fast >= 4) { cash.value = ''; preview(); P.say('Escaneo ignorado durante el cobro', 'warn'); fast = 0; return } confirm(cash.value.trim(), ok) }
+      if (e.key === 'Enter') { e.preventDefault(); if (fast >= 4) { cash.value = ''; preview(); P.say('Escaneo ignorado durante el cobro', 'warn'); fast = 0; return } ok.click() }
       if (e.key === 'Escape') { e.preventDefault(); cancel() }
     }
-    // Only cash has engine backing in this terminal today: the other methods are shown, disabled, with the reason.
-    const method = (ic, text, note, on) => h('button', { type: 'button', disabled: !on, attrs: { role: 'radio', 'aria-checked': String(on) } }, icon(ic, 24), h('span', {}, text, note ? h('small', {}, note) : null))
+    // Card form: amount (default what is due), approval code and optional last four digits; never the card number.
+    const cAmt = h('input', { inputMode: 'decimal', autocomplete: 'off', attrs: { 'aria-label': 'Importe con tarjeta' } })
+    const cCode = h('input', { id: 'cardCode', autocomplete: 'off', maxLength: 12, attrs: { 'aria-label': 'Número de autorización', autocapitalize: 'characters' } })
+    const cLast = h('input', { id: 'cardLast4', inputMode: 'numeric', autocomplete: 'off', maxLength: 4, attrs: { 'aria-label': 'Últimos 4 dígitos (opcional)' } })
+    const record = h('button.btn.btn-primary', { type: 'button', onclick: () => recordCard() }, 'Registrar tarjeta')
+    for (const i of [cAmt, cCode, cLast]) i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); recordCard() } if (e.key === 'Escape') { e.preventDefault(); cancel() } }
+    const cardForm = h('div.pay-form.card-form', { hidden: true },
+      h('label.amount', {}, h('span', {}, 'Importe con tarjeta'), h('span.amount-in', {}, h('i', {}, '$'), cAmt)),
+      h('div.pair', {}, h('div.field', {}, h('label', { htmlFor: 'cardCode' }, 'Autorización'), cCode), h('div.field', {}, h('label', { htmlFor: 'cardLast4' }, 'Últimos 4 (opcional)'), cLast)),
+      h('p.help', {}, 'Cobra primero en la terminal bancaria y anota aquí su autorización. Runly no procesa la tarjeta.'), record)
+    const cashForm = h('div.pay-form.cash-form', {},
+      h('label.amount', {}, h('span', {}, 'Recibido'), h('span.amount-in', {}, h('i', {}, '$'), cash)),
+      h('div.sugs'), change)
+    const entry = h('div.entry', { dataset: { method: 'cash' } })
+    const methodsEl = h('div.seg.methods', { attrs: { role: 'radiogroup', 'aria-label': 'Forma de pago' } })
+    const paidEl = h('ul.paid')
+    const dueEl = h('strong')
+    let mode = 'cash'
+    const setMode = (m) => {
+      mode = m
+      for (const x of methodsEl.children) x.setAttribute('aria-checked', String(x.dataset.m === m))
+      cardForm.hidden = m === 'cash'; cashForm.hidden = m !== 'cash' || dueC() === 0; entry.dataset.method = m
+      if (m !== 'cash') { cAmt.value = m === 'card' ? money(dueC()) : ''; cCode.value = ''; cLast.value = ''; (m === 'card' ? cCode : cAmt).focus() } else cash.focus()
+    }
+    const method = (m, ic, text, note, on) => { const x = h('button', { type: 'button', disabled: !on, dataset: { m }, attrs: { role: 'radio', 'aria-checked': String(m === 'cash') }, onclick: () => setMode(m) }, icon(ic, 24), h('span', {}, text, note ? h('small', {}, note) : null)); return x }
+    const noCard = charging.card ? null : 'No disponible'
+    methodsEl.append(method('cash', 'banknote', 'Efectivo', null, true), method('card', 'credit-card', 'Tarjeta', noCard, charging.card), method('transfer', 'landmark', 'Transferencia', 'No disponible', false), method('mixed', 'arrow-left-right', 'Mixto', noCard, charging.card))
+    // Ledger: what is already paid (recorded cards, each removable by a supervisor) and what is still due.
+    const paint = () => {
+      const due = dueC()
+      dueEl.textContent = `$${money(due)}`
+      paidEl.parentElement?.toggleAttribute('data-paid', charging.tenders.length > 0)
+      paidEl.replaceChildren(...charging.tenders.map((x) => h('li', {}, h('span.paid-ic', {}, icon('credit-card', 18)), h('span', {}, `Tarjeta${x.last4 ? ` ****${x.last4}` : ''} · Aut. ${x.authCode}`), h('b', {}, `$${x.amount}`),
+        h('button.iconbtn', { type: 'button', attrs: { 'aria-label': `Quitar tarjeta ${x.authCode}` }, onclick: () => voidCard(x) }, icon('x', 16)))))
+      const quick = [due, ...[20, 50, 100, 200, 500, 1000].map((d) => Math.ceil(due / (d * 100)) * d * 100)].filter((v, i, a) => v >= due && a.indexOf(v) === i).slice(0, 4)
+      cashForm.querySelector('.sugs').replaceChildren(...(due > 0 ? quick.map((v, i) => h('button.btn.btn-soft', { type: 'button', onclick: () => { cash.value = money(v); preview(); cash.focus() } }, i === 0 && v === due ? `Exacto ${money(v)}` : `$${money(v)}`)) : []))
+      cashForm.hidden = mode !== 'cash' || due === 0
+      ok.textContent = due === 0 ? 'Confirmar venta (Enter)' : 'Confirmar cobro (Enter)'
+      for (const x of methodsEl.querySelectorAll('[data-m=card],[data-m=mixed]')) x.disabled = !charging.card || due === 0
+      preview()
+    }
+    async function recordCard() {
+      if (charging.busy) return
+      const r = await t('chargeTender', { attemptId: charging.attemptId, tenderId: (charging.pendingTender ??= crypto.randomUUID()),
+        tender: { method: 'CARD', amount: cAmt.value.trim(), authCode: cCode.value.trim().toUpperCase(), ...(cLast.value.trim() ? { last4: cLast.value.trim() } : {}) } }, 'Tarjeta registrada')
+      if (!r) return
+      charging.pendingTender = null; charging.tenders = r.tenders
+      setMode('cash'); paint()
+      if (dueC() === 0) ok.focus()
+    }
+    async function voidCard(x) {
+      const approver = await supervisor(paidEl.parentElement)
+      if (!approver) return
+      const r = await t('chargeTenderVoid', { attemptId: charging.attemptId, tenderId: x.tenderId, approver }, 'Tarjeta quitada (revierte el cargo en la terminal bancaria)')
+      if (r) { charging.tenders = r.tenders; paint() }
+    }
     const tot = c.totals ?? {}
     box.append(h('div.charge', { attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cobrar' } },
       h('header.ch-head', {}, h('h1', {}, 'Cobrar'), h('span.ch-who', {}, icon('receipt-text', 18), `Venta ${c.cartId.slice(-6)}`), h('button.btn.btn-ghost', { type: 'button', onclick: cancel }, 'Cancelar (Esc)')),
-      h('div.entry', { dataset: { method: 'cash' } },
-        h('div.seg.methods', { attrs: { role: 'radiogroup', 'aria-label': 'Forma de pago' } }, method('banknote', 'Efectivo', null, true), method('credit-card', 'Tarjeta', 'No disponible', false), method('landmark', 'Transferencia', 'No disponible', false), method('arrow-left-right', 'Mixto', 'No disponible', false)),
-        h('div.entry-form', {},
-          h('label.amount', {}, h('span', {}, 'Recibido'), h('span.amount-in', {}, h('i', {}, '$'), cash)),
-          h('div.sugs', {}, quick.map((v, i) => h('button.btn.btn-soft', { type: 'button', onclick: () => { cash.value = money(v); preview(); cash.focus() } }, i === 0 && v === due ? `Exacto ${money(v)}` : `$${money(v)}`))),
-          change,
-          h('p.help', {}, 'Tarjeta, transferencia y pago dividido todavía no están disponibles en esta caja.')),
-        keypad((k) => { cash.value = applyKey(cash.value.trim(), k); preview(); if (matchMedia('(pointer:fine)').matches) cash.focus() })),
+      entry,
       h('div.ledger', {},
         h('div.due', {}, h('span', {}, 'Total a cobrar'), h('strong', {}, `$${charging.total}`)),
+        paidEl,
+        h('div.due.rest', {}, h('span', {}, 'Por cobrar'), dueEl),
         h('dl.books', {},
           h('div', {}, h('dt', {}, 'Partidas'), h('dd', {}, String(tot.lineCount ?? c.lines?.length ?? 0))),
           tot.taxAmount ? h('div', {}, h('dt', {}, 'Impuestos incluidos'), h('dd', {}, `$${tot.taxAmount}`)) : null,
           h('div', {}, h('dt', {}, 'Folio'), h('dd', {}, 'Se asigna al confirmar')))),
       h('div.ch-foot', {}, ok)))
-    cash.focus()
+    entry.append(methodsEl,
+      h('div.entry-form', {}, cashForm, cardForm,
+        charging.card ? null : h('p.help', {}, 'Tarjeta y pago mixto se activan cuando la empresa tiene un método de tarjeta en la instancia. Transferencia no está disponible en esta caja.')),
+      keypad((k) => { const f = mode === 'cash' ? cash : cAmt; f.value = applyKey(f.value.trim(), k); preview(); if (matchMedia('(pointer:fine)').matches) f.focus() }))
+    paint()
+    if (dueC() === 0) ok.focus(); else cash.focus()
   }
 
   async function confirm(tendered, button) {
@@ -137,7 +206,7 @@
     charging.busy = true; button.disabled = true
     let r = null
     try {
-      r = await till('charge', { attemptId: charging.attemptId, payments: [{ method: 'CASH', tendered }] })
+      r = await till('charge', { attemptId: charging.attemptId, payments: tendered == null ? [] : [{ method: 'CASH', tendered }] })
       if (r?.ok === false) { P.say(P.explain(r), 'bad'); r = null }
     } catch (e) {
       // The reply may be lost after a commit: ask the runtime what happened to THIS attempt before anything else.
@@ -188,7 +257,8 @@
         h('p.sr', { attrs: { role: 'status' } }, `Total ${r.total} · Recibido ${r.tendered} · Cambio ${r.change}`), // one spoken summary of the figures shown above
         h('dl.facts', {},
           h('div', {}, h('dt', {}, 'Total'), h('dd', {}, `$${r.total}`)),
-          h('div', {}, h('dt', {}, 'Recibido en efectivo'), h('dd', {}, `$${r.tendered}`)),
+          ...(r.payments ?? []).filter((x) => x.method === 'CARD').map((x) => h('div', {}, h('dt', {}, `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} · aut. ${x.reference?.authCode ?? ''}`), h('dd', {}, `$${x.applied}`))),
+          (r.payments ?? [{ method: 'CASH' }]).some((x) => x.method === 'CASH') ? h('div', {}, h('dt', {}, 'Recibido en efectivo'), h('dd', {}, `$${r.tendered}`)) : null,
           h('div', {}, h('dt', {}, 'Estado'), h('dd', {}, `${SYNC[r.sync] ?? r.sync ?? 'guardada en esta caja'}${r.folioLow ? ` · quedan ${r.folioRemaining} folios` : ''}`))),
         prints, h('div.done-acts', {}, next)),
       paper))
@@ -200,7 +270,7 @@
   /** Paper receipt from `pos_till sale`: every figure is the stored one, nothing is recomputed. */
   async function ticket(saleId, into) {
     const s = await till('sale', { saleId }).catch(() => null); const rc = s?.receipt; if (!rc) return
-    const pay = rc.payments?.[0]
+    const cashPay = rc.payments?.find((x) => x.method === 'CASH')
     into.append(h('div.ticket', { attrs: { 'aria-label': `Comprobante ${rc.folio?.text ?? ''}` } },
       h('div.rc-head', {}, h('small', {}, new Date(rc.issuedAt).toLocaleString('es-MX')), h('b', {}, `Folio ${rc.folio?.text ?? ''}`)),
       h('ul', {}, rc.lines.map((l) => h('li', {}, h('span', {}, l.snapshot.name), h('span', {}, `$${l.totalAmount}`), h('em', {}, h('i', {}, `${l.quantity} x $${l.snapshot.unitPrice}`), l.discountAmount && l.discountAmount !== '0' && l.discountAmount !== '0.00' ? h('i', {}, `desc. $${l.discountAmount}`) : null)))),
@@ -208,15 +278,22 @@
         h('div', {}, h('dt', {}, 'Subtotal'), h('dd', {}, `$${rc.totals.netBase}`)),
         h('div', {}, h('dt', {}, 'Impuestos'), h('dd', {}, `$${rc.totals.taxAmount}`)),
         h('div.rc-total', {}, h('dt', {}, 'Total'), h('dd', {}, `$${rc.totals.totalAmount}`)),
-        pay ? h('div', {}, h('dt', {}, 'Efectivo'), h('dd', {}, `$${pay.tendered}`)) : null,
-        pay ? h('div', {}, h('dt', {}, 'Cambio'), h('dd', {}, `$${pay.change}`)) : null),
+        ...(rc.payments ?? []).filter((x) => x.method === 'CARD').map((x) => h('div', {}, h('dt', {}, `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} · aut. ${x.reference?.authCode ?? ''}`), h('dd', {}, `$${x.applied}`))),
+        cashPay ? h('div', {}, h('dt', {}, 'Efectivo'), h('dd', {}, `$${cashPay.tendered}`)) : null,
+        cashPay ? h('div', {}, h('dt', {}, 'Cambio'), h('dd', {}, `$${cashPay.change}`)) : null),
       rc.notice ? h('p', {}, h('small', {}, rc.notice)) : null,
       s.receiptIntact === false ? h('p', {}, h('small', {}, 'Integridad no verificada')) : null))
   }
 
   async function cancel() {
     if (!charging || charging.busy) return
-    await t('chargeAbandon', { attemptId: charging.attemptId })
+    // A recorded card stays recorded unless a supervisor drops the sale (the bank terminal must reverse it first).
+    let approver
+    if (charging.tenders?.length) {
+      P.say('Hay una tarjeta registrada: revierte el cargo en la terminal bancaria y pide a un supervisor que cancele', 'warn')
+      approver = await supervisor($('chargebox').querySelector('.ledger')); if (!approver) return
+    }
+    if (!await t('chargeAbandon', { attemptId: charging.attemptId, approver, reason: approver ? 'Tarjeta revertida en la terminal bancaria' : undefined }) && approver) return
     charging = null; $('chargebox').hidden = true; $('chargebox').textContent = ''; P.focusScan(); $('scan').focus()
   }
 
@@ -272,7 +349,7 @@
     const rc = r.receipt
     list([el('li', {}, el('strong', { textContent: `Folio ${rc.folio.text} · ${new Date(rc.issuedAt).toLocaleString('es-MX')}${r.receiptIntact ? '' : ' · INTEGRIDAD NO VERIFICADA'}` })),
       ...rc.lines.map((l) => el('li', {}, el('span', { textContent: `${l.quantity} x ${l.snapshot.name} (${l.snapshot.sku}) @ ${l.snapshot.unitPrice}${l.discountAmount !== '0' ? ` desc. ${l.discountAmount}` : ''}` }), el('strong', { textContent: l.totalAmount }))),
-      el('li', {}, `Subtotal ${rc.totals.netBase} · Impuestos ${rc.totals.taxAmount} · Total ${rc.totals.totalAmount} · Efectivo ${rc.payments[0].tendered} · Cambio ${rc.payments[0].change}`),
+      el('li', {}, `Subtotal ${rc.totals.netBase} · Impuestos ${rc.totals.taxAmount} · Total ${rc.totals.totalAmount} · ${payText(rc.payments)}`),
       el('li', { className: 'sub', textContent: rc.notice }), el('li', {}, el('span', { textContent: `Devoluciones: ${{ NONE: 'ninguna', PARTIAL: 'parcial', FULL: 'total' }[r.refundState] ?? '-'}` }), btn('Devolver (F12)', () => window.runlyRefund?.start(saleId), true))])
   }
   $('tillIncidents').onclick = async () => {

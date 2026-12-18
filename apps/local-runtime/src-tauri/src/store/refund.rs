@@ -304,7 +304,10 @@ impl Store {
         if got != seq { return Err("SEQ_MISMATCH".into()); }
         fault("refund_journal")?;
         self.auto_jobs(&tx, who, "REFUND", if cancel { "CANCELLATION" } else { "REFUND" }, &refund_id, now)?;
-        self.drawer_intent(&tx, who, "REFUND", &refund_id, now)?;
+        if cash_out > 0 { self.drawer_intent(&tx, who, "REFUND", &refund_id, now)?; }
+        // A refund made entirely to the card hands over no cash: the bank terminal already gave the reversal whose code it
+        // carries, so its handover is recorded now and never waits at the close.
+        else { tx.execute("INSERT INTO refund_handover(refund_id,company_id,outcome,by_user,approver_id,created_at) VALUES(?1,?2,'DELIVERED',?3,?4,?5)", params![refund_id, who.company, who.user, approver, now]).map_err(db_err)?; }
         fault("refund_precommit")?;
         tx.commit().map_err(db_err)?;
         fault("refund_postcommit")?;

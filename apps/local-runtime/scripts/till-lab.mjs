@@ -218,7 +218,10 @@ try {
   await T('chargeBegin', { attemptId: acard, cartId: pcard.cartId, hash: pcard.preparedHash })
   const card = await T('charge', { attemptId: acard, payments: [{ method: 'CARD', tendered: '10.00' }] })
   const split = await T('charge', { attemptId: acard, payments: [{ method: 'CASH', tendered: '1.00' }, { method: 'CASH', tendered: '1.00' }] })
-  step('I3. card / transfer are unavailable offline and split payments are not enabled', /PAYMENT_METHOD_UNAVAILABLE_OFFLINE/.test(why(card)) && /SPLIT_NOT_ENABLED/.test(why(split)), `${why(card)} | ${why(split)}`)
+  const transfer = await T('charge', { attemptId: acard, payments: [{ method: 'TRANSFER', tendered: '10.00' }] })
+  // AirFlow D2: a card is only ever a tender recorded under a grant that enables it (this lab's instance has no card method).
+  const tender = await T('chargeTender', { attemptId: acard, tenderId: randomUUID(), tender: { method: 'CARD', amount: '1.00', authCode: 'AAAA' } })
+  step('I3. no card inline in the charge, no two cash entries, transfer unavailable offline; a card tender needs a grant that enables card', /INVALID_PAYMENT/.test(why(card)) && /INVALID_PAYMENT/.test(why(split)) && /PAYMENT_METHOD_UNAVAILABLE_OFFLINE/.test(why(transfer)) && /PAYMENT_METHOD_NOT_ENABLED/.test(why(tender)), `${why(card)} | ${why(split)} | ${why(transfer)} | ${why(tender)}`)
   await T('chargeAbandon', { attemptId: acard }); await cartCmd('cancel', { cartId: pcard.cartId })
 
   // ---- 8. Real crash before and after the commit (debug-only fault injection, real process abort) ----

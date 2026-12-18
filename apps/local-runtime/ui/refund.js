@@ -80,7 +80,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
     panel = { saleId: r.saleId, quoteHash: r.quoteHash, attemptId: panel?.saleId === r.saleId ? panel.attemptId : crypto.randomUUID(), busy: false }
     const ends = r.policy.windowEndsAt ? new Date(r.policy.windowEndsAt).toLocaleDateString('es-MX') : '-'
     b.append(el('div', { className: 'row' }, el('strong', { textContent: `Devolucion de la venta ${r.folio}` }), el('span', { className: 'sub', textContent: `${r.localTime ?? new Date(r.at).toLocaleString('es-MX')} · total ${r.totals.totalAmount} · cajero ${r.cashier ?? '-'}` })),
-      el('div', { className: 'sub', textContent: `Plazo hasta ${ends} · maximo sin conexion ${r.policy.maxAmount ?? '-'} · siempre autoriza un supervisor · solo efectivo` }))
+      el('div', { className: 'sub', textContent: `Plazo hasta ${ends} · maximo sin conexion ${r.policy.maxAmount ?? '-'} · siempre autoriza un supervisor` }))
     if (r.refunds.length) b.append(el('div', { className: 'sub', textContent: `Devoluciones anteriores: ${r.refunds.map((x) => `${x.folio} (${x.total})`).join(', ')}` }))
     if (edge()) {
       b.append(el('div', { className: 'sub', textContent: `Autoridad: Edge · caja de origen ${r.originTerminalId} · caja de devolución ${r.refundTerminalId}` }))
@@ -124,7 +124,17 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
       }
       for (const row of rows) row.qty.oninput = preview
     }
-    b.append(ul, el('div', { className: 'row' }, el('strong', { textContent: 'Motivo' }), reason, text),
+    // AirFlow D2: a sale paid (partly) by card gives that part back as a reversal made on the bank terminal, registered here.
+    const cardPaid = (r.payments ?? []).filter((x) => x.method === 'CARD')
+    const cardRow = !edge() && cardPaid.length ? (() => {
+      const amt = el('input', { inputMode: 'decimal', placeholder: '0.00', style: 'width:110px' }); amt.setAttribute('aria-label', 'Importe a devolver a la tarjeta')
+      const code = el('input', { placeholder: 'Autorizacion de la reversa', maxLength: 12, style: 'width:180px' }); code.setAttribute('aria-label', 'Autorizacion de la reversa')
+      const last = el('input', { inputMode: 'numeric', placeholder: 'Ultimos 4', maxLength: 4, style: 'width:90px' }); last.setAttribute('aria-label', 'Ultimos 4 digitos (opcional)')
+      panel.card = { amt, code, last }
+      return el('div', {}, el('div', { className: 'row' }, el('strong', { textContent: 'A tarjeta' }), amt, code, last),
+        el('div', { className: 'sub', textContent: `Se pago con tarjeta ${cardPaid.map((x) => `${x.applied} (aut. ${x.reference?.authCode ?? '-'})`).join(', ')}. Haz la reversa en la terminal bancaria y anota su autorizacion; el resto se devuelve en efectivo.` }))
+    })() : null
+    b.append(ul, el('div', { className: 'row' }, el('strong', { textContent: 'Motivo' }), reason, text), ...(cardRow ? [cardRow] : []),
       selectedAmount,
       el('div', { className: 'row' }, ok, btn('Cancelar venta completa', () => { panel.cancel = true; for (const x of rows) if (x.l.returnable) { x.qty.value = String(x.l.availableQty); x.qty.dispatchEvent(new Event('input')) } P.say('Se devolverá toda la venta como CANCELACIÓN (conserva el folio de la venta)', 'ok') }, true), btn('Cerrar (Esc)', close, true), ...(edge() ? [] : [btn('Liberar a la instancia', () => release(r), true)])),
       el('div', { className: 'sub', textContent: 'El importe lo calcula la terminal con el reparto de la venta original. Liberar entrega a la instancia las devoluciones futuras de esta venta.' }))
@@ -152,7 +162,9 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
     if (!approver) { panel.busy = false; button.disabled = false; return }
     let r = null
     const cancellation = panel.cancel === true && rows.every((x) => x.l.returnable && x.qty.value.trim() === String(x.l.availableQty))
-    const args = { ...(cancellation ? { cancellation: true } : {}), attemptId: panel.attemptId, lines, reason: { code: reason.value, text: text.value.trim() || null }, approver }
+    const c = panel.card, toCard = c && c.amt.value.trim() && !/^0+(\.0+)?$/.test(c.amt.value.trim())
+    const card = toCard ? { amount: c.amt.value.trim(), authCode: c.code.value.trim().toUpperCase(), ...(c.last.value.trim() ? { last4: c.last.value.trim() } : {}) } : undefined
+    const args = { ...(cancellation ? { cancellation: true } : {}), attemptId: panel.attemptId, lines, reason: { code: reason.value, text: text.value.trim() || null }, approver, ...(card ? { card } : {}) }
     try {
       if (edge()) {
         r = await edgeCall('confirm', { ...args, saleId: panel.saleId, quoteHash: panel.quoteHash })
@@ -177,6 +189,12 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
   }
 
   // ---- cash handover and receipt ----------------------------------------------------------------------------------
+  /** What the cashier hands over: the cash part only; a card part was already reversed on the bank terminal. */
+  function refundText(r) {
+    const pays = r.receipt?.payments ?? [{ method: 'CASH', amount: r.total }]
+    const cash = pays.find((x) => x.method === 'CASH'), card = pays.find((x) => x.method === 'CARD')
+    return [cash ? `Entrega ${cash.amount} en efectivo al cliente` : null, card ? `${card.amount} devuelto a la tarjeta (aut. ${card.reference?.authCode ?? '-'})` : null].filter(Boolean).join(' · ')
+  }
   function done(r) {
     panel = null
     const b = box(); b.textContent = ''; b.onkeydown = null
@@ -195,7 +213,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
     const yes = btn('Efectivo entregado (Enter)', () => deliver('DELIVERED'))
     handed.append(yes, btn('No se entrego', () => deliver('NOT_DELIVERED'), true))
     b.append(el('div', { className: 'done' }, el('strong', { textContent: `Devolución confirmada ${r.state === 'CONFIRMED_EDGE' ? 'por Edge' : 'en esta terminal'} · Folio ${r.folio}` }),
-      el('div', { textContent: `${r.replayed ? 'Resultado recuperado: verifica la entrega anterior; no reembolses de nuevo.' : `Entrega ${r.total} en efectivo al cliente`} · venta ${r.saleFolio}` }), el('div', { className: 'sub', textContent: `Estado: ${{ PENDING_SYNC: 'pendiente de sincronizar', SYNCED: 'sincronizada', ATTENTION: 'requiere atencion', IN_RECONCILIATION: 'en conciliacion' }[r.sync] ?? r.sync}` })),
+      el('div', { textContent: `${r.replayed ? 'Resultado recuperado: verifica la entrega anterior; no reembolses de nuevo.' : refundText(r)} · venta ${r.saleFolio}` }), el('div', { className: 'sub', textContent: `Estado: ${{ PENDING_SYNC: 'pendiente de sincronizar', SYNCED: 'sincronizada', ATTENTION: 'requiere atencion', IN_RECONCILIATION: 'en conciliacion' }[r.sync] ?? r.sync}` })),
       handed, el('div', { className: 'row' }, el('strong', { textContent: 'Comprobante:' }), st, btn('Imprimir', () => window.runlyDocs?.printDoc('REFUND', r.refundId, st), true),
         btn('Ver', async () => { const pre = await window.runlyDocs?.preview('REFUND', r.refundId); if (pre) { $('tillout').textContent = ''; $('tillout').append(el('li', {}, pre)) } }, true), btn('Cerrar', close, true)))
     if (r.handover !== 'PENDING') { handed.textContent = ''; handed.append(el('strong', { textContent: `Entrega: ${r.handover}` })) }

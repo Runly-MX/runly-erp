@@ -156,3 +156,10 @@
 /* The charge must be usable the instant it opens: fade only, nothing moves (a moving target delays taps and clicks) */
 #chargebox .charge, #chargebox .done-page { animation: fadein var(--fast) linear; }
 @keyframes fadein { from { opacity: 0; } }
+
+/* AirFlow D2 charge: the cash and card forms are wrappers only, their fields stay items of the entry grid. Once a
+   card is recorded the ledger leads with what is still due. */
+.entry-form > .pay-form { display: contents; }
+.ledger:not([data-paid]) .due.rest, .ledger:not([data-paid]) .paid { display: none; }
+.ledger[data-paid] .due:not(.rest) strong { font-size: 30px; }
+.card-form .field input { width: 100%; min-width: 0; }
