@@ -172,3 +172,49 @@ fn a_refund_gives_back_each_method_at_most_what_it_took() {
     assert_eq!((r2["handover"].clone(), r2["receipt"]["payments"].as_array().unwrap().len()), (json!("DELIVERED"), 1));
     assert_eq!(s.till_current(&w, true).unwrap()["summary"]["refundsCount"], 1);
 }
+
+/// AirFlow closure D1/D2: a credit hold and a confirmed transfer recorded with their central ids; the sale carries only
+/// those ids; credit belongs to the cart's customer; refunds of such sales are made at the instance.
+#[test]
+fn online_tenders_travel_with_their_central_id_and_stay_with_the_customer() {
+    let d = dir("online"); let mut s = setup(&d); let w = who("u1", false);
+    let ana = id(900);
+    s.customers_install("co", &[json!({ "id": ana, "name": "Ana" })], 7).unwrap();
+    let c = id(1);
+    s.cart_create(&w, &id(10_001), &c, 10).unwrap();
+    s.cart_add(&w, &c, &id(20_001), Some("SKU-E"), None, 1, 11).unwrap();
+    s.cart_set_customer(&w, &c, &id(20_002), Some(&ana), 12).unwrap();
+    let v = s.cart_prepare(&w, &c, &id(30_001), "185.50", 13).unwrap();
+    s.charge_begin(&w, &id(100), &c, v["preparedHash"].as_str().unwrap(), 20).unwrap();
+    assert_eq!(s.tender_online_check(&w, &id(100), "185.51").unwrap_err(), "TENDER_EXCEEDS_DUE");
+    let credit = |amt: &str, contact: &str| json!({ "method": "CREDIT", "amount": amt, "centralId": id(700), "contactId": contact });
+    assert_eq!(s.charge_tender_online(&w, &id(100), &id(700), &json!({ "method": "CREDIT", "amount": "100.00", "centralId": id(700) }), 21).unwrap_err(), "INVALID_PAYMENT", "credit needs the customer");
+    s.charge_tender_online(&w, &id(100), &id(700), &credit("100.00", &ana), 21).unwrap();
+    assert_eq!(s.charge_tender_online(&w, &id(100), &id(700), &credit("100.00", &ana), 22).unwrap()["replayed"], true);
+    let t = s.charge_tender_online(&w, &id(100), &id(701), &json!({ "method": "TRANSFER", "amount": "85.50", "centralId": id(701) }), 23).unwrap();
+    assert_eq!(t["due"], "0.00");
+    let r = confirm(&mut s, &w, 100, json!([])).unwrap();
+    let p = r["receipt"]["payments"].as_array().unwrap();
+    assert_eq!((p[0]["method"].clone(), p[0]["reference"].clone()), (json!("CREDIT"), json!({ "centralId": id(700) })));
+    assert_eq!((p[1]["method"].clone(), p[1]["applied"].clone()), (json!("TRANSFER"), json!("85.50")));
+    assert_eq!(s.till_current(&w, true).unwrap()["summary"]["expected"], "500.00", "nothing entered the drawer");
+    // Refund on the register: the account / bank movement goes back at the instance.
+    let q = s.refund_quote(&w, r["saleId"].as_str(), None, &json!({ "version": 1, "maxAmount": "5000.00", "windowDays": 30 }), 40).unwrap();
+    assert_eq!((q["refundable"].clone(), q["blocked"].clone()), (json!(false), json!("REFUND_AT_INSTANCE")));
+}
+
+#[test]
+fn credit_of_another_customer_is_refused_at_commit() {
+    let d = dir("customer"); let mut s = setup(&d); let w = who("u1", false);
+    let (ana, beto) = (id(900), id(901));
+    s.customers_install("co", &[json!({ "id": ana, "name": "Ana" }), json!({ "id": beto, "name": "Beto" })], 7).unwrap();
+    let c = id(1);
+    s.cart_create(&w, &id(10_001), &c, 10).unwrap();
+    s.cart_add(&w, &c, &id(20_001), Some("SKU-E"), None, 1, 11).unwrap();
+    s.cart_set_customer(&w, &c, &id(20_002), Some(&beto), 12).unwrap();
+    let v = s.cart_prepare(&w, &c, &id(30_001), "185.50", 13).unwrap();
+    s.charge_begin(&w, &id(100), &c, v["preparedHash"].as_str().unwrap(), 20).unwrap();
+    s.charge_tender_online(&w, &id(100), &id(700), &json!({ "method": "POINTS", "amount": "185.50", "centralId": id(700), "contactId": ana }), 21).unwrap();
+    assert_eq!(confirm(&mut s, &w, 100, json!([])).unwrap_err(), "CUSTOMER_CHANGED");
+    assert_eq!(count(&s, "sale"), 0);
+}

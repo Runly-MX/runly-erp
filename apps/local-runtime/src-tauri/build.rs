@@ -50,6 +50,7 @@ fn main() {
         "identity_logout",
         "shell_status",
         "shell_prefs",
+        "tender_online",
         "shell_set_kiosk",
         "shell_set_autostart",
         "shell_update_check",

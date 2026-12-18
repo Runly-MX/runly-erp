@@ -60,7 +60,7 @@ impl Store {
     }
     /// Public view of the recorded tenders (what recovery and the charge sheet show).
     pub(crate) fn tenders_json(&self, conn: &rusqlite::Connection, company: &str, attempt_id: &str) -> Result<Vec<Value>, String> {
-        Ok(self.tenders_of(conn, company, attempt_id)?.into_iter().map(|(id, _, b)| json!({ "tenderId": id, "method": b["method"], "amount": b["amount"], "authCode": b["authCode"], "last4": b["last4"], "at": b["at"] })).collect())
+        Ok(self.tenders_of(conn, company, attempt_id)?.into_iter().map(|(id, _, b)| json!({ "tenderId": id, "method": b["method"], "amount": b["amount"], "authCode": b["authCode"], "last4": b["last4"], "centralId": b["centralId"], "contactId": b["contactId"], "at": b["at"] })).collect())
     }
 
     /// The STARTED attempt of this terminal and the total its prepared cart must collect.
@@ -102,6 +102,62 @@ impl Store {
         tx.execute("INSERT INTO charge_tender(tender_id,attempt_id,company_id,method,state,created_at,updated_at,body,body_mac) VALUES(?1,?2,?3,'CARD','RECORDED',?4,?4,?5,?6)",
             params![tender_id, attempt_id, who.company, now, b, m]).map_err(db_err)?;
         let out = self.tender_state(&tx, who, attempt_id, total, json!({ "tenderId": tender_id }))?;
+        tx.commit().map_err(db_err)?;
+        Ok(out)
+    }
+
+    /// AirFlow closure D1/D2: before asking the central for a hold or a transfer, the attempt must be open and the amount
+    /// must fit what is still due (nothing is requested for a sale that cannot take it).
+    pub fn tender_online_check(&mut self, who: &Who, attempt_id: &str, amount: &str) -> Result<Value, String> {
+        let amount = cents(amount)?;
+        if amount <= 0 { return Err("INVALID_PAYMENT".into()); }
+        let tx = self.begin()?;
+        let total = self.open_attempt(&tx, who, attempt_id)?;
+        let recorded = self.tenders_of(&tx, who.company, attempt_id)?;
+        if recorded.len() >= MAX_TENDERS { return Err("TOO_MANY_TENDERS".into()); }
+        if recorded.iter().map(|t| t.1).sum::<i128>() + amount > total { return Err("TENDER_EXCEEDS_DUE".into()); }
+        Ok(json!({ "ok": true, "operator": who.user, "due": fmt_minor(total - recorded.iter().map(|t| t.1).sum::<i128>()) }))
+    }
+
+    /// Records a tender the central authorized online: { method: CREDIT|POINTS|TRANSFER, amount, centralId, contactId? }.
+    /// The central id is the hold (credit, points) or the transfer request a person confirmed; the import checks it again.
+    pub fn charge_tender_online(&mut self, who: &Who, attempt_id: &str, tender_id: &str, t: &Value, now: i64) -> Result<Value, String> {
+        let method = t["method"].as_str().filter(|m| ["CREDIT", "POINTS", "TRANSFER"].contains(m)).ok_or("INVALID_PAYMENT")?;
+        let amount = cents(t["amount"].as_str().ok_or("INVALID_PAYMENT")?)?;
+        let central = t["centralId"].as_str().filter(|v| crate::runtime::is_uuid(v)).ok_or("INVALID_PAYMENT")?;
+        let contact = t["contactId"].as_str();
+        if amount <= 0 || (method != "TRANSFER" && !contact.is_some_and(crate::runtime::is_uuid)) { return Err("INVALID_PAYMENT".into()); }
+        let tx = self.begin()?;
+        let prior: Option<(String, Vec<u8>, String)> = tx.query_row("SELECT attempt_id,body,body_mac FROM charge_tender WHERE tender_id=?1 AND company_id=?2", [tender_id, who.company], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(db_err)?;
+        if let Some((att, b, m)) = prior {
+            let body = self.open_json(&aad(who.company, tender_id), &b, &m)?;
+            if att != attempt_id || body["centralId"] != json!(central) || body["amount"] != json!(fmt_minor(amount)) { return Err("TENDER_CONFLICT".into()); }
+            let total = self.open_attempt(&tx, who, attempt_id)?;
+            return self.tender_state(&tx, who, attempt_id, total, json!({ "tenderId": tender_id, "replayed": true }));
+        }
+        let total = self.open_attempt(&tx, who, attempt_id)?;
+        let recorded = self.tenders_of(&tx, who.company, attempt_id)?;
+        if recorded.len() >= MAX_TENDERS { return Err("TOO_MANY_TENDERS".into()); }
+        if recorded.iter().map(|t| t.1).sum::<i128>() + amount > total { return Err("TENDER_EXCEEDS_DUE".into()); }
+        let body = json!({ "method": method, "amount": fmt_minor(amount), "centralId": central, "contactId": contact, "by": who.user, "at": now });
+        let (b, m) = self.seal_json(&aad(who.company, tender_id), &body)?;
+        tx.execute("INSERT INTO charge_tender(tender_id,attempt_id,company_id,method,state,created_at,updated_at,body,body_mac) VALUES(?1,?2,?3,?4,'RECORDED',?5,?5,?6,?7)",
+            params![tender_id, attempt_id, who.company, method, now, b, m]).map_err(db_err)?;
+        let out = self.tender_state(&tx, who, attempt_id, total, json!({ "tenderId": tender_id }))?;
+        tx.commit().map_err(db_err)?;
+        Ok(out)
+    }
+
+    /// Drops a credit or points tender after the central released its hold (nothing was charged to anyone). Audited.
+    pub fn tender_online_void(&mut self, who: &Who, attempt_id: &str, tender_id: &str, now: i64) -> Result<Value, String> {
+        let tx = self.begin()?;
+        let total = self.open_attempt(&tx, who, attempt_id)?;
+        let t = self.tenders_of(&tx, who.company, attempt_id)?.into_iter().find(|t| t.0 == tender_id).ok_or("TENDER_UNKNOWN")?;
+        if !matches!(t.2["method"].as_str(), Some("CREDIT" | "POINTS")) { return Err("SUPERVISOR_REQUIRED".into()); }
+        tx.execute("UPDATE charge_tender SET state='VOIDED', updated_at=?2 WHERE tender_id=?1 AND state='RECORDED'", params![tender_id, now]).map_err(db_err)?;
+        let sid = self.live_session(&tx, who)?.map(|s| s.0);
+        self.add_incident(&tx, who.company, sid.as_deref(), "ONLINE_TENDER_RELEASED", Some(tender_id), who.user, &json!({ "attemptId": attempt_id, "method": t.2["method"], "amount": t.2["amount"], "centralId": t.2["centralId"] }), now)?;
+        let out = self.tender_state(&tx, who, attempt_id, total, json!({ "tenderId": tender_id, "voided": true }))?;
         tx.commit().map_err(db_err)?;
         Ok(out)
     }

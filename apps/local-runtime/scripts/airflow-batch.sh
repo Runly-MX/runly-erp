@@ -5,7 +5,7 @@
 # Logs hold host names and network addresses of this machine: keep them local, never commit them.
 cd "$(dirname "$0")/../../.." || exit 1
 OUT=${OUT:-.artifacts/airflow-e1/batch}; mkdir -p "$OUT"
-LABS=${*:-instance photo customer card till pos receipt refund scan-engine scale label display ticket-designer device-hub device-hub-f04b device-hub-integrated commerce commerce-pro f05c0-pos f05c0-refund shell edge-pos edge-hybrid-pos edge-permanent edge-admin-center visual-matrix}
+LABS=${*:-instance photo customer card tender till pos receipt refund scan-engine scale label display ticket-designer device-hub device-hub-f04b device-hub-integrated commerce commerce-pro f05c0-pos f05c0-refund shell edge-pos edge-hybrid-pos edge-permanent edge-admin-center visual-matrix}
 echo "== $(date -u +%FT%TZ) HEAD $(git rev-parse --short HEAD)" >> "$OUT/summary.txt"
 for L in $LABS; do
   LAB_SHOTS=$OUT/shots-$L timeout 1500 node apps/local-runtime/scripts/$L-lab.mjs > "$OUT/$L.log" 2>&1

@@ -20,8 +20,8 @@ offline authority; B3-19 stays a certification blocker; provisional logo.
 | B4 | Lab windows no longer take the focus (`RUNLY_LR_LAB_NOFOCUS`, set by the lab preflight; window created hidden, shown without activation) | done; no lab window took the focus during the batch |
 | F1 | `.artifacts/f03e-*` reviewed against `RUNLY_EDGE_F03E_RELEASE_CANDIDATE.md`: rc.2/rc.3 staging and the extracted PostgreSQL zip deleted (1.40 GiB); installers and rc.1 staging kept | done |
 | C | AirFlow on every surface (web POS, ERP POS, Edge admin, customer display, Ticket Designer, restaurant) | not started: spec next |
-| D1 | Central side: `pos_payment_review` migration, review service (transfers four-eyes, card reconciliation), credit/points holds counted by every limit check, device routes `tender-authorize`/`tender-release`/`transfer-request`/`transfer-status`, ERP routes `/pos/payment-reviews*`, permission `pos.payments.verify`, import accepts online tenders only with their central id | written; PostgreSQL tests running |
-| D2 | Register: online tenders in Rust, charge UI, tender lab | next, after the batch |
+| D1 | Central side: `pos_payment_review` migration, review service (transfers four-eyes, card reconciliation), credit/points holds counted by every limit check, device routes `tender-authorize`/`tender-release`/`transfer-request`/`transfer-status`, ERP routes `/pos/payment-reviews*`, permission `pos.payments.verify`, import accepts online tenders only with their central id | committed (`5eb6b195e`); PostgreSQL tests 4/4 plus the 24 existing customer/card/commerce-sync tests |
+| D2 | Register: credit/points/transfer tenders in Rust (migration v24, `tender_online` command, sale payments with the central id, receipt labels, local refund of an online-paid sale refused with `REFUND_AT_INSTANCE`), charge UI (reasons when off, transfer wait with "Verificar transferencia", release of a hold), `tender-lab.mjs` | done 2026-12-18: Rust 183/0; tender-lab 11/0 on the real executable (credit, limit, points release, transfer confirmed by an ERP person, transfer rejected, unauthorized operator, instance unreachable, refund blocked); card/customer/pos/till/refund/receipt/commerce/f05c0-refund/edge-hybrid-pos green. Real clicks found a defect: Esc did not close the charge sheet once focus left the inputs (fixed in `till.js`) |
 | D (rest) | Conciliación screen, quotes/layaways on the register, restaurant, reports | pending |
 | E | Validation and new Windows + Android candidate | not started |
 
@@ -31,7 +31,12 @@ offline authority; B3-19 stays a certification blocker; provisional logo.
   verification list, but a true pending state needs the order engine to keep the payment PENDING outside `paidAmount` until
   a person confirms. Local fix, planned after the register slice.
 
+- edge-pos C0-1a..C0-3 (refund with the Edge stopped and restarted) failed once in a grouped batch and passed on the
+  immediate rerun of the lab alone (only B3-19 left): the first confirm after the Edge restart can land before it is ready.
+  Not a D2 regression (D2 does not touch the Edge refund path); recorded as intermittent.
+
 ## Next exact step
 
-When the background rebuild finishes: run `instance-lab`, then the batch (`sh apps/local-runtime/scripts/airflow-batch.sh`)
-and fix what the real clicks reveal; commit the lab changes; then write the C/D spec.
+Supervised "Cambiar dirección" on the register (so f05c0-pos P2 passes legitimately), then the ERP "Conciliación" screen
+(cards por conciliar, transfers por verificar, holds sin venta) and the ERP transfer true pending state; then quotes/layaways
+on the register through signed device routes. Block C spec after that.

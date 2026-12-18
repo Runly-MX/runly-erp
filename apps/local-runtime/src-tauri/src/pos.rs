@@ -120,7 +120,7 @@ impl Runtime {
             "open" => ("session.open", "create"),
             "movement" => ("cash.movement", "create"),
             "count" | "resume" | "close" => ("session.close", "create"),
-            "chargeBegin" | "charge" | "chargeAbandon" | "chargeTender" | "chargeTenderVoid" => ("sale.create", "create"),
+            "chargeBegin" | "charge" | "chargeAbandon" | "chargeTender" | "chargeTenderVoid" | "tenderOnlineCheck" | "tenderOnlineRecord" | "tenderOnlineVoid" => ("sale.create", "create"),
             // F02-E2: refunds need their own capability (never added to an existing grant automatically).
             "refundQuote" | "refunds" | "refundGet" | "refundStatus" | "refundPending" => ("return.create", "read"),
             "refundBegin" | "refund" | "refundAbandon" | "refundHandover" | "refundRelease" => ("return.create", "create"),
@@ -190,7 +190,13 @@ impl Runtime {
             "chargeAbandon" => st.charge_abandon(&who, &uuid("attemptId")?, a["reason"].as_str(), now),
             "chargeTender" => st.charge_tender(&who, &uuid("attemptId")?, &uuid("tenderId")?, &a["tender"], card_enabled, now),
             "chargeTenderVoid" => st.charge_tender_void(&who, &uuid("attemptId")?, &uuid("tenderId")?, approver.as_deref(), now),
-            "paymentMethods" => Ok(json!({ "ok": true, "card": card_enabled, "transfer": false, "credit": false, "points": false })),
+            // AirFlow closure: credit, points and transfers only through the central instance (never an Edge, never offline:
+            // the UI also checks the connection); the central answers whether the company has each method enabled.
+            "paymentMethods" => { let online = id.edge.is_none() && id.instance_url.is_some(); let why = if id.edge.is_some() { Value::from("EDGE_ONLINE_ONLY") } else if !online { Value::from("INSTANCE_URL_MISSING") } else { Value::Null };
+                Ok(json!({ "ok": true, "card": card_enabled, "transfer": online, "credit": online, "points": online, "onlineReason": why })) }
+            "tenderOnlineCheck" => st.tender_online_check(&who, &uuid("attemptId")?, s(a, "amount")?),
+            "tenderOnlineRecord" => st.charge_tender_online(&who, &uuid("attemptId")?, &uuid("tenderId")?, &a["tender"], now),
+            "tenderOnlineVoid" => st.tender_online_void(&who, &uuid("attemptId")?, &uuid("tenderId")?, now),
             "refundQuote" => st.refund_quote(&who, a["saleId"].as_str(), a["folio"].as_str(), &refund_policy, now),
             "refunds" => st.refunds_list(&who, a),
             "refundGet" => st.refund_get(&who, &uuid("refundId")?),

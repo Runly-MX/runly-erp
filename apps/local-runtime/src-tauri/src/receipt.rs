@@ -231,7 +231,7 @@ pub(crate) fn model_sale(r: &Value, o: &DocOpts) -> Model {
             discount: s(&l["discountAmount"]), tax_rate: s(&sn["tax"]["rate"]), tax: s(&l["taxAmount"]), total: s(&l["totalAmount"]) }
     }).collect()).unwrap_or_default();
     let payments = r["payments"].as_array().map(|a| a.iter().map(|x| Pay {
-        label: if x["method"] == "CASH" { Some("Efectivo".into()) } else if x["method"] == "CARD" { Some(card_label(x)) } else { opt(&x["method"]) },
+        label: if x["method"] == "CASH" { Some("Efectivo".into()) } else if x["method"] == "CARD" { Some(card_label(x)) } else { match x["method"].as_str() { Some("CREDIT") => Some("Crédito del cliente".into()), Some("POINTS") => Some("Puntos".into()), Some("TRANSFER") => Some("Transferencia verificada".into()), _ => opt(&x["method"]) } },
         amount: s(&x["applied"]), tendered: opt(&x["tendered"]), change: opt(&x["change"]),
     }).collect()).unwrap_or_default();
     let messages = [&p["thanks"], &p["promo"], &p["returnPolicy"]].into_iter().filter(|v| truthy(v)).map(s).collect();

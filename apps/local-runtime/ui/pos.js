@@ -12,6 +12,12 @@
     SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona', DISCOUNT_EXCEEDS_LINE: 'El descuento excede la linea', INVALID_DISCOUNT: 'Descuento invalido', CART_EMPTY: 'La venta esta vacia',
     TOTAL_MISMATCH: 'El total cambio: vuelve a revisar', PREPARATION_ONLY: 'No disponible en esta entrega', CAPABILITY_DENIED: 'Sin permiso', NO_OPERATOR: 'Inicia sesion con tu PIN',
     CART_PAID: 'La venta ya esta cobrada', EXPIRED: 'Autorizacion vencida: renueva conectandote', REVOKED: 'Dispositivo revocado',
+    // AirFlow closure: credit, points and transfers, decided by the central instance (the register only records its answer).
+    EDGE_ONLINE_ONLY: 'Crédito, puntos y transferencias solo se cobran con conexión a la instancia central (no con el Edge)', INSTANCE_URL_MISSING: 'La caja no conoce la dirección de su instancia: vincúlala o sincroniza una vez',
+    UNREACHABLE: 'Sin conexión con la instancia: cobra con otro método', TENDER_EXCEEDS_DUE: 'El importe excede lo que falta por cobrar', CREDIT_NOT_ENABLED: 'El cliente no tiene crédito habilitado',
+    CREDIT_LIMIT_EXCEEDED: 'La venta excede el límite de crédito del cliente', CREDIT_OVERDUE: 'El cliente tiene saldo vencido: cobra su abono antes de vender a crédito', INSUFFICIENT_POINTS: 'El cliente no tiene puntos suficientes',
+    LOYALTY_DISABLED: 'El cliente no participa en puntos', METHOD_DISABLED: 'La empresa no tiene activo este método de pago', CUSTOMER_CHANGED: 'El cliente de la venta cambió: quita la autorización y pídela de nuevo',
+    REFUND_AT_INSTANCE: 'Esta venta se pagó con crédito, puntos o transferencia: la devolución se hace en la instancia', IDEMPOTENCY_CONFLICT: 'Este cobro ya tiene otra autorización con otros datos', TENDER_CONFLICT: 'Este pago ya se registró con otros datos',
     CODE_AMBIGUOUS: 'Ese codigo corresponde a varios articulos: elige uno de la lista', CUSTOMER_NOT_FOUND: 'Ese cliente ya no esta en la lista de la tienda: sincroniza', CUSTOMERS_NOT_ENABLED: 'La tienda no tiene clientes para esta caja', INVALID_CODE: 'Codigo no valido',
   }
   const say = (m, cls = '') => { const e = $('posmsg'); e.textContent = m; e.className = `sub ${cls}` }

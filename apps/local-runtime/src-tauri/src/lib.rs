@@ -26,6 +26,7 @@ pub mod receipt_template;
 pub mod runtime;
 pub mod scale;
 pub mod shell_cmd;
+pub mod tender_cmd;
 pub mod store;
 pub mod transport;
 pub mod update_sig;
@@ -94,6 +95,7 @@ pub fn run() {
             identity_cmd::identity_logout,
             shell_cmd::shell_status,
             shell_cmd::shell_prefs,
+            tender_cmd::tender_online,
             shell_cmd::shell_set_kiosk,
             shell_cmd::shell_set_autostart,
             shell_cmd::shell_update_check,

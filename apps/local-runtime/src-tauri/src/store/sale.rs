@@ -132,9 +132,12 @@ impl Store {
         if sstate != "OPEN" { return Err("SESSION_CLOSING".into()); }
         if sbody["currency"] != prepared["currency"] { return Err("CURRENCY_MISMATCH".into()); }
         let total = cents(prepared["totals"]["totalAmount"].as_str().ok_or("CART_CORRUPT")?)?;
-        let card: i128 = tenders.iter().map(|t| t.1).sum();
-        if card > total { return Err("CARD_EXCEEDS_DUE".into()); }
-        let cash_due = total - card; // I1: card + cash applied == total
+        let tendered_total: i128 = tenders.iter().map(|t| t.1).sum();
+        if tendered_total > total { return Err("CARD_EXCEEDS_DUE".into()); }
+        let card: i128 = tenders.iter().filter(|t| t.2["method"] == "CARD").map(|t| t.1).sum();
+        // Credit and points are the account of the cart's customer: a customer changed after the hold is refused.
+        if tenders.iter().any(|t| matches!(t.2["method"].as_str(), Some("CREDIT" | "POINTS")) && t.2["contactId"] != prepared["customer"]["id"]) { return Err("CUSTOMER_CHANGED".into()); }
+        let cash_due = total - tendered_total; // I1: tenders + cash applied == total
         let (tendered, change) = match tendered {
             Some(t) if cash_due == 0 && t > 0 => return Err("INVALID_PAYMENT".into()), // nothing left to pay in cash
             Some(t) if t < cash_due => return Err("INSUFFICIENT_CASH".into()),
@@ -171,7 +174,9 @@ impl Store {
             "unit": l["unit"].as_str().unwrap_or("PIECE"),
             "netBase": l["netBase"], "taxAmount": l["taxAmount"], "totalAmount": l["totalAmount"] })).collect();
         let measured: std::collections::BTreeSet<String> = prepared["lines"].as_array().into_iter().flatten().filter(|l| l["unit"].as_str().is_some_and(|u| u != "PIECE")).filter_map(|l| l["itemId"].as_str().map(str::to_string)).collect();
-        let mut pays: Vec<Value> = tenders.iter().map(|(_, a, b)| json!({ "method": "CARD", "applied": fmt_minor(*a), "reference": { "authCode": b["authCode"], "last4": b["last4"] }, "processedBy": "EXTERNAL_TERMINAL" })).collect();
+        // AirFlow closure: credit, points and transfers travel with the central id only (hold or confirmed request).
+        let mut pays: Vec<Value> = tenders.iter().map(|(_, a, b)| if b["method"] == "CARD" { json!({ "method": "CARD", "applied": fmt_minor(*a), "reference": { "authCode": b["authCode"], "last4": b["last4"] }, "processedBy": "EXTERNAL_TERMINAL" }) }
+            else { json!({ "method": b["method"], "applied": fmt_minor(*a), "reference": { "centralId": b["centralId"] }, "processedBy": "RUNLY_CENTRAL" }) }).collect();
         if cash_due > 0 { pays.push(json!({ "method": "CASH", "applied": fmt_minor(cash_due), "tendered": fmt_minor(tendered), "change": fmt_minor(change), "processedBy": "RUNLY_LOCAL_CASH" })); }
         let totals = json!({ "netBase": prepared["totals"]["netBase"], "taxAmount": prepared["totals"]["taxAmount"], "totalAmount": prepared["totals"]["totalAmount"] });
         // F02-D snapshot v2: the receipt profile and local wall-clock time in force NOW are copied in, so a later

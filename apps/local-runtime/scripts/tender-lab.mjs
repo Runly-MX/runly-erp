@@ -1,0 +1,200 @@
+// AirFlow closure lab: credit, points and transfers on the REAL Windows POS binary against the REAL offline-device,
+// commercial, customer and import routers over a disposable PostgreSQL. The central decides every one: a credit or points
+// hold before the sale, a transfer only after a person (not the cashier) confirms it; entering a reference never closes a
+// sale; the import consumes each authorization once. Synthetic data only; never 4010/5173.
+//   sh apps/local-runtime/scripts/airflow-rebuild.sh
+//   node apps/local-runtime/scripts/tender-lab.mjs     LAB_SHOTS=<dir>
+import { spawn, execFileSync } from 'node:child_process'
+import { rmSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { chromium } from 'playwright'
+import { freeLabPort } from './lab-release.mjs'
+import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { preflightOrExit } from './lab-preflight.mjs'
+import { tap } from './lab-ui.mjs'
+
+const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+preflightOrExit(DEBUG_EXE, { kind: 'debug' })
+const ROOT = join(tmpdir(), `runly-tender-lab-${process.pid}`)
+const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-tender-shots')
+const CDP = await freeLabPort()
+const PIN = { cashier: '735204', plain: '481926' }
+let failed = false
+const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 300)}` : ''}`) }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function until(fn, ms = 30000, every = 150) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
+
+mkdirSync(SHOTS, { recursive: true })
+const B = await startRealBackend({ products: 20 })
+const A = B.company.id
+const auth = { authorization: 'Bearer lab-token', 'content-type': 'application/json' }
+const erp = async (method, path, body) => { const r = await fetch(B.apiUrl + path, { method, headers: auth, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) } }
+
+let app, browser, page
+async function launch() {
+  app = spawn(DEBUG_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: join(ROOT, 'data'), WEBVIEW2_USER_DATA_FOLDER: join(ROOT, 'wv2'), RUNLY_LR_FAULT: '', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
+  await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
+  browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${CDP}`), 30000, 300)
+  page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
+  await page.waitForFunction(() => Boolean(window.runly && window.runlyPos && window.runlyTill && window.runlyAirflow), null, { timeout: 30000 })
+}
+async function kill() {
+  await browser?.close().catch(() => {})
+  try { execFileSync('taskkill', ['/F', '/T', '/PID', String(app.pid)], { stdio: 'ignore' }) } catch { /* gone */ }
+  await sleep(800)
+}
+const wrap = (fn) => (...a) => page.evaluate(fn, a).catch((e) => ({ ok: false, e: `EVAL:${String(e).slice(0, 120)}` }))
+const inv = wrap(([c, a]) => window.runly.invoke(c, a ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })))
+const cartCmd = wrap(([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })))
+const T = wrap(([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })))
+const login = async (who = 'cashier') => { await inv('identity_login', { userId: B.users[who], pin: PIN[who] }); await page.evaluate(() => window.runly.refresh()); await sleep(500) }
+const shot = (name) => page.screenshot({ path: join(SHOTS, `tender-${name}.png`) })
+// The refusal replaces the static help ("La instancia revisa ..."): only a changed text counts.
+const help = async () => { const t = await page.locator('#chargebox .online-form p.help').first().textContent().catch(() => ''); return /^La instancia revisa/.test(t) ? '' : t }
+
+/** A prepared cart of `qty` units for `customer`, shown in the AirFlow charge sheet (cart prep is covered by pos/customer labs). */
+async function sheet(sku, qty, customer) {
+  const c = (await cartCmd('create')).v
+  await cartCmd('add', { cartId: c.cartId, code: sku, qty })
+  if (customer) await cartCmd('setCustomer', { cartId: c.cartId, opId: crypto.randomUUID(), customerId: customer })
+  const g = (await cartCmd('get', { cartId: c.cartId })).v
+  const p = (await cartCmd('prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })).v
+  await page.evaluate((x) => { window.runlyPos.render(x); window.runlyTill.charge(x) }, p)
+  await page.waitForSelector('#chargebox [data-m=cash]', { timeout: 8000 })
+  return p
+}
+const pick = async (m) => { await page.click(`#chargebox [data-m=${m}]`); await page.waitForSelector('#chargebox .online-form:not([hidden])', { timeout: 8000 }) }
+const finish = async () => { await page.click('#chargebox .btn-pay'); await page.waitForSelector('#chargebox .done-page', { timeout: 10000 }); const folio = await page.locator('#chargebox .done-page h1').textContent(); await page.keyboard.press('Enter'); return folio }
+const abandon = async () => { await page.keyboard.press('Escape'); await sleep(400) }
+const syncNow = async () => { await tap(page, '#commerceSync'); await sleep(1500); await page.click('#nav button[data-go="sale"]').catch(() => {}) }
+const review = (where) => B.db.posPaymentReview.findFirst({ where: { companyId: A, ...where }, orderBy: { createdAt: 'desc' } })
+
+try {
+  rmSync(ROOT, { recursive: true, force: true }); mkdirSync(ROOT, { recursive: true })
+  const T1 = await B.uuid()
+  await B.db.posTerminal.create({ data: { id: T1, companyId: A, outletId: B.outletA, name: 'Caja 1' } })
+  const s1 = await erp('POST', '/pos/commercial/series', { outletId: B.outletA, terminalId: T1, code: 'LAB-T01', issuer: 'DEVICE' })
+  for (const [name, code, kind] of [['Efectivo', 'cash', 'CASH'], ['Crédito', 'credit', 'CREDIT'], ['Puntos', 'points', 'POINTS'], ['Transferencia', 'transfer', 'TRANSFER']]) await B.db.posPaymentMethod.create({ data: { companyId: A, name, code, kind } })
+  // The cashier role may charge (pos.payments.create) as in the ERP; the plain cashier may not.
+  const cashierRole = (await B.db.membership.findFirst({ where: { companyId: A, userId: B.users.cashier } })).roleId
+  const perm = await B.db.permission.upsert({ where: { key: 'pos.payments.create' }, create: { key: 'pos.payments.create', name: 'Cobrar' }, update: {} })
+  await B.db.rolePermission.create({ data: { roleId: cashierRole, permissionId: perm.id } })
+  const ana = await B.db.contact.create({ data: { companyId: A, type: 'PERSON', name: 'Ana Crédito Lab' } })
+  await B.db.posCustomerProfile.create({ data: { companyId: A, contactId: ana.id, creditLimit: '300.00', creditDays: 30, loyaltyEnabled: true } })
+  await B.db.posLoyaltySetting.create({ data: { companyId: A, enabled: true, earnPer100: '5.00', redeemValue: '1.0000' } })
+  await B.db.posLoyaltyEntry.create({ data: { companyId: A, contactId: ana.id, kind: 'ADJUST', points: 500 } })
+  const P3 = await B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[3] } })
+  step('S0. lab: credit, points and transfer methods enabled; Ana with a 300.00 limit and 500 points; the cashier may charge, the plain cashier may not', s1.status === 200 && Boolean(P3))
+
+  await launch()
+  const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: A, label: 'Caja 1', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [{ userId: B.users.cashier, pin: PIN.cashier }, { userId: B.users.plain, pin: PIN.plain }] } })
+  const first = await inv('sync_run', { baseUrl: '', real: true })
+  await login()
+  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter')
+  await until(async () => (await T('current')).v?.state === 'OPEN', 8000)
+  step('S1. linked and synced; till open', prov.ok && first.ok, JSON.stringify(first.e ?? first.v?.summary?.pull?.error ?? ''))
+
+  // ---- U1. Without a customer, credit and points say why they are off; transfer is offered ----
+  await sheet(P3.sku, 1, null)
+  const offNoCustomer = await page.evaluate(() => ['credit', 'points', 'transfer'].map((m) => { const b = document.querySelector(`#chargebox [data-m=${m}]`); return `${m}:${b.disabled ? b.querySelector('small')?.textContent : 'on'}` }))
+  await shot('no-customer')
+  step('U1. no customer on the sale: Crédito and Puntos are disabled with "Asigna un cliente"; Transferencia is offered', offNoCustomer.join() === 'credit:Asigna un cliente,points:Asigna un cliente,transfer:on', offNoCustomer.join())
+  await abandon()
+
+  // ---- U2. Credit authorized online, sale confirmed, consolidated: one CHARGE on Ana's account, hold consumed ----
+  const price = Number(P3.price)
+  const c2 = await sheet(P3.sku, 1, ana.id)
+  await pick('credit'); await page.click('#onlineGo')
+  await page.waitForSelector('#chargebox .paid li', { timeout: 15000 })
+  const paidLabel = await page.locator('#chargebox .paid li').first().textContent()
+  await shot('credit-authorized')
+  const folio2 = await finish()
+  await syncNow()
+  const order2 = await until(() => B.db.posOrder.findFirst({ where: { companyId: A, totalAmount: c2.totals.totalAmount }, include: { payments: true } }), 30000)
+  const hold2 = await review({ kind: 'CREDIT' })
+  const book2 = await B.db.posCreditEntry.findMany({ where: { companyId: A, contactId: ana.id } })
+  step('U2. credit: the central authorizes a hold, the sale confirms with "Crédito del cliente", and the import writes ONE charge on Ana\'s account with the order (hold consumed)',
+    /Crédito del cliente/.test(paidLabel) && Boolean(order2) && hold2?.state === 'CONSUMED' && book2.length === 1 && book2[0].kind === 'CHARGE' && book2[0].orderId === order2?.id && Number(book2[0].amount) === Number(c2.totals.totalAmount),
+    `${folio2} | hold=${hold2?.state} book=${book2.map((e) => `${e.kind}:${e.amount}:${e.orderId === order2?.id}`)}`)
+
+  // ---- U3. Over the limit: refused by the central with the reason on screen; nothing recorded ----
+  const c3 = await sheet(P3.sku, Math.ceil(300 / price) + 1, ana.id)
+  await pick('credit'); await page.click('#onlineGo')
+  const why3 = await until(async () => { const t = await help(); return /límite/.test(t) && t }, 15000)
+  const holds3 = await B.db.posPaymentReview.count({ where: { companyId: A, kind: 'CREDIT' } })
+  step('U3. a sale over the remaining credit is refused by the central and the sheet says why; no hold, no tender', Boolean(why3) && holds3 === 1 && (await page.locator('#chargebox .paid li').count()) === 0, `${why3} total=${c3.totals.totalAmount}`)
+
+  // ---- U4. Release: a hold is taken and then removed by the cashier; the central marks it released ----
+  await page.click('#chargebox [data-m=cash]'); await pick('points')
+  await page.fill('#chargebox .online-form input[aria-label="Importe"]', '10.00'); await page.click('#onlineGo')
+  await page.waitForSelector('#chargebox .paid li', { timeout: 15000 })
+  await page.locator('#chargebox .paid li button[aria-label^="Quitar"]').first().click()
+  await until(async () => (await page.locator('#chargebox .paid li').count()) === 0, 15000)
+  const rel4 = await review({ kind: 'POINTS' })
+  step('U4. points: a hold of 10 points is taken and removed by the cashier: released at the central first (REJECTED, nothing on the points book)', rel4?.state === 'REJECTED' && rel4.points === 10 && (await B.db.posLoyaltyEntry.count({ where: { companyId: A, contactId: ana.id, kind: 'REDEEM' } })) === 0, `${rel4?.state} ${rel4?.points}`)
+  await abandon()
+
+  // ---- U5. Transfer: registered, the sale waits; a person confirms in the ERP; only then the sale closes ----
+  const c5 = await sheet(P3.sku, 1, null)
+  await pick('transfer')
+  await page.fill('#transferRef', 'SPEI-LAB-0001'); await page.click('#onlineGo')
+  await page.waitForSelector('#transferCheck', { timeout: 15000 })
+  const waiting = await page.locator('#chargebox .online-form .alert').textContent()
+  await shot('transfer-waiting')
+  await page.click('#transferCheck'); await sleep(1200)
+  const stillOpen = (await page.locator('#chargebox .paid li').count()) === 0 && !(await page.locator('#chargebox .done-page').count())
+  const req5 = await review({ kind: 'TRANSFER' })
+  const dec5 = await erp('POST', `/pos/payment-reviews/${req5.id}/decide`, { decision: 'CONFIRM', bankReference: 'MOV-778899' })
+  await page.click('#transferCheck')
+  await page.waitForSelector('#chargebox .paid li', { timeout: 15000 })
+  const folio5 = await finish()
+  await syncNow()
+  const order5 = await until(() => B.db.posOrder.findFirst({ where: { companyId: A, totalAmount: c5.totals.totalAmount, payments: { some: { reference: req5.id } } }, include: { payments: true } }), 30000)
+  step('U5. transfer: entering the reference leaves the sale open ("Esperando transferencia"); after an ERP person confirms it against the bank, the register records it, the sale closes and the import consumes the request once',
+    /Esperando transferencia/.test(waiting) && stillOpen && dec5.status === 200 && dec5.body.data?.state === 'CONFIRMED' && Boolean(order5) && (await review({ id: req5.id }))?.state === 'CONSUMED',
+    `${folio5} decide=${dec5.status} state=${(await review({ id: req5.id }))?.state}`)
+
+  // ---- U6. A rejected transfer: the sheet says so; nothing is charged ----
+  await sheet(P3.sku, 1, null)
+  await pick('transfer')
+  await page.fill('#transferRef', 'SPEI-LAB-0002'); await page.click('#onlineGo')
+  await page.waitForSelector('#transferCheck', { timeout: 15000 })
+  const req6 = await review({ kind: 'TRANSFER', reference: 'SPEI-LAB-0002' })
+  const dec6 = await erp('POST', `/pos/payment-reviews/${req6.id}/decide`, { decision: 'REJECT', note: 'No aparece en el estado de cuenta.' })
+  await page.click('#transferCheck')
+  const rej6 = await until(async () => { const t = await page.locator('#chargebox .online-form .alert').textContent(); return /rechazada/.test(t) && t }, 15000)
+  await shot('transfer-rejected')
+  step('U6. a rejected transfer is shown with the reason and nothing is charged', dec6.status === 200 && Boolean(rej6) && (await page.locator('#chargebox .paid li').count()) === 0, rej6)
+  await abandon()
+
+  // ---- U7. An operator without pos.payments.create is refused by the central ----
+  await login('plain')
+  await sheet(P3.sku, 1, ana.id)
+  await pick('credit'); await page.click('#onlineGo')
+  const why7 = await until(async () => { const t = await help(); return /permiso/i.test(t) && t }, 15000)
+  step('U7. the plain cashier (no pos.payments.create at the instance) is refused with "Sin permiso"; no hold', Boolean(why7) && (await B.db.posPaymentReview.count({ where: { companyId: A, kind: 'CREDIT' } })) === 1, why7)
+  await abandon(); await login()
+
+  // ---- U8. Instance unreachable: the request is refused with the reason, nothing recorded ----
+  B.faults.offline = true
+  await sheet(P3.sku, 1, ana.id)
+  await pick('credit'); await page.click('#onlineGo')
+  const why8 = await until(async () => { const t = await help(); return t }, 20000)
+  step('U8. instance unreachable: credit is refused with a reason on screen and nothing is recorded (no offline authority)', Boolean(why8) && (await page.locator('#chargebox .paid li').count()) === 0, why8)
+  await abandon()
+  B.faults.offline = false
+
+  // ---- U9. A sale paid on credit cannot be refunded on the register: the quote says where ----
+  const q9 = await T('refundQuote', { folio: String(folio2).match(/LAB-T01-\d+/)?.[0] })
+  step('U9. refunding the credit sale on the register is blocked with REFUND_AT_INSTANCE (the account is returned centrally)', q9.v?.blocked === 'REFUND_AT_INSTANCE', JSON.stringify(q9.v?.blocked ?? q9.e ?? q9.v?.reason))
+} catch (e) {
+  failed = true
+  console.log(`LAB ERROR ${e?.stack ?? e}`)
+} finally {
+  await kill().catch(() => {})
+  await B.stop().catch(() => {})
+  rmSync(ROOT, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+  console.log(failed ? 'TENDER LAB FAILED' : 'TENDER LAB OK')
+  process.exit(failed ? 1 : 0)
+}

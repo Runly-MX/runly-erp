@@ -72,7 +72,7 @@ impl Store {
         let mut out = (0, 0);
         for p in pays.into_iter().flatten() {
             let a = cents(p[key].as_str().ok_or("RECORD_CORRUPT")?)?;
-            match p["method"].as_str() { Some("CASH") => out.0 += a, Some("CARD") => out.1 += a, _ => return Err("RECORD_CORRUPT".into()) }
+            match p["method"].as_str() { Some("CASH") => out.0 += a, Some("CARD") => out.1 += a, Some("CREDIT" | "POINTS" | "TRANSFER") => return Err("REFUND_AT_INSTANCE".into()), _ => return Err("RECORD_CORRUPT".into()) } // the account or the bank movement is returned centrally
         }
         Ok(out)
     }
@@ -115,7 +115,9 @@ impl Store {
         }
         let window_ends = policy["windowDays"].as_i64().map(|d| s.created_at + d * DAY_MS);
         let blocked = if Self::policy_check(policy).is_err() { Some("REFUND_POLICY_MISSING") } else if s.released { Some("REFUND_AUTHORITY_RELEASED") } else if s.sync == "CONFLICT" { Some("SALE_IN_CONFLICT") }
-            else if window_ends.is_some_and(|e| now > e) { Some("REFUND_WINDOW_EXPIRED") } else { None };
+            else if window_ends.is_some_and(|e| now > e) { Some("REFUND_WINDOW_EXPIRED") }
+            // Credit, points or a verified transfer are returned to the account or by the bank, through the instance.
+            else if s.receipt["payments"].as_array().is_some_and(|p| p.iter().any(|x| matches!(x["method"].as_str(), Some("CREDIT" | "POINTS" | "TRANSFER")))) { Some("REFUND_AT_INSTANCE") } else { None };
         Ok(json!({ "ok": true, "saleId": id, "folio": s.folio, "at": s.created_at, "localTime": s.receipt["localTime"], "currency": s.receipt["currency"], "cashier": s.receipt["cashier"]["name"],
             "totals": s.receipt["totals"], "payments": s.receipt["payments"], "lines": lines, "refunds": refunds,
             "authority": { "holder": if s.released { "INSTANCE" } else { "THIS_TERMINAL" }, "exclusive": !s.released, "saleSync": s.sync },

@@ -13,7 +13,7 @@ const AUTH_PAUSE_MS: i64 = 15 * 60_000;
 const SERVER_PAUSE_MS: i64 = 5 * 60_000;
 
 /// Signed POST to an Edge sync route (device proof over the exact body).
-async fn signed_post(rt: &Rt<'_>, http: &reqwest::Client, base: &str, path: &str, device_id: &str, instance_id: &str, body: &Value) -> Result<Value, String> {
+pub(crate) async fn signed_post(rt: &Rt<'_>, http: &reqwest::Client, base: &str, path: &str, device_id: &str, instance_id: &str, body: &Value) -> Result<Value, String> {
     let body = serde_json::to_vec(body).map_err(|e| e.to_string())?;
     let t = now();
     let proof = lock(rt)?.sign_sync(instance_id, device_id, t, &body)?;

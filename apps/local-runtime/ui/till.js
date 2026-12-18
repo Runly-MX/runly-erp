@@ -50,7 +50,7 @@
       const i = el('input', { type: secret ? 'password' : 'text', placeholder: label, value }); i.setAttribute('aria-label', label)
       const row = el('div', { className: 'row' }, i, btn('Aceptar', () => end(i.value)), btn('Cancelar', () => end(null), true))
       const end = (v) => { row.remove(); resolve(v === null ? null : v.trim()) }
-      i.onkeydown = (e) => { if (e.key === 'Enter') end(i.value); if (e.key === 'Escape') end(null) }
+      i.onkeydown = (e) => { if (e.key === 'Enter') end(i.value); if (e.key === 'Escape') { e.preventDefault(); end(null) } }
       (into ?? $('tillform')).append(row); i.focus()
     })
   }
@@ -98,13 +98,16 @@
   // ---- charge ---------------------------------------------------------------------------------------------------
   // AirFlow D2: a card is an approval the bank's own terminal already gave. It is recorded at once as a tender of this
   // attempt (Rust keeps it across a crash) and cash covers the rest. Only methods the signed grant enables are offered.
+  const LABEL = { CARD: (x) => `Tarjeta${x.last4 ? ` ****${x.last4}` : ''} · Aut. ${x.authCode}`, CREDIT: () => 'Crédito del cliente', POINTS: () => 'Puntos', TRANSFER: () => 'Transferencia verificada' }
+  const ICON = { CARD: 'credit-card', CREDIT: 'wallet', POINTS: 'star', TRANSFER: 'landmark' }
   async function openCharge(c, attemptId) {
     if (!c || c.state !== 'READY_FOR_PAYMENT') return
     const b = await t('chargeBegin', { attemptId: attemptId ?? (charging?.cartId === c.cartId ? charging.attemptId : crypto.randomUUID()), cartId: c.cartId, hash: c.preparedHash })
     if (!b) return
     const pm = await till('paymentMethods').catch(() => null)
     const prior = (await till('attempts').catch(() => null))?.attempts?.find((a) => a.attemptId === b.attemptId)
-    charging = { cartId: c.cartId, attemptId: b.attemptId, total: c.totals.totalAmount, busy: false, tenders: prior?.tenders ?? [], card: pm?.card === true }
+    charging = { cartId: c.cartId, attemptId: b.attemptId, total: c.totals.totalAmount, busy: false, tenders: prior?.tenders ?? [], card: pm?.card === true,
+      online: { credit: pm?.credit === true, points: pm?.points === true, transfer: pm?.transfer === true, why: pm?.onlineReason ?? null }, customer: c.customer ?? null }
     const box = $('chargebox'); box.hidden = false; box.textContent = ''; delete box.dataset.done
     const dueC = () => cents(charging.total) - charging.tenders.reduce((n, x) => n + cents(x.amount), 0)
     const cash = h('input.cash', { inputMode: 'decimal', placeholder: '0.00', autocomplete: 'off', attrs: { 'aria-label': 'Efectivo recibido' } })
@@ -134,6 +137,20 @@
       h('label.amount', {}, h('span', {}, 'Importe con tarjeta'), h('span.amount-in', {}, h('i', {}, '$'), cAmt)),
       h('div.pair', {}, h('div.field', {}, h('label', { htmlFor: 'cardCode' }, 'Autorización'), cCode), h('div.field', {}, h('label', { htmlFor: 'cardLast4' }, 'Últimos 4 (opcional)'), cLast)),
       h('p.help', {}, 'Cobra primero en la terminal bancaria y anota aquí su autorización. Runly no procesa la tarjeta.'), record)
+    // AirFlow closure: credit, points and transfers are decided by the central instance; the register records its answer.
+    const oAmt = h('input', { inputMode: 'decimal', autocomplete: 'off', attrs: { 'aria-label': 'Importe' } })
+    const oRef = h('input', { id: 'transferRef', autocomplete: 'off', maxLength: 80, attrs: { 'aria-label': 'Referencia de la transferencia' } })
+    const oBank = h('input', { id: 'transferBank', autocomplete: 'off', maxLength: 60, attrs: { 'aria-label': 'Banco (opcional)' } })
+    const oGo = h('button.btn.btn-primary', { type: 'button', id: 'onlineGo', onclick: () => online() }, 'Autorizar')
+    const oHelp = h('p.help', { attrs: { role: 'status' } })
+    const oWait = h('div.alert', { hidden: true, attrs: { role: 'status' } })
+    const refRow = h('div.pair', {}, h('div.field', {}, h('label', { htmlFor: 'transferRef' }, 'Referencia'), oRef), h('div.field', {}, h('label', { htmlFor: 'transferBank' }, 'Banco (opcional)'), oBank))
+    for (const i of [oAmt, oRef, oBank]) i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); online() } if (e.key === 'Escape') { e.preventDefault(); cancel() } }
+    const onlineForm = h('div.pay-form.online-form', { hidden: true }, h('label.amount', {}, h('span', {}, 'Importe'), h('span.amount-in', {}, h('i', {}, '$'), oAmt)), refRow, oHelp, oGo, oWait)
+    const ONLINE = ['credit', 'points', 'transfer']
+    const HELP = { credit: () => `La instancia revisa el límite y el saldo de ${charging.customer?.name ?? 'el cliente'}. Sin conexión no se autoriza.`,
+      points: () => `La instancia revisa los puntos de ${charging.customer?.name ?? 'el cliente'}. Sin conexión no se autoriza.`,
+      transfer: () => 'Registra la referencia. La venta se cierra solo cuando una persona autorizada confirma la transferencia contra el banco.' }
     const cashForm = h('div.pay-form.cash-form', {},
       h('label.amount', {}, h('span', {}, 'Recibido'), h('span.amount-in', {}, h('i', {}, '$'), cash)),
       h('div.sugs'), change)
@@ -145,24 +162,33 @@
     const setMode = (m) => {
       mode = m
       for (const x of methodsEl.children) x.setAttribute('aria-checked', String(x.dataset.m === m))
-      cardForm.hidden = m === 'cash'; cashForm.hidden = m !== 'cash' || dueC() === 0; entry.dataset.method = m
-      if (m !== 'cash') { cAmt.value = m === 'card' ? money(dueC()) : ''; cCode.value = ''; cLast.value = ''; (m === 'card' ? cCode : cAmt).focus() } else cash.focus()
+      const isOnline = ONLINE.includes(m)
+      cardForm.hidden = m === 'cash' || isOnline; onlineForm.hidden = !isOnline; cashForm.hidden = m !== 'cash' || dueC() === 0; entry.dataset.method = m
+      if (isOnline) {
+        oAmt.value = money(dueC()); refRow.hidden = m !== 'transfer'; oRef.value = ''; oBank.value = ''; oWait.hidden = true; oHelp.textContent = HELP[m]()
+        oGo.textContent = m === 'transfer' ? 'Registrar transferencia' : `Autorizar ${m === 'credit' ? 'crédito' : 'puntos'}`; (m === 'transfer' ? oRef : oAmt).focus()
+      } else if (m !== 'cash') { cAmt.value = m === 'card' ? money(dueC()) : ''; cCode.value = ''; cLast.value = ''; (m === 'card' ? cCode : cAmt).focus() } else cash.focus()
     }
     const method = (m, ic, text, note, on) => { const x = h('button', { type: 'button', disabled: !on, dataset: { m }, attrs: { role: 'radio', 'aria-checked': String(m === 'cash') }, onclick: () => setMode(m) }, icon(ic, 24), h('span', {}, text, note ? h('small', {}, note) : null)); return x }
     const noCard = charging.card ? null : 'No disponible'
-    methodsEl.append(method('cash', 'banknote', 'Efectivo', null, true), method('card', 'credit-card', 'Tarjeta', noCard, charging.card), method('transfer', 'landmark', 'Transferencia', 'No disponible', false), method('mixed', 'arrow-left-right', 'Mixto', noCard, charging.card))
+    // Each online method says why it is off: offline, an Edge (no customer books there), the company has it off, no customer.
+    const offWhy = (k) => !navigator.onLine ? 'Sin conexión' : charging.online.why === 'EDGE_ONLINE_ONLY' ? 'Solo instancia central' : !charging.online[k] ? 'No disponible' : k !== 'transfer' && !charging.customer ? 'Asigna un cliente' : null
+    methodsEl.append(method('cash', 'banknote', 'Efectivo', null, true), method('card', 'credit-card', 'Tarjeta', noCard, charging.card), method('transfer', 'landmark', 'Transferencia', offWhy('transfer'), !offWhy('transfer')),
+      method('credit', 'wallet', 'Crédito', offWhy('credit'), !offWhy('credit')), method('points', 'star', 'Puntos', offWhy('points'), !offWhy('points')), method('mixed', 'arrow-left-right', 'Mixto', noCard, charging.card))
     // Ledger: what is already paid (recorded cards, each removable by a supervisor) and what is still due.
     const paint = () => {
       const due = dueC()
       dueEl.textContent = `$${money(due)}`
       paidEl.parentElement?.toggleAttribute('data-paid', charging.tenders.length > 0)
-      paidEl.replaceChildren(...charging.tenders.map((x) => h('li', {}, h('span.paid-ic', {}, icon('credit-card', 18)), h('span', {}, `Tarjeta${x.last4 ? ` ****${x.last4}` : ''} · Aut. ${x.authCode}`), h('b', {}, `$${x.amount}`),
-        h('button.iconbtn', { type: 'button', attrs: { 'aria-label': `Quitar tarjeta ${x.authCode}` }, onclick: () => voidCard(x) }, icon('x', 16)))))
+      paidEl.replaceChildren(...charging.tenders.map((x) => { const label = LABEL[x.method]?.(x) ?? x.method
+        return h('li', {}, h('span.paid-ic', {}, icon(ICON[x.method] ?? 'credit-card', 18)), h('span', {}, label), h('b', {}, `$${x.amount}`),
+          h('button.iconbtn', { type: 'button', attrs: { 'aria-label': `Quitar ${label}` }, onclick: () => (x.method === 'CREDIT' || x.method === 'POINTS' ? releaseOnline(x) : voidCard(x)) }, icon('x', 16))) }))
       const quick = [due, ...[20, 50, 100, 200, 500, 1000].map((d) => Math.ceil(due / (d * 100)) * d * 100)].filter((v, i, a) => v >= due && a.indexOf(v) === i).slice(0, 4)
       cashForm.querySelector('.sugs').replaceChildren(...(due > 0 ? quick.map((v, i) => h('button.btn.btn-soft', { type: 'button', onclick: () => { cash.value = money(v); preview(); cash.focus() } }, i === 0 && v === due ? `Exacto ${money(v)}` : `$${money(v)}`)) : []))
       cashForm.hidden = mode !== 'cash' || due === 0
       ok.textContent = due === 0 ? 'Confirmar venta (Enter)' : 'Confirmar cobro (Enter)'
       for (const x of methodsEl.querySelectorAll('[data-m=card],[data-m=mixed]')) x.disabled = !charging.card || due === 0
+      for (const k of ONLINE) { const x = methodsEl.querySelector(`[data-m=${k}]`); if (x) x.disabled = Boolean(offWhy(k)) || due === 0 }
       preview()
     }
     async function recordCard() {
@@ -174,6 +200,35 @@
       setMode('cash'); paint()
       if (dueC() === 0) ok.focus()
     }
+    async function online(action) {
+      if (charging.busy) return
+      const m = mode, args = { attemptId: charging.attemptId, method: m.toUpperCase(), amount: oAmt.value.trim(), contactId: charging.customer?.id ?? null, reference: oRef.value.trim(), bank: oBank.value.trim() || null }
+      charging.busy = true; oGo.disabled = true
+      let r = null
+      try { r = await invoke('tender_online', { action: action ?? (m === 'transfer' ? 'transfer' : 'authorize'), args }) } catch (e) { r = { ok: false, reason: String(e) } }
+      if (charging) { charging.busy = false; oGo.disabled = false }
+      if (!r || r.ok === false) { const why = P.explain(r); oHelp.textContent = why; P.say(why, 'bad'); return }
+      if (r.pending || r.transfer?.state === 'REJECTED') return waitTransfer(r.transfer)
+      charging.tenders = r.tenders; setMode('cash'); paint()
+      P.say(m === 'transfer' ? 'Transferencia confirmada registrada en el cobro' : 'Autorización registrada en el cobro', 'ok')
+      if (dueC() === 0) ok.focus()
+    }
+    // The sale stays open while a person verifies the transfer in the ERP; entering a reference never closes it.
+    function waitTransfer(x) {
+      oWait.hidden = false
+      if (x.state === 'REJECTED') { oWait.className = 'alert bad'; oWait.replaceChildren(h('strong', {}, 'Transferencia rechazada.'), ` ${x.note ?? ''} No se cobró: elige otro método.`); return }
+      oWait.className = 'alert'
+      oWait.replaceChildren(h('strong', {}, 'Esperando transferencia.'), ` Referencia ${x.reference} por $${x.amount}. Una persona autorizada la confirma contra el banco en el ERP; la venta no se cierra antes.`,
+        h('div.row', {}, h('button.btn.btn-soft', { type: 'button', id: 'transferCheck', onclick: () => online('transferStatus') }, 'Verificar transferencia')))
+      oWait.querySelector('#transferCheck').focus()
+    }
+    // A credit or points hold is released at the central first; offline it stays (and says why).
+    async function releaseOnline(x) {
+      let r = null
+      try { r = await invoke('tender_online', { action: 'release', args: { attemptId: charging.attemptId, tenderId: x.tenderId, method: x.method } }) } catch (e) { r = { ok: false, reason: String(e) } }
+      if (!r || r.ok === false) { P.say(P.explain(r), 'bad'); return }
+      charging.tenders = r.tenders; paint(); P.say('Autorización liberada', 'ok')
+    }
     async function voidCard(x) {
       const approver = await supervisor(paidEl.parentElement)
       if (!approver) return
@@ -181,7 +236,8 @@
       if (r) { charging.tenders = r.tenders; paint() }
     }
     const tot = c.totals ?? {}
-    box.append(h('div.charge', { attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cobrar' } },
+    // Esc closes the sheet wherever focus is (after a release focus sits on a button); the inputs handle it first.
+    box.append(h('div.charge', { attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cobrar' }, onkeydown: (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel() } } },
       h('header.ch-head', {}, h('h1', {}, 'Cobrar'), h('span.ch-who', {}, icon('receipt-text', 18), `Venta ${c.cartId.slice(-6)}`), h('button.btn.btn-ghost', { type: 'button', onclick: cancel }, 'Cancelar (Esc)')),
       entry,
       h('div.ledger', {},
@@ -195,7 +251,7 @@
       h('div.ch-foot', {}, ok)))
     entry.append(methodsEl,
       h('div.entry-form', {}, cashForm, cardForm,
-        charging.card ? null : h('p.help', {}, 'Tarjeta y pago mixto se activan cuando la empresa tiene un método de tarjeta en la instancia. Transferencia no está disponible en esta caja.')),
+        charging.card ? null : h('p.help', {}, 'Tarjeta y pago mixto se activan cuando la empresa tiene un método de tarjeta en la instancia.'), onlineForm),
       keypad((k) => { const f = mode === 'cash' ? cash : cAmt; f.value = applyKey(f.value.trim(), k); preview(); if (matchMedia('(pointer:fine)').matches) f.focus() }))
     paint()
     if (dueC() === 0) ok.focus(); else cash.focus()
@@ -260,6 +316,7 @@
         h('dl.facts', {},
           h('div', {}, h('dt', {}, 'Total'), h('dd', {}, `$${r.total}`)),
           ...(r.payments ?? []).filter((x) => x.method === 'CARD').map((x) => h('div', {}, h('dt', {}, `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} · aut. ${x.reference?.authCode ?? ''}`), h('dd', {}, `$${x.applied}`))),
+          ...(r.payments ?? []).filter((x) => LABEL[x.method] && x.method !== 'CARD').map((x) => h('div', {}, h('dt', {}, LABEL[x.method](x)), h('dd', {}, `$${x.applied}`))),
           (r.payments ?? [{ method: 'CASH' }]).some((x) => x.method === 'CASH') ? h('div', {}, h('dt', {}, 'Recibido en efectivo'), h('dd', {}, `$${r.tendered}`)) : null,
           h('div', {}, h('dt', {}, 'Estado'), h('dd', {}, `${SYNC[r.sync] ?? r.sync ?? 'guardada en esta caja'}${r.folioLow ? ` · quedan ${r.folioRemaining} folios` : ''}`))),
         prints, h('div.done-acts', {}, next)),

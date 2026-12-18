@@ -74,7 +74,7 @@ try {
   const first = await sync()
   await login()
   const pm = await T('paymentMethods')
-  step('K1. provisioned and synced; the grant enables card (transfer, credit and points stay off)', prov.ok && first.ok && pm.v?.card === true && pm.v?.transfer === false, JSON.stringify(pm.v ?? why(pm)))
+  step('K1. provisioned and synced; the grant enables card; transfer, credit and points are offered only through the central instance (linked, address kept)', prov.ok && first.ok && pm.v?.card === true && pm.v?.transfer === true && pm.v?.onlineReason === null, JSON.stringify(pm.v ?? why(pm)))
 
   // ---- K2. Offline: open the till and register half of a sale on card through the AirFlow charge sheet ----
   B.faults.offline = true
