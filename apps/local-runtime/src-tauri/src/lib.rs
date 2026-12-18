@@ -79,6 +79,7 @@ pub fn run() {
             identity_cmd::identity_login,
             identity_cmd::identity_logout,
             shell_cmd::shell_status,
+            shell_cmd::shell_prefs,
             shell_cmd::shell_set_kiosk,
             shell_cmd::shell_set_autostart,
             shell_cmd::shell_update_check,

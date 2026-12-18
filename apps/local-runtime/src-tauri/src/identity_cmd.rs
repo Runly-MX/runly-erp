@@ -175,7 +175,7 @@ pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: Provis
     let claims = r.install_grant(token, device_id, &input.company_id, Some(server_trust), &trust_updates_of(&trust_body["data"]), &endorsements_of(&trust_body["data"]), t)?;
     r.clear_provision_request();
     let via_edge = edge.is_some();
-    if via_edge { r.set_edge_link(edge)?; }
+    if via_edge { r.set_edge_link(edge)?; } else { r.set_instance_url(&api.base, false)?; }
     r.audit(t, if via_edge { "provisioned-edge" } else { "provisioned" }, None)?;
     let mut enrolled = vec![];
     for o in &input.operators {

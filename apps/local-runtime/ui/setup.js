@@ -120,7 +120,7 @@
   // Readiness step: download what is missing (idempotent, safe to repeat after an interruption), then explain every
   // check with the way out. "Ir a la caja" is only enabled when nothing blocking is left; the runtime refuses sales anyway.
   async function firstDownload() {
-    const url = localStorage.getItem(KEY)
+    const url = localStorage.getItem(KEY) ?? '' // empty: the runtime uses the address kept in the identity (D1)
     status('Descargando catalogo, folios, cupos y formato de comprobante...')
     let r
     try { r = await invoke('sync_run', { baseUrl: url, real: true }) } catch (err) { r = { error: String(err) } }

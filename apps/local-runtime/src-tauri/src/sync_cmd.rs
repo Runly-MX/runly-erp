@@ -12,7 +12,7 @@ const QUANTITY_CONTRACT: &str = "exact-v1";
 #[tauri::command]
 pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real: Option<bool>) -> Result<Value, String> {
     guard(&window)?;
-    let base = https_or_debug(&base_url)?;
+    let base = https_or_debug(&lock(&rt)?.resolve_base(&base_url)?)?;
     let http = crate::net::client_pinned(15, lock(&rt)?.edge_pin_for(&base)?.as_deref())?;
     let (device_id, company_id, instance_id) = lock(&rt)?.sync_context()?;
     let t = now();
@@ -104,6 +104,8 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
         if !more || pages >= 500 { break; }
     }
     if summary.get("pull").is_none() { summary["pull"] = json!({ "pages": pages, "applied": applied, "verdict": verdict }); }
+    // D1: a device provisioned before the URL was kept in its identity adopts it once the instance accepted its signed requests.
+    if real && summary["pull"]["error"].is_null() { lock(&rt)?.set_instance_url(&base, true)?; }
     if real && summary["pull"]["error"].is_null() { summary["commercial"] = commercial_sync(&rt, &http, &base, &device_id, &company_id, &instance_id).await; }
     if real && summary["pull"]["error"].is_null() && !crate::store::edge_mode() { summary["images"] = image_sync(&rt, &http, &base, &device_id, &company_id, &instance_id).await; }
     let r = lock(&rt)?;

@@ -19,9 +19,48 @@ fn fullscreen(w: &tauri::WebviewWindow, on: bool) -> Result<(), String> {
 fn file(dir: &std::path::Path) -> std::path::PathBuf { dir.join("shell.json") }
 fn read(dir: &std::path::Path) -> Value { std::fs::read(file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| json!({})) }
 fn write(dir: &std::path::Path, v: &Value) -> Result<(), String> {
+    use std::io::Write;
     let tmp = dir.join("shell.json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec(v).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    // Flushed before the rename: a power cut leaves the old file or the complete new one, never a torn one.
+    let mut f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+    f.write_all(&serde_json::to_vec(v).map_err(|e| e.to_string())?).and_then(|_| f.sync_all()).map_err(|e| e.to_string())?;
+    drop(f);
     std::fs::rename(&tmp, file(dir)).map_err(|e| e.to_string())
+}
+
+/// D1: display preferences the register must recover after a forced kill (WebView2 storage may lose them). Display only:
+/// no commercial meaning, so no authorization; every key and value is checked against this list.
+const PREFS: &[(&str, &[&str])] = &[("theme", &["system", "light", "dark"]), ("density", &["compact", "standard", "touch"]), ("lite", &["0", "1"]), ("mode", &["visual", "counter"])];
+pub fn prefs_merge(current: &Value, set: &Value) -> Result<Value, String> {
+    let mut out = json!({});
+    for (k, allowed) in PREFS { if let Some(v) = current[*k].as_str().filter(|v| allowed.contains(v)) { out[*k] = json!(v); } }
+    for (k, v) in set.as_object().ok_or("PREFS_INVALID")? {
+        let allowed = PREFS.iter().find(|(name, _)| name == k).ok_or("PREFS_INVALID")?.1;
+        match v.as_str() { Some(s) if allowed.contains(&s) => out[k.as_str()] = json!(s), _ => return Err("PREFS_INVALID".into()) }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn shell_prefs(window: WebviewWindow, rt: Rt, set: Option<Value>) -> Result<Value, String> {
+    guard(&window)?;
+    let r = lock(&rt)?;
+    let mut cfg = read(r.dir());
+    let prefs = prefs_merge(&cfg["prefs"], set.as_ref().unwrap_or(&json!({})))?;
+    if set.is_some() { cfg["prefs"] = prefs.clone(); write(r.dir(), &cfg)?; }
+    Ok(prefs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn prefs_keep_only_known_values() {
+        let cur = json!({ "theme": "dark", "density": "huge", "other": "x" });
+        assert_eq!(prefs_merge(&cur, &json!({ "mode": "counter" })).unwrap(), json!({ "theme": "dark", "mode": "counter" }));
+        assert!(prefs_merge(&cur, &json!({ "theme": "neon" })).is_err());
+        assert!(prefs_merge(&cur, &json!({ "url": "https://x" })).is_err());
+    }
 }
 
 /// At start: restore the kiosk lock after a restart or a crash (the register comes back as it was left).

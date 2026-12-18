@@ -6,7 +6,9 @@
   const $ = (id) => document.getElementById(id)
   const app = $('app'), pos = $('pos')
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
-  const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(`runly.pos.${k}`); localStorage.setItem(`runly.pos.${k}`, v) } catch { return null } } // display preferences only
+  // Display preferences only. WebView2 storage can lose them on a forced kill (D1): every change is also kept by the runtime,
+  // which restores them at start (see the shell_prefs call below).
+  const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(`runly.pos.${k}`); localStorage.setItem(`runly.pos.${k}`, v); invoke('shell_prefs', { set: { [k]: String(v) } }).catch(() => {}) } catch { return null } }
   let ident = null, session = null, view = 'sale', skipOpen = false
 
   // ---- icons and preferences --------------------------------------------------------------------------------------
@@ -91,8 +93,8 @@
   }
 
   // ---- sale modes -------------------------------------------------------------------------------------------------
-  function setMode(m) {
-    pos.dataset.mode = m; pref('mode', m)
+  function setMode(m, persist = true) {
+    pos.dataset.mode = m; if (persist) pref('mode', m) // start-up must not overwrite what the runtime kept
     for (const b of $('modeSeg').children) { b.setAttribute('aria-checked', String(b.dataset.mode === m)); b.tabIndex = b.dataset.mode === m ? 0 : -1 }
     // The same nodes move: the cart, its id, its lines and any open prompt are untouched by a mode change.
     if (m === 'counter') $('desk').append($('ticket')); else $('cart').prepend($('ticket'))
@@ -181,10 +183,10 @@
 
   // ---- status, operator and the closed-till note ------------------------------------------------------------------
   function renderTop(s) {
-    const off = !navigator.onLine, pend = s.pending ?? 0, bad = s.revoked || s.storage?.ok === false
+    const off = !navigator.onLine, pend = s.pending ?? 0, nodest = s.provisioned && !s.edge && !s.instanceUrl, bad = s.revoked || s.storage?.ok === false || nodest
     const b = $('statusBtn')
     b.toggleAttribute('data-off', off || bad || pend > 0)
-    b.replaceChildren(icon(bad ? 'circle-alert' : off ? 'cloud-off' : 'wifi'), h('span', {}, bad ? (s.revoked ? 'Caja revocada' : 'Revisar almacenamiento') : off ? `Sin internet${pend ? ` · ${pend} por enviar` : ''}` : pend ? `${pend} por enviar` : 'En línea'))
+    b.replaceChildren(icon(bad ? 'circle-alert' : off ? 'cloud-off' : 'wifi'), h('span', {}, bad ? (s.revoked ? 'Caja revocada' : nodest ? 'Sin destino de sincronización' : 'Revisar almacenamiento') : off ? `Sin internet${pend ? ` · ${pend} por enviar` : ''}` : pend ? `${pend} por enviar` : 'En línea'))
     b.setAttribute('aria-label', `${b.textContent}. Ver conexión y sincronización`)
     const u = (s.grant?.users ?? []).find((x) => x.userId === s.operator)
     const name = u?.name ?? (s.operator ? `Cajero ${s.operator.slice(-4)}` : 'Sin cajero')
@@ -207,7 +209,14 @@
     }
     screen()
   })
-  setMode(pref('mode') === 'counter' ? 'counter' : 'visual')
+  setMode(pref('mode') === 'counter' ? 'counter' : 'visual', false)
+  // Restore what the runtime kept when WebView2 storage lost it (or holds an older value): the runtime is the record.
+  invoke('shell_prefs').then((kept) => {
+    let changed = false
+    for (const [k, v] of Object.entries(kept ?? {})) if (localStorage.getItem(`runly.pos.${k}`) !== v) { localStorage.setItem(`runly.pos.${k}`, v); changed = true }
+    if (!changed) return
+    applyPrefs(); if (kept.mode && kept.mode !== pos.dataset.mode) setMode(kept.mode, false)
+  }).catch(() => {})
   cartChanged(null)
   window.runlyAirflow = { cartChanged, go, openSheet, closeSheet, setMode }
   window.runly.refresh() // the first refresh (app.js) ran before the later modules registered: run one with all of them

@@ -49,6 +49,7 @@ fn main() {
         "identity_login",
         "identity_logout",
         "shell_status",
+        "shell_prefs",
         "shell_set_kiosk",
         "shell_set_autostart",
         "shell_update_check",

@@ -51,6 +51,10 @@ pub struct Identity {
     /// only trusts the Edge CA pinned (by SHA-256 fingerprint) at provisioning.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edge: Option<EdgeLink>,
+    /// D1: the central instance this device syncs with. Kept in the sealed identity so a forced kill or power loss
+    /// that wipes WebView2 storage cannot leave a register selling without a sync destination.
+    #[serde(default, rename = "instanceUrl", skip_serializing_if = "Option::is_none")]
+    pub instance_url: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -159,9 +163,13 @@ impl Runtime {
         }
     }
     fn write(&self, name: &str, data: &[u8]) -> Result<(), String> {
+        use std::io::Write;
         let sealed = vault::seal(&purpose(name), data)?;
         let tmp = self.dir.join(format!("{name}.tmp"));
-        fs::write(&tmp, sealed).map_err(|e| e.to_string())?;
+        // Flushed before the rename: after a power cut the file is either the old one or the complete new one.
+        let mut f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        f.write_all(&sealed).and_then(|_| f.sync_all()).map_err(|e| e.to_string())?;
+        drop(f);
         fs::rename(&tmp, self.dir.join(name)).map_err(|e| e.to_string())
     }
     fn read_json<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T, String> {
@@ -481,6 +489,30 @@ impl Runtime {
             Some(_) => Err("EDGE_LINKED".into()),
         }
     }
+    /// D1: where this device syncs: its Edge, or the central instance it was provisioned against.
+    pub fn sync_base(&self) -> Result<Option<String>, String> {
+        let id = self.identity()?;
+        Ok(id.edge.map(|l| l.base).or(id.instance_url))
+    }
+    /// D1: the base a sync uses. Empty means the stored one; another address is refused, never adopted silently.
+    pub fn resolve_base(&self, requested: &str) -> Result<String, String> {
+        let requested = requested.trim().trim_end_matches('/');
+        let edge = self.identity()?.edge.is_some();
+        match self.sync_base()? {
+            Some(stored) if requested.is_empty() || requested == stored => Ok(stored),
+            Some(_) => Err(if edge { "EDGE_LINKED" } else { "INSTANCE_MISMATCH" }.into()),
+            None if requested.is_empty() => Err("INSTANCE_URL_MISSING".into()),
+            None => Ok(requested.to_string()),
+        }
+    }
+    /// D1: stores the central base. `only_if_missing` is the adoption path for devices provisioned before D1: it runs
+    /// only after the instance accepted this device's signed request at that base.
+    pub fn set_instance_url(&self, base: &str, only_if_missing: bool) -> Result<(), String> {
+        let mut id = self.identity()?;
+        if id.edge.is_some() || (only_if_missing && id.instance_url.is_some()) { return Ok(()); }
+        id.instance_url = Some(base.trim_end_matches('/').to_string());
+        self.save_identity(&id)
+    }
     pub fn sync_context(&self) -> Result<(String, String, String), String> {
         let id = self.identity()?;
         Ok((id.device_id.ok_or("NOT_PROVISIONED")?, id.company_id.ok_or("NOT_PROVISIONED")?, id.trust.ok_or("NOT_PROVISIONED")?.instance_id))
@@ -549,6 +581,7 @@ impl Runtime {
             "terminalId": claims.as_ref().and_then(|c| c["terminalId"].as_str().map(String::from)),
             "instanceId": id.trust.as_ref().map(|t| t.instance_id.clone()),
             "edge": id.edge.as_ref().map(|l| json!({ "base": l.base, "edgeId": l.edge_id, "name": l.name, "caFingerprint": l.ca_fingerprint })),
+            "instanceUrl": id.edge.as_ref().map(|l| l.base.clone()).or(id.instance_url.clone()),
             "clockRollback": rollback,
             "grant": claims.as_ref().map(|c| json!({
                 "serial": c["serial"], "iat": c["iat"], "exp": c["exp"], "capabilities": c["capabilities"],

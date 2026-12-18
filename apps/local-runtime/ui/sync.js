@@ -8,6 +8,7 @@
   const AUTO_MS = 60_000
   const when = (t) => (t ? new Date(t).toLocaleString('es-MX') : 'nunca')
   const REASONS = { UNREACHABLE: 'sin conexion con la instancia', SCHEMA_INCOMPATIBLE: 'la instancia necesita actualizarse; las operaciones quedan guardadas en esta caja', TLS_CERTIFICATE_REJECTED: 'certificado de la instancia no valido para esta direccion; no se envio nada', TIMEOUT: 'la instancia no respondio a tiempo', REPLY_LOST: 'respuesta perdida; se reenviara igual', REVOKED: 'terminal revocada',
+    INSTANCE_URL_MISSING: 'esta caja no tiene guardada la direccion de su instancia: escribela en Conexion; las ventas siguen guardadas aqui', INSTANCE_MISMATCH: 'esa direccion no es la instancia de esta caja; no se envio nada (cambiar de instancia requiere volver a vincular)',
     ACK_INVALID: 'confirmacion no verificable; se reenviara', NO_ANSWER: 'sin respuesta; se reenviara', SESSION_PENDING: 'espera la apertura de su caja', SALES_PENDING: 'el corte espera sus ventas' }
   const reason = (code) => (code ? REASONS[code] ?? (code.startsWith('AUTH_PAUSED') ? 'pausado: la instancia rechazo la autorizacion' : code.startsWith('HTTP_') ? `error de la instancia (${code.slice(5)})` : code) : '')
   const RECOVERY = { TOKEN_BAD_SIGNATURE: 'La autorizacion no esta firmada por esta instancia.', TOKEN_UNKNOWN_KEY: 'La autorizacion no esta firmada por esta instancia.', TOKEN_MALFORMED: 'La autorizacion esta incompleta.',
@@ -33,6 +34,8 @@
     if (!$('commercebar') || st?.appId !== 'runly.pos' || !st.deviceId) return
     $('commercebar').hidden = false
     edge = st.edge ?? null
+    // D1: the runtime keeps the instance address; this field only shows it (a device linked before D1 types it once).
+    if (!edge && st.instanceUrl) { $('instanceUrl').value = st.instanceUrl; $('instanceUrl').readOnly = true; localStorage.setItem(KEY, st.instanceUrl) }
     $('commerceTitle').textContent = edge ? 'Confirmación comercial con Edge' : 'Sincronización con la instancia'
     $('edgeInfo').hidden = !edge
     if (edge) {
@@ -46,12 +49,13 @@
 
   async function syncNow(manual) {
     const url = $('instanceUrl').value.trim()
-    if (!url || busy || !navigator.onLine) { if (manual && !url) $('commerceMsg').textContent = 'Indica la URL de la instancia.'; return }
+    if (busy || !navigator.onLine) return
+    // An empty field still asks the runtime, which uses the stored address or answers INSTANCE_URL_MISSING on screen.
     busy = true
     $('commerceSync').disabled = true
     try {
-      localStorage.setItem(KEY, url)
       const r = await invoke('sync_run', { baseUrl: url, real: true })
+      if (url) localStorage.setItem(KEY, url)
       const c = r?.summary?.commerce ?? {}
       $('commerceMsg').textContent = c.error ? `Sincronizacion: ${why(c.error)}` : `Sincronizado: ${c.acknowledged ?? 0} consolidadas, ${c.waiting ?? 0} en espera, ${c.reconcile ?? 0} en conciliacion.`
     } catch (err) { $('commerceMsg').textContent = `Sincronizacion: ${why(String(err).replace(/^Error: /, ''))}` } finally { busy = false; $('commerceSync').disabled = false; window.runly.refresh() }

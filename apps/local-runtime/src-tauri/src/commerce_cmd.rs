@@ -167,7 +167,7 @@ pub async fn commerce_recovery(window: WebviewWindow, rt: Rt<'_>, token: String,
     guard(&window)?;
     let (pkg, n, recovery_id) = match build_package(&rt, &token) { Ok(v) => v, Err(e) => return Ok(json!({ "ok": false, "reason": e })) };
     if mode != "network" { return Ok(json!({ "ok": true, "ops": n, "recoveryId": recovery_id, "package": pkg })); }
-    let base = https_or_debug(base_url.as_deref().unwrap_or(""))?;
+    let base = https_or_debug(&lock(&rt)?.resolve_base(base_url.as_deref().unwrap_or(""))?)?;
     let (device_id, _, instance_id) = lock(&rt)?.sync_context()?;
     let body = serde_json::to_vec(&pkg).map_err(|e| e.to_string())?;
     let t = now();
