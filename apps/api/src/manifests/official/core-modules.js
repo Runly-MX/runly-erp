@@ -1430,6 +1430,13 @@ export const runlyPosManifest = createModuleManifest({
       permissionKey: "pos.customers.read",
     },
     {
+      label: "Conciliación",
+      path: "/app/m/runly.pos/pos/conciliacion",
+      icon: "ListChecks",
+      layout: "main",
+      permissionKey: "pos.payments.verify",
+    },
+    {
       label: "Cotizaciones y apartados",
       path: "/app/m/runly.pos/pos/cotizaciones",
       icon: "FileText",

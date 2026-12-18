@@ -14,6 +14,11 @@ export function createPosCustomersDomain({ request, withAuthHeaders, toQueryStri
     layaways: (query, token) => call(`/pos/layaways${toQueryString(query)}`, token),
     createLayaway: (data, token) => call('/pos/layaways', token, body('POST', data)),
     layawayAction: (orderId, action, data, token) => call(`/pos/layaways/${encodeURIComponent(orderId)}/${action}`, token, body('POST', data ?? {})),
+    // AirFlow closure: card reconciliation, transfer verification (four-eyes) and register holds without a sale.
+    reviews: (query, token) => call(`/pos/payment-reviews${toQueryString(query)}`, token),
+    decideReview: (id, data, token) => call(`/pos/payment-reviews/${encodeURIComponent(id)}/decide`, token, body('POST', data)),
+    reconcileCards: (data, token) => call('/pos/payment-reviews/reconcile', token, body('POST', data)),
+    releaseHold: (id, data, token) => call(`/pos/payment-reviews/${encodeURIComponent(id)}/release`, token, body('POST', data ?? {})),
     loyaltySettings: (token) => call('/pos/loyalty/settings', token),
     saveLoyaltySettings: (data, token) => call('/pos/loyalty/settings', token, body('PUT', data)),
   };

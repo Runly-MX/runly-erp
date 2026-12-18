@@ -22,7 +22,9 @@ offline authority; B3-19 stays a certification blocker; provisional logo.
 | C | AirFlow on every surface (web POS, ERP POS, Edge admin, customer display, Ticket Designer, restaurant) | not started: spec next |
 | D1 | Central side: `pos_payment_review` migration, review service (transfers four-eyes, card reconciliation), credit/points holds counted by every limit check, device routes `tender-authorize`/`tender-release`/`transfer-request`/`transfer-status`, ERP routes `/pos/payment-reviews*`, permission `pos.payments.verify`, import accepts online tenders only with their central id | committed (`5eb6b195e`); PostgreSQL tests 4/4 plus the 24 existing customer/card/commerce-sync tests |
 | D2 | Register: credit/points/transfer tenders in Rust (migration v24, `tender_online` command, sale payments with the central id, receipt labels, local refund of an online-paid sale refused with `REFUND_AT_INSTANCE`), charge UI (reasons when off, transfer wait with "Verificar transferencia", release of a hold), `tender-lab.mjs` | done 2026-12-18: Rust 183/0; tender-lab 11/0 on the real executable (credit, limit, points release, transfer confirmed by an ERP person, transfer rejected, unauthorized operator, instance unreachable, refund blocked); card/customer/pos/till/refund/receipt/commerce/f05c0-refund/edge-hybrid-pos green. Real clicks found a defect: Esc did not close the charge sheet once focus left the inputs (fixed in `till.js`) |
-| D (rest) | Conciliación screen, quotes/layaways on the register, restaurant, reports | pending |
+| D3 | Supervised "Cambiar dirección": a different supervisor approves, the new address must accept the device's signed request before it is kept | done 2026-12-18 (`447edd3f0`): instance-lab 10/0 (I7a refused address, I7b self-approval refused, I7c moved through the UI), f05c0-pos 45/0 (P2 passes through the same path), shell 14/0 |
+| D4 | ERP "Conciliación" screen (`/pos/conciliacion`, permission `pos.payments.verify`): transfers por verificar (confirm with bank movement / reject with reason), cards por conciliar (batch reference, never called a refund), holds sin venta (release), history | written, lint and web build pass; browser QA pending on a database with the `pos_payment_review` migration (dev DB not migrated by rule) |
+| D (rest) | ERP transfer true pending state, quotes/layaways on the register, restaurant, reports, Edge photo distribution check | pending |
 | E | Validation and new Windows + Android candidate | not started |
 
 ## Known local gaps found while working
@@ -37,6 +39,6 @@ offline authority; B3-19 stays a certification blocker; provisional logo.
 
 ## Next exact step
 
-Supervised "Cambiar dirección" on the register (so f05c0-pos P2 passes legitimately), then the ERP "Conciliación" screen
-(cards por conciliar, transfers por verificar, holds sin venta) and the ERP transfer true pending state; then quotes/layaways
-on the register through signed device routes. Block C spec after that.
+ERP transfer true pending state (`pos-payment-service.js`: keep the TRANSFER payment PENDING outside `paidAmount` until
+the review is CONFIRMED, close the order then), with a PostgreSQL test; then quotes/layaways on the register through signed
+device routes reusing `pos-quote` / layaway services. Block C spec after that.
