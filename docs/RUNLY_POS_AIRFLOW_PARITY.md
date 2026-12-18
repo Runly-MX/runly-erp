@@ -1,6 +1,6 @@
 # Runly POS AirFlow: function inventory and parity matrix (Delivery 3)
 
-Status: living document, updated with each AirFlow delivery. Date: 2026-12-18.
+Status: living document, updated with each AirFlow delivery. Date: 2026-12-18 (sections 5-6 added by the closure audit).
 
 Rule: AirFlow only arranges what the engine already runs. A function appears in the interface only if an engine
 command executes it on this device with the current grant; otherwise it is hidden or shown disabled with the reason.
@@ -69,3 +69,36 @@ engine with no product button (by design); **n/a** not offered by the engine (ne
 | Card reconciliation list | deferred (needs a migration; disposable DBs only until authorized) |
 
 Verification evidence for each row lives in the labs listed in `docs/RUNLY_POS_AIRFLOW_CANDIDATE.md`.
+
+## 5. Surfaces: which ones run AirFlow (closure audit, 2026-12-18)
+
+Checked in code: only `apps/local-runtime/ui/index.html` loads `@runly/pos-ui`. No React binding of the package exists, so
+no ERP or web surface uses it. Full audit: `docs/RUNLY_POS_AIRFLOW_CLOSURE_AUDIT.md`.
+
+| Surface | Code | UI today | AirFlow |
+|---|---|---|---|
+| Native register, Windows | `apps/local-runtime/ui` | AirFlow | yes, candidate 0.11.0-rc.2 |
+| Native register, Android | same UI, `build-android.mjs` | last APK is 0.10.0-rc.2 (pre-AirFlow) | not built, not validated |
+| Customer display | `apps/local-runtime/ui/customer.html` | own inline styles | no |
+| Edge admin center | `apps/api/src/edge/edge-admin.html` | own inline styles | no |
+| Edge workspace on the register | `edge-workspace.js` inside the native UI | AirFlow | yes |
+| Independent web POS (POS host, kiosk) | `apps/desktop/src/shell/pos` | Runly ERP look (`@runly/ui`) | no (spec Delivery 3, React bindings) |
+| POS inside the ERP (Caja, Comandero, Cocina, Órdenes, Cotizaciones, Clientes, Analítica, Configuración) | `apps/desktop/src/modules/runly.pos` | Runly ERP look | no |
+| Ticket Designer | `apps/desktop/src/modules/runly.identity/screens/receipt-designer` | Runly ERP look | no; Edge manages templates (list, assign) without a visual editor |
+| Catalog, inventory, waste, import/export | `runly.catalog` screens | Runly ERP look | no (back-office, not a register screen) |
+| Prototype only | `design/pos-airflow` | fictitious data | views not carried to the product: transfer pending-verification flow, credit, points |
+
+## 6. Functions by surface
+
+| Function | Online engine (ERP, web POS) | Native register | Gap |
+|---|---|---|---|
+| Cash | yes | yes | |
+| Card | yes (`CARD`, reference) | registered external approval, mixed | card reconciliation list (needs a migration) |
+| Transfer | yes (`TRANSFER`, required reference), captured at once; no pending-verification state | blocked ("No disponible") | verification flow is a product decision |
+| Store credit | yes: credit book, limit, due days, customer lock (`pos-customer-service.js`) | not offered | no path for an online register to ask the central for authority |
+| Points | yes: points book, redeem as payment, earn on full payment | not offered | same as credit |
+| Quotes and layaways | yes (`pos-quote-service.js`, `pos-layaway-hold.js`) | no | product decision: register scope |
+| Restaurant (floor, comandero, kitchen, table transfer) | yes | no | product decision: register scope |
+| Prices, promotions, wholesale | yes (pricing v1, JS) | yes (same vectors in Rust); customer price groups | |
+| Refunds by method | yes | yes (cash, card reversal registered) | |
+| Analytics | yes | yes (local, cost unavailable on devices) | |
