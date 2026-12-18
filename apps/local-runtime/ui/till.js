@@ -105,7 +105,7 @@
     const pm = await till('paymentMethods').catch(() => null)
     const prior = (await till('attempts').catch(() => null))?.attempts?.find((a) => a.attemptId === b.attemptId)
     charging = { cartId: c.cartId, attemptId: b.attemptId, total: c.totals.totalAmount, busy: false, tenders: prior?.tenders ?? [], card: pm?.card === true }
-    const box = $('chargebox'); box.hidden = false; box.textContent = ''
+    const box = $('chargebox'); box.hidden = false; box.textContent = ''; delete box.dataset.done
     const dueC = () => cents(charging.total) - charging.tenders.reduce((n, x) => n + cents(x.amount), 0)
     const cash = h('input.cash', { inputMode: 'decimal', placeholder: '0.00', autocomplete: 'off', attrs: { 'aria-label': 'Efectivo recibido' } })
     const change = h('div.change', {}, h('span', {}, 'Cambio'), h('strong', {}, '-'))
@@ -223,7 +223,7 @@
   const EDGE_WHY = { INSUFFICIENT_STOCK: 'No hay existencias suficientes en la sucursal (otra caja vendio la ultima unidad)', PRICE_CHANGED: 'El precio cambio en el Edge: revisa el carrito', TAX_CHANGED: 'El impuesto cambio en el Edge: revisa el carrito',
     ITEM_UNAVAILABLE: 'Un articulo ya no esta disponible', OPERATOR_NOT_AUTHORIZED: 'El operador no tiene permiso de venta', DISCOUNT_NOT_AUTHORIZED: 'El operador no puede aplicar descuentos', SESSION_CLOSED: 'La caja ya estaba cerrada en el Edge' }
   async function edgeConfirm(sale) {
-    const box = $('chargebox'); box.hidden = false; box.textContent = ''
+    const box = $('chargebox'); box.hidden = false; box.textContent = ''; delete box.dataset.done
     box.append(el('div', { className: 'sub', textContent: 'Confirmando con el Edge...' }))
     let res = null
     try { const p = invoke('edge_sale_commit', { saleId: sale.saleId }); res = await (window.runlyHub ? window.runlyHub.watch(p) : p) } catch (e) { res = { state: 'PENDING_VERIFICATION', error: String(e) } }
@@ -242,10 +242,12 @@
     P.say('Edge sin respuesta: venta pendiente de verificar', 'warn'); retry.focus(); return null
   }
 
+  /** Closes the finished-sale screen (never an interrupted or running charge, which needs its own decision). */
+  function dismissDone() { const box = $('chargebox'); if (charging || !box.dataset.done) return; delete box.dataset.done; box.hidden = true; box.textContent = ''; P.clear() }
   function showDone(r) {
     charging = null
-    const box = $('chargebox'); box.textContent = ''
-    const next = h('button.btn.btn-primary.btn-lg', { type: 'button', onclick: () => { box.hidden = true; box.textContent = ''; P.clear(); P.focusScan(); $('scan').focus() } }, 'Nueva venta (Enter)')
+    const box = $('chargebox'); box.textContent = ''; box.dataset.done = '1' // a finished sale: any tool may dismiss it (dismissDone)
+    const next = h('button.btn.btn-primary.btn-lg', { type: 'button', onclick: () => { dismissDone(); P.focusScan(); $('scan').focus() } }, 'Nueva venta (Enter)')
     const tick = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); tick.setAttribute('class', 'tick'); tick.setAttribute('viewBox', '0 0 64 64'); tick.setAttribute('aria-hidden', 'true')
     tick.innerHTML = '<circle cx="32" cy="32" r="28" opacity=".25"/><path d="M19 33l9 9 17-19"/>'
     const prints = h('div.done-prints')
@@ -365,5 +367,5 @@
     if (keys[e.key]) { e.preventDefault(); keys[e.key]() }
   })
   window.runlyRefreshed.push(refreshTill)
-  window.runlyTill = { charge: (c) => openCharge(c), busy: () => !!charging, till, get status() { return status }, get session() { return session }, open: openTill }
+  window.runlyTill = { charge: (c) => openCharge(c), busy: () => !!charging, dismissDone, till, get status() { return status }, get session() { return session }, open: openTill }
 })()

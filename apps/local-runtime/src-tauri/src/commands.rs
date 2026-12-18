@@ -38,6 +38,13 @@ pub fn local_catalog_search(window: WebviewWindow, rt: Rt, query: Option<String>
     lock(&rt)?.catalog_search(query.as_deref().unwrap_or("").chars().take(80).collect::<String>().as_str(), limit.unwrap_or(25), after, now())
 }
 
+/// AirFlow D2: cached product photos as data: URLs (at most 200 refs per call).
+#[tauri::command]
+pub fn catalog_images(window: WebviewWindow, rt: Rt, refs: Vec<String>) -> Result<Value, String> {
+    guard(&window)?;
+    lock(&rt)?.catalog_images(&refs.into_iter().take(200).collect::<Vec<_>>(), now())
+}
+
 /// Development simulation only: records a simulated receipt through the Local Transaction Engine.
 #[tauri::command]
 pub fn local_sim_create(window: WebviewWindow, rt: Rt, op_id: String, code: String, qty: i64) -> Result<Value, String> {

@@ -25,7 +25,7 @@ export const OP_TYPES = Object.freeze({ 'commerce.session.open': 'CASH_SESSION_O
 export const FINAL_STATES = Object.freeze(['APPLIED', 'DUPLICATE', 'RECONCILE', 'RESOLVED', 'REJECTED_INTEGRITY', 'REJECTED_AUTH']);
 /** Reasons a reviewer may accept after looking at the evidence. Integrity, identity and folio conflicts are never acceptable. */
 export const REVIEWABLE = Object.freeze(['AFTER_REVOCATION', 'DEVICE_LOST', 'KEY_COMPROMISED', 'LEASE_REVOKED', 'QUOTA_EXPIRED', 'QUOTA_EXCEEDED', 'FUTURE_TIME',
-  'DELEGATION_WINDOW', 'DELEGATION_REVOKED', 'GENERATION_FENCED']);
+  'DELEGATION_WINDOW', 'DELEGATION_REVOKED', 'GENERATION_FENCED', 'CUSTOMER_UNKNOWN', 'CUSTOMER_GROUP_CHANGED']); // AirFlow D2: a person may accept a sale whose customer changed since the register synced
 export const ACK_VERSION = 'runly.commerce-ack/v1';
 export const ackMessage = (a) => [ACK_VERSION, a.instanceId, a.deviceId, a.opId, a.entityId ?? '', a.payloadHash ?? '', a.state, a.centralRef ?? ''].join('|');
 export const MAX_BATCH = 200;

@@ -27,7 +27,7 @@ fn assert_preserved(before: &Value, after: &Value) {
         }).collect();
         let mut got: Vec<String> = a.iter().map(|r| {
             let mut r = r.clone();
-            if let Some(o) = r.as_object_mut() { for c in ["quantity_unit", "quantity_min", "quantity_step"] { if t.starts_with("catalog_") && o.contains_key(c) { assert_eq!(o.get(c), Some(&Value::Null), "{t}.{c} is NULL for a historic row"); o.remove(c); } } }
+            if let Some(o) = r.as_object_mut() { for c in ["quantity_unit", "quantity_min", "quantity_step", "image_ref"] { if t.starts_with("catalog_") && o.contains_key(c) { assert_eq!(o.get(c), Some(&Value::Null), "{t}.{c} is NULL for a historic row"); o.remove(c); } } }
             r.to_string()
         }).collect();
         if t == "runtime_meta" { got.retain(|r| !r.contains("catalog_force_full:")); } // the migration schedules a full catalog re-download

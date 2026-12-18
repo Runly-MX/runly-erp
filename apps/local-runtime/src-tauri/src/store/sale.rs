@@ -182,6 +182,7 @@ impl Store {
             "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "cashier": { "id": who.user, "name": labels["cashierName"] }, "issuedAt": now, "localTime": crate::localtime::local_text(now),
             "currency": prepared["currency"], "header": header, "presentation": presentation, "profileVersion": profile_version,
             "lines": lines, "totals": totals, "payments": pays, "authorizations": prepared["authorizations"], "notice": "Comprobante de venta. No es un CFDI." });
+        if prepared["customer"]["id"].is_string() { receipt["customer"] = json!({ "id": prepared["customer"]["id"], "name": prepared["customer"]["name"] }); }
         let receipt_hash = sha_hex(&receipt);
         receipt["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": receipt_hash });
         let seq: i64 = tx.query_row("SELECT COALESCE(MAX(seq),0)+1 FROM journal", [], |r| r.get(0)).map_err(db_err)?;
@@ -190,6 +191,7 @@ impl Store {
             "folio": { "series": folio.code, "number": folio.number, "text": folio.text }, "seriesGeneration": folio.generation, "localAt": now, "clockHighWater": actor.clock_high_water,
             "dependsOn": [session], "sessionId": session, "cartId": cart_id, "attemptId": attempt_id, "snapshotRef": prepared["snapshotRef"], "lines": lines, "totals": totals, "payments": pays,
             "consumption": wanted.iter().map(|(i, q)| consumption_entry(i, *q, measured.contains(i))).collect::<Vec<_>>(), "receiptHash": receipt_hash });
+        if prepared["customer"]["id"].is_string() { env["customer"] = json!({ "id": prepared["customer"]["id"], "priceGroup": prepared["customer"]["priceGroup"] }); }
         if !measured.is_empty() { env["quantityContract"] = json!("exact-v1"); } // only a sale with measured lines needs a consumer that reads decimals
         // F03-D: under a supervised contingency the sale names it and its parent session (the Edge imports it against the
         // register's contingency quota, never the shared ledger directly).

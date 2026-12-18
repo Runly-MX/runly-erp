@@ -19,7 +19,7 @@ import { createPosCommercialRouter } from '../src/routes/pos/pos-commercial-rout
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...opts })
 
-export async function startRealBackend({ products = 300, variableEvery = 10, empty = false } = {}) {
+export async function startRealBackend({ products = 300, variableEvery = 10, empty = false, storage = null } = {}) {
   const temp = mkdtempSync(join(tmpdir(), 'runly-f01e-'))
   const name = `runly-f01e-${randomUUID().slice(0, 10)}`
   const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()
@@ -118,7 +118,9 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
     posAdmin.route('/', createPosCommercialRouter({ prisma: db, requirePermission: () => async (c, next) => next(), offlineDevices: service }))
     guarded.route('/', posAdmin)
     app.post('/auth/login', async (c) => { const b = await c.req.json().catch(() => ({})); return b.identifier === 'admin@example.test' && b.password === 'lab-pass' ? c.json({ data: { access_token: 'lab-token' } }) : c.json({}, 401) })
-    app.route('/', createOfflineDeviceSyncRouter({ prisma: db, service, now }))
+    // AirFlow D2 photo labs: an in-memory object store (Map "bucket/key" -> Buffer) in place of Supabase Storage.
+    const supabaseAdmin = storage ? { storage: { from: (bucket) => ({ download: async (key) => { const b = storage.get(`${bucket}/${key}`); return b ? { data: new Blob([b]), error: null } : { data: null, error: { message: 'not found' } } } }) } } : undefined
+    app.route('/', createOfflineDeviceSyncRouter({ prisma: db, service, now, supabaseAdmin }))
     app.route('/', guarded)
     // dropCommerceReply (F02-E): the server COMMITS the batch, then the connection dies before the reply reaches the device.
     const faults = { offline: false, cutNthSync: 0, dropCommerceReply: 0 }

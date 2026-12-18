@@ -43,7 +43,7 @@ impl Runtime {
     /// Closed set of cart actions. Returns `{ok:false, reason}` for authorization denials and Err(code) for failures.
     pub fn pos_cart(&mut self, action: &str, a: &Value, now: i64) -> Result<Value, String> {
         if APP_ID != "runly.pos" { return Err("NOT_POS".into()); }
-        let intent = if matches!(action, "list" | "get" | "quotas" | "folio") { "read" } else { "create" };
+        let intent = if matches!(action, "list" | "get" | "quotas" | "folio" | "customers") { "read" } else { "create" };
         let (id, user) = match self.gate(&cap("sale.create"), intent, now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
         let claims = self.claims(&id).ok_or("NOT_PROVISIONED")?;
         let (company, outlet, terminal) = (id.company_id.clone().ok_or("NOT_PROVISIONED")?, claims["branchId"].as_str().ok_or("NO_TERMINAL")?.to_string(), claims["terminalId"].as_str().ok_or("NO_TERMINAL")?.to_string());
@@ -52,6 +52,8 @@ impl Runtime {
         // Approver for a discount above the operator's limit: a DIFFERENT enrolled supervisor proves their PIN now.
         let approver = if action == "discount" { match self.approver(&claims, &user, a, &cap("discount.apply"), "discount-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) } } else { None };
         let who = Who { company: &company, outlet: &outlet, terminal: &terminal, user: &user, can_discount, is_supervisor };
+        // AirFlow D2: customers only where the instance imports them (its grant says so); credit and points never offline.
+        let customers_on = claims.pointer("/posPolicy/customers") == Some(&json!(true));
         let st = self.store_mut()?;
         let r = match action {
             "create" => { let cid = crate::runtime::uuid_v4()?; st.cart_create(&who, op(a)?, &cid, now) }
@@ -82,6 +84,8 @@ impl Runtime {
             "list" => { st.cart_expire_holds(&company, now)?; let states: Vec<&str> = a["states"].as_array().map(|x| x.iter().filter_map(|v| v.as_str()).collect()).unwrap_or_default(); st.cart_list(&who, &states).map(|mut v| { v["ok"] = json!(true); v }) }
             "folio" => st.folio_status(&company).map(|mut v| { v["ok"] = json!(true); v }),
             "quotas" => st.quota_status(&company, now).map(|mut v| { v["ok"] = json!(true); v }),
+            "customers" => if customers_on { st.customers_search(&company, a["query"].as_str().unwrap_or(""), 20).map(|mut v| { v["enabled"] = json!(true); v }) } else { Ok(json!({ "ok": true, "enabled": false, "customers": [] })) },
+            "setCustomer" => if customers_on { st.cart_set_customer(&who, s(a, "cartId")?, op(a)?, a["customerId"].as_str(), now) } else { Err("CUSTOMERS_NOT_ENABLED".into()) },
             _ => Err("UNKNOWN_ACTION".into()),
         }?;
         if matches!(action, "prepare" | "cancel" | "suspend") { self.audit(now, &format!("cart-{action}"), Some(&user))?; }

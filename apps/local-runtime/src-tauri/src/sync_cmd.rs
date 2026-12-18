@@ -105,9 +105,38 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
     }
     if summary.get("pull").is_none() { summary["pull"] = json!({ "pages": pages, "applied": applied, "verdict": verdict }); }
     if real && summary["pull"]["error"].is_null() { summary["commercial"] = commercial_sync(&rt, &http, &base, &device_id, &company_id, &instance_id).await; }
+    if real && summary["pull"]["error"].is_null() && !crate::store::edge_mode() { summary["images"] = image_sync(&rt, &http, &base, &device_id, &company_id, &instance_id).await; }
     let r = lock(&rt)?;
     let status = r.store.as_ref().map(|s| s.sync_status(&company_id, now())).transpose()?;
     Ok(json!({ "ok": true, "summary": summary, "status": status }))
+}
+
+/// AirFlow D2 photos: fetch a bounded batch of missing product thumbnails (each verified by SHA-256 before it is kept),
+/// then trim the cache. A failure never affects selling: the grid shows the monogram until the photo arrives.
+async fn image_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device_id: &str, company_id: &str, instance_id: &str) -> Value {
+    let refs = match lock(rt).and_then(|r| r.store.as_ref().ok_or_else(|| "STORE_UNAVAILABLE".to_string())?.missing_image_refs(company_id, now(), 60)) { Ok(v) => v, Err(e) => return json!({ "error": e }) };
+    let (mut stored, mut failed) = (0, 0);
+    for image_ref in &refs {
+        let path = format!("/offline-devices/sync/catalog-image?ref={image_ref}");
+        let ts = now();
+        let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, path.as_bytes())) else { break };
+        let reason = match http.get(format!("{base}{path}")).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
+            Ok(r) if r.status().is_success() => {
+                let sha = r.headers().get("x-runly-sha256").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                if r.content_length().is_some_and(|n| n as usize > crate::store::images::MAX_IMAGE_BYTES) { Some("IMAGE_TOO_LARGE".to_string()) }
+                else { match r.bytes().await { Ok(b) => lock(rt).and_then(|mut x| x.store_mut()?.image_put(company_id, image_ref, &b, &sha, now())).err(), Err(_) => { failed += 1; break } } }
+            }
+            Ok(r) if matches!(r.status().as_u16(), 404 | 409 | 413) => Some(format!("HTTP_{}", r.status().as_u16())),
+            // Offline or a server error: stop for this round, nothing is marked as missing.
+            _ => { failed += 1; break }
+        };
+        match reason {
+            None => stored += 1,
+            Some(why) => { failed += 1; if why.starts_with("HTTP_") { let _ = lock(rt).and_then(|mut x| x.store_mut()?.image_miss(company_id, image_ref, &why, now())); } }
+        }
+    }
+    let pruned = lock(rt).and_then(|mut r| r.store_mut()?.image_prune(company_id, crate::store::images::CACHE_CAP_BYTES)).unwrap_or_else(|e| json!({ "error": e }));
+    json!({ "requested": refs.len(), "stored": stored, "failed": failed, "cache": pruned })
 }
 
 /// F02-B: terminal stock quota and folio lease, both signed with the device key (no user session).
@@ -142,6 +171,21 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
             }
             Ok(r) => out["priceRules"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }),
             Err(e) => out["priceRules"] = json!({ "error": crate::net::reason(&e) }),
+        }
+    }
+    // 1a'. AirFlow D2 customers (id, name, price group); an older instance answers 404 and the register simply has none.
+    if !crate::store::edge_mode() {
+        let path = "/offline-devices/sync/customers";
+        let ts = now();
+        if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, path.as_bytes())) {
+            match http.get(format!("{base}{path}")).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
+                Ok(r) if r.status().is_success() => {
+                    let body: Value = r.json().await.unwrap_or(Value::Null);
+                    if let Some(list) = body["customers"].as_array() { out["customers"] = lock(rt).and_then(|mut r| r.store_mut()?.customers_install(company_id, list, now())).unwrap_or_else(|e| json!({ "error": e })); }
+                }
+                Ok(r) => out["customers"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }),
+                Err(e) => out["customers"] = json!({ "error": crate::net::reason(&e) }),
+            }
         }
     }
     // 1b. F02-D receipt profile (header, messages, validated logo) kept for offline documents

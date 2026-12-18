@@ -23,6 +23,8 @@ pub mod sim;
 pub mod sync;
 pub mod templates;
 pub mod tender;
+pub mod images;
+pub mod customers;
 pub mod till;
 
 use rusqlite::{Connection, ErrorCode};

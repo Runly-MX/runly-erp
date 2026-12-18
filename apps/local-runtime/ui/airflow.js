@@ -54,14 +54,15 @@
   // ---- navigation and the tools sheet -----------------------------------------------------------------------------
   const press = (id) => () => { go('sale'); $(id)?.click() }
   function go(to) { view = to === 'sync' ? 'sync' : 'sale'; screen() }
-  function openSheet() { app.dataset.sheet = 'till'; screen() }
+  function openSheet() { window.runlyTill?.dismissDone(); app.dataset.sheet = 'till'; screen() } // a finished sale never hides the tool just opened
   function closeSheet() { if (!app.dataset.sheet) return; delete app.dataset.sheet; screen(); window.runlyPos?.focusScan() }
   $('sheetClose').onclick = closeSheet
   const NAV = { sale: () => { closeSheet(); go('sale') }, till: () => (app.dataset.sheet ? closeSheet() : (go('sale'), openSheet())), sales: press('tillSales'), devices: press('tillPrinter'), more: () => more() }
   for (const b of document.querySelectorAll('#nav button')) b.onclick = () => NAV[b.dataset.go]()
   // Any tool that writes into the sheet (prompts, lists, refunds, printer, Device Hub) brings it into view by itself.
   const hasContent = () => $('tillform').childElementCount || $('tillout').childElementCount || !$('refundbox').hidden
-  new MutationObserver(() => { if (hasContent() && app.dataset.screen === 'sale') openSheet() }).observe($('tillbar'), { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] })
+  // From the connection screen too: a shortcut (F12, F6...) must never act out of sight.
+  new MutationObserver(() => { if (!hasContent() || !['sale', 'sync'].includes(app.dataset.screen)) return; if (app.dataset.screen === 'sync') go('sale'); openSheet() }).observe($('tillbar'), { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] })
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && app.dataset.sheet && !e.target.closest?.('#tillform, #refundbox, [data-scan-sensitive]') && !window.runlyRefund?.busy) closeSheet()
   })
@@ -107,7 +108,16 @@
     const r = await invoke('local_catalog_search', { query: '', limit: 120, after: more ? next : null }).catch(() => null)
     if (!r || r.ok === false) { if (!more) { items = []; next = null } return renderGrid(r) }
     items = more ? items.concat(r.items) : r.items; next = r.next
-    renderCats(); renderGrid()
+    renderCats(); renderGrid(); loadPhotos(r.items)
+  }
+  // Product photos come from the register's verified cache (filled by sync); without one the tile keeps its monogram.
+  const pics = new Map()
+  async function loadPhotos(list) {
+    const refs = [...new Set(list.map((i) => i.imageRef).filter((x) => x && !pics.has(x)))]
+    if (!refs.length) return
+    const r = await invoke('catalog_images', { refs }).catch(() => null)
+    const got = Object.entries(r?.images ?? {}); for (const [k, v] of got) pics.set(k, v)
+    if (got.length) renderGrid()
   }
   function renderCats() {
     const cats = [...new Set(items.map((i) => i.categoryName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
@@ -122,7 +132,7 @@
     grid.replaceChildren(...list.map((it) => {
       const q = inCart.get(it.sku), unit = window.runlyPosQty?.UNIT[it.quantityUnit], measured = unit && it.quantityUnit !== 'PIECE'
       return h('button.tile', { type: 'button', dataset: { sku: it.sku }, onclick: () => window.runlyPos.pick(it), attrs: { 'aria-label': `${it.name}, ${priceText(it)}${measured ? ` por ${unit.name}` : ''}` } },
-        h('span.tile-art', {}, monogram(it.name, it.categoryName), q ? h('b.tile-qty', {}, q) : null, measured ? h('em', {}, `Por ${unit.short}`) : null),
+        h('span.tile-art', {}, pics.has(it.imageRef) ? h('img.pic.tile-pic', { src: pics.get(it.imageRef), alt: '', attrs: { loading: 'lazy', decoding: 'async' } }) : monogram(it.name, it.categoryName), q ? h('b.tile-qty', {}, q) : null, measured ? h('em', {}, `Por ${unit.short}`) : null),
         h('span.tile-name', {}, `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`), h('span.tile-size', {}, it.categoryName ?? it.sku), h('span.tile-price', {}, priceText(it)))
     }))
     $('gridMore').replaceChildren(...(!items.length ? [window.RunlyPosUI.empty('package', 'Sin productos en esta caja', 'Cuando la tienda publique su catálogo y la caja se sincronice, los productos aparecen aquí.')]
@@ -192,7 +202,7 @@
       const pj = s.provisioned ? (await invoke('sync_status').catch(() => null))?.status?.projection : null
       const k = pj?.state === 'COMPLETE' ? `${s.companyId}|${pj.completedAt}` : null
       if (s.operator && k && k !== loadedFor) { loadedFor = k; loadCatalog() }
-      if (!k && loadedFor) { loadedFor = null; items = []; renderGrid() }
+      if (!k && loadedFor) { loadedFor = null; items = []; pics.clear(); renderGrid() }
     }
     screen()
   })

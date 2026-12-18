@@ -12,7 +12,7 @@
     SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona', DISCOUNT_EXCEEDS_LINE: 'El descuento excede la linea', INVALID_DISCOUNT: 'Descuento invalido', CART_EMPTY: 'La venta esta vacia',
     TOTAL_MISMATCH: 'El total cambio: vuelve a revisar', PREPARATION_ONLY: 'No disponible en esta entrega', CAPABILITY_DENIED: 'Sin permiso', NO_OPERATOR: 'Inicia sesion con tu PIN',
     CART_PAID: 'La venta ya esta cobrada', EXPIRED: 'Autorizacion vencida: renueva conectandote', REVOKED: 'Dispositivo revocado',
-    CODE_AMBIGUOUS: 'Ese codigo corresponde a varios articulos: elige uno de la lista', INVALID_CODE: 'Codigo no valido',
+    CODE_AMBIGUOUS: 'Ese codigo corresponde a varios articulos: elige uno de la lista', CUSTOMER_NOT_FOUND: 'Ese cliente ya no esta en la lista de la tienda: sincroniza', CUSTOMERS_NOT_ENABLED: 'La tienda no tiene clientes para esta caja', INVALID_CODE: 'Codigo no valido',
   }
   const say = (m, cls = '') => { const e = $('posmsg'); e.textContent = m; e.className = `sub ${cls}` }
   const explain = (e) => { const code = String(e?.reason ?? e).replace(/^Error: /, ''); const base = code.split(':')[0]; return ERR[base] ?? ERR[code] ?? code }
@@ -41,7 +41,8 @@
   let selLine = null // line whose actions are open (AirFlow: one selected line, arrows move it)
   function render(c) {
     current = c
-    $('cartTitle').textContent = c ? `Venta ${c.cartId.slice(-6)}` : 'Sin venta'
+    $('cartTitle').textContent = c ? (c.customer?.name ?? `Venta ${c.cartId.slice(-6)}`) : 'Sin venta'
+    window.runlyCustomer?.update(c)
     const st = $('cartState'); st.textContent = c ? ({ DRAFT: 'En captura', SUSPENDED: 'Suspendida', READY_FOR_PAYMENT: 'Lista para cobro', CANCELLED: 'Cancelada', PAID: 'Cobrada' }[c.state] ?? c.state) : 'Escanea o elige un producto'; st.className = c?.state === 'READY_FOR_PAYMENT' ? 'ok' : ''
     const ul = $('lines'); ul.textContent = ''
     const editable = c?.state === 'DRAFT' && !(c.review?.length)
@@ -49,7 +50,9 @@
     for (const l of c?.lines ?? []) {
       const unit = window.runlyPosQty?.UNIT[l.unit]; const measured = unit && l.unit !== 'PIECE'
       const sel = editable && selLine === l.lineId
-      const saved = [nonZero(l.discount?.amount) ? `Descuento ${l.discount.kind === 'PERCENT' && l.discount.value ? `${Number(l.discount.value)} %` : ''}, ahorra $${l.discount.amount}` : null, l.pricing?.appliedRuleIds?.length && nonZero(l.ruleDiscount) ? `Promoción, ahorra $${l.ruleDiscount}` : null].filter(Boolean).join(' · ')
+      // discount.amount is the whole line discount (promotion first, then the manual part): show each part once.
+      const manual = (Math.round(Number(l.discount?.amount ?? 0) * 100) - Math.round(Number(l.ruleDiscount ?? 0) * 100)) / 100
+      const saved = [manual > 0 ? `Descuento${l.discount.type === 'PERCENT' && l.discount.value ? ` ${Number(l.discount.value)} %` : ''}, ahorra $${manual.toFixed(2)}` : null, l.pricing?.appliedRuleIds?.length && nonZero(l.ruleDiscount) ? `Promoción, ahorra $${l.ruleDiscount}` : null].filter(Boolean).join(' · ')
       const source = measured ? `${l.qtySource?.kind === 'SCALE' ? (l.qtySource.simulated ? ' (bascula simulada)' : ' (bascula)') : l.qtySource?.kind === 'MIXED' ? ' (mixto)' : ''}` : ''
       const qtyText = `${l.qtyText ?? l.qty}${measured ? ` ${unit.short}` : ''}${source}`
       const main = h('button.line-main', { type: 'button', attrs: { 'aria-expanded': String(sel) }, onclick: () => { selLine = sel ? null : l.lineId; render(current) } },
@@ -153,7 +156,8 @@
     if (r) render(r); focusScan()
   }
   // Tiny non-native input row, reused for discount and supervisor approval.
-  function ask(label, secret = false) {
+  /** `into`: a container on another screen (the Edge workspace); by default the prompt sits under the cart lines. */
+  function ask(label, secret = false, into = null) {
     return new Promise((resolve) => {
       const row = document.createElement('div'); row.className = 'row'; row.dataset.scanSensitive = '1' // a read never answers an approval prompt
       const i = document.createElement('input'); i.type = secret ? 'password' : 'text'; i.setAttribute('aria-label', label); i.placeholder = label
@@ -161,7 +165,7 @@
       const no = document.createElement('button'); no.type = 'button'; no.className = 'secondary'; no.textContent = 'Cancelar'
       const done = (v) => { row.remove(); resolve(v) }
       ok.onclick = () => done(i.value); no.onclick = () => done(null); i.onkeydown = (e) => { if (e.key === 'Enter') done(i.value); if (e.key === 'Escape') done(null) }
-      row.append(i, ok, no); $('lines').after(row); i.focus()
+      row.append(i, ok, no); if (into) into.append(row); else $('lines').after(row); i.focus()
     })
   }
 

@@ -57,6 +57,7 @@ fn main() {
         "identity_authorize",
         "identity_renew",
         "local_catalog_search",
+        "catalog_images",
         "local_sim_create",
         "local_history",
         "pos_cart",

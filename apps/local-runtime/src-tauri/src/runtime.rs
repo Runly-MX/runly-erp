@@ -339,7 +339,7 @@ impl Runtime {
             // F04-E: the projection's bookkeeping goes with its rows; a kept "seen"/state made the next provisioning's full
             // pass skip every product and fail its manifest forever (catalog empty after a terminal change).
             st.conn.execute_batch("DELETE FROM catalog_item; DELETE FROM sync_cursor; DELETE FROM stock_quota; DELETE FROM catalog_product_seen; \
-                DELETE FROM catalog_stage_item; DELETE FROM catalog_stage_seen; DELETE FROM catalog_stage; DELETE FROM projection_state;").map_err(crate::store::db_err)?;
+                DELETE FROM catalog_stage_item; DELETE FROM catalog_stage_seen; DELETE FROM catalog_stage; DELETE FROM projection_state; DELETE FROM catalog_image; DELETE FROM catalog_image_miss; DELETE FROM pos_customer;").map_err(crate::store::db_err)?;
             // Open cash sessions keep every sale and movement; they can no longer operate and need reconciliation.
             st.till_mark_reconciliation()?;
         }
@@ -430,6 +430,13 @@ impl Runtime {
         let mut page = self.store_mut()?.catalog_search(&company, query, limit, after.as_deref())?;
         page["ok"] = json!(true);
         Ok(page)
+    }
+
+    /// AirFlow D2: cached product photos for the tiles on screen (same authorization as the catalog itself).
+    pub fn catalog_images(&mut self, refs: &[String], now: i64) -> Result<Value, String> {
+        let (id, _) = match self.gate(&cap("catalog.read"), "read", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
+        let company = id.company_id.ok_or("NOT_PROVISIONED")?;
+        Ok(json!({ "ok": true, "images": self.store_mut()?.images_get(&company, refs, now)? }))
     }
 
     pub fn sim_create(&mut self, op_id: &str, code: &str, qty: i64, now: i64) -> Result<Value, String> {

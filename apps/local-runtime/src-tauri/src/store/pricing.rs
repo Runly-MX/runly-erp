@@ -29,6 +29,7 @@ impl Store {
         // A store still on an older schema (migration < 20) simply has no rules.
         let has: bool = conn.query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='price_rule_set'", [], |_| Ok(true)).optional().map_err(db_err)?.is_some();
         let set: Option<(i64, String)> = if !has { None } else { conn.query_row("SELECT version, rules FROM price_rule_set WHERE company_id=?1", [company], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db_err)? };
+        let group = body["customer"]["priceGroup"].as_str().map(str::to_string); // AirFlow D2: the named customer's price group
         let lines = body["lines"].as_array_mut().ok_or("CART_CORRUPT")?;
         let Some((version, rules)) = set else { for l in lines.iter_mut() { l["ruleDiscount"] = json!("0.00"); l["pricing"] = Value::Null; } return Ok(()); };
         let rules: Value = serde_json::from_str(&rules).map_err(|e| e.to_string())?;
@@ -37,7 +38,8 @@ impl Store {
             let cat: Option<String> = conn.query_row("SELECT category_id FROM catalog_item WHERE company_id=?1 AND id=?2", params![company, l["itemId"].as_str().unwrap_or("")], |r| r.get(0)).optional().map_err(db_err)?.flatten();
             input.push(json!({ "lineId": l["lineId"], "productId": l["productId"], "categoryId": cat, "quantity": crate::store::cart::qty_text(crate::store::cart::line_milli(l)?), "unitPrice": l["unitPrice"] }));
         }
-        let ctx = json!({ "at": iso_z(now), "outletId": outlet, "offline": true });
+        let mut ctx = json!({ "at": iso_z(now), "outletId": outlet, "offline": true });
+        if let Some(g) = group { ctx["customerGroup"] = json!(g); }
         let out = price_cart(&json!({ "version": version, "rules": rules }), &ctx, &input)?;
         for (l, o) in lines.iter_mut().zip(out["lines"].as_array().ok_or("PRICING_FAILED")?) {
             let (qty, list) = (crate::store::cart::qty_text(crate::store::cart::line_milli(l)?), l["unitPrice"].as_str().ok_or("CART_CORRUPT")?.to_string());

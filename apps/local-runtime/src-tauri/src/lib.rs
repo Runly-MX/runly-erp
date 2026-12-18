@@ -87,6 +87,7 @@ pub fn run() {
             identity_cmd::identity_authorize,
             identity_cmd::identity_renew,
             commands::local_catalog_search,
+            commands::catalog_images,
             commands::local_sim_create,
             commands::pos_cart,
             commands::pos_till,

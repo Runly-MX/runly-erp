@@ -141,7 +141,7 @@ pub fn rate_percent(v: &str) -> String {
 }
 
 #[derive(Default)]
-pub(crate) struct Header { pub(crate) business: Option<String>, pub(crate) address: Option<String>, pub(crate) phone: Option<String>, pub(crate) tax_id: Option<String>, pub(crate) outlet: Option<String>, pub(crate) terminal: Option<String>, pub(crate) cashier: Option<String>, pub(crate) logo: Option<String> }
+pub(crate) struct Header { pub(crate) business: Option<String>, pub(crate) address: Option<String>, pub(crate) phone: Option<String>, pub(crate) tax_id: Option<String>, pub(crate) outlet: Option<String>, pub(crate) terminal: Option<String>, pub(crate) cashier: Option<String>, pub(crate) customer: Option<String>, pub(crate) logo: Option<String> }
 pub(crate) struct Item { pub(crate) quantity: String, pub(crate) unit: String, pub(crate) name: String, pub(crate) variant: Option<String>, pub(crate) sku: Option<String>, pub(crate) unit_price: String, pub(crate) discount: String, pub(crate) tax_rate: String, pub(crate) tax: String, pub(crate) total: String }
 pub(crate) struct Pay { pub(crate) label: Option<String>, pub(crate) amount: String, pub(crate) tendered: Option<String>, pub(crate) change: Option<String> }
 #[derive(Default)]
@@ -176,6 +176,7 @@ fn layout(m: &Model, columns: usize) -> Vec<Line> {
     if let Some(t) = nz(&m.local_time) { push(&mut out, pair("Fecha", t, w), 0); }
     if let Some(t) = nz(&h.terminal) { push(&mut out, pair("Caja", t, w), 0); }
     if o.show_cashier { if let Some(c) = nz(&h.cashier) { push(&mut out, pair("Cajero", c, w), 0); } }
+    if let Some(c) = nz(&h.customer) { push(&mut out, pair("Cliente", c, w), 0); }
     rule(&mut out);
     if m.close {
         for (label, value) in &m.rows { push(&mut out, pair(label, value, w), 0); }
@@ -212,9 +213,12 @@ fn layout(m: &Model, columns: usize) -> Vec<Line> {
 
 fn texts_of(p: &Value) -> [Option<String>; 3] { [opt(&p["thanks"]), opt(&p["promo"]), opt(&p["returnPolicy"])] }
 
+/// "Tarjeta A1B2C3 ****4242": what the bank terminal approved; the card itself never reaches the register.
+fn card_label(x: &Value) -> String { format!("Tarjeta {}{}", x["reference"]["authCode"].as_str().unwrap_or(""), x["reference"]["last4"].as_str().map(|l| format!(" ****{l}")).unwrap_or_default()) }
+
 fn header_of(h: &Value, cashier: Option<String>) -> Header {
     Header { business: opt(&h["businessName"]), address: opt(&h["address"]), phone: opt(&h["phone"]), tax_id: opt(&h["taxId"]), outlet: opt(&h["outletName"]),
-        terminal: opt(&h["terminalName"]), cashier, logo: opt(&h["logoSha256"]) }
+        terminal: opt(&h["terminalName"]), cashier, customer: None, logo: opt(&h["logoSha256"]) }
 }
 
 /// Device sale snapshot (runly.receipt-snapshot/v1 or v2) laid out at `columns`.
@@ -227,13 +231,13 @@ pub(crate) fn model_sale(r: &Value, o: &DocOpts) -> Model {
             discount: s(&l["discountAmount"]), tax_rate: s(&sn["tax"]["rate"]), tax: s(&l["taxAmount"]), total: s(&l["totalAmount"]) }
     }).collect()).unwrap_or_default();
     let payments = r["payments"].as_array().map(|a| a.iter().map(|x| Pay {
-        label: if x["method"] == "CASH" { Some("Efectivo".into()) } else { opt(&x["method"]) },
+        label: if x["method"] == "CASH" { Some("Efectivo".into()) } else if x["method"] == "CARD" { Some(card_label(x)) } else { opt(&x["method"]) },
         amount: s(&x["applied"]), tendered: opt(&x["tendered"]), change: opt(&x["change"]),
     }).collect()).unwrap_or_default();
     let messages = [&p["thanks"], &p["promo"], &p["returnPolicy"]].into_iter().filter(|v| truthy(v)).map(s).collect();
     let m = Model {
         close: false, title: "VENTA", refs: vec![], copy: o.copy, copy_note: o.copy_note.clone(), folio: s(&r["folio"]["text"]),
-        local_time: opt(&r["localTime"]).or_else(|| o.local_time.clone()), header: header_of(&r["header"], opt(&r["cashier"]["name"])), items,
+        local_time: opt(&r["localTime"]).or_else(|| o.local_time.clone()), header: Header { customer: opt(&r["customer"]["name"]), ..header_of(&r["header"], opt(&r["cashier"]["name"])) }, items,
         net_base: s(&r["totals"]["netBase"]), tax: s(&r["totals"]["taxAmount"]), total: s(&r["totals"]["totalAmount"]), currency: opt(&r["currency"]),
         payments, rows: vec![], messages, notice: opt(&r["notice"]), document_id: opt(&r["saleId"]), texts: texts_of(p),
         opts: Opts { show_logo: p["showLogo"] != Value::Bool(false), show_sku: truthy(&p["showSku"]), show_tax_breakdown: truthy(&p["showTaxBreakdown"]), show_cashier: p["showCashier"] != Value::Bool(false) },
@@ -260,7 +264,7 @@ pub(crate) fn model_refund(r: &Value, o: &DocOpts) -> Model {
         .filter_map(|(l, v)| v.filter(|x| !x.is_empty()).map(|v| (l.to_string(), v))).collect();
     let m = Model {
         close: false, title: if cancelled { "VENTA CANCELADA" } else { "DEVOLUCION" }, refs, copy: o.copy, copy_note: o.copy_note.clone(), folio: if cancelled { s(&r["saleFolio"]) } else { s(&r["folio"]["text"]) },
-        local_time: opt(&r["localTime"]).or_else(|| o.local_time.clone()), header: header_of(&r["header"], opt(&r["cashier"]["name"])), items,
+        local_time: opt(&r["localTime"]).or_else(|| o.local_time.clone()), header: Header { customer: opt(&r["customer"]["name"]), ..header_of(&r["header"], opt(&r["cashier"]["name"])) }, items,
         net_base: s(&r["totals"]["netBase"]), tax: s(&r["totals"]["taxAmount"]), total: s(&r["totals"]["totalAmount"]), currency: opt(&r["currency"]),
         payments, rows: vec![], messages: vec![], notice: opt(&r["notice"]), document_id: opt(&r["refundId"]), texts: texts_of(p),
         opts: Opts { show_logo: p["showLogo"] != Value::Bool(false), show_sku: truthy(&p["showSku"]), show_tax_breakdown: truthy(&p["showTaxBreakdown"]), show_cashier: p["showCashier"] != Value::Bool(false) },

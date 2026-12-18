@@ -158,7 +158,7 @@ pub(crate) fn layout_blocks(m: &Model, body: &Value, columns: usize) -> Vec<Line
             "refundReference" => for (l, v) in &m.refs { push(&mut out, pair(l, v, w), 0); },
             "dateTime" => if let Some(t) = nz(&m.local_time) { push(&mut out, pair("Fecha", t, w), 0); },
             "register" => if let Some(t) = nz(&h.terminal) { push(&mut out, pair("Caja", t, w), 0); },
-            "operator" => if let Some(c) = nz(&h.cashier) { push(&mut out, pair("Cajero", c, w), 0); },
+            "operator" => { if let Some(c) = nz(&h.cashier) { push(&mut out, pair("Cajero", c, w), 0); } if let Some(c) = nz(&h.customer) { push(&mut out, pair("Cliente", c, w), 0); } },
             "items" => for l in &m.items {
                 let variant = nz(&l.variant).map(|v| format!(" ({})", clean(v))).unwrap_or_default();
                 push(&mut out, wrap(&format!("{}{variant}", clean(&l.name)), w), 0);

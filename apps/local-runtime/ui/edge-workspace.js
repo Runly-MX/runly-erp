@@ -94,7 +94,7 @@
       const act = async (cmd, args, ok) => { try { const r = await invoke(cmd, args); window.runly.refresh(); await contingency(true); message(ok(r)) } catch (e) { message(P.explain(e)) } }
       if (s.state === 'EDGE_CONNECTED') body.append(button('Preparar contingencia', () => act('edge_contingency_prepare', {}, () => 'Cupo y folios de contingencia instalados en esta caja.')))
       if (s.state === 'CONTINGENCY_READY') body.append(button('Activar con supervisor', async () => {
-        const u = await P.ask('ID de supervisor'); const p = u && await P.ask('PIN del supervisor', true)
+        const u = await P.ask('ID de supervisor', false, body); const p = u && await P.ask('PIN del supervisor', true, body) // asked where the person is: the connection screen
         if (u && p) await act('edge_contingency_activate', { args: { approver: { userId: u, pin: p } } }, (r) => r.ok === false ? P.explain(r) : 'Contingencia activa. Las devoluciones quedan bloqueadas hasta volver al Edge.')
       }))
       if (['CONTINGENCY_ACTIVE', 'RECONCILING'].includes(s.state)) body.append(button('Volver al Edge', () => act('edge_contingency_return', {}, (r) => CONTINGENCY[r.state] ?? r.state)))

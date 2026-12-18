@@ -26,7 +26,8 @@
 #pos { position: relative; }
 .sale[data-mode=visual] :is(#desk, #lastScan) { display: none; }
 .sale[data-mode=counter] :is(#catalog, .cats) { display: none; }
-.ticket-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ticket-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; } /* a tall capture/weighing row scrolls, never slides under the pay footer */
+.ticket-wrap > [data-scan-sensitive] { flex: none; }
 .desk .ticket-wrap { min-height: 0; }
 .sale[data-mode=counter] .cart { background: none; box-shadow: none; border-radius: 0; flex: none; }
 .cart { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -163,3 +164,4 @@
 .ledger:not([data-paid]) .due.rest, .ledger:not([data-paid]) .paid { display: none; }
 .ledger[data-paid] .due:not(.rest) strong { font-size: 30px; }
 .card-form .field input { width: 100%; min-width: 0; }
+.tile-art img.pic { display: block; width: 100%; object-fit: cover; background: var(--line); } /* D2: a verified cached product photo in place of the monogram */

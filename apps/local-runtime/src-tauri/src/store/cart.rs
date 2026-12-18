@@ -95,7 +95,7 @@ impl Store {
     }
     fn view(state: &str, version: i64, owner: &str, cart_id: &str, body: &Value) -> Value {
         json!({ "ok": true, "cartId": cart_id, "state": state, "version": version, "operatorId": owner, "lines": body["lines"], "totals": body["totals"], "currency": body["currency"],
-            "review": body["review"], "authorizations": body["authorizations"], "preparedHash": body["preparedHash"], "reservationReleased": body["reservationReleased"], "snapshotRef": body["snapshotRef"] })
+            "review": body["review"], "authorizations": body["authorizations"], "preparedHash": body["preparedHash"], "reservationReleased": body["reservationReleased"], "snapshotRef": body["snapshotRef"], "customer": body["customer"] })
     }
 
     // ---- quota (installed from the instance) -----------------------------------------------------------------------
@@ -276,7 +276,7 @@ impl Store {
     }
 
     /// Applies `edit` to a DRAFT cart owned by the caller: recalculates, reserves and saves in ONE transaction.
-    fn cart_edit<F>(&mut self, who: &Who, cart_id: &str, op_id: &str, now: i64, edit: F) -> Result<Value, String>
+    pub(super) fn cart_edit<F>(&mut self, who: &Who, cart_id: &str, op_id: &str, now: i64, edit: F) -> Result<Value, String>
     where
         F: FnOnce(&Self, &Transaction, &mut Value) -> Result<(), String>,
     {
@@ -718,7 +718,7 @@ impl Store {
             r.collect::<Result<_, _>>().map_err(db_err)?
         };
         let prepared = json!({ "contract": "runly.prepared-sale/v1", "cartId": cart_id, "cartVersion": version + 1, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "operatorId": owner,
-            "currency": body["currency"], "lines": body["lines"], "totals": body["totals"], "snapshotRef": body["snapshotRef"], "reservations": reservations, "authorizations": body["authorizations"], "preparedAt": now });
+            "currency": body["currency"], "lines": body["lines"], "totals": body["totals"], "snapshotRef": body["snapshotRef"], "reservations": reservations, "authorizations": body["authorizations"], "customer": body["customer"], "preparedAt": now });
         body["preparedHash"] = json!(sha_hex(&prepared));
         body["prepared"] = prepared;
         body["reservationReleased"] = json!(false);
