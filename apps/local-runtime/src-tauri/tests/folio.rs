@@ -1,4 +1,5 @@
 //! F02-A: ADR-05 on SQLite (folios, leases, restore epoch, identity) and money equivalence with the shared vectors.
+mod common;
 use runly_local_runtime_lib::money::{line_totals, Line};
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::Store;
@@ -7,7 +8,7 @@ use ring as _;
 use std::path::PathBuf;
 
 const MASTER: [u8; 32] = [7u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02a-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f02a-{name}-{}", std::process::id())), true) }
 fn actor() -> Actor { Actor { user_id: "u1".into(), device_id: "d1".into(), instance_id: "i1".into(), company_id: "co".into(), app_id: "runly.prototype".into(), grant_serial: 1, clock_high_water: 1 } }
 fn uuid(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn open(d: &PathBuf) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }

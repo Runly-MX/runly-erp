@@ -1,6 +1,7 @@
 //! F04-A: Device Hub on real SQLite: adapter/profile configuration, raw ESC/POS claim with payload hash, the job lifecycle
 //! with the new adapter, the device view and its honesty levels, and the guarantee that no print outcome touches commerce.
 #![allow(dead_code)]
+mod common;
 use runly_local_runtime_lib::receipt::Line;
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::docs::validate_png;
@@ -8,10 +9,10 @@ use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::sale::set_fault;
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const MASTER: [u8; 32] = [7u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02d-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f02d-{name}-{}", std::process::id())), true) }
 fn open(d: &Path) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }

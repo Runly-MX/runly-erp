@@ -1,13 +1,13 @@
 //! F05-C0 CP4 on real SQLite: the autonomous engine refunds measured sales (kg, L, m) in exact thousandths with cumulative cents.
 //! Oracle: independent integer arithmetic in thousandths and cents, never the engine's own helpers.
+mod common;
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
-use std::path::PathBuf;
 
 const MASTER: [u8; 32] = [7u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f05c0-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f05c0-{name}-{}", std::process::id())), true) }
 fn count(s: &Store, t: &str) -> i64 { s.conn.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0)).unwrap_or(-1) }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }

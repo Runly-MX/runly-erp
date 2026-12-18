@@ -1,14 +1,15 @@
 //! AirFlow D2 customers on real SQLite: a minimal list (malformed entries never stored), search, a cart naming its
 //! customer is re-priced with the customer's group rule, and the sale carries { id, priceGroup } and the receipt the name.
+mod common;
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const MASTER: [u8; 32] = [5u8; 32];
 const ANA: &str = "00000000-0000-4000-8000-00000000a0a0";
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-cust-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-cust-{name}-{}", std::process::id())), true) }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }
 fn actor(user: &str) -> Actor { Actor { user_id: user.into(), device_id: "dev".into(), instance_id: "inst".into(), company_id: "co".into(), app_id: "runly.pos".into(), grant_serial: 1, clock_high_water: 0 } }

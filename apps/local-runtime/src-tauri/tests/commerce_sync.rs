@@ -1,6 +1,7 @@
 //! F02-E: commercial delivery state machine on real SQLite: claim order and attachments, acks that only count when
 //! signed by the pinned trust AND bound to the op id + content hash, waiting/reconciliation polling, crash while in
 //! flight, sealed reprint notes, spooler timeout -> UNKNOWN, and in-place upgrades v5 -> v7 and v6 -> v7 with data.
+mod common;
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use runly_local_runtime_lib::identity::{b64e, Trust, TrustKey};
@@ -9,10 +10,10 @@ use runly_local_runtime_lib::store::commerce_sync::{verify_ack, verify_ack_histo
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::{Store, MIGRATIONS};
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const MASTER: [u8; 32] = [7u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02e-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f02e-{name}-{}", std::process::id())), true) }
 
 /// F05-C0: today's projection code writes the unit-rule columns schema v18 adds. A store written under an older schema lends them
 /// for the seeding and drops them before the upgrade (the quantity columns of those fixtures are exact-scale values written by

@@ -1,12 +1,13 @@
 //! F04-C: scan profiles (validation, versions, isolation, honest test record) and code resolution for the sale
 //! (exact first, ambiguity explicit, leading zeros and case kept, GS1 UPC-A/EAN-13 only as a fallback).
+mod common;
 use runly_local_runtime_lib::store::cart::{resolve_code, Who};
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const MASTER: [u8; 32] = [7u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f04c-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f04c-{name}-{}", std::process::id())), true) }
 fn open(d: &Path) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }
 fn who(t: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: t, user: "u1", can_discount: false, is_supervisor: false } }
 fn hexsha(b: &[u8]) -> String { ring::digest::digest(&ring::digest::SHA256, b).as_ref().iter().map(|x| format!("{x:02x}")).collect() }

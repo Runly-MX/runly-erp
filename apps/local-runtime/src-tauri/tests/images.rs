@@ -1,13 +1,14 @@
 //! AirFlow D2 photos on real SQLite: the projection keeps each row's image ref; the cache stores only verified WebP,
 //! serves data: URLs, drops damaged entries, forgets photos the catalog no longer names and respects its cap.
+mod common;
 use runly_local_runtime_lib::store::Store;
 use serde_json::json;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const MASTER: [u8; 32] = [9u8; 32];
 const REF_A: &str = "11111111-1111-4111-8111-111111111111.3";
 const REF_B: &str = "22222222-2222-4222-8222-222222222222.1";
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-img-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-img-{name}-{}", std::process::id())), true) }
 fn hexsha(b: &[u8]) -> String { ring::digest::digest(&ring::digest::SHA256, b).as_ref().iter().map(|x| format!("{x:02x}")).collect() }
 fn webp(n: usize) -> Vec<u8> { let mut b = b"RIFF\0\0\0\0WEBPVP8 ".to_vec(); b.resize(n, 7); b }
 

@@ -1,13 +1,10 @@
 // Local state: PIN lockout survives a restart, sealed files resist swapping/tampering, audit chain is checked.
 #![cfg(windows)]
+mod common;
 use runly_local_runtime_lib::{identity, runtime::Runtime, vault};
 use std::path::PathBuf;
 
-fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("runly-lr-test-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    d
-}
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-lr-test-{name}-{}", std::process::id())), false) }
 
 #[test]
 fn dpapi_binds_purpose() {
@@ -214,4 +211,24 @@ mod trust_wiring {
         assert_eq!(rt.identity().unwrap().trust.unwrap().trust_version, 3);
         let _ = std::fs::remove_dir_all(d);
     }
+}
+
+/// D1: the sync destination lives in the sealed identity: it survives a restart (a new Runtime on the same directory),
+/// an empty request uses it, another address is refused, and adoption never replaces a stored one.
+#[test]
+fn instance_url_is_kept_and_never_changes_silently() {
+    let d = dir("instance-url");
+    let rt = Runtime::new(d.clone()).unwrap();
+    assert_eq!(rt.resolve_base("").unwrap_err(), "INSTANCE_URL_MISSING");
+    assert_eq!(rt.resolve_base("https://a.example/").unwrap(), "https://a.example", "a device without one may try an address");
+    rt.set_instance_url("https://a.example/", true).unwrap();
+    rt.set_instance_url("https://b.example", true).unwrap();
+    drop(rt);
+    let rt = Runtime::new(d.clone()).unwrap();
+    assert_eq!(rt.resolve_base("").unwrap(), "https://a.example", "kept across a restart; adoption did not replace it");
+    assert_eq!(rt.resolve_base("https://a.example/").unwrap(), "https://a.example");
+    assert_eq!(rt.resolve_base("https://b.example").unwrap_err(), "INSTANCE_MISMATCH");
+    rt.set_instance_url("https://a2.example", false).unwrap(); // re-provisioning (credentials, same instance) may move it
+    assert_eq!(rt.resolve_base("").unwrap(), "https://a2.example");
+    assert_eq!(rt.status(1).unwrap()["instanceUrl"], "https://a2.example");
 }

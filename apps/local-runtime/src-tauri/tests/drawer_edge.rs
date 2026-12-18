@@ -2,16 +2,17 @@
 //! on a lost or missing response, never twice, never for an old ack read again); a pulse queued before a consolidation is not queued again.
 //! Own test binary: EDGE_MODE is process-wide.
 #![allow(dead_code)]
+mod common;
 use runly_local_runtime_lib::receipt::Line;
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::sale::set_fault;
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const MASTER: [u8; 32] = [7u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02d-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f02d-{name}-{}", std::process::id())), true) }
 fn open(d: &Path) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }

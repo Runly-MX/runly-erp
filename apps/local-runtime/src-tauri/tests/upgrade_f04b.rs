@@ -3,12 +3,12 @@
 //! the new features then work on top of it. Data is written through the schema's own API; only the print rows, which the current
 //! code cannot write below v13/v14, are inserted with the SQL that schema accepted.
 #![allow(dead_code)]
+mod common;
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::migrations::MIGRATIONS;
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
 
 
 /// F05-C0: today's projection code writes the unit-rule columns schema v18 adds. A store written under an older schema lends them
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 fn lend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step", "image_ref"] { s.conn.execute(&format!("ALTER TABLE {t} ADD COLUMN {c} TEXT"), []).unwrap(); } } }
 fn unlend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step", "image_ref"] { s.conn.execute(&format!("ALTER TABLE {t} DROP COLUMN {c}"), []).unwrap(); } } }
 const MASTER: [u8; 32] = [7u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f04b-up-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f04b-up-{name}-{}", std::process::id())), true) }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }
 fn actor(user: &str) -> Actor { Actor { user_id: user.into(), device_id: "dev".into(), instance_id: "inst".into(), company_id: "co".into(), app_id: "runly.pos".into(), grant_serial: 1, clock_high_water: 0 } }

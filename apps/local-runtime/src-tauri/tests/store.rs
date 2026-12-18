@@ -1,16 +1,12 @@
 // F01-D store tests: migrations, atomic engine, journal/outbox, encryption at rest, backups, fault injection.
+mod common;
 use runly_local_runtime_lib::store::journal::{Actor, Op};
 use runly_local_runtime_lib::store::{Migration, Store, MIGRATIONS};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
 const MASTER: [u8; 32] = [7; 32];
-fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("runly-store-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-store-{name}-{}", std::process::id())), true) }
 fn actor(company: &str) -> Actor {
     Actor { user_id: "u1".into(), device_id: "dev1".into(), instance_id: "inst".into(), company_id: company.into(), app_id: "runly.prototype".into(), grant_serial: 1, clock_high_water: 1 }
 }

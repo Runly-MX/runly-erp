@@ -1,11 +1,12 @@
 //! F02-B: local sale preparation on real SQLite: carts, reservations, quota, review, prepared snapshot.
+mod common;
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
 const MASTER: [u8; 32] = [9u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02b-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f02b-{name}-{}", std::process::id())), true) }
 fn open(d: &PathBuf) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who<'a>(user: &'a str, terminal: &'a str) -> Who<'a> { Who { company: "co", outlet: "o1", terminal, user, can_discount: true, is_supervisor: false } }

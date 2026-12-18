@@ -1,14 +1,15 @@
 //! F02-C on real SQLite: cash session, atomic charge, idempotency, fault injection (in-process errors AND real
 //! process aborts), stock consumption, folios, movements, count/close, restart recovery and protection.
+mod common;
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::sale::{set_fault, FAULT_POINTS};
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const MASTER: [u8; 32] = [7u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02c-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f02c-{name}-{}", std::process::id())), true) }
 
 /// F05-C0: today's projection code writes the unit-rule columns schema v18 adds. A store written under an older schema lends them
 /// for the seeding and drops them before the upgrade (the quantity columns of those fixtures are exact-scale values written by

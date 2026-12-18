@@ -1,16 +1,17 @@
 //! F02-E2 on real SQLite: refunds of this terminal's own sales. Partial/successive/total refunds with exact cumulative
 //! amounts, persistent limits, authority (release), policy, supervisor, cash, idempotency, fault injection, real process
 //! aborts, handover after restart, close with refunds, sync payload, and an upgrade from a v7 store with data.
+mod common;
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::refund::REFUND_FAULT_POINTS;
 use runly_local_runtime_lib::store::sale::set_fault;
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const MASTER: [u8; 32] = [7u8; 32];
-fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02e2-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn dir(name: &str) -> common::TempDir { common::TempDir::new(std::env::temp_dir().join(format!("runly-f02e2-{name}-{}", std::process::id())), true) }
 
 /// F05-C0: today's projection code writes the unit-rule columns schema v18 adds. A store written under an older schema lends them
 /// for the seeding and drops them before the upgrade (the quantity columns of those fixtures are exact-scale values written by

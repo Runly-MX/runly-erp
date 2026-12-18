@@ -1,5 +1,6 @@
 //! F05-C0 CP3-A: under a shared (permanent) Edge the register sells measured items; contingency sells them only against an exact quota (CP3-C).
 //! Own test binary: EDGE_MODE and CONTINGENCY are process-wide.
+mod common;
 use runly_local_runtime_lib::store::cart::Who;
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
@@ -16,8 +17,7 @@ fn row(id: &str, unit: &str, min: &str, step: &str) -> Value {
 
 #[test]
 fn an_edge_register_adds_measured_items_without_a_quota_and_contingency_needs_an_exact_quota() {
-    let d = std::env::temp_dir().join(format!("runly-cp3a-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap();
+    let d = common::TempDir::new(std::env::temp_dir().join(format!("runly-cp3a-{}", std::process::id())), true);
     let mut s = Store::open(&d.join("store.db"), &MASTER).unwrap();
     let rows = vec![row("PZ", "PIECE", "1", "1"), row("KG", "KG", "0.005", "0.005")];
     let (g, f) = s.projection_begin("co", 1).unwrap();
