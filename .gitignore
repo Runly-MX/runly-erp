@@ -174,3 +174,7 @@ apps/api/public/website-runtime/
 .artifacts/f05c0-old/
 .artifacts/f05b/pos-lab.json
 apps/local-runtime/ui/pos-ui/
+
+# POS AirFlow lab batch and B3-19 probe evidence: local only (logs hold host names and network addresses)
+.artifacts/airflow-e1/
+.artifacts/b319-*/
