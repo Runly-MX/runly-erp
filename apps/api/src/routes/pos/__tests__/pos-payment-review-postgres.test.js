@@ -39,6 +39,27 @@ describe('AirFlow closure: transfer verification and card reconciliation on Post
     assert.equal((await svc.transferStatus({ companyId, deviceId, attemptId })).state, 'CONSUMED');
   });
 
+  it('an ERP transfer waits for another person and applies once, only to its own order', async () => {
+    const [companyId, cashier, supervisor, orderId, otherOrder] = [await company(), await person(), await person(), await uuid(), await uuid()];
+    // The order lookup is the only thing outside the review table; the rest runs on PostgreSQL.
+    const erp = createPosPaymentReviewService({ prisma: { posOrder: { findFirst: async ({ where }) => ({ id: where.id, status: 'OPEN' }) }, posPaymentReview: db.posPaymentReview, auditLog: db.auditLog } });
+    const req = await erp.requestErpTransfer({ companyId, actorId: cashier, orderId, amount: '320.00', reference: 'SPEI 445566' });
+    assert.equal(req.state, 'PENDING');
+    assert.equal((await erp.requestErpTransfer({ companyId, actorId: cashier, orderId, amount: '320.00', reference: 'SPEI 445566' })).id, req.id, 'a retry is the same request');
+    assert.equal(await code(erp.requestErpTransfer({ companyId, actorId: cashier, orderId, amount: '300.00', reference: 'SPEI 445566' })), 'IDEMPOTENCY_CONFLICT');
+    const consume = (o, value = '320.00') => db.$transaction((tx) => svc.consumeTransfer(tx, { companyId, deviceId: null, reviewId: req.id, amount: value, paymentId: null, orderId: o }));
+    assert.equal(await consume(orderId), false, 'pending is not money');
+    assert.equal(await code(svc.decide(companyId, cashier, req.id, { decision: 'CONFIRM', bankReference: 'MOV-9' })), 'FOUR_EYES');
+    await svc.decide(companyId, supervisor, req.id, { decision: 'CONFIRM', bankReference: 'MOV-9' });
+    assert.equal((await svc.reviewStatus(companyId, req.id)).state, 'CONFIRMED');
+    assert.equal(await consume(otherOrder), false, 'another order');
+    assert.equal(await consume(orderId, '319.99'), false, 'another amount');
+    const device = await uuid()
+    assert.equal(await db.$transaction((tx) => svc.consumeTransfer(tx, { companyId, deviceId: device, reviewId: req.id, amount: '320.00', paymentId: null })), false, 'a register cannot use it');
+    assert.equal(await consume(orderId), true);
+    assert.equal(await consume(orderId), false, 'once');
+  });
+
   it('a rejected transfer needs a reason and is never consumable', async () => {
     const [companyId, deviceId, cashier, supervisor, attemptId] = [await company(), await uuid(), await person(), await person(), randomUUID()];
     const req = await svc.requestTransfer({ companyId, deviceId, operatorId: cashier, attemptId, amount: '80.00', reference: 'REF-9876' });

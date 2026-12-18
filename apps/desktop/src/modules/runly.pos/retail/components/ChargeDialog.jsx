@@ -1,6 +1,7 @@
 // apps/desktop/src/modules/runly.pos/retail/components/ChargeDialog.jsx
 import { useState } from 'react'
-import { Button, CurrencyField, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, TextField, cn } from '@runly/ui'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Alert, AlertDescription, AlertTitle, Button, CurrencyField, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, TextField, cn } from '@runly/ui'
 import { Banknote, CreditCard, Landmark, Loader2, Star, Wallet } from 'lucide-react'
 import { runly } from '../../../../lib/runly.js'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
@@ -29,6 +30,14 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
   const showAmount = partial || Boolean(fixedAmount) || Boolean(errors.amount)
   const method = usable.find((m) => m.id === methodId)
   const cash = method?.kind === 'CASH'
+  const isTransfer = method?.kind === 'TRANSFER'
+  // A transfer is applied only after another person confirms it in Conciliación; typing a reference only registers it.
+  const [transferId, setTransferId] = useState(null)
+  const transfer = useQuery({ queryKey: ['pos-transfer-request', transferId], queryFn: () => runly.posCustomers.transferRequest(transferId, token).then((r) => r.data),
+    enabled: Boolean(transferId), refetchInterval: (q) => (q.state.data?.state === 'PENDING' ? 5000 : false) })
+  const register = useMutation({ mutationFn: (body) => runly.posCustomers.requestTransfer(order.id, body, token).then((r) => r.data), onSuccess: (r) => setTransferId(r.id),
+    onError: (e) => setErrors({ reference: e?.message ?? 'No se pudo registrar la transferencia.' }) })
+  const tState = transfer.data?.state
   const currency = order.currency
   const money = (v) => formatMoney(v, currency)
 
@@ -43,6 +52,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
         setAmount(Number(result.order.remainingAmount))
         setTendered(Number(result.order.remainingAmount))
         setReference('')
+        setTransferId(null)
       }
     },
     onError: (info) => { if (info.kind === 'conflict') onConflict?.() },
@@ -56,9 +66,11 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
     if (!applied || Number(applied) <= 0) next.amount = 'El importe a aplicar debe ser mayor que cero.'
     else if (Number(applied) > Number(order.remainingAmount)) next.amount = `No puede ser mayor que lo pendiente (${money(order.remainingAmount)}).`
     if (cash && Number(tendered) < Number(applied)) next.tendered = 'El efectivo recibido no alcanza para el importe a aplicar.'
-    if (method?.requiresReference && !reference.trim()) next.reference = 'Este método requiere la referencia de la operación.'
+    if ((method?.requiresReference || isTransfer) && !reference.trim()) next.reference = 'Este método requiere la referencia de la operación.'
     setErrors(next)
     if (Object.keys(next).length) return
+    if (isTransfer && !transferId) return register.mutate({ amount: applied, reference: reference.trim() })
+    if (isTransfer && tState !== 'CONFIRMED') return
     command.mutate({
       expectedVersion: order.version,
       paymentMethodId: method.id,
@@ -67,6 +79,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
       ...(allocations?.length ? { allocations } : {}),
       ...(cash ? { tenderedAmount: toMoneyString(tendered) } : {}),
       ...(reference.trim() ? { reference: reference.trim() } : {}),
+      ...(isTransfer ? { transferReviewId: transferId } : {}),
     })
   }
 
@@ -109,7 +122,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
                         role="radio"
                         aria-checked={active}
                         disabled={processing}
-                        onClick={() => { setMethodId(m.id); setErrors({}) }}
+                        onClick={() => { setMethodId(m.id); setErrors({}); setTransferId(null) }}
                         className={cn('flex h-14 items-center justify-center gap-2 rounded-xl border px-3 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
                           active ? 'border-(--brand-primary) bg-(--brand-primary) text-(--brand-primary-foreground)' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]')}
                       >
@@ -123,7 +136,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
             </div>
 
             {showAmount && (
-              <CurrencyField label="Importe a aplicar" value={amount} onChange={setAmount} currency={currency} min={0} error={errors.amount} disabled={processing || Boolean(fixedAmount)}
+              <CurrencyField label="Importe a aplicar" value={amount} onChange={setAmount} currency={currency} min={0} error={errors.amount} disabled={processing || Boolean(fixedAmount) || Boolean(transferId)}
                 hint={Number(amount) < Number(order.remainingAmount) ? 'Pago parcial: quedará saldo pendiente.' : 'Lo que se abona a la venta.'} className="h-14 text-xl font-bold" />
             )}
 
@@ -144,18 +157,27 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
               </div>
             ) : method ? (
               <div className="space-y-3">
-                <p className="text-sm text-[hsl(var(--muted-foreground))]">Registra un pago ya realizado en la terminal bancaria o por transferencia. No hay cambio.</p>
-                <TextField label={method.requiresReference ? 'Referencia' : 'Referencia (opcional)'} required={method.requiresReference} value={reference} onChange={(e) => setReference(e.target.value)} error={errors.reference} maxLength={120} disabled={processing} icon={null} />
+                <p className="text-sm text-[hsl(var(--muted-foreground))]">{isTransfer ? 'Registra la referencia. La transferencia se aplica solo cuando otra persona la confirma contra el banco en Conciliación.' : 'Registra un pago ya realizado en la terminal bancaria. No hay cambio.'}</p>
+                <TextField label={method.requiresReference || isTransfer ? 'Referencia' : 'Referencia (opcional)'} required={method.requiresReference || isTransfer} value={reference} onChange={(e) => setReference(e.target.value)} error={errors.reference} maxLength={120} disabled={processing || Boolean(transferId)} icon={null} />
+                {isTransfer && transferId && (
+                  <Alert variant={tState === 'REJECTED' ? 'destructive' : tState === 'CONFIRMED' ? 'success' : 'default'} role="status" aria-live="polite">
+                    <AlertTitle>{tState === 'CONFIRMED' ? 'Transferencia confirmada' : tState === 'REJECTED' ? 'Transferencia rechazada' : 'Esperando confirmación'}</AlertTitle>
+                    <AlertDescription>
+                      {tState === 'CONFIRMED' ? `Movimiento ${transfer.data.bankReference}. Ya puedes aplicarla a la venta.` : tState === 'REJECTED' ? `${transfer.data.note ?? ''} No se cobró: elige otro método o registra otra referencia.` : 'Otra persona la confirma contra el banco en Conciliación. La venta sigue abierta hasta entonces.'}
+                      {tState !== 'CONFIRMED' && <Button type="button" variant="link" className="ml-1 h-auto p-0" onClick={() => (tState === 'REJECTED' ? (setTransferId(null), setReference('')) : transfer.refetch())}>{tState === 'REJECTED' ? 'Registrar otra' : 'Verificar ahora'}</Button>}
+                    </AlertDescription>
+                  </Alert>
+                )}
               </div>
             ) : null}
             {!fixedAmount && !showAmount && (
-              <Button type="button" variant="ghost" className="-ml-2 self-start" disabled={processing} onClick={() => setPartial(true)}>Cobrar solo una parte</Button>
+              <Button type="button" variant="ghost" className="-ml-2 self-start" disabled={processing || Boolean(transferId)} onClick={() => setPartial(true)}>Cobrar solo una parte</Button>
             )}
           </div>
           <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[hsl(var(--border))] px-6 py-4 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" size="lg" className="h-14" onClick={onClose} disabled={processing}>Cancelar</Button>
-            <Button type="submit" size="lg" className="h-14 min-w-56 text-lg font-bold" disabled={processing || !method || command.failure?.kind === 'lost'}>
-              {processing ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Procesando pago</> : `Confirmar pago ${toMoneyString(amount) ? money(toMoneyString(amount)) : ''}`}
+            <Button type="submit" size="lg" className="h-14 min-w-56 text-lg font-bold" disabled={processing || register.isPending || !method || command.failure?.kind === 'lost' || (isTransfer && transferId && tState !== 'CONFIRMED')}>
+              {processing ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Procesando pago</> : isTransfer && !transferId ? 'Registrar transferencia' : isTransfer ? `Aplicar transferencia ${money(toMoneyString(amount))}` : `Confirmar pago ${toMoneyString(amount) ? money(toMoneyString(amount)) : ''}`}
             </Button>
           </div>
         </form>

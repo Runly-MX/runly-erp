@@ -37,6 +37,9 @@ export function createPosCustomerRouter({ prisma, requireAnyPermission }) {
   app.get('/pos/payment-reviews', verify, run((c) => reviews.list(getCompanyId(c), c.req.query())));
   app.post('/pos/payment-reviews/reconcile', verify, run(async (c) => reviews.reconcile(getCompanyId(c), getActorId(c), await c.req.json())));
   app.post('/pos/payment-reviews/:id/decide', verify, run(async (c) => reviews.decide(getCompanyId(c), getActorId(c), c.req.param('id'), await c.req.json())));
+  // ERP cashier: register a transfer for an order and poll it; it applies (addPayment with transferReviewId) once confirmed.
+  app.post('/pos/orders/:id/transfer-requests', sell, run(async (c) => { const b = await c.req.json(); return reviews.requestErpTransfer({ companyId: getCompanyId(c), actorId: getActorId(c), orderId: c.req.param('id'), amount: b.amount, reference: b.reference }) }));
+  app.get('/pos/transfer-requests/:id', sell, run((c) => reviews.reviewStatus(getCompanyId(c), c.req.param('id'))));
   app.post('/pos/payment-reviews/:id/release', verify, run(async (c) => svc.releaseHold({ companyId: getCompanyId(c), actorId: getActorId(c), id: c.req.param('id'), note: (await c.req.json().catch(() => ({}))).note })));
   app.get('/pos/quotes', view, run((c) => quotes.list(getCompanyId(c), c.req.query())));
   app.post('/pos/quotes', sell, run(async (c) => quotes.create(getCompanyId(c), getActorId(c), await c.req.json())));

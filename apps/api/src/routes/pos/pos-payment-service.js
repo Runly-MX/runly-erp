@@ -27,7 +27,10 @@ export function createPosPaymentService({ commands, store }) {
     const onAccount = ['CREDIT', 'POINTS'].includes(method.kind);
     if (!['CASH','CARD','TRANSFER'].includes(method.kind) && !onAccount) fail('VALIDATION_ERROR', 'Método de pago no admitido.', 400);
     if (onAccount && !value.customerId) fail('CUSTOMER_REQUIRED', 'Asigna un cliente a la orden para pagar con crédito o puntos.', 409);
-    if (method.requiresReference && !onAccount && !data.reference) fail('VALIDATION_ERROR', 'El método requiere referencia.', 400);
+    if (method.requiresReference && !onAccount && method.kind !== 'TRANSFER' && !data.reference) fail('VALIDATION_ERROR', 'El método requiere referencia.', 400);
+    // A transfer is never "received" because a reference was typed: it applies only with a request another person confirmed.
+    if (method.kind === 'TRANSFER' && !data.transferReviewId) fail('TRANSFER_UNVERIFIED', 'Registra la transferencia y espera a que otra persona la confirme en Conciliación.', 409);
+    if (method.kind !== 'TRANSFER' && data.transferReviewId) fail('VALIDATION_ERROR', 'Solo una transferencia lleva confirmación.', 400);
     const applied = money(data.amount);
     const remaining = decimal(value.totalAmount).minus(value.paidAmount).plus(value.refundedAmount);
     if (applied.gt(remaining)) fail('VALIDATION_ERROR', 'El pago excede el saldo pendiente.', 400);
@@ -51,8 +54,10 @@ export function createPosPaymentService({ commands, store }) {
     } });
     if (method.kind === 'CREDIT') await customers.charge(tx, ctx, { contactId: value.customerId, orderId, amount: applied, key: `charge:${created.id}` });
     if (method.kind === 'POINTS') await customers.redeem(tx, ctx, { contactId: value.customerId, orderId, amount: applied, paymentKey: `redeem:${created.id}` });
-    // AirFlow closure D3: a card starts por conciliar; an ERP transfer is listed por verificar (shortcut: it is still captured at once, see the closure log).
-    if (method.kind === 'CARD' || method.kind === 'TRANSFER') await reviews.cardCaptured(tx, { companyId: ctx.companyId, paymentId: created.id, amount: applied, reference: data.reference, kind: method.kind });
+    // AirFlow closure: a card starts por conciliar; a transfer consumes its confirmed request exactly once.
+    if (method.kind === 'CARD') await reviews.cardCaptured(tx, { companyId: ctx.companyId, paymentId: created.id, amount: applied, reference: data.reference });
+    if (method.kind === 'TRANSFER' && !await reviews.consumeTransfer(tx, { companyId: ctx.companyId, deviceId: null, reviewId: data.transferReviewId, amount: applied, paymentId: created.id, orderId }))
+      fail('TRANSFER_UNVERIFIED', 'La transferencia no está confirmada, ya se aplicó o es de otro importe u orden.', 409);
     if(data.allocations.length)await allocations.save(tx,value,created.id,data.allocations);
     if (!data.sessionId && cash) await tx.posWaiterShift.update({ where: { id: container.id }, data: { expectedCashAmount: { increment: amount(applied) } } });
     await store.advanceOrder(tx, value, { paidAmount: amount(paidAmount),

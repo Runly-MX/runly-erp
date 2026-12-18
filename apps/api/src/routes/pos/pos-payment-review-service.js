@@ -36,6 +36,29 @@ export function createPosPaymentReviewService({ prisma }) {
     return view(row);
   }
 
+  /** ERP side: a cashier registers a transfer for an order; it waits in Conciliación (no device, keyed by the order). */
+  async function requestErpTransfer({ companyId, actorId, orderId, amount: value, reference }) {
+    if (!UUID.test(orderId ?? '')) throw bad('VALIDATION_ERROR', 'Orden inválida.', 400);
+    const ref = text(reference, 80);
+    if (!ref || ref.length < 4) throw bad('VALIDATION_ERROR', 'Escribe la referencia de la transferencia.', 400);
+    const v = money(value);
+    const order = await prisma.posOrder.findFirst({ where: { id: orderId, companyId }, select: { id: true, status: true } });
+    if (!order) throw bad('NOT_FOUND', 'Orden no encontrada.', 404);
+    if (['PAID', 'CANCELLED', 'REFUNDED'].includes(order.status)) throw bad('INVALID_TRANSITION', 'La orden no admite pagos.');
+    // The same reference and amount for the same order is the same request (a retry), whatever its state.
+    const again = await prisma.posPaymentReview.findFirst({ where: { companyId, kind: 'TRANSFER', deviceId: null, attemptId: orderId, reference: ref, state: { in: ['PENDING', 'CONFIRMED'] } } });
+    if (again) { if (!decimal(again.amount).eq(v)) throw bad('IDEMPOTENCY_CONFLICT', 'Esa referencia ya se registró con otro importe.'); return view(again); }
+    const row = await prisma.posPaymentReview.create({ data: { companyId, kind: 'TRANSFER', attemptId: orderId, amount: amount(v), reference: ref, requestedById: actorId } });
+    await audit(prisma, companyId, actorId, row.id, 'pos.transfer.request', { amount: row.amount.toString(), orderId });
+    return view(row);
+  }
+
+  async function reviewStatus(companyId, id) {
+    const row = UUID.test(id ?? '') ? await prisma.posPaymentReview.findFirst({ where: { id, companyId, kind: 'TRANSFER' } }) : null;
+    if (!row) throw bad('NOT_FOUND', 'Transferencia no encontrada.', 404);
+    return view(row);
+  }
+
   async function transferStatus({ companyId, deviceId, attemptId }) {
     const row = await prisma.posPaymentReview.findUnique({ where: { companyId_deviceId_attemptId_kind: { companyId, deviceId, attemptId: String(attemptId ?? ''), kind: 'TRANSFER' } } });
     if (!row) throw bad('NOT_FOUND', 'No hay transferencia registrada para este cobro.', 404);
@@ -63,16 +86,17 @@ export function createPosPaymentReviewService({ prisma }) {
   }
 
   /** Import side: a TRANSFER payment needs a confirmed, unconsumed request of the same device and amount. */
-  async function consumeTransfer(tx, { companyId, deviceId, reviewId, amount: value, paymentId }) {
-    const row = UUID.test(reviewId ?? '') ? await tx.posPaymentReview.findFirst({ where: { id: reviewId, companyId, deviceId, kind: 'TRANSFER' } }) : null;
+  async function consumeTransfer(tx, { companyId, deviceId, reviewId, amount: value, paymentId, orderId }) {
+    // A register request belongs to its device; an ERP request (no device) to its order.
+    const row = UUID.test(reviewId ?? '') ? await tx.posPaymentReview.findFirst({ where: { id: reviewId, companyId, deviceId: deviceId ?? null, kind: 'TRANSFER', ...(deviceId ? {} : { attemptId: orderId }) } }) : null;
     if (!row || row.state !== 'CONFIRMED' || !decimal(row.amount).eq(decimal(value))) return false;
     const done = await tx.posPaymentReview.updateMany({ where: { id: row.id, state: 'CONFIRMED' }, data: { state: 'CONSUMED', paymentId } });
     return done.count === 1;
   }
 
-  /** A captured card payment starts "por conciliar"; an ERP transfer captured with its reference is listed "por verificar". */
-  async function cardCaptured(tx, { companyId, paymentId, amount: value, reference, deviceId = null, kind = 'CARD' }) {
-    return tx.posPaymentReview.create({ data: { companyId, kind, paymentId, deviceId, amount: amount(decimal(value)), reference: text(reference, 80) } });
+  /** A captured card payment starts "por conciliar" until it is matched with the bank batch. */
+  async function cardCaptured(tx, { companyId, paymentId, amount: value, reference, deviceId = null }) {
+    return tx.posPaymentReview.create({ data: { companyId, kind: 'CARD', paymentId, deviceId, amount: amount(decimal(value)), reference: text(reference, 80) } });
   }
 
   /** ERP: match card payments with the terminal batch or bank settlement. Only "por conciliar" rows move. */
@@ -100,5 +124,5 @@ export function createPosPaymentReviewService({ prisma }) {
     return { data: rows.map(view), total, page, pageSize: size };
   }
 
-  return { requestTransfer, transferStatus, decide, consumeTransfer, cardCaptured, reconcile, list };
+  return { requestTransfer, requestErpTransfer, reviewStatus, transferStatus, decide, consumeTransfer, cardCaptured, reconcile, list };
 }

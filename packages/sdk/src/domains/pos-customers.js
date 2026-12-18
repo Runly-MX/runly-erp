@@ -19,6 +19,8 @@ export function createPosCustomersDomain({ request, withAuthHeaders, toQueryStri
     decideReview: (id, data, token) => call(`/pos/payment-reviews/${encodeURIComponent(id)}/decide`, token, body('POST', data)),
     reconcileCards: (data, token) => call('/pos/payment-reviews/reconcile', token, body('POST', data)),
     releaseHold: (id, data, token) => call(`/pos/payment-reviews/${encodeURIComponent(id)}/release`, token, body('POST', data ?? {})),
+    requestTransfer: (orderId, data, token) => call(`/pos/orders/${encodeURIComponent(orderId)}/transfer-requests`, token, body('POST', data)),
+    transferRequest: (id, token) => call(`/pos/transfer-requests/${encodeURIComponent(id)}`, token),
     loyaltySettings: (token) => call('/pos/loyalty/settings', token),
     saveLoyaltySettings: (data, token) => call('/pos/loyalty/settings', token, body('PUT', data)),
   };
