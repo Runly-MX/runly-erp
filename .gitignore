@@ -173,3 +173,4 @@ apps/api/public/website-runtime/
 # F05-C0 history verifier: generated Prisma client of the old schema (regenerable); the F05-B pos-lab result is rewritten on every lab run
 .artifacts/f05c0-old/
 .artifacts/f05b/pos-lab.json
+apps/local-runtime/ui/pos-ui/

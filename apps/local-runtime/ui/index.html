@@ -2,179 +2,192 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Runly - terminal local (referencia de desarrollo)</title>
-  <style>
-    :root { --ink: #111827; --muted: #6b7280; --line: #e5e7eb; --ok: #047857; --warn: #b45309; --bad: #b91c1c; }
-    * { box-sizing: border-box; }
-    body { font-family: system-ui, sans-serif; margin: 0; color: var(--ink); background: #f9fafb; }
-    header { position: sticky; top: 0; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; }
-    header strong { font-size: 15px; }
-    .pill { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: #f3f4f6; }
-    .pill.ok { color: var(--ok); border-color: #a7f3d0; background: #ecfdf5; } .pill.warn { color: var(--warn); border-color: #fde68a; background: #fffbeb; } .pill.bad { color: var(--bad); border-color: #fecaca; background: #fef2f2; }
-    main { padding: 12px; display: grid; gap: 12px; max-width: 980px; margin: 0 auto; }
-    section { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
-    h2 { font-size: 14px; margin: 0 0 8px; }
-    .banner { background: #fffbeb; border: 1px solid #fde68a; color: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
-    input, button { font: inherit; min-height: 40px; padding: 6px 10px; border-radius: 6px; border: 1px solid #d1d5db; }
-    button { background: var(--ink); color: #fff; cursor: pointer; } button.secondary { background: #fff; color: var(--ink); }
-    button:disabled { opacity: .5; cursor: default; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    ul { list-style: none; padding: 0; margin: 8px 0 0; } li { padding: 8px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
-    li:hover { background: #f9fafb; } small { color: var(--muted); }
-    pre { background: #f3f4f6; padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 220px; overflow: auto; }
-    /* POS workspace (F02-B) */
-    @media (prefers-color-scheme: dark) { :root { --ink: #e5e7eb; --muted: #9ca3af; --line: #374151; } body { background: #111827; } header, section, #pos .panel { background: #1f2937 !important; } .pill { background: #374151; } input { background: #111827; color: var(--ink); border-color: #4b5563; } li:hover { background: #374151; } button { color: #111827; } button.secondary { background: #1f2937; color: var(--ink); } pre { background: #111827; } }
-    #pos { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.1fr); gap: 12px; padding: 12px; max-width: 1200px; margin: 0 auto; }
-    @media (max-width: 760px) { #pos { grid-template-columns: 1fr; } }
-    #pos .panel { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-    #edgeWorkspaceBody { max-height: 360px; overflow: auto; overflow-wrap: anywhere; } #edgeWorkspaceBody li { flex-wrap: wrap; }
-    #pos ul { margin: 0; } #pos li { cursor: default; align-items: center; }
-    #pos li.pick { cursor: pointer; } #pos li.pick:focus, #pos li.pick.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
-    #pos .tot { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; } #pos .sub { color: var(--muted); font-size: 13px; }
-    #pos .qty { width: 64px; text-align: center; min-height: 36px; } #pos .line-name { flex: 1; min-width: 0; } #pos small.bad { color: var(--bad); } #pos small.ok { color: var(--ok); } #pos small.warn { color: var(--warn); }
-    #pos .review { background: #fffbeb; border: 1px solid #fde68a; color: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
-    #pos .nopay { font-size: 12px; color: var(--muted); }
-    #pos kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
-    /* Till and charge (F02-C) */
-    #tillbar, #commercebar { grid-column: 1 / -1; }
-    #chargebox[hidden], #refundbox[hidden] { display: none; }
-    #refundbox { border: 2px solid var(--warn); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; } #refundbox li { cursor: default; align-items: center; }
-    #chargebox { border: 2px solid var(--ink); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-    #chargebox .due { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    #chargebox .change { font-size: 22px; font-variant-numeric: tabular-nums; }
-    #chargebox input.cash { font-size: 24px; width: 200px; text-align: right; }
-    .scanwiz { padding-left: 0; } .scanwiz > li { display: block; cursor: default; } .scanwiz > li > * + * { margin-top: 8px; } .scanwiz > li > strong { display: block; } .scanwiz label.sub { display: inline-flex; gap: 6px; align-items: center; }
-    #tillout li { cursor: default; } .done { background: #ecfdf5; border: 1px solid #a7f3d0; color: var(--ok); border-radius: 6px; padding: 8px 10px; }
-    /* Receipts and printing (F02-D) */
-    pre.receipt { font: 13px/1.3 Consolas, "Courier New", monospace; background: #fff; color: #000; border: 1px solid var(--line); white-space: pre; overflow-x: auto; max-height: 420px; max-width: 100%; }
-    select { font: inherit; min-height: 40px; padding: 6px 10px; border-radius: 6px; border: 1px solid #d1d5db; background: inherit; color: inherit; }
-    .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; } .setup-grid { display: grid; gap: 10px; } .setup-users li, .setup-check li { cursor: default; flex-wrap: wrap; } .sub.ok { color: var(--ok); } .sub.warn { color: var(--warn); } .sub.bad { color: var(--bad); } .sub { color: var(--muted); font-size: 13px; }
-    .alert { background: #fef2f2; border: 1px solid #fecaca; color: var(--bad); border-radius: 6px; padding: 8px 10px; }
-    @media (prefers-color-scheme: dark) { .done { background: #064e3b; color: #a7f3d0; } .alert { background: #450a0a; color: #fecaca; } #chargebox { border-color: #e5e7eb; } }
-  </style>
+  <!-- AirFlow design system (@runly/pos-ui), generated into pos-ui/ by packages/pos-ui/build.mjs: local files only. -->
+  <link rel="stylesheet" href="pos-ui/airflow.css" />
 </head>
 <body>
+<div class="app" id="app" data-screen="boot" data-theme="light">
   <!-- lab:start -->
-  <div id="prep" hidden style="background:#fef3c7;color:#92400e;padding:6px 12px;font-size:13px">Runly POS - laboratorio: ventas en efectivo sin conexion con datos sinteticos. No usar en un establecimiento real.</div>
+  <div id="prep" class="labbar" hidden>Runly POS - laboratorio: ventas en efectivo sin conexion con datos sinteticos. No usar en un establecimiento real.</div>
   <!-- lab:end -->
-  <header>
-    <strong>Runly</strong>
-    <span class="pill" id="p-device">Dispositivo: -</span>
-    <span class="pill" id="p-company">Empresa: -</span>
-    <span class="pill" id="p-operator">Operador: -</span>
-    <span class="pill" id="p-conn">Conexion: -</span>
-    <span class="pill" id="p-sync">Sincronizacion: -</span>
-    <span class="pill" id="p-pending">Pendientes: 0</span>
-    <span class="pill" id="p-grant">Autorizacion: -</span>
-    <span class="pill" id="p-storage">Almacenamiento: -</span>
-    <button type="button" id="diagOpen" class="secondary" style="min-height:32px;margin-left:auto">Diagnostico</button>
-  </header>
-  <section id="setup" hidden aria-label="Vincular esta caja" style="max-width:640px;margin:16px auto">
-    <h2>Vincular esta caja con la instancia</h2>
-    <div id="setupBody"></div>
-    <div id="setupMsg" class="sub" role="status" aria-live="polite"></div>
-  </section>
-  <section id="diag" hidden aria-label="Diagnostico" style="max-width:820px;margin:16px auto">
-    <div class="row"><h2 style="flex:1">Diagnostico para soporte</h2><button type="button" id="diagClose" class="secondary">Cerrar</button></div>
-    <p class="sub">Sin PIN, contrasenas, claves, tokens, nombres ni contenido de ventas. Compartelo solo con el soporte autorizado.</p>
-    <pre id="diagOut"></pre>
-    <div class="row"><button type="button" id="diagCopy">Copiar</button><button type="button" id="diagSave" class="secondary">Guardar archivo</button><span id="diagMsg" class="sub" role="status" aria-live="polite"></span></div>
-  </section>
-  <div id="pos" hidden>
-    <div class="panel" id="commercebar" hidden aria-label="Sincronizacion comercial">
-      <div class="row"><strong id="commerceTitle">Sincronizacion con la instancia</strong><span id="commercePill" class="pill">-</span>
-        <input id="instanceUrl" placeholder="URL de la instancia (https://...)" aria-label="URL de la instancia" style="flex:1; min-width:220px" />
-        <button type="button" id="commerceSync" class="secondary">Sincronizar ahora</button></div>
-      <div class="sub ok" id="edgeInfo" hidden></div>
-      <div class="sub" id="commerceInfo"></div>
-      <div class="sub" id="commerceMsg" role="status" aria-live="polite"></div>
-      <div id="recoveryBox" class="alert" hidden>
-        <strong>Terminal revocada.</strong> Las ventas confirmadas en esta terminal siguen guardadas y no se pierden. Para consolidarlas, un administrador genera una autorizacion de recuperacion en el ERP (Identidad &gt; Dispositivos offline) y la pegas aqui.
-        <div class="row" style="margin-top:8px"><input id="recoveryToken" placeholder="Autorizacion de recuperacion" aria-label="Autorizacion de recuperacion" autocomplete="off" style="flex:1; min-width:220px" />
-          <button type="button" id="recoverySend">Enviar por red</button><button type="button" id="recoverySave" class="secondary">Guardar paquete para el ERP</button></div>
-        <div class="sub" id="recoveryMsg" role="status" aria-live="polite"></div>
+  <nav class="nav" id="nav" aria-label="Principal" hidden>
+    <span class="nav-mark" id="navMark"></span>
+    <button type="button" data-go="sale" data-icon="shopping-bag">Vender</button>
+    <button type="button" data-go="till" data-icon="wallet">Caja</button>
+    <button type="button" data-go="sales" data-icon="receipt-text">Ventas</button>
+    <button type="button" data-go="devices" data-icon="printer">Equipos</button>
+    <button type="button" data-go="more" data-icon="layout-grid">Más</button>
+  </nav>
+  <main id="main">
+    <section id="setup" class="setup" hidden aria-label="Vincular esta caja">
+      <aside class="su-steps">
+        <div class="lg-brand" data-mark>Runly POS</div>
+        <ol><li aria-current="step"><i>1</i><span>Vincular con la tienda<small>Código o archivo de vinculación</small></span></li><li><i>2</i><span>Preparar la caja<small>Catálogo, cajeros y folios</small></span></li><li><i>3</i><span>Abrir caja<small>Fondo inicial y primera venta</small></span></li></ol>
+      </aside>
+      <div class="su-main"><div class="su-body">
+        <h1>Vincular esta caja</h1>
+        <div id="setupBody"></div>
+        <div id="setupMsg" class="sub" role="status" aria-live="polite"></div>
+      </div></div>
+    </section>
+
+    <section id="lock" class="login" hidden aria-label="Identificar al cajero"></section>
+
+    <section id="diag" class="page" hidden aria-label="Diagnostico">
+      <header class="page-head"><div><h1>Diagnóstico para soporte</h1><p>Sin PIN, contraseñas, claves, tokens, nombres ni contenido de ventas. Compártelo solo con el soporte autorizado.</p></div><div class="page-acts"><button type="button" id="diagClose" class="secondary">Cerrar</button></div></header>
+      <div class="panel"><pre id="diagOut"></pre>
+        <div class="row"><button type="button" id="diagCopy">Copiar</button><button type="button" id="diagSave" class="secondary">Guardar archivo</button><span id="diagMsg" class="sub" role="status" aria-live="polite"></span></div></div>
+    </section>
+
+    <section id="syncPage" class="page" hidden aria-label="Conexion y sincronizacion">
+      <header class="page-head"><div><h1>Conexión y sincronización</h1><p>Estado real de esta caja: red, ventas por enviar, catálogo y autorización.</p></div><div class="page-acts"><button type="button" id="diagOpen" class="secondary">Diagnóstico</button><button type="button" id="syncClose" class="secondary">Volver a vender</button></div></header>
+      <div class="panel facts-panel">
+        <span class="pill" id="p-device">Dispositivo: -</span>
+        <span class="pill" id="p-company">Empresa: -</span>
+        <span class="pill" id="p-operator">Operador: -</span>
+        <span class="pill" id="p-conn">Conexion: -</span>
+        <span class="pill" id="p-sync">Sincronizacion: -</span>
+        <span class="pill" id="p-pending">Pendientes: 0</span>
+        <span class="pill" id="p-grant">Autorizacion: -</span>
+        <span class="pill" id="p-storage">Almacenamiento: -</span>
       </div>
-    </div>
-    <div class="panel" id="edgeWorkspace" hidden style="grid-column:1/-1" aria-label="Espacio de trabajo Edge">
-      <div class="row"><strong>Espacio Edge</strong><button type="button" id="edgeHistory" class="secondary">Historial compartido</button><button type="button" id="edgeInventory" class="secondary">Disponibilidad compartida</button><button type="button" id="edgeSessions" class="secondary">Sesiones y cortes</button><button type="button" id="edgeConfirmations" class="secondary">Confirmaciones</button><button type="button" id="edgeContingency" class="secondary">Contingencia</button></div>
-      <div class="row"><label>Ámbito <select id="edgeScope" aria-label="Ámbito Edge"><option value="terminal">Mi caja</option><option value="outlet">Sucursal autorizada</option></select></label><input id="edgeSearch" aria-label="Buscar en Edge" placeholder="Folio o SKU, nombre y código en disponibilidad"><button type="button" id="edgeRefresh" class="secondary">Actualizar consulta</button><button type="button" id="edgeFirst" class="secondary">Primera página</button></div>
-      <div id="edgeWorkspaceMessage" class="sub" role="status" aria-live="polite">Elige una consulta.</div><div id="edgeWorkspaceBody"></div><button type="button" id="edgeNext" class="secondary" hidden>Siguiente página</button>
-    </div>
-    <div class="panel" id="tillbar" aria-label="Caja">
-      <div class="row"><strong>Caja</strong><span id="tillstate" class="pill">-</span>
-        <button type="button" id="tillOpen">Abrir caja</button><button type="button" id="tillMove" class="secondary">Movimiento (F6)</button><button type="button" id="tillClose" class="secondary">Arqueo y corte (F7)</button>
-        <button type="button" id="tillSales" class="secondary">Ventas (F10)</button><button type="button" id="tillRefund" class="secondary">Devolucion (F12)</button><button type="button" id="tillIncidents" class="secondary">Incidencias</button><button type="button" id="tillJobs" class="secondary">Impresiones (F11)</button><button type="button" id="tillCloses" class="secondary">Cortes</button><button type="button" id="tillAnalytics" class="secondary">Analitica</button><button type="button" id="tillPrinter" class="secondary">Impresora</button><button type="button" id="switchOp" class="secondary">Cambiar operador (F3)</button></div>
-      <div id="tillalert" class="alert" hidden></div>
-      <div id="tillform"></div>
-      <div id="refundbox" hidden aria-label="Devolucion"></div>
-      <ul id="tillout"></ul>
-    </div>
-    <div class="panel" aria-label="Productos">
-      <div class="row"><input id="scan" placeholder="Escanea o escribe SKU, codigo o nombre" aria-label="Escanear o buscar" autocomplete="off" style="flex:1" /><span id="catpill" class="pill">Catalogo: -</span></div>
-      <small class="sub">Atajos: <kbd>F2</kbd> buscar &nbsp; <kbd>F4</kbd> suspender &nbsp; <kbd>F8</kbd> preparar cobro &nbsp; <kbd>F9</kbd> cobrar &nbsp; <kbd>Esc</kbd> limpiar</small>
-      <ul id="found" role="listbox" aria-label="Resultados"></ul>
-      <div id="posmsg" class="sub" role="status" aria-live="polite"></div>
-    </div>
-    <div class="panel" aria-label="Carrito">
-      <div class="row"><strong id="cartTitle">Carrito</strong><span id="cartState" class="pill"></span><button type="button" id="newCart" class="secondary">Nueva venta</button></div>
-      <div id="review" class="review" hidden></div>
-      <ul id="lines"></ul>
-      <div class="sub" id="sums"></div>
-      <div class="tot" id="total">0.00</div>
-      <div class="row"><button type="button" id="prepare">Preparar cobro (F8)</button><button type="button" id="charge">Cobrar (F9)</button><button type="button" id="suspend" class="secondary">Suspender (F4)</button><button type="button" id="cancelCart" class="secondary">Cancelar venta</button><button type="button" id="accept" class="secondary" hidden>Revisar y aceptar cambios</button></div>
-      <div id="chargebox" hidden aria-label="Cobro"></div>
-      <div class="nopay" id="posAuthorityNotice">Cobro en efectivo con folio local. Las ventas quedan confirmadas en esta terminal y pendientes de sincronizar con la instancia. Tarjeta y transferencia no disponibles sin conexion.<!-- lab:start --> Entorno de laboratorio: no usar en un establecimiento real.<!-- lab:end --></div>
-      <strong>Ventas suspendidas</strong><ul id="held"></ul>
-    </div>
-  </div>
-  <!-- lab:start -->
-  <main id="devmain">
-    <div class="banner">Entorno de desarrollo: todas las operaciones son simulaciones con datos sinteticos. En el POS, las ventas en efectivo y sus folios son locales de laboratorio: no hay pagos bancarios, facturacion ni existencias reales.</div>
-    <section>
-      <h2>Operador</h2>
-      <div class="row">
-        <input id="user" placeholder="Usuario (id)" aria-label="Usuario" />
-        <input id="pin" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN" />
-        <button type="button" id="login">Entrar</button>
-        <button type="button" id="logout" class="secondary">Cambiar operador</button>
+      <div class="panel" id="commercebar" hidden aria-label="Sincronizacion comercial">
+        <div class="row"><strong id="commerceTitle">Sincronizacion con la instancia</strong><span id="commercePill" class="pill">-</span></div>
+        <div class="row"><input id="instanceUrl" placeholder="URL de la instancia (https://...)" aria-label="URL de la instancia" style="flex:1; min-width:220px" />
+          <button type="button" id="commerceSync" class="secondary">Sincronizar ahora</button></div>
+        <div class="sub ok" id="edgeInfo" hidden></div>
+        <div class="sub" id="commerceInfo"></div>
+        <div class="sub" id="commerceMsg" role="status" aria-live="polite"></div>
+        <div id="recoveryBox" class="alert" hidden>
+          <strong>Terminal revocada.</strong> Las ventas confirmadas en esta terminal siguen guardadas y no se pierden. Para consolidarlas, un administrador genera una autorizacion de recuperacion en el ERP (Identidad &gt; Dispositivos offline) y la pegas aqui.
+          <div class="row" style="margin-top:8px"><input id="recoveryToken" placeholder="Autorizacion de recuperacion" aria-label="Autorizacion de recuperacion" autocomplete="off" style="flex:1; min-width:220px" />
+            <button type="button" id="recoverySend">Enviar por red</button><button type="button" id="recoverySave" class="secondary">Guardar paquete para el ERP</button></div>
+          <div class="sub" id="recoveryMsg" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="panel" id="edgeWorkspace" hidden aria-label="Espacio de trabajo Edge">
+        <div class="row"><strong>Espacio Edge</strong><button type="button" id="edgeHistory" class="secondary">Historial compartido</button><button type="button" id="edgeInventory" class="secondary">Disponibilidad compartida</button><button type="button" id="edgeSessions" class="secondary">Sesiones y cortes</button><button type="button" id="edgeConfirmations" class="secondary">Confirmaciones</button><button type="button" id="edgeContingency" class="secondary">Contingencia</button></div>
+        <div class="row"><label>Ámbito <select id="edgeScope" aria-label="Ámbito Edge"><option value="terminal">Mi caja</option><option value="outlet">Sucursal autorizada</option></select></label><input id="edgeSearch" aria-label="Buscar en Edge" placeholder="Folio o SKU, nombre y código en disponibilidad"><button type="button" id="edgeRefresh" class="secondary">Actualizar consulta</button><button type="button" id="edgeFirst" class="secondary">Primera página</button></div>
+        <div id="edgeWorkspaceMessage" class="sub" role="status" aria-live="polite">Elige una consulta.</div><div id="edgeWorkspaceBody"></div><button type="button" id="edgeNext" class="secondary" hidden>Siguiente página</button>
       </div>
     </section>
-    <section>
-      <h2>Productos de prueba</h2>
-      <div class="row">
-        <input id="q" placeholder="SKU, codigo de barras o nombre" aria-label="Buscar" style="flex:1; min-width:220px" />
-        <input id="qty" type="number" min="1" max="100" value="1" aria-label="Cantidad" style="width:80px" />
-        <button type="button" id="search" class="secondary">Buscar</button>
-        <button type="button" id="register">Registrar simulacion</button>
-      </div>
-      <small id="selected">Sin producto seleccionado</small>
-      <ul id="results"></ul>
-    </section>
-    <section>
-      <h2>Historial local</h2>
-      <ul id="history"></ul>
-    </section>
-    <section>
-      <h2>Sincronizacion</h2>
-      <div class="row">
-        <input id="syncUrl" placeholder="URL del servicio de referencia" aria-label="URL de sincronizacion" style="flex:1; min-width:220px" />
-        <button type="button" id="sync">Sincronizar ahora</button>
-      </div>
-    </section>
-    <section>
-      <h2>Supervisor</h2>
-      <div class="row">
-        <button type="button" id="recover" class="secondary">Exportar pendientes</button>
-        <button type="button" id="backup" class="secondary">Crear respaldo</button>
-        <input id="backupName" placeholder="runly-backup-<n>.db" aria-label="Respaldo" />
-        <button type="button" id="restore" class="secondary">Restaurar</button>
-        <button type="button" id="verify" class="secondary">Verificar integridad</button>
-      </div>
-    </section>
-    <section><h2>Resultado</h2><pre id="out"></pre></section>
+
+    <div id="pos" class="sale" data-mode="visual" hidden>
+      <section class="stage" aria-label="Productos">
+        <div class="strip">
+          <div class="topbar">
+            <div class="search" id="searchBox"><span data-icon="search" data-size="22"></span><input id="scan" placeholder="Busca o escanea un producto" aria-label="Escanear o buscar" autocomplete="off" enterkeyhint="search" /><kbd>F2</kbd></div>
+            <div class="seg mode" role="radiogroup" aria-label="Modo de venta" id="modeSeg">
+              <button type="button" role="radio" data-mode="visual" data-icon="layout-grid"><span>Visual</span></button>
+              <button type="button" role="radio" data-mode="counter" data-icon="scan-barcode"><span>Mostrador</span></button>
+            </div>
+            <button type="button" class="status" id="statusBtn" aria-label="Conexión y sincronización"></button>
+            <button type="button" class="operator" id="switchOp" title="Cambiar de cajero (F3)"></button>
+          </div>
+          <div class="cats" id="cats" role="group" aria-label="Categorías"></div>
+        </div>
+        <div class="catalog" id="catalog"><div id="tillGate"></div><div class="grid" id="grid"></div><div id="gridMore"></div></div>
+        <div class="desk" id="desk"></div>
+        <div class="matches" id="matches" hidden><ul id="found" role="listbox" aria-label="Resultados"></ul></div>
+        <div id="posmsg" class="sub" role="status" aria-live="polite"></div>
+        <span id="catpill" class="pill" hidden>Catalogo: -</span>
+      </section>
+
+      <aside class="side" id="side" aria-label="Venta actual">
+        <div class="scan" id="lastScan" data-idle=""></div>
+        <div class="cart" id="cart">
+          <div id="ticket" class="ticket-wrap">
+            <header class="cart-head">
+              <span class="customer" id="saleHead"><span><strong id="cartTitle">Sin venta</strong><small id="cartState"></small></span></span>
+              <button type="button" id="heldBtn" class="btn btn-soft btn-sm" hidden></button>
+              <button type="button" id="suspend" class="iconbtn" title="Dejar en espera (F4)" aria-label="Suspender (F4)" data-icon="circle-pause"></button>
+              <button type="button" id="newCart" class="iconbtn" title="Nueva venta" aria-label="Nueva venta" data-icon="plus"></button>
+              <button type="button" id="cancelCart" class="iconbtn danger" title="Cancelar venta" aria-label="Cancelar venta" data-icon="trash"></button>
+            </header>
+            <div id="tillalert" class="alert" hidden></div>
+            <div id="review" class="review" hidden></div>
+            <button type="button" id="accept" class="secondary" hidden>Revisar y aceptar cambios</button>
+            <div class="cart-cols" aria-hidden="true"><span>Producto</span><span>Cantidad</span><span>Precio</span><span>Importe</span></div>
+            <ul id="lines" class="lines"></ul>
+            <div id="heldBox" class="held" hidden><strong>Ventas en espera</strong><ul id="held"></ul></div>
+          </div>
+          <div class="sum">
+            <div class="sum-row" id="sums"></div>
+            <div class="sum-total"><span>Total<small id="countText">Sin productos</small></span><strong id="total">0.00</strong></div>
+            <button type="button" id="prepare" class="btn btn-pay btn-xl"><span>Cobrar</span><kbd>F9</kbd></button>
+            <button type="button" id="charge" class="btn btn-pay btn-xl" hidden><span>Cobrar</span><kbd>F9</kbd></button>
+            <div class="nopay" id="posAuthorityNotice">Efectivo con folio local: la venta queda confirmada en esta caja y se envía a la tienda al sincronizar.<!-- lab:start --> Entorno de laboratorio: no usar en un establecimiento real.<!-- lab:end --></div>
+          </div>
+        </div>
+      </aside>
+      <div class="cartbar" id="cartbar"></div>
+      <div class="keybar" id="keybar"></div>
+      <div id="chargebox" class="charge-layer" hidden aria-label="Cobro"></div>
+
+      <aside class="sheet" id="tillbar" aria-label="Caja">
+        <header class="sheet-head"><span class="dialog-ic" data-icon="wallet" data-size="22"></span><div><h2>Caja</h2><span id="tillstate" class="pill">-</span></div><button type="button" class="iconbtn" id="sheetClose" aria-label="Cerrar panel" title="Cerrar panel (Esc)" data-icon="x"></button></header>
+        <div class="sheet-body">
+          <div class="tools">
+            <button type="button" id="tillOpen">Abrir caja</button><button type="button" id="tillMove" class="secondary">Movimiento (F6)</button><button type="button" id="tillClose" class="secondary">Arqueo y corte (F7)</button>
+            <button type="button" id="tillSales" class="secondary">Ventas (F10)</button><button type="button" id="tillRefund" class="secondary">Devolución (F12)</button><button type="button" id="tillIncidents" class="secondary">Incidencias</button><button type="button" id="tillJobs" class="secondary">Impresiones (F11)</button><button type="button" id="tillCloses" class="secondary">Cortes</button><button type="button" id="tillAnalytics" class="secondary">Analítica</button><button type="button" id="tillPrinter" class="secondary">Impresora</button>
+          </div>
+          <div id="tillform"></div>
+          <div id="refundbox" hidden aria-label="Devolucion"></div>
+          <ul id="tillout"></ul>
+        </div>
+      </aside>
+    </div>
+
+    <!-- lab:start -->
+    <div id="devmain" class="page">
+      <div class="banner">Entorno de desarrollo: todas las operaciones son simulaciones con datos sinteticos. En el POS, las ventas en efectivo y sus folios son locales de laboratorio: no hay pagos bancarios, facturacion ni existencias reales.</div>
+      <section class="panel">
+        <h2>Operador</h2>
+        <div class="row">
+          <input id="user" placeholder="Usuario (id)" aria-label="Usuario" />
+          <input id="pin" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN" />
+          <button type="button" id="login">Entrar</button>
+          <button type="button" id="logout" class="secondary">Cambiar operador</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Productos de prueba</h2>
+        <div class="row">
+          <input id="q" placeholder="SKU, codigo de barras o nombre" aria-label="Buscar" style="flex:1; min-width:220px" />
+          <input id="qty" type="number" min="1" max="100" value="1" aria-label="Cantidad" style="width:80px" />
+          <button type="button" id="search" class="secondary">Buscar</button>
+          <button type="button" id="register">Registrar simulacion</button>
+        </div>
+        <small id="selected">Sin producto seleccionado</small>
+        <ul id="results" class="list"></ul>
+      </section>
+      <section class="panel"><h2>Historial local</h2><ul id="history" class="list"></ul></section>
+      <section class="panel">
+        <h2>Sincronizacion</h2>
+        <div class="row">
+          <input id="syncUrl" placeholder="URL del servicio de referencia" aria-label="URL de sincronizacion" style="flex:1; min-width:220px" />
+          <button type="button" id="sync">Sincronizar ahora</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Supervisor</h2>
+        <div class="row">
+          <button type="button" id="recover" class="secondary">Exportar pendientes</button>
+          <button type="button" id="backup" class="secondary">Crear respaldo</button>
+          <input id="backupName" placeholder="runly-backup-<n>.db" aria-label="Respaldo" />
+          <button type="button" id="restore" class="secondary">Restaurar</button>
+          <button type="button" id="verify" class="secondary">Verificar integridad</button>
+        </div>
+      </section>
+      <section class="panel"><h2>Resultado</h2><pre id="out"></pre></section>
+    </div>
+    <!-- lab:end -->
   </main>
-  <!-- lab:end -->
+  <dialog class="dialog dialog-wide" id="moreDialog" aria-label="Ir a"></dialog>
+</div>
+  <script src="pos-ui/pos-ui.js"></script>
   <script src="app.js"></script>
   <script src="scan-engine.js"></script>
   <script src="scan.js"></script>
@@ -197,5 +210,7 @@
   <script src="readiness.js"></script>
   <script src="setup.js"></script>
   <script src="diag.js"></script>
+  <script src="login.js"></script>
+  <script src="airflow.js"></script>
 </body>
 </html>

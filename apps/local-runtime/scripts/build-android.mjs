@@ -19,7 +19,8 @@ const NDK = process.env.NDK_HOME ?? join(SDK, 'ndk', 'android-ndk-r27c')
 const env = { ...process.env, ANDROID_HOME: SDK, NDK_HOME: NDK, RUNLY_LR_APP_ID: 'runly.pos', CARGO_TARGET_DIR: join(TAURI, 'target-pos-android') }
 const run = (cmd, args, cwd, ok = [0]) => { const r = spawnSync(cmd, args, { cwd, env, stdio: 'inherit', shell: process.platform === 'win32' }); if (!ok.includes(r.status)) { console.error(`[build-android] ${cmd} ${args[0]} failed (${r.status})`); process.exit(1) } }
 
-// Product UI (no development section), like build-pos.mjs.
+// Product UI (no development section), like build-pos.mjs, with AirFlow (@runly/pos-ui) generated first.
+if (spawnSync(process.execPath, [join(ROOT, '../../packages/pos-ui/build.mjs'), join(ROOT, 'ui', 'pos-ui'), '--scan', join(ROOT, 'ui')], { stdio: 'inherit' }).status !== 0) { console.error('[build-android] pos-ui failed'); process.exit(1) } // no shell: node's path may contain spaces
 const ui = join(ROOT, 'ui-dist'); rmSync(ui, { recursive: true, force: true }); cpSync(join(ROOT, 'ui'), ui, { recursive: true })
 writeFileSync(join(ui, 'index.html'), readFileSync(join(ui, 'index.html'), 'utf8').replace('<title>Runly - terminal local (referencia de desarrollo)</title>', '<title>Runly POS</title>').replace(/<!-- lab:start -->[\s\S]*?<!-- lab:end -->/g, ''))
 

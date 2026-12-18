@@ -68,7 +68,7 @@ const PR = wrap(([a, x]) => window.__TAURI_INTERNALS__.invoke('pos_print', { act
 const D = wrap(([a, x]) => window.__TAURI_INTERNALS__.invoke('pos_doc', { action: a, args: x ?? {} }).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })))
 const login = async (user, pin) => { const r = await inv('identity_login', { userId: user, pin }); await page.evaluate(() => window.runly.refresh()); await sleep(400); return r }
 const hub = () => page.locator('#devicesHub').innerText()
-const openLabels = async () => { await page.click('#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await page.click('#devicesHub button[role="tab"]:has-text("Etiquetas")'); await page.waitForSelector('#devicesHub button:has-text("Agregar impresora de etiquetas")') }
+const openLabels = async () => { await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await page.click('#devicesHub button[role="tab"]:has-text("Etiquetas")'); await page.waitForSelector('#devicesHub button:has-text("Agregar impresora de etiquetas")') }
 const shot = async (name) => { for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.locator('#devicesHub').screenshot({ path: join(SHOTS, `f04d-labels-${name}-${scheme}.png`) }) } await page.emulateMedia({ colorScheme: 'light' }) }
 const job = async (id) => (await D('job', { jobId: id })).v?.job ?? (await D('job', { jobId: id })).v
 const ZPL = { language: 'ZPL', dpi: 203, widthMm: 50, heightMm: 30, gapMm: 2, marginMm: 1, orientation: 'NORMAL' }

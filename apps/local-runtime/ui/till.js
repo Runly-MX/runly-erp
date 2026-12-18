@@ -22,6 +22,8 @@
   const SYNC = { PENDING_SYNC: 'pendiente de sincronizar', IN_RECONCILIATION: 'en conciliacion', ATTENTION: 'requiere atencion', SYNCED: 'sincronizada' }
   let charging = null // { cartId, attemptId, total, busy }
   let status = null
+  let session = null // last `current` answer: the sale screen shows a closed till instead of failing at the charge
+  const { h, icon, keypad, applyKey } = window.RunlyPosUI
   const intents = {} // one op id per intent until it succeeds: a retry after a lost reply reuses it
   const opId = (k) => (intents[k] ??= crypto.randomUUID())
   const done = (k) => delete intents[k]
@@ -51,27 +53,16 @@
   const cents = (s) => (/^\d{1,12}(\.\d{1,2})?$/.test(s) ? Number(s.split('.')[0]) * 100 + Number((s.split('.')[1] ?? '').padEnd(2, '0')) : null)
   const money = (c) => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, '0')}`
 
-  // ---- operator lock --------------------------------------------------------------------------------------------
-  function lockScreen(s) {
-    const f = $('tillform'); f.textContent = ''
-    const users = (s.grant?.users ?? []).filter((u) => u.enrolled)
-    const pin = el('input', { type: 'password', inputMode: 'numeric', placeholder: 'PIN' }); pin.setAttribute('aria-label', 'PIN')
-    let who = users[0]?.userId
-    const pick = el('div', { className: 'row' }, el('strong', { textContent: 'Operador:' }), ...users.map((u) => { const b = btn(u.name ?? u.userId.slice(-6), () => { who = u.userId; [...pick.querySelectorAll('button')].forEach((x) => x.classList.toggle('secondary', x !== b)); pin.focus() }, u.userId !== who); return b }))
-    const login = async () => { const r = await invoke('identity_login', { userId: who, pin: pin.value }).catch((e) => ({ ok: false, reason: e })); pin.value = ''; if (r.ok) { f.textContent = ''; window.runly.refresh() } else P.say(P.explain(r), 'bad') }
-    pin.onkeydown = (e) => { if (e.key === 'Enter') login() }
-    f.append(el('div', { className: 'sub', textContent: 'Terminal bloqueada: identifica al operador con su PIN.' }), pick, el('div', { className: 'row' }, pin, btn('Entrar', login)))
-    pin.focus()
-  }
-
   // ---- session bar ----------------------------------------------------------------------------------------------
+  // Without an operator the AirFlow cashier screen (login.js) takes over; this bar only says so.
   async function refreshTill(s) {
     status = s
-    if (!s.operator) { $('tillstate').textContent = 'Sin operador'; $('tillstate').className = 'pill warn'; if (!$('tillform').querySelector('[type=password]')) lockScreen(s); return }
-    if ($('tillform').textContent.startsWith('Terminal bloqueada')) $('tillform').textContent = ''
+    if (!s.operator) { $('tillstate').textContent = 'Sin operador'; $('tillstate').className = 'pill warn'; return }
     // F04-D: bring back the customer display if one is configured (Rust ignores it otherwise, and respects an operator's close).
     invoke('pos_print', { action: 'displayOpen', args: { auto: true } }).catch(() => null)
     const c = await till('current').catch(() => null)
+    session = c?.ok ? c : null
+    dispatchEvent(new CustomEvent('runly:till', { detail: session }))
     const st = $('tillstate')
     if (!c?.ok) { st.textContent = 'Caja: sin acceso'; st.className = 'pill bad' }
     else if (c.state === 'NONE') { st.textContent = 'Caja cerrada'; st.className = 'pill bad' }
@@ -99,13 +90,18 @@
     if (!b) return
     charging = { cartId: c.cartId, attemptId: b.attemptId, total: c.totals.totalAmount, busy: false }
     const box = $('chargebox'); box.hidden = false; box.textContent = ''
-    const cash = el('input', { className: 'cash', inputMode: 'decimal', placeholder: '0.00', autocomplete: 'off' }); cash.setAttribute('aria-label', 'Efectivo recibido')
-    const change = el('div', { className: 'change', textContent: 'Cambio: -' })
-    const ok = btn('Confirmar cobro (Enter)', () => confirm(cash.value.trim(), ok))
-    const preview = () => { const due = cents(charging.total), got = cents(cash.value.trim()); change.textContent = got == null ? 'Cambio: -' : got < due ? `Faltan ${money(due - got)}` : `Cambio: ${money(got - due)}`; change.className = `change ${got != null && got < due ? 'bad' : ''}` }
+    const cash = h('input.cash', { inputMode: 'decimal', placeholder: '0.00', autocomplete: 'off', attrs: { 'aria-label': 'Efectivo recibido' } })
+    const change = h('div.change', {}, h('span', {}, 'Cambio'), h('strong', {}, '-'))
+    const ok = h('button.btn.btn-pay', { type: 'button', onclick: () => confirm(cash.value.trim(), ok) }, 'Confirmar cobro (Enter)')
+    // Preview only (integer cents): the change of record is the one Rust returns after the commit.
+    const preview = () => {
+      const due = cents(charging.total), got = cents(cash.value.trim())
+      change.replaceChildren(h('span', {}, got != null && got < due ? 'Faltan' : 'Cambio'), h('strong', {}, got == null ? '-' : `$${money(Math.abs(got - due))}`))
+      change.className = `change${got != null && got < due ? ' bad' : ''}`; change.toggleAttribute('data-ok', got != null && got >= due)
+    }
     cash.oninput = preview
     const due = cents(charging.total)
-    const quick = [due, ...[20, 50, 100, 200, 500, 1000].map((d) => Math.ceil(due / (d * 100)) * d * 100)].filter((v, i, a) => v >= due && a.indexOf(v) === i).slice(0, 6)
+    const quick = [due, ...[20, 50, 100, 200, 500, 1000].map((d) => Math.ceil(due / (d * 100)) * d * 100)].filter((v, i, a) => v >= due && a.indexOf(v) === i).slice(0, 4)
     // A HID scanner types a whole code in a few ms then Enter: in the payment field that must never become an amount.
     let last = 0, fast = 0
     cash.onkeydown = (e) => {
@@ -113,9 +109,26 @@
       if (e.key === 'Enter') { e.preventDefault(); if (fast >= 4) { cash.value = ''; preview(); P.say('Escaneo ignorado durante el cobro', 'warn'); fast = 0; return } confirm(cash.value.trim(), ok) }
       if (e.key === 'Escape') { e.preventDefault(); cancel() }
     }
-    box.append(el('div', { className: 'sub', textContent: 'Cobro en efectivo' }), el('div', { className: 'due', textContent: `Total ${charging.total}` }),
-      el('div', { className: 'row' }, el('label', { className: 'sub', textContent: 'Recibido' }), cash, ...quick.map((v, i) => btn(i === 0 && v === due ? `Exacto ${money(v)}` : money(v), () => { cash.value = money(v); preview(); cash.focus() }, true))),
-      change, el('div', { className: 'row' }, ok, btn('Cancelar (Esc)', cancel, true)), el('div', { className: 'sub', textContent: 'Tarjeta y transferencia: no disponibles sin conexion.' }))
+    // Only cash has engine backing in this terminal today: the other methods are shown, disabled, with the reason.
+    const method = (ic, text, note, on) => h('button', { type: 'button', disabled: !on, attrs: { role: 'radio', 'aria-checked': String(on) } }, icon(ic, 24), h('span', {}, text, note ? h('small', {}, note) : null))
+    const tot = c.totals ?? {}
+    box.append(h('div.charge', { attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cobrar' } },
+      h('header.ch-head', {}, h('h1', {}, 'Cobrar'), h('span.ch-who', {}, icon('receipt-text', 18), `Venta ${c.cartId.slice(-6)}`), h('button.btn.btn-ghost', { type: 'button', onclick: cancel }, 'Cancelar (Esc)')),
+      h('div.entry', { dataset: { method: 'cash' } },
+        h('div.seg.methods', { attrs: { role: 'radiogroup', 'aria-label': 'Forma de pago' } }, method('banknote', 'Efectivo', null, true), method('credit-card', 'Tarjeta', 'No disponible', false), method('landmark', 'Transferencia', 'No disponible', false), method('arrow-left-right', 'Mixto', 'No disponible', false)),
+        h('div.entry-form', {},
+          h('label.amount', {}, h('span', {}, 'Recibido'), h('span.amount-in', {}, h('i', {}, '$'), cash)),
+          h('div.sugs', {}, quick.map((v, i) => h('button.btn.btn-soft', { type: 'button', onclick: () => { cash.value = money(v); preview(); cash.focus() } }, i === 0 && v === due ? `Exacto ${money(v)}` : `$${money(v)}`))),
+          change,
+          h('p.help', {}, 'Tarjeta, transferencia y pago dividido todavía no están disponibles en esta caja.')),
+        keypad((k) => { cash.value = applyKey(cash.value.trim(), k); preview(); if (matchMedia('(pointer:fine)').matches) cash.focus() })),
+      h('div.ledger', {},
+        h('div.due', {}, h('span', {}, 'Total a cobrar'), h('strong', {}, `$${charging.total}`)),
+        h('dl.books', {},
+          h('div', {}, h('dt', {}, 'Partidas'), h('dd', {}, String(tot.lineCount ?? c.lines?.length ?? 0))),
+          tot.taxAmount ? h('div', {}, h('dt', {}, 'Impuestos incluidos'), h('dd', {}, `$${tot.taxAmount}`)) : null,
+          h('div', {}, h('dt', {}, 'Folio'), h('dd', {}, 'Se asigna al confirmar')))),
+      h('div.ch-foot', {}, ok)))
     cash.focus()
   }
 
@@ -163,13 +176,42 @@
   function showDone(r) {
     charging = null
     const box = $('chargebox'); box.textContent = ''
-    const next = btn('Nueva venta (Enter)', () => { box.hidden = true; box.textContent = ''; P.clear(); P.focusScan(); $('scan').focus() })
-    box.append(el('div', { className: 'done' }, el('strong', { textContent: `${r.state === 'CONFIRMED_EDGE' ? 'Venta confirmada por el Edge' : 'Venta confirmada en esta terminal'} · Folio ${r.folio}` }),
-      el('div', { textContent: `Total ${r.total} · Recibido ${r.tendered} · Cambio ${r.change}` }),
-      el('div', { className: 'sub', textContent: `Estado: ${SYNC[r.sync] ?? r.sync}${r.folioLow ? ` · quedan ${r.folioRemaining} folios` : ''}` })), el('div', { className: 'row' }, next))
+    const next = h('button.btn.btn-primary.btn-lg', { type: 'button', onclick: () => { box.hidden = true; box.textContent = ''; P.clear(); P.focusScan(); $('scan').focus() } }, 'Nueva venta (Enter)')
+    const tick = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); tick.setAttribute('class', 'tick'); tick.setAttribute('viewBox', '0 0 64 64'); tick.setAttribute('aria-hidden', 'true')
+    tick.innerHTML = '<circle cx="32" cy="32" r="28" opacity=".25"/><path d="M19 33l9 9 17-19"/>'
+    const prints = h('div.done-prints')
+    const paper = h('div.done-receipt')
+    box.append(h('div.done-page', { attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Venta confirmada' } },
+      h('div.done-main', {}, tick,
+        h('h1', {}, `${r.state === 'CONFIRMED_EDGE' ? 'Venta confirmada por el Edge' : 'Venta confirmada en esta terminal'} · Folio ${r.folio}`),
+        h('div.done-change', {}, h('span', {}, 'Cambio'), h('strong', {}, `$${r.change}`)),
+        h('p.sr', { attrs: { role: 'status' } }, `Total ${r.total} · Recibido ${r.tendered} · Cambio ${r.change}`), // one spoken summary of the figures shown above
+        h('dl.facts', {},
+          h('div', {}, h('dt', {}, 'Total'), h('dd', {}, `$${r.total}`)),
+          h('div', {}, h('dt', {}, 'Recibido en efectivo'), h('dd', {}, `$${r.tendered}`)),
+          h('div', {}, h('dt', {}, 'Estado'), h('dd', {}, `${SYNC[r.sync] ?? r.sync ?? 'guardada en esta caja'}${r.folioLow ? ` · quedan ${r.folioRemaining} folios` : ''}`))),
+        prints, h('div.done-acts', {}, next)),
+      paper))
     P.say(`Cobrado. Folio ${r.folio}`, 'ok'); next.focus()
-    window.runlyDocs?.afterSale(r, box) // printing is an effect after the commit: never awaited before the next sale
+    window.runlyDocs?.afterSale(r, prints) // printing is an effect after the commit: never awaited before the next sale
+    if (r.saleId) ticket(r.saleId, paper) // the receipt exactly as the engine stored it; a failure only leaves the space empty
     window.runly.refresh()
+  }
+  /** Paper receipt from `pos_till sale`: every figure is the stored one, nothing is recomputed. */
+  async function ticket(saleId, into) {
+    const s = await till('sale', { saleId }).catch(() => null); const rc = s?.receipt; if (!rc) return
+    const pay = rc.payments?.[0]
+    into.append(h('div.ticket', { attrs: { 'aria-label': `Comprobante ${rc.folio?.text ?? ''}` } },
+      h('div.rc-head', {}, h('small', {}, new Date(rc.issuedAt).toLocaleString('es-MX')), h('b', {}, `Folio ${rc.folio?.text ?? ''}`)),
+      h('ul', {}, rc.lines.map((l) => h('li', {}, h('span', {}, l.snapshot.name), h('span', {}, `$${l.totalAmount}`), h('em', {}, h('i', {}, `${l.quantity} x $${l.snapshot.unitPrice}`), l.discountAmount && l.discountAmount !== '0' && l.discountAmount !== '0.00' ? h('i', {}, `desc. $${l.discountAmount}`) : null)))),
+      h('dl', {},
+        h('div', {}, h('dt', {}, 'Subtotal'), h('dd', {}, `$${rc.totals.netBase}`)),
+        h('div', {}, h('dt', {}, 'Impuestos'), h('dd', {}, `$${rc.totals.taxAmount}`)),
+        h('div.rc-total', {}, h('dt', {}, 'Total'), h('dd', {}, `$${rc.totals.totalAmount}`)),
+        pay ? h('div', {}, h('dt', {}, 'Efectivo'), h('dd', {}, `$${pay.tendered}`)) : null,
+        pay ? h('div', {}, h('dt', {}, 'Cambio'), h('dd', {}, `$${pay.change}`)) : null),
+      rc.notice ? h('p', {}, h('small', {}, rc.notice)) : null,
+      s.receiptIntact === false ? h('p', {}, h('small', {}, 'Integridad no verificada')) : null))
   }
 
   async function cancel() {
@@ -179,9 +221,14 @@
   }
 
   // ---- till actions ---------------------------------------------------------------------------------------------
+  /** Opening fund: one op id until it succeeds (a retry after a lost reply reuses it). Shared by the sheet and the AirFlow opening screen. */
+  async function openTill(v) {
+    if (await t('open', { opId: opId('open'), opening: v }, 'Caja abierta')) { done('open'); window.runly.refresh(); return true }
+    return false
+  }
   $('tillOpen').onclick = async () => {
     const v = await ask('Fondo inicial (ej. 500.00)', { value: '0.00' }); if (v == null) return
-    if (await t('open', { opId: opId('open'), opening: v }, 'Caja abierta')) { done('open'); window.runly.refresh() }
+    await openTill(v)
   }
   $('tillMove').onclick = async () => {
     const kind = await ask('Tipo: E = entrada de efectivo, R = retiro'); if (!kind) return
@@ -241,5 +288,5 @@
     if (keys[e.key]) { e.preventDefault(); keys[e.key]() }
   })
   window.runlyRefreshed.push(refreshTill)
-  window.runlyTill = { charge: (c) => openCharge(c), busy: () => !!charging, till, get status() { return status } }
+  window.runlyTill = { charge: (c) => openCharge(c), busy: () => !!charging, till, get status() { return status }, get session() { return session }, open: openTill }
 })()

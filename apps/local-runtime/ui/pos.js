@@ -36,32 +36,44 @@
     if (item) await window.runlyPosQty.capture(item); focusScan()
   }
 
+  const { h, icon, monogram } = window.RunlyPosUI
+  const nonZero = (a) => a && !/^0(\.0+)?$/.test(String(a))
+  let selLine = null // line whose actions are open (AirFlow: one selected line, arrows move it)
   function render(c) {
     current = c
     $('cartTitle').textContent = c ? `Venta ${c.cartId.slice(-6)}` : 'Sin venta'
-    const st = $('cartState'); st.textContent = c ? ({ DRAFT: 'Borrador', SUSPENDED: 'Suspendida', READY_FOR_PAYMENT: 'Lista para cobro', CANCELLED: 'Cancelada', PAID: 'Cobrada' }[c.state] ?? c.state) : ''; st.className = `pill ${c?.state === 'READY_FOR_PAYMENT' ? 'ok' : ''}`
+    const st = $('cartState'); st.textContent = c ? ({ DRAFT: 'En captura', SUSPENDED: 'Suspendida', READY_FOR_PAYMENT: 'Lista para cobro', CANCELLED: 'Cancelada', PAID: 'Cobrada' }[c.state] ?? c.state) : 'Escanea o elige un producto'; st.className = c?.state === 'READY_FOR_PAYMENT' ? 'ok' : ''
     const ul = $('lines'); ul.textContent = ''
     const editable = c?.state === 'DRAFT' && !(c.review?.length)
+    if (!c?.lines?.some((l) => l.lineId === selLine)) selLine = null
     for (const l of c?.lines ?? []) {
-      const li = document.createElement('li'); li.dataset.line = l.lineId
-      const name = document.createElement('span'); name.className = 'line-name'
-      name.textContent = `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`
-      const meta = document.createElement('small'); meta.className = 'sub'
-      meta.textContent = ` ${l.sku} · ${l.unitPrice}${l.discount?.amount && l.discount.amount !== '0' && l.discount.amount !== '0.00' ? ` · desc. -${l.discount.amount}` : ''}${l.pricing?.appliedRuleIds?.length ? ` · promo (${l.ruleDiscount})` : ''}`
-      name.append(meta)
       const unit = window.runlyPosQty?.UNIT[l.unit]; const measured = unit && l.unit !== 'PIECE'
-      const qty = document.createElement('input'); qty.className = 'qty'; qty.type = measured ? 'text' : 'number'; if (measured) qty.inputMode = 'decimal'; else { qty.min = '0'; qty.step = '1' } qty.value = l.qtyText ?? l.qty; qty.disabled = !editable; qty.setAttribute('aria-label', `Cantidad de ${l.name}${measured ? ` en ${unit.name}s` : ''}`)
-      qty.onchange = async () => { const r = await run('setQty', { cartId: c.cartId, lineId: l.lineId, qty: String(qty.value).trim().replace(',', '.') }); if (r) render(r); else await reload(); focusScan() }
-      if (measured) { const u = document.createElement('small'); u.className = 'sub'; u.textContent = `${unit.short}${l.qtySource?.kind === 'SCALE' ? (l.qtySource.simulated ? ' (bascula simulada)' : ' (bascula)') : l.qtySource?.kind === 'MIXED' ? ' (mixto)' : ''}`; name.append(u) }
-      const tot = document.createElement('strong'); tot.textContent = l.totalAmount
-      const disc = document.createElement('button'); disc.type = 'button'; disc.className = 'secondary'; disc.textContent = '%'; disc.title = 'Descuento'; disc.disabled = !editable
-      disc.onclick = () => discount(l)
-      const del = document.createElement('button'); del.type = 'button'; del.className = 'secondary'; del.textContent = '×'; del.title = 'Quitar'; del.setAttribute('aria-label', `Quitar ${l.name}`); del.disabled = !editable
-      del.onclick = async () => { const r = await run('setQty', { cartId: c.cartId, lineId: l.lineId, qty: 0 }); if (r) render(r); focusScan() }
-      li.append(name, qty, tot, disc, del); ul.append(li)
+      const sel = editable && selLine === l.lineId
+      const saved = [nonZero(l.discount?.amount) ? `Descuento ${l.discount.kind === 'PERCENT' && l.discount.value ? `${Number(l.discount.value)} %` : ''}, ahorra $${l.discount.amount}` : null, l.pricing?.appliedRuleIds?.length && nonZero(l.ruleDiscount) ? `Promoción, ahorra $${l.ruleDiscount}` : null].filter(Boolean).join(' · ')
+      const source = measured ? `${l.qtySource?.kind === 'SCALE' ? (l.qtySource.simulated ? ' (bascula simulada)' : ' (bascula)') : l.qtySource?.kind === 'MIXED' ? ' (mixto)' : ''}` : ''
+      const qtyText = `${l.qtyText ?? l.qty}${measured ? ` ${unit.short}` : ''}${source}`
+      const main = h('button.line-main', { type: 'button', attrs: { 'aria-expanded': String(sel) }, onclick: () => { selLine = sel ? null : l.lineId; render(current) } },
+        monogram(l.name, l.categoryName), h('span.line-name', {}, `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`, h('small', {}, l.sku)),
+        h('span.line-qty', {}, qtyText), h('span.line-unit', {}, `$${l.unitPrice}`), h('span.line-net', {}, `$${l.totalAmount}`),
+        saved ? h('span.line-note', {}, icon('badge-percent', 15), saved) : null)
+      const li = h('li.line', { dataset: { line: l.lineId, ...(sel ? { sel: '' } : {}) } }, main)
+      if (sel) {
+        const setQty = async (q) => { const r = await run('setQty', { cartId: c.cartId, lineId: l.lineId, qty: q }); if (r) render(r); else await reload(); focusScan() }
+        const qty = h('input.qty', { type: measured ? 'text' : 'number', value: l.qtyText ?? l.qty, attrs: { 'aria-label': `Cantidad de ${l.name}${measured ? ` en ${unit.name}s` : ''}` } })
+        if (measured) qty.inputMode = 'decimal'; else { qty.min = '0'; qty.step = '1' }
+        qty.onchange = () => setQty(String(qty.value).trim().replace(',', '.'))
+        const stepper = measured ? h('span.stepper', {}, qty) : h('span.stepper', {},
+          h('button.iconbtn', { type: 'button', title: 'Restar uno', attrs: { 'aria-label': 'Restar uno' }, onclick: () => setQty(String(Math.max(0, Number(l.qty) - 1))) }, icon('minus')), qty,
+          h('button.iconbtn', { type: 'button', title: 'Sumar uno', attrs: { 'aria-label': 'Sumar uno' }, onclick: () => setQty(String(Number(l.qty) + 1)) }, icon('plus')))
+        li.append(h('div.line-acts', {}, stepper,
+          h('button.btn.btn-soft.btn-sm', { type: 'button', title: 'Descuento', onclick: () => discount(l) }, icon('badge-percent'), h('span', {}, 'Descuento')),
+          h('button.iconbtn.danger', { type: 'button', title: 'Quitar', attrs: { 'aria-label': `Quitar ${l.name}` }, onclick: () => setQty(0) }, icon('trash'))))
+      }
+      ul.append(li)
     }
     const t = c?.totals
-    $('sums').textContent = t ? `Subtotal ${t.netBase} · Impuestos ${t.taxAmount} · ${t.lineCount} linea(s)${c.currency ? ` · ${c.currency}` : ''}` : ''
+    $('sums').replaceChildren(...(t ? [h('span', {}, nonZero(t.taxAmount) ? 'Impuestos incluidos' : 'Subtotal'), h('span', {}, `$${nonZero(t.taxAmount) ? t.taxAmount : t.netBase}`)] : []))
+    $('countText').textContent = t?.lineCount ? `${t.lineCount} ${t.lineCount === 1 ? 'partida' : 'partidas'}${c.currency ? ` · ${c.currency}` : ''}` : 'Sin productos'
     $('total').textContent = t?.totalAmount ?? '0.00'
     const rv = $('review'); const reasons = c?.review ?? []
     rv.hidden = !reasons.length; $('accept').hidden = !reasons.length
@@ -70,6 +82,21 @@
     $('suspend').disabled = !c || !['DRAFT', 'READY_FOR_PAYMENT'].includes(c.state)
     $('cancelCart').disabled = !c || ['CANCELLED', 'PAID'].includes(c.state)
     $('charge').disabled = c?.state !== 'READY_FOR_PAYMENT'
+    $('charge').hidden = $('charge').disabled; $('prepare').hidden = !$('charge').hidden // one "Cobrar": prepare first, or open the prepared one
+    window.runlyAirflow?.cartChanged(c)
+  }
+  /** Counter keys on the selected line (arrows, + and -, Delete). Quantities always go through Rust (setQty). */
+  function lineKey(e) {
+    const c = current; if (!c || c.state !== 'DRAFT' || c.review?.length || !c.lines.length) return false
+    const a = document.activeElement; if (a && ((a.tagName === 'INPUT' && a.value) || a.closest?.('#found, #tillbar, #chargebox, dialog, [data-scan-sensitive]'))) return false
+    const i = c.lines.findIndex((l) => l.lineId === selLine)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { selLine = c.lines[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + c.lines.length) % c.lines.length].lineId; render(c); $('lines').querySelector('[data-sel]')?.scrollIntoView({ block: 'nearest' }); return true }
+    if (i < 0) return false
+    const l = c.lines[i], measured = l.unit && l.unit !== 'PIECE'
+    const set = (q) => run('setQty', { cartId: c.cartId, lineId: l.lineId, qty: q }).then((r) => { if (r) render(r) })
+    if ((e.key === '+' || e.key === '-') && !measured) { set(String(Math.max(0, Number(l.qty) + (e.key === '+' ? 1 : -1)))); return true }
+    if (e.key === 'Delete') { set(0); return true }
+    return false
   }
 
   async function reload() { if (current) { const r = await run('get', { cartId: current.cartId }); if (r) render(r) } }
@@ -103,11 +130,12 @@
     const ul = $('found'); ul.textContent = ''
     if (res?.ok === false) return say(explain(res), 'bad')
     for (const it of res.items ?? []) {
-      const li = document.createElement('li'); li.className = 'pick'; li.tabIndex = 0; li.setAttribute('role', 'option')
-      const n = document.createElement('span'); n.className = 'line-name'; n.textContent = `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`
-      const m = document.createElement('small'); m.className = 'sub'; m.textContent = ` ${it.sku}`; n.append(m)
-      const p = document.createElement('strong'); p.textContent = `${it.price ?? (it.priceMinor / 100).toFixed(2)}${it.active === false ? ' INACTIVO' : ''}`
-      li.append(n, p)
+      const unit = window.runlyPosQty?.UNIT[it.quantityUnit]
+      const li = h('li.pick', { tabIndex: 0, attrs: { role: 'option' }, dataset: it.active === false ? { out: '' } : {} },
+        monogram(it.name, it.categoryName),
+        h('span.line-name', {}, `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`, h('small', {}, `${it.sku}${it.barcode ? ` · ${it.barcode}` : ''}`)),
+        h('small', {}, it.active === false ? 'Inactivo' : unit && it.quantityUnit !== 'PIECE' ? `Por ${unit.name}` : it.categoryName ?? ''),
+        h('strong', {}, `$${it.price ?? (it.priceMinor / 100).toFixed(2)}${it.active === false ? ' INACTIVO' : ''}`))
       const pick = () => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan)
       li.onclick = pick; li.onkeydown = (e) => { if (e.key === 'Enter') pick(); if (e.key === 'ArrowDown') li.nextElementSibling?.focus(); if (e.key === 'ArrowUp') (li.previousElementSibling ?? $('scan')).focus() }
       ul.append(li)
@@ -146,7 +174,11 @@
       li.onclick = go; li.onkeydown = (e) => { if (e.key === 'Enter') go() }
       ul.append(li)
     }
+    const n = r?.carts?.length ?? 0
+    $('heldBox').hidden = !n; $('heldBtn').hidden = !n
+    $('heldBtn').replaceChildren(icon('clock', 18), h('span', {}, String(n))); $('heldBtn').title = `${n} ${n === 1 ? 'venta' : 'ventas'} en espera`; $('heldBtn').setAttribute('aria-label', $('heldBtn').title)
   }
+  $('heldBtn').onclick = () => { $('heldBox').scrollIntoView({ block: 'nearest' }); $('held').firstElementChild?.focus() }
 
   // Typing searches after a short pause. Enter (a person) and every reader burst go through the Scan Engine (scan.js): the
   // sale context below receives them one at a time, in order; a reader's characters never trigger the per-key search.
@@ -196,6 +228,7 @@
     if (e.key === 'F4' && !$('suspend').disabled) { e.preventDefault(); $('suspend').click() }
     if (e.key === 'F8') { e.preventDefault(); prepareKey() }
     if (e.key === 'Escape' && document.activeElement === $('scan')) { $('scan').value = ''; $('found').textContent = '' }
+    if (['ArrowDown', 'ArrowUp', '+', '-', 'Delete'].includes(e.key) && !e.ctrlKey && !e.altKey && !document.querySelector('.app[data-sheet]') && lineKey(e)) e.preventDefault()
   })
 
   window.runlyRefreshed.push(async (s) => {
@@ -209,5 +242,5 @@
     if (!s.operator) { current = null; render(null) }
   })
   render(null)
-  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, ensureCart, get current() { return current }, clear() { current = null; render(null) } }
+  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, ensureCart, pick: (it) => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan), get current() { return current }, clear() { current = null; render(null) } }
 })()

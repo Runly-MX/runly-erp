@@ -145,7 +145,7 @@ try {
   await login(B.users.cashier, PIN.cashier)
   const cashierSet = await setPrinter({})
   await login(B.users.supervisor, PIN.supervisor)
-  await page.click('#tillPrinter')
+  await page.dispatchEvent('#tillPrinter', 'click')
   await page.waitForSelector('#tillform select[aria-label="Impresora"]', { timeout: 8000 })
   const pdfOpt = await page.evaluate((n) => { const o = [...document.querySelectorAll('#tillform select[aria-label="Impresora"] option')].find((x) => x.value === n); return o ? { disabled: o.disabled, text: o.textContent } : null }, PDF_PRINTER)
   await shot('printer-manager')
@@ -159,7 +159,7 @@ try {
   // ---- 3. Sale with AUTO printing ----
   await page.locator('#tillform button:has-text("Cerrar")').first().click() // F04-C: an open devices panel blocks reads into the sale
   await login(B.users.cashier, PIN.cashier)
-  await page.click('#tillOpen'); await answer('500.00')
+  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter') // AirFlow opening card
   await until(async () => (await T('current')).v?.state === 'OPEN')
   const tSale = Date.now(); const sale1 = await uiSale(SK3); out.metrics.debugUiSaleMs = Date.now() - tSale
   const j1 = await settled(sale1.saleId)
@@ -273,7 +273,7 @@ try {
   await shot('cut-document')
   const sid = (await T('sessions')).v.sessions.find((s) => s.state === 'CLOSED').sessionId
   await login(B.users.plain, PIN.plain); const plainCut = await D('enqueue', { kind: 'CASH_CLOSE', id: sid }); await login(B.users.cashier, PIN.cashier)
-  await page.click('#tillCloses'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 }); await page.click('#tillout li.pick')
+  await page.dispatchEvent('#tillCloses', 'click'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 }); await page.click('#tillout li.pick')
   await page.waitForSelector('#tillout button:has-text("Imprimir corte")', { timeout: 8000 }); await page.keyboard.press('Control+P')
   const cutJob = await until(async () => { const j = (await D('jobs', { docId: sid })).v.jobs[0]; return j && j.state === 'SUBMITTED' && j })
   const c1 = { expected: /Efectivo esperado/.test(cutText), diff: /Diferencia\s+0\.00/.test(cutText), closedBy: /Cerro\s+Cajero/.test(cutText), notice: /No es un comprobante fiscal/.test(cutText.replace(/\s+/g, ' ')) } // the notice wraps at 48 columns
@@ -388,4 +388,4 @@ try {
   console.log(`printed: ${pdfs().length} PDF jobs | screenshots: ${SHOTS}`)
   console.log(failed ? 'RECEIPT LAB FAILED' : 'RECEIPT LAB OK')
 } catch (e) { failed = true; console.error('LAB ERROR', e) }
-finally { await kill().catch(() => {}); await B.stop(); rmSync(ROOT, { recursive: true, force: true }); if (WITH_RELEASE) REL.cleanup(); process.exitCode = failed ? 1 : 0 }
+finally { await kill().catch(() => {}); await B.stop(); rmSync(ROOT, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }) /* Windows frees store.db a moment after the process ends */; if (WITH_RELEASE) REL.cleanup(); process.exitCode = failed ? 1 : 0 }

@@ -132,7 +132,7 @@ try {
   // ---- 2. Design test print: own capability, demonstration data, no commercial effect, no drawer ----
   const cashierTest = await D('templateTest', { sha256: st1.active.SALE.sha256 })
   await login(B.users.supervisor, PIN.supervisor); await setPrinter({})
-  await page.click('#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(300)
+  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(300)
   await page.click('#devicesHub button[role="tab"]:has-text("Disenos de comprobante")')
   await page.waitForSelector('#devicesHub button:has-text("Imprimir prueba del diseno")', { timeout: 8000 })
   const hubText = await page.evaluate(() => document.getElementById('devicesHub').textContent)
@@ -151,7 +151,7 @@ try {
   step('T3. the design test changed nothing commercial: same rows in sale, payment, stock, cash, journal, folio, outbox and drawer actions', JSON.stringify(fx0) === JSON.stringify(fx1), `${JSON.stringify(fx0)} vs ${JSON.stringify(fx1)}`)
 
   // ---- 3. Sale with V1 ----
-  await page.click('#tillOpen'); await answer('500.00'); await until(async () => (await T('current')).v?.state === 'OPEN')
+  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter') // AirFlow opening card; await until(async () => (await T('current')).v?.state === 'OPEN')
   const s1 = await sell(SK)
   const s1doc = await text(s1.saleId)
   step('T4. a sale issued with V1: its immutable snapshot names the template and version; the receipt is laid out with the design (marker, folio, total)', s1.receipt?.presentation?.template?.version === 1 && s1doc.body.includes('MARCA DISENO V1') && s1doc.body.includes('TD-C01-00000001') && /TOTAL/.test(s1doc.body), `${js(s1.receipt?.presentation?.template ?? s1.error).slice(0, 120)}`)

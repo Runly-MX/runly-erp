@@ -1,0 +1,9 @@
+{
+  "name": "@runly/pos-ui",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Runly POS AirFlow design system: tokens, components and layouts (CSS), local font and icons, framework-free DOM kit",
+  "files": ["src", "fonts", "build.mjs"],
+  "scripts": { "test": "node --test src/" }
+}

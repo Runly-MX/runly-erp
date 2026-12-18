@@ -36,7 +36,14 @@ function stripLab(html) {
   return out
 }
 
+/** AirFlow (@runly/pos-ui) is generated into ui/pos-ui before the UI is copied: the shipped UI never depends on a stale copy. */
+function buildPosUi() {
+  const r = spawnSync(process.execPath, [resolve(ROOT, '../../packages/pos-ui/build.mjs'), join(ROOT, 'ui', 'pos-ui'), '--scan', join(ROOT, 'ui')], { stdio: 'inherit' })
+  if (r.status !== 0) throw new Error('POS_UI_BUILD_FAILED')
+}
+
 function makeUi(dest) {
+  buildPosUi()
   rmSync(dest, { recursive: true, force: true })
   cpSync(join(ROOT, 'ui'), dest, { recursive: true })
   if (!lab) {

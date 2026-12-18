@@ -141,7 +141,7 @@ try {
   }
   const w1 = await wizard(T1), w2 = await wizard(T2)
   for (const tm of [T1, T2]) { await tm.inv('identity_login', { userId: cashier?.id, pin: PIN.cashier }); await tm.sync(URL_) }
-  const openTill = async (tm, amount) => { await tm.page.evaluate(() => window.runly.refresh()); await tm.page.locator('#tillOpen').click(); const input = tm.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(tm, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
+  const openTill = async (tm, amount) => { await tm.page.evaluate(() => window.runly.refresh()); const input = tm.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(tm, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
   await openTill(T1, '500.00'); await openTill(T2, '300.00')
   const a1 = await sell(T1, 'REF600', 2), a2 = await sell(T2, 'REF600', 1)
   step('I4. the installed Edge serves: Edge keys DPAPI-protected, the admin proxy reaches the Edge over its pinned CA, local administration creates operator/terminals/product/stock/series, two real release-lab registers are provisioned through the real wizard (pinned fingerprint) and both sales are CONFIRMED_EDGE',

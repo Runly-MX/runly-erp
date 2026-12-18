@@ -1,0 +1,158 @@
+/* Bridge: AirFlow for the installed runtime (apps/local-runtime/ui). Screens, the tools sheet, the charge layer, and the
+   plain elements the engine modules create (button, input, select, .row, .sub, .pill, .alert, li). Tokens only. */
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Density: the same components, three control sizes */
+.app[data-density=compact] { --tap: 38px; }
+.app[data-density=touch] { --tap: 54px; }
+
+/* Screens: one at a time (airflow.js sets data-screen) */
+.app:is([data-screen=boot], [data-screen=login], [data-screen=setup], [data-screen=diag], [data-screen=dev]) { grid-template-columns: minmax(0, 1fr); }
+.app:not([data-screen=sale]) #pos { display: none !important; }
+.app[data-screen=boot] main > * { display: none; }
+.app[data-screen=dev] { overflow: auto; } .app[data-screen=dev] main { height: auto; }
+#devmain { max-width: 980px; margin: 0 auto; height: auto; overflow: visible; }
+.labbar { position: absolute; bottom: 0; left: 50%; translate: -50% 0; z-index: 80; padding: 3px 12px; border-radius: 10px 10px 0 0; background: var(--warn-soft); color: var(--warn); font-size: 12.5px; font-weight: 650; pointer-events: none; max-width: 90vw; text-align: center; }
+.banner { background: var(--warn-soft); color: var(--warn); border-radius: var(--r-m); padding: 10px 14px; font-size: 14px; font-weight: 600; }
+@media (max-width: 1023px) { .app:is([data-screen=sale], [data-screen=sync], [data-screen=open]) { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); } }
+
+/* Product without a picture: initials over a hue from its category */
+.pic-mono { container-type: inline-size; background: oklch(.94 .045 calc(var(--h, 210) * 1deg)); color: oklch(.42 .1 calc(var(--h, 210) * 1deg)); }
+.app[data-theme=dark] .pic-mono { background: oklch(.33 .05 calc(var(--h, 210) * 1deg)); color: oklch(.88 .07 calc(var(--h, 210) * 1deg)); }
+.pic-mono b { font-size: 34cqi; font-weight: 760; letter-spacing: -.02em; line-height: 1; }
+
+/* Sale */
+#pos { position: relative; }
+.sale[data-mode=visual] :is(#desk, #lastScan) { display: none; }
+.sale[data-mode=counter] :is(#catalog, .cats) { display: none; }
+.ticket-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.desk .ticket-wrap { min-height: 0; }
+.sale[data-mode=counter] .cart { background: none; box-shadow: none; border-radius: 0; flex: none; }
+.cart { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.app .customer small { color: var(--ink-2); font-weight: 500; } .app .customer small.ok { color: var(--ok); font-weight: 650; }
+.customer strong { font-weight: 680; }
+.cart-head .iconbtn.danger { color: var(--bad); }
+.cart-head .btn-sm { min-height: 36px; }
+.line-acts .qty { width: 72px; height: 40px; text-align: center; border: 0; background: none; font-weight: 700; font-size: 16px; color: inherit; -moz-appearance: textfield; } .line-acts .qty::-webkit-inner-spin-button { -webkit-appearance: none; }
+.line-acts .stepper:has(.qty:only-child) .qty { width: 110px; }
+.lines { counter-reset: none; }
+.lines:empty::after { content: "Escanea un producto, búscalo por nombre o tócalo en el catálogo."; display: grid; place-items: center; height: 100%; min-height: 120px; padding: 24px; text-align: center; color: var(--ink-2); }
+.sale[data-mode=counter] .lines:empty::after { content: "Escanea un producto o escribe su nombre."; }
+.held { padding: 8px 12px 10px; border-top: 1px solid var(--line); } .held strong { font-size: 14px; color: var(--ink-2); } .held li { padding: 8px 10px; border-radius: 12px; font-weight: 600; font-size: 15px; cursor: pointer; } .held li:hover, .held li:focus { background: var(--sunken); }
+.app .sum .btn[hidden] { display: none !important; }
+.nopay { font-size: 12.5px; color: var(--ink-2); line-height: 1.35; margin-top: 2px; }
+.sum-row:empty { display: none; }
+#tillGate:not(:empty) { margin-bottom: 14px; } #tillGate .note { justify-content: space-between; } #tillGate .note span { flex: 1; min-width: 200px; }
+#catpill { display: none; }
+#gridMore { display: grid; justify-items: center; gap: 10px; padding: 22px 0 8px; } #gridMore .empty { height: auto; }
+.review { background: var(--warn-soft); color: var(--warn); border-radius: var(--r-m); padding: 10px 14px; margin: 0 10px 8px; font-size: 14px; font-weight: 600; }
+#accept { margin: 0 10px 8px; }
+.cart > #ticket > .alert, .desk #tillalert { margin: 0 10px 8px; }
+
+/* Search results over the stage */
+.stage > .matches { inset: 136px 20px auto 8px; max-height: calc(100% - 150px); }
+.sale[data-mode=counter] .stage > .matches { inset: 76px 20px auto 8px; max-height: calc(100% - 90px); }
+.matches li.pick { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto 110px; gap: 14px; align-items: center; padding: 6px 12px 6px 6px; border-radius: 14px; cursor: pointer; }
+.matches li.pick:first-child { background: var(--primary-soft); } .matches li.pick:hover, .matches li.pick:focus { background: var(--sunken); outline: none; } .matches li.pick:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
+.matches .pic { width: 48px; border-radius: 12px; } .matches .line-name { font-weight: 640; } .matches .line-name small { display: block; } .matches strong { text-align: right; font-size: 17px; } .matches [data-out] { opacity: .5; }
+@media (max-width: 639px) { .stage > .matches, .sale[data-mode=counter] .stage > .matches { inset: 66px 12px auto; } .matches li.pick { grid-template-columns: 44px minmax(0, 1fr) auto; } .matches li.pick > small { display: none; } }
+
+/* Status line of the sale: shown for a few seconds, the text stays for readers and labs */
+.stage > #posmsg { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; z-index: 6; pointer-events: none; width: max-content; max-width: min(640px, calc(100% - 40px)); padding: 10px 16px; border-radius: 14px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; box-shadow: var(--shadow-pop); opacity: 0; }
+.stage > #posmsg:empty { display: none; }
+.stage > #posmsg.bad { background: var(--bad); color: var(--surface); } .stage > #posmsg.warn { background: var(--warn); color: var(--on-state); }
+.stage > #posmsg[data-flash] { animation: msg 5s var(--ease) forwards; }
+@keyframes msg { 0% { opacity: 0; transform: translateY(6px); } 6%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* Charge: one sheet over the sale */
+#chargebox.charge-layer { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: calc(16px + var(--sat)) 24px 16px; background: var(--scrim); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.app[data-lite] #chargebox.charge-layer { -webkit-backdrop-filter: none; backdrop-filter: none; }
+#chargebox:has(.done-page) { background: var(--bg); padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; place-items: stretch; }
+#chargebox:not(:has(.charge, .done-page)) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+#chargebox:not(:has(.charge, .done-page)) > * { width: min(560px, 100%); }
+#chargebox:not(:has(.charge, .done-page)) > .done { background: var(--surface); box-shadow: var(--shadow-pop); color: var(--ink); }
+.app .charge .methods { grid-template-columns: repeat(4, 1fr); }
+.change.bad { background: var(--bad-soft); color: var(--bad); }
+.charge .amount { cursor: text; }
+.ch-head .btn-ghost { margin-left: 8px; }
+.done-page { width: 100%; height: 100%; }
+.done-page .facts dd { text-align: right; }
+.done-prints:empty { display: none; } .done-prints .row { gap: 8px; } .done-prints strong { font-weight: 650; }
+.done-acts { grid-template-columns: 1fr; }
+.done-receipt:empty { display: none; }
+.tick circle { fill: none; stroke: var(--pay); stroke-width: 5; }
+.ticket dl { display: grid; gap: 2px; } .ticket dd { margin: 0; }
+@media (max-width: 1023px) { #chargebox.charge-layer { padding: 0; place-items: stretch; } }
+@media (max-width: 639px) { .app .charge .methods { grid-template-columns: repeat(2, 1fr); } .app .charge .methods button { grid-column: auto; min-height: 52px; flex-direction: row; gap: 8px; } }
+
+/* Till opening: replaces the catalogue (and the counter desk) while the till is closed; tools stay reachable */
+#pos:not([data-closed]) #opening { display: none; }
+#pos[data-closed] :is(#catalog, #desk, .cats) { display: none !important; }
+.stage > .opening { flex: 1; min-height: 0; overflow-y: auto; display: grid; place-items: center; padding: 84px 20px 16px 8px; }
+.sale[data-mode=counter] .stage > .opening { padding-top: 4px; }
+.open-card { width: min(860px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: center; padding: 32px; border-radius: 28px; background: var(--surface); box-shadow: var(--lift); animation: rise var(--mid) var(--ease); }
+.open-text { display: grid; gap: 14px; justify-items: start; } .open-text h1 { font-size: 30px; font-weight: 720; letter-spacing: -.025em; line-height: 1.15; }
+.open-form { display: grid; gap: 12px; } .app .open-form .keypad button { background: var(--sunken); box-shadow: none; min-height: 56px; } .open-form .btn { width: 100%; min-height: 62px; border-radius: 18px; }
+@media (max-width: 1279px) { .open-card { grid-template-columns: 1fr; gap: 20px; padding: 24px; } .open-form .keypad { display: none; } }
+@media (max-width: 639px) { .stage > .opening { padding: 70px 12px 12px; } }
+
+/* Tools sheet: header fixed, only the body scrolls; display:none when closed so nothing inside blocks a scan */
+.sheet { display: none; position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(600px, 100vw); flex-direction: column; background: var(--surface); box-shadow: var(--shadow-pop); padding-top: var(--sat); }
+.app[data-sheet] .sheet { display: flex; animation: slide var(--mid) var(--ease); }
+@keyframes slide { from { transform: translateX(40px); opacity: .4; } }
+.sheet-head { display: flex; align-items: center; gap: 14px; padding: 18px 16px 14px 22px; border-bottom: 1px solid var(--line); } .sheet-head > div { flex: 1; min-width: 0; display: grid; gap: 4px; justify-items: start; } .sheet-head h2 { font-size: 21px; font-weight: 700; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px 28px; display: grid; gap: 14px; align-content: start; }
+.tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.app .tools button { justify-content: flex-start; text-align: left; }
+#tillform:empty, #tillout:empty { display: none; }
+#tillout { display: grid; gap: 2px; }
+#refundbox { border: 2px solid var(--warn); border-radius: var(--r-m); padding: 14px; display: grid; gap: 10px; }
+
+/* Pages: connection and diagnostics */
+.facts-panel { display: flex; flex-wrap: wrap; gap: 8px; }
+.page .panel { display: grid; gap: 12px; }
+#diag pre, #devmain pre { max-height: 60vh; }
+
+/* Login and setup bits not in the prototype */
+.lg-pin .btn-lg { min-height: 56px; border-radius: 18px; }
+.lg-hint.bad { color: var(--bad); font-weight: 650; }
+.su-body #setupBody { display: grid; gap: 14px; }
+
+/* Plain elements created by the engine modules, in the AirFlow look */
+:where(.app) :is(main, dialog) input:not(.input, .cash, .qty, .sr, [type=checkbox], [type=radio], [type=range]):not(:where(.keypad, .seg, .cats, .lg-ops, .areas, .keybar, .nav, .matches, .search, .amount-in) *),
+:where(.app) :is(main, dialog) select, :where(.app) :is(main, dialog) textarea { font: inherit; font-size: 16px; color: var(--ink); min-height: var(--tap); padding: 0 14px; border: 1.5px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); max-width: 100%; }
+:where(.app) :is(main, dialog) textarea { padding: 10px 14px; min-height: 96px; }
+:where(.app) :is(main, dialog) :is(input, select, textarea):not(:where(.keypad, .seg, .cats, .lg-ops, .areas, .keybar, .nav, .matches, .search, .amount-in) *):focus { outline: none; border-color: var(--primary-ink); box-shadow: 0 0 0 4px var(--primary-soft); }
+:where(.app) :is(main, dialog) button:is(:not([class]), [class=""]):not(:where(.keypad, .seg, .cats, .lg-ops, .areas, .keybar, .nav, .matches, .search, .amount-in) *), :where(.app) :is(main, dialog) button.secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap); padding: 0 16px; border-radius: var(--r-ctl); font-weight: 650; white-space: nowrap; text-align: center;
+  background: var(--primary); color: var(--on-primary); transition: transform var(--fast) var(--ease), filter var(--fast);
+}
+:where(.app) :is(main, dialog) button.secondary { background: var(--sunken); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+:where(.app) :is(main, dialog) :is(button:is(:not([class]), [class=""]):not(:where(.keypad, .seg, .cats, .lg-ops, .areas, .keybar, .nav, .matches, .search, .amount-in) *), button.secondary):hover:not(:disabled) { filter: brightness(1.06); }
+:where(.app) :is(main, dialog) :is(button:is(:not([class]), [class=""]):not(:where(.keypad, .seg, .cats, .lg-ops, .areas, .keybar, .nav, .matches, .search, .amount-in) *), button.secondary):active:not(:disabled) { transform: scale(.97); }
+:where(.app) .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+:where(.app) .sub { color: var(--ink-2); font-size: 14px; }
+:where(.app) .sub.ok, :where(.app) small.ok { color: var(--ok); } :where(.app) .sub.warn, :where(.app) small.warn { color: var(--warn); } :where(.app) .sub.bad, :where(.app) small.bad { color: var(--bad); font-weight: 600; }
+:where(.app) .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; font-size: 13.5px; font-weight: 620; background: var(--sunken); color: var(--ink-2); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+:where(.app) .pill.ok { background: var(--ok-soft); color: var(--ok); } :where(.app) .pill.warn { background: var(--warn-soft); color: var(--warn); } :where(.app) .pill.bad { background: var(--bad-soft); color: var(--bad); }
+:where(.app) .alert { background: var(--bad-soft); color: var(--bad); border-radius: var(--r-m); padding: 12px 14px; font-weight: 600; display: grid; gap: 8px; }
+:where(.app) .alert .row { color: var(--ink); font-weight: 500; }
+:where(.app) .done { background: var(--ok-soft); color: var(--ok); border-radius: var(--r-m); padding: 12px 16px; display: grid; gap: 4px; }
+:where(.app) .done.warn { background: var(--warn-soft); color: var(--warn); } :where(.app) .done.bad { background: var(--bad-soft); color: var(--bad); }
+:where(.app) .panel .panel, :where(.app) .sheet .panel { box-shadow: inset 0 0 0 1px var(--line); padding: 14px 16px; }
+:where(.app) :is(#tillout, #tillform, #refundbox, #edgeWorkspaceBody, #devmain) li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+:where(.app) :is(#tillout, #tillform, #refundbox, #edgeWorkspaceBody) li.pick { cursor: pointer; } :where(.app) li.pick:hover { background: var(--sunken); }
+:where(.app) pre { background: var(--sunken); padding: 12px; border-radius: var(--r-m); white-space: pre-wrap; word-break: break-all; font-size: 12.5px; max-height: 320px; overflow: auto; margin: 0; }
+:where(.app) pre.receipt { font: 13px/1.3 Consolas, "Courier New", monospace; background: #fff; color: #000; white-space: pre; overflow-x: auto; max-height: 460px; box-shadow: inset 0 0 0 1px var(--line); word-break: normal; }
+:where(.app) .field { font-size: 14px; } :where(.app) .field > span { font-weight: 600; }
+:where(.app) .setup-grid { display: grid; gap: 12px; } :where(.app) :is(.setup-users, .setup-check) li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+:where(.app) kbd { white-space: nowrap; }
+:where(.app) label:has(> select), :where(.app) label:has(> input:not([type=checkbox], .cash, .sr)) { display: inline-flex; align-items: center; gap: 8px; }
+:where(.app) input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--primary); }
+/* #total stays a plain number: the engine receives it back as the expected total when preparing the charge */
+#total::before { content: "$"; }
+@media (max-width: 639px) { .labbar { bottom: auto; top: 0; border-radius: 0 0 10px 10px; font-size: 10.5px; } }
+/* The charge must be usable the instant it opens: fade only, nothing moves (a moving target delays taps and clicks) */
+#chargebox .charge, #chargebox .done-page { animation: fadein var(--fast) linear; }
+@keyframes fadein { from { opacity: 0; } }

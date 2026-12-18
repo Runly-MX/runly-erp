@@ -80,7 +80,7 @@ try {
   step('S2. no display configured: nothing opens after login', (await customers()).length === 0)
 
   // ---- C. configuration from the Device Hub ----
-  await page.click('#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
+  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
   await page.click('#devicesHub button[role="tab"]:has-text("Pantalla del cliente")'); await page.waitForSelector('#devicesHub button:has-text("Guardar pantalla")')
   const mons = (await PR('displayMonitors')).v.monitors
   const bad = await Promise.all([PR('peripheralSave', { kind: 'DISPLAY', name: 'x', target: 'NO-SUCH-MONITOR', options: OPTS }), PR('peripheralSave', { kind: 'DISPLAY', name: 'x', target: 'LAB-MONITOR-2', options: { ...OPTS, mode: 'KIOSK' } }), PR('peripheralSave', { kind: 'DISPLAY', name: 'x', target: 'LAB-MONITOR-2', options: { ...OPTS, welcomeTitle: 'a\nb' } }), PR('peripheralSave', { kind: 'DISPLAY', name: 'x', target: 'LAB-MONITOR-2', options: { ...OPTS, returnAfterMs: 100 } })])

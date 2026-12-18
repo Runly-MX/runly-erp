@@ -74,6 +74,6 @@ export function createInstallKit({ ROOT, EVIDENCE, INST }) {
     await box.getByRole('button', { name: 'Vincular esta caja' }).click()
     return { ok: !!await until(async () => (await box.locator('.setup-check').count()) > 0, 60000), e: await tm.page.locator('#setupMsg').textContent() }
   }
-  async function openTill(tm, amount) { await tm.page.evaluate(() => window.runly.refresh()); await tm.page.locator('#tillOpen').click(); const input = tm.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(tm, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
+  async function openTill(tm, amount) { await tm.page.evaluate(() => window.runly.refresh()); const input = tm.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(tm, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
   return Object.assign(kit, { wizard, openTill, install, node, hostJs, hostCli, status, startHost, waitState, admin, portOpen, pos, cart, till, sell })
 }

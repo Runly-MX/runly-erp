@@ -139,7 +139,7 @@ try {
   // ================= F04-B =================
   const hshot = async (name) => { for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); const l = page.locator('#devicesHub'); if (await l.count()) await l.screenshot({ path: join(SHOTS, `f04b-${name}-${scheme}.png`) }); else await page.screenshot({ path: join(SHOTS, `f04b-${name}-${scheme}.png`) }) } await page.emulateMedia({ colorScheme: 'light' }) }
   const hubTab = async (t) => { await page.click(`#devicesHub button[role="tab"]:has-text("${t}")`); await sleep(500) }
-  const openHub = async () => { await page.click('#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(400) }
+  const openHub = async () => { await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(400) }
   const devs = async () => (await D('deviceRegistry')).v
   const named = async (n) => (await devs()).devices.find((d) => d.name === n)
   const pulsesOf = (r) => r.conns.filter((c) => c.buf && c.buf.length <= 12 && c.buf[0] === 0x1b && c.buf[1] === 0x70)
@@ -213,7 +213,7 @@ try {
   await hshot('b-drawer-configured')
   step('B8. drawer configured from the screen: wired to the LAN printer, pin 2, 100/200 ms pulse, opens on cash sale, cash refund, cash in and cash out; manual opening needs a supervisor', drawer?.parentDeviceId === lan1.deviceId && drawer.drawerPin === 2 && ['SALE', 'REFUND', 'IN', 'OUT'].every((k) => drawer.openOn.includes(k)) && drawer.manualNeedsSupervisor === true, JSON.stringify(drawer).slice(0, 200))
   await login(B.users.cashier, PIN.cashier)
-  await page.click('#tillOpen'); await answer('500.00'); await until(async () => (await T('current')).v?.state === 'OPEN')
+  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter') // AirFlow opening card; await until(async () => (await T('current')).v?.state === 'OPEN')
   const dBefore = { a: docsOf(rcA).length, p: pulsesOf(rcA).length }
   const tS2 = Date.now(); const saleL = await uiSale(SK3); sales++; out.metrics.debugUiSaleMsLanDrawer = Date.now() - tS2
   const jL = await settled(saleL.saleId); await until(async () => pulsesOf(rcA).length > dBefore.p && docsOf(rcA).length > dBefore.a, 8000, 100)

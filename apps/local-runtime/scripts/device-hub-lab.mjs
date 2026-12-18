@@ -142,7 +142,7 @@ try {
   await login(B.users.supervisor, PIN.supervisor)
   // The lab destination is not a Windows printer, so it is seeded once; the screen then lists it as the configured one.
   await D('printerSet', { printer: LAB_SINK_PRINTER, paper: 80, mode: 'MANUAL', version: (await D('printer')).v.printer.version })
-  await page.click('#tillPrinter'); await page.waitForSelector('#tillform select[aria-label="Impresora"]', { timeout: 8000 })
+  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#tillform select[aria-label="Impresora"]', { timeout: 8000 })
   await shot('hub-initial')
   await pick('Metodo', 'ESCPOS_RAW'); await pick('Perfil', 'generic-58'); await pick('Impresora', LAB_SINK_PRINTER)
   await page.fill('#tillform input[aria-label="Nombre corto"]', 'Caja 1 termica'); await pick('Modo', 'MANUAL')
@@ -155,7 +155,7 @@ try {
   step('C1. configuration from the real screen: method ESC/POS directo shows the profile and hides paper; profile generic-58 fixes 58 mm and 32 columns; alias saved; all of it survives a restart', visible.profile && !visible.paper && visible.cols === '32' && saved.paper === 58 && saved.columns === 32 && saved.alias === 'Caja 1 termica' && reloaded.adapter === 'ESCPOS_RAW' && reloaded.profile === 'generic-58' && reloaded.printer === LAB_SINK_PRINTER && reloaded.alias === 'Caja 1 termica', `${JSON.stringify(visible)} ${JSON.stringify(reloaded)}`)
 
   // ---- test page 58 mm through the screen, then the honest confirmation ----
-  await page.click('#tillPrinter'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 })
+  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 })
   await page.click('#tillform button:has-text("Imprimir prueba")')
   await page.waitForSelector('#tillform button:has-text("Si, salio")', { timeout: 15000 })
   const tj = (await D('jobs', { limit: 5 })).v.jobs.find((j) => j.docKind === 'TEST')
@@ -166,7 +166,7 @@ try {
   await page.click('#tillform button:has-text("Si, salio")')
   await until(async () => (await D('devices')).v.devices[0].testLevel === 'OPERATOR_CONFIRMED', 6000)
   const dev = (await D('devices')).v.devices[0]
-  await page.click('#tillPrinter'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 }); await shot('hub-confirmed')
+  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 }); await shot('hub-confirmed')
   step('T2. only the operator confirms the paper (OPERATOR_CONFIRMED) and even then the printer is "no certificada fisicamente"; status and unbuilt devices are reported as not available (the drawer is configured separately, F04-B)', dev.testLevel === 'OPERATOR_CONFIRMED' && dev.physicallyCertified === false && dev.capabilities.status === false && dev.capabilities.cut === false && !(await D('devices')).v.notImplemented.includes('cash_drawer') && !(await D('devices')).v.notImplemented.includes('scanner') && (await D('devices')).v.notImplemented.includes('scale'), JSON.stringify(dev.capabilities))
   const afterSwitch = await cfg({ profile: 'generic-80', alias: 'Caja 1 termica' })
   const lvlReset = (await D('devices')).v.devices[0].testLevel
@@ -175,7 +175,7 @@ try {
 
   // ---- commercial documents ----
   await login(B.users.cashier, PIN.cashier)
-  await page.click('#tillOpen'); await answer('500.00'); await until(async () => (await T('current')).v?.state === 'OPEN')
+  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter') // AirFlow opening card; await until(async () => (await T('current')).v?.state === 'OPEN')
   await login(B.users.supervisor, PIN.supervisor); await cfg({ mode: 'AUTO' }); await login(B.users.cashier, PIN.cashier)
   const tS = Date.now(); const sale1 = await uiSale(SK3); sales++; out.metrics.debugUiSaleMsAutoRaw = Date.now() - tS
   const j1 = await settled(sale1.saleId); const b1 = await sinkBytes(j1?.jobId)

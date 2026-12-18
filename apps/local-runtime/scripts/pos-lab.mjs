@@ -34,6 +34,8 @@ if (!existsSync(EXE)) throw new Error('Build the POS binary first (see header)')
 const B = await startRealBackend({ products: N })
 
 let app, browser, page
+/** AirFlow: a line's actions (quantity, discount, remove) open when the line is selected. */
+const selectLine = async (id) => { if (!(await page.$(`li[data-line="${id}"][data-sel]`))) await page.click(`li[data-line="${id}"] .line-main`) }
 async function launch(offsetMs = 0) {
   const t0 = Date.now()
   app = spawn(EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, WEBVIEW2_USER_DATA_FOLDER: join(DATA,'wv2'), RUNLY_LR_CLOCK_OFFSET_MS: String(offsetMs), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
@@ -124,7 +126,7 @@ try {
   await kill()
   B.faults.offline = true
   out.metrics.coldStartMs = await launch()
-  step('N4. cold start with the instance unreachable: workspace is the POS shell, catalog COMPLETE', (await page.evaluate(() => !document.getElementById('pos').hidden)) && (await inv('sync_status')).v.status.projection.state === 'COMPLETE')
+  step('N4. cold start with the instance unreachable: workspace is the POS shell, catalog COMPLETE', (await until(() => page.evaluate(() => !document.getElementById('pos').hidden || null), 5000)) && (await inv('sync_status')).v.status.projection.state === 'COMPLETE') // the shell shows once the first identity refresh lands
   const bad = await inv('identity_login', { userId: B.users.cashier, pin: '000000' }); const good = await login(B.users.cashier, PIN.cashier)
   step('N5. local PIN: a wrong PIN is refused, the right one enters offline', bad.v?.ok === false && good.v?.ok === true)
 
@@ -146,7 +148,7 @@ try {
   const labels = await page.$$eval('#found li', (l) => l.map((x) => x.textContent)); await page.click('#found li.pick >> nth=0'); c = await waitCart((x) => x?.lines?.length === 3)
   step('S5. a variable product appears as its variants with labels; picking one adds that variant with its own SKU/price', varRow?.variantLabel && labels.some((t) => /Chica|Grande/.test(t)) && c?.lines?.some((l) => l.variantLabel), JSON.stringify(labels.slice(0, 2)))
   const lineB = c.lines.find((l) => l.sku === SK4)
-  await page.fill(`li[data-line="${lineB.lineId}"] input.qty`, '3'); await page.keyboard.press('Tab'); c = await waitCart((x) => x?.lines?.find((l) => l.lineId === lineB.lineId)?.qty === 3)
+  await selectLine(lineB.lineId); await page.fill(`li[data-line="${lineB.lineId}"] input.qty`, '3'); await page.keyboard.press('Tab'); c = await waitCart((x) => x?.lines?.find((l) => l.lineId === lineB.lineId)?.qty === 3)
   step('S6. editing a quantity recalculates in Rust and the UI shows exactly what Rust returned', c?.lines?.find((l) => l.lineId === lineB.lineId)?.qty === 3)
   await page.click(`li[data-line="${lineB.lineId}"] button[aria-label^="Quitar"]`); c = await waitCart((x) => !x?.lines?.some((l) => l.lineId === lineB.lineId))
   step('S7. removing a line works', c && !c.lines.some((l) => l.lineId === lineB.lineId))
@@ -162,7 +164,7 @@ try {
 
   // ---- 6. Discounts: authority, limits, supervisor ----
   const target = c.lines[0]
-  await page.click(`li[data-line="${target.lineId}"] button[title="Descuento"]`); await page.fill('input[aria-label^="Descuento"]', '5'); await page.keyboard.press('Enter')
+  await selectLine(target.lineId); await page.click(`li[data-line="${target.lineId}"] button[title="Descuento"]`); await page.fill('input[aria-label^="Descuento"]', '5'); await page.keyboard.press('Enter')
   c = await waitCart((x) => x?.lines?.[0]?.discount?.type === 'PERCENT')
   step('D1. a cashier with discount authority applies 5% from the UI; Rust computes the amount', c?.lines?.[0]?.discount?.value === '5.0000' && Number(c.lines[0].discount.amount) > 0, JSON.stringify(c?.lines?.[0]?.discount))
   const over = await cartCmd('discount', { cartId: c.cartId, lineId: target.lineId, kind: 'PERCENT', value: '25.0000' })

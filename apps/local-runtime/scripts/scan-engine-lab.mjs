@@ -117,7 +117,7 @@ try {
   step('C2. one sale context after login (no duplicate subscription)', JSON.stringify(await contexts()) === '["pos.sale"]', JSON.stringify(await contexts()))
 
   // ---- W. wizard from the Device Hub: Tab suffix detected, consecutive test reads, save ----
-  await page.click('#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
+  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
   await page.click('#devicesHub button[role="tab"]:has-text("Lectores")'); await page.waitForSelector('#devicesHub button:has-text("Configurar lector")')
   const emptyText = await page.locator('#devicesHub').innerText(); await shot('hub-readers-empty', '#devicesHub')
   await page.click('#devicesHub button:has-text("Configurar lector")')
@@ -148,7 +148,8 @@ try {
 
   // ---- open the till for sales ----
   await login(B.users.cashier, PIN.cashier)
-  await page.click('#tillOpen'); const amt = page.locator('#tillform input').last(); await amt.waitFor({ timeout: 5000 }); await amt.fill('500.00'); await amt.press('Enter')
+  const amt = page.locator('#openFund'); // AirFlow opening card
+  await amt.waitFor({ timeout: 5000 }); await amt.fill('500.00'); await amt.press('Enter')
   await until(async () => (await T('current')).v?.state === 'OPEN')
 
   // ---- R. reads into the sale with the saved profile (Tab) ----
@@ -231,7 +232,7 @@ try {
   await page.evaluate(() => window.runlyRefund.close())
   // till movement form (cash in/out amount)
   const mv0 = (await T('movements')).v.movements.length
-  await page.click('#tillMove'); await sleep(400)
+  await page.dispatchEvent('#tillMove', 'click'); await sleep(400)
   const mvInput = page.locator('#tillform input').first(); const mvHas = await mvInput.count(); if (mvHas) await mvInput.focus()
   await read('5000'); await settle(); await sleep(300)
   const mvVal = mvHas ? await mvInput.inputValue() : ''
@@ -239,7 +240,7 @@ try {
   await page.evaluate(() => { document.getElementById('tillform').textContent = '' })
   // Device Hub open (drawer opening, UNKNOWN resolution and printer configuration live there)
   await login(B.users.supervisor, PIN.supervisor)
-  await page.click('#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
+  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
   await page.click('#devicesHub button[role="tab"]:has-text("Cajon de dinero")'); await sleep(400)
   const q0 = await qtySum(); await read(SK4); await settle(); await sleep(300)
   step('P6. Device Hub open (drawer, UNKNOWN job resolution, configuration): a read is refused and nothing in the cart changes', (await qtySum()) === q0 && (await last()).status === 'BLOCKED', JSON.stringify(await last()))

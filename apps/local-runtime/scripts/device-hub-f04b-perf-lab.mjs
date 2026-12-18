@@ -161,7 +161,7 @@ try {
 
   // prepare: provisioned terminal with an open till (debug binary), then move to the release-lab binary
   await login(B.users.cashier, PIN.cashier)
-  await page.click('#tillOpen'); await answer('5000.00'); await until(async () => (await T('current')).v?.state === 'OPEN')
+  await page.fill('#openFund', '5000.00'); await page.press('#openFund', 'Enter') // AirFlow opening card; await until(async () => (await T('current')).v?.state === 'OPEN')
   await kill()
   rcA = receiver(9101); const rcP = rcA
   REL.prepare(DATA)

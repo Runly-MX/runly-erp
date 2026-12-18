@@ -169,7 +169,7 @@ try {
   const login = (t) => t.inv('identity_login', { userId: cashier.id, pin: PIN.cashier })
   await login(T1); await login(T2)
   await T1.sync(URL_); await T2.sync(URL_)
-  const openTill = async (t, amount) => { await t.page.evaluate(() => window.runly.refresh()); await t.page.locator('#tillOpen').click(); const input = t.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(t, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
+  const openTill = async (t, amount) => { await t.page.evaluate(() => window.runly.refresh()); const input = t.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(t, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
   await openTill(T1, '500.00'); await openTill(T2, '300.00')
 
   // ---- P4. selling: price, tax, folios, shared stock, last unit ----

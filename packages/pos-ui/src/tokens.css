@@ -1,0 +1,35 @@
+/* AirFlow tokens. One identity, two themes. Components never use a literal colour.
+   Blue answers "what did I touch", turquoise means money (charge, confirmed), red means error or removing something. */
+@font-face { font-family: "SN Pro"; src: url(./fonts/sn-pro.woff2) format("woff2"); font-weight: 200 900; font-display: block; }
+
+.app {
+  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+  --font: "SN Pro", system-ui, sans-serif; --tap: 44px; --stroke: 1.9;
+  --fast: 130ms; --mid: 240ms; --ease: cubic-bezier(.2, .8, .2, 1);
+  --r-s: 8px; --r-m: 14px; --r-l: 24px; --r-ctl: 12px;
+  --glass-blur: blur(22px) saturate(1.5);
+
+  --bg: #f4f6f8; --surface: #fff; --sunken: #eef1f4; --line: #dfe4e9; --ink: #14232f; --ink-2: #51616e;
+  --primary: #2563eb; --on-primary: #fff; --primary-soft: #e6eefe; --primary-ink: #1d4fd0;
+  --pay: #087f70; --on-pay: #fff; --pay-soft: #dcf2ed;
+  --ok: #08705f; --ok-soft: #dcf2ed; --warn: #825000; --warn-soft: #fdf0d3; --bad: #b92a20; --bad-soft: #fce8e6; --on-state: #fff;
+  --glass: rgba(244, 246, 248, .8); --scrim: rgba(20, 35, 47, .38);
+  --lift: 0 1px 2px rgba(20, 35, 47, .05), 0 10px 30px -14px rgba(20, 35, 47, .18); --shadow-pop: 0 30px 80px -20px rgba(20, 35, 47, .45);
+  --c1: #2563eb; --c-mute: #8a99a6;
+}
+.app[data-theme=dark] {
+  --bg: #10151c; --surface: #1a232d; --sunken: #232e3a; --line: #303d4a; --ink: #eff4f8; --ink-2: #a6b5c2;
+  --primary: #79a5ff; --on-primary: #071a3d; --primary-soft: #1f3256; --primary-ink: #a9c5ff;
+  --pay: #43cbb1; --on-pay: #03251f; --pay-soft: #143a37;
+  --ok: #5fd9c0; --ok-soft: #143a37; --warn: #f1c568; --warn-soft: #3b3016; --bad: #ff9f96; --bad-soft: #472321; --on-state: #10151c;
+  --glass: rgba(16, 21, 28, .8); --scrim: rgba(4, 7, 11, .6);
+  --lift: inset 0 1px 0 rgba(255, 255, 255, .05), 0 14px 34px -18px rgba(0, 0, 0, .7); --shadow-pop: 0 30px 90px -10px rgba(0, 0, 0, .8);
+  --c1: #5b8df5; --c-mute: #738494;
+}
+.app[data-safe] { --sat: 36px; --sab: 20px; }
+@media (pointer: coarse) { .app { --tap: 48px; } }
+
+/* Light graphics mode: same design without blur or large shadows. Also follows the system's reduced transparency setting. */
+.app[data-lite] { --glass-blur: none; --glass: var(--bg); --scrim: rgba(20, 35, 47, .55); --lift: 0 0 0 1px var(--line); --shadow-pop: 0 0 0 1px var(--line); }
+.app[data-lite][data-theme=dark] { --scrim: rgba(4, 7, 11, .78); }
+@media (prefers-reduced-transparency: reduce) { .app { --glass-blur: none; --glass: var(--bg); } }

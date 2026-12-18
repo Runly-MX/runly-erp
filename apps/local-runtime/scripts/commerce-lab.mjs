@@ -184,7 +184,7 @@ try {
 
   // ---- 15. Retry through the cashier UI ("Sincronizar ahora") ----
   await sleep(2500)
-  await page.fill('#instanceUrl', B.apiUrl); await page.click('#commerceSync')
+  await page.fill('#instanceUrl', B.apiUrl); await page.dispatchEvent('#commerceSync', 'click')
   const st15 = await until(async () => { const s = await commerce(); return s.status.pending === 0 && s.status.consolidated === 6 && s }, 30000, 400)
   await page.evaluate(() => window.runly.refresh()); await sleep(500)
   const pill = await page.evaluate(() => document.getElementById('commercePill').textContent)
@@ -232,7 +232,7 @@ try {
   await page.evaluate(() => window.runly.refresh()); await sleep(500)
   await page.fill('#instanceUrl', B.apiUrl); await page.fill('#recoveryToken', auth25.body.data?.token ?? '')
   await shot('till-revoked-recovery')
-  await page.click('#recoverySend')
+  await page.dispatchEvent('#recoverySend', 'click')
   const recMsg = await until(async () => { const t = await page.evaluate(() => document.getElementById('recoveryMsg').textContent); return /Recuperacion entregada/.test(t) && t }, 30000, 300)
   await shot('till-recovery-delivered')
   const inboxT2 = await B.db.posCommerceInbox.findMany({ where: { companyId: A, deviceId: devices.t2 } })

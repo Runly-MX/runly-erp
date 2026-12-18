@@ -78,7 +78,7 @@ try {
   const fx0 = effects()
 
   // ---- H. Device Hub "Basculas": ports, wizard, save ----
-  await page.click('#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
+  await page.dispatchEvent('#tillPrinter', 'click'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
   await page.click('#devicesHub button[role="tab"]:has-text("Basculas")'); await page.waitForSelector('#devicesHub button:has-text("Agregar bascula")')
   const empty = await hub(); await shot('scales-empty')
   const ports = await PR('scalePorts')

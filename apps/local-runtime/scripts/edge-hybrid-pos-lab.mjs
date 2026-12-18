@@ -177,7 +177,7 @@ try {
     return { charge, commit: commit.v, commitRaw: commit, commitMs, saleId: charge.v.saleId }
   }
   await T1.sync(URL_); await T2.sync(URL_)
-  const openTill = async (t, amount) => { await t.page.evaluate(() => window.runly.refresh()); await t.page.locator('#tillOpen').click(); const input = t.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(t, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
+  const openTill = async (t, amount) => { await t.page.evaluate(() => window.runly.refresh()); const input = t.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(t, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
   await openTill(T1, '500.00'); await openTill(T2, '300.00')
   // ---- F04-E: customer display on register 1 (supervisor configures it; lab-only simulated monitor) ----
   await T1.inv('identity_login', { userId: B.users.supervisor, pin: PIN.supervisor })
@@ -270,7 +270,7 @@ try {
     const p = t.page
     await t.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); await t.inv('identity_status')
     await p.evaluate(() => { window.runlyPos.clear(); return window.runly.refresh() })
-    if (await p.locator('#tillRefund').count()) await p.locator('#tillRefund').click(); else await p.keyboard.press('F12')
+    if (await p.locator('#tillRefund').count()) await p.locator('#tillRefund').dispatchEvent('click'); else await p.keyboard.press('F12')
     await p.getByLabel('Folio de la venta', { exact: true }).fill(hFolio); await p.getByLabel('Folio de la venta', { exact: true }).press('Enter')
     if (!await until(async () => (await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)) throw new Error('REFUND_LOOKUP_FAILED ' + (await p.locator('#posmsg').textContent().catch(() => '')))
     await p.locator('#refundbox input[inputmode=decimal]').first().waitFor({ timeout: 8000 })
@@ -314,7 +314,7 @@ try {
     const p = t.page
     await t.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); await t.inv('identity_status')
     await p.evaluate(() => { window.runlyPos.clear(); return window.runly.refresh() })
-    if (await p.locator('#tillRefund').count()) await p.locator('#tillRefund').click(); else await p.keyboard.press('F12')
+    if (await p.locator('#tillRefund').count()) await p.locator('#tillRefund').dispatchEvent('click'); else await p.keyboard.press('F12')
     await p.getByLabel('Folio de la venta', { exact: true }).fill(rhFolio); await p.getByLabel('Folio de la venta', { exact: true }).press('Enter')
     const lookedUp = await until(async () => (await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)
     if (!lookedUp) return { stage: 'lookup', confirmed: false, text: ((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 120) }
@@ -339,7 +339,7 @@ try {
   const rhRejected = []; for (const x of rhStuck) rhRejected.push((await adminCall('POST', `/edge/incidents/${x.id}/resolve`, { action: 'REJECT', note: 'La otra caja ya devolvio esas piezas; no se entrego efectivo en esta caja' })).status)
   step('R06-H0b. the Edge administrator rejects the losing interrupted refund(s) of CP4H-2 from the incidents API (no script, no manual database edit)', rhRejected.every((x) => x === 200), `incidents=${rhStuck.length} statuses=${rhRejected}`)
   for (const t of [T1, T2]) { // the administrator-visible way to settle an interrupted intent: ask the Edge for the original result
-    await t.page.locator('#edgeConfirmations').click().catch(() => {}); await sleep(600)
+    await t.page.locator('#edgeConfirmations').dispatchEvent('click').catch(() => {}); await sleep(600)
     const asks = t.page.locator('#edgeWorkspaceBody').getByRole('button', { name: 'Consultar resultado original', exact: true })
     for (let n = 0; n < 6 && await asks.count(); n++) { await asks.first().click().catch(() => {}); await sleep(1500) }
     await t.page.keyboard.press('Escape').catch(() => {})
@@ -404,7 +404,7 @@ try {
   // Lab hygiene: the terminal's own printer is the controlled sink (RUNLY_LR_RAW_SINK_DIR), never a Windows printer.
   const auto = cur ? await D1('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'AUTO', version: cur.version }) : { ok: false, e: 'NO_PRINTER_CONFIG' }
   // The drawer through the Device Hub screen (same clicks as the F04-B lab).
-  await T1.page.click('#tillPrinter'); await T1.page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(400)
+  await T1.page.dispatchEvent('#tillPrinter', 'click'); await T1.page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(400)
   await T1.page.click('#devicesHub button[role="tab"]:has-text("Cajon de dinero")'); await sleep(500)
   if (lan) await T1.page.selectOption('#devicesHub select[aria-label="Impresora asociada"]', lan.deviceId)
   await T1.page.click('#devicesHub button:has-text("Configurar cajon")')

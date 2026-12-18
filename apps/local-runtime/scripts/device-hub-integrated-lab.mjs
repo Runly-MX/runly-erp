@@ -172,7 +172,8 @@ try {
   await launch(RELEASE_LAB_EXE, REL.env)
   await login(B.users.cashier, PIN.cashier)
   const w1 = await waitPhase('WELCOME')
-  await page.click('#tillOpen'); const amt = page.locator('#tillform input').last(); await amt.waitFor({ timeout: 5000 }); await amt.fill('500.00'); await amt.press('Enter')
+  const amt = page.locator('#openFund'); // AirFlow opening card
+  await amt.waitFor({ timeout: 5000 }); await amt.fill('500.00'); await amt.press('Enter')
   await until(async () => (await T('current')).v?.state === 'OPEN')
   step('W1. release-lab binary on the copied store: the configuration survived the change of binary; after the cashier logs in the customer display opens once with the welcome view; till open',
     !!w1 && (await customers()) === 1 && (await T('current')).v?.state === 'OPEN', JSON.stringify(w1 || await customer()).slice(0, 120))

@@ -140,12 +140,12 @@ try {
   out.metrics.coldStartMs = await launch()
 
   // ---- 3. Operator lock screen (UI) ----
-  await page.waitForSelector('#tillform input[aria-label="PIN"]', { timeout: 8000 })
+  await page.waitForSelector('#lock input[aria-label="PIN"]', { timeout: 8000 })
   const label = await page.evaluate((u) => { const x = window.runlyTill.status.grant.users.find((v) => v.userId === u); return x.name ?? u.slice(-6) }, B.users.cashier)
-  await page.click(`#tillform button:text-is("${label}")`)
-  await page.fill('#tillform input[aria-label="PIN"]', '000000'); await page.press('#tillform input[aria-label="PIN"]', 'Enter')
+  await page.click(`#lock .lg-ops button:has-text("${label}")`) // AirFlow cashier screen (login.js)
+  await page.fill('#lock input[aria-label="PIN"]', '000000'); await page.press('#lock input[aria-label="PIN"]', 'Enter')
   const badMsg = (await until(async () => (await msg()) || null, 4000)) ?? ''
-  await page.fill('#tillform input[aria-label="PIN"]', PIN.cashier); await page.press('#tillform input[aria-label="PIN"]', 'Enter')
+  await page.fill('#lock input[aria-label="PIN"]', PIN.cashier); await page.press('#lock input[aria-label="PIN"]', 'Enter')
   const opOk = await until(async () => (await page.evaluate(() => window.runlyTill.status?.operator)) || null, 6000)
   step('U1. offline cold start shows the PIN lock; a wrong PIN is refused, the right one unlocks the cashier', /PIN/i.test(badMsg) && opOk === B.users.cashier, `${badMsg} | ${opOk}`)
   await shot('lock-after-login')
@@ -155,7 +155,7 @@ try {
   const noCharge = await chargeDirect(noSess.v, '100.00')
   step('T1. with no open till a prepared sale cannot be charged', !noCharge.ok && /NO_OPEN_SESSION/.test(why(noCharge)), why(noCharge))
   await cartCmd('cancel', { cartId: noSess.v.cartId })
-  await page.click('#tillOpen'); await answer('500.00')
+  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter') // AirFlow opening card
   const cur1 = await until(async () => { const c = await T('current'); return c.v?.state === 'OPEN' && c.v })
   step('T2. the cashier opens the till from the UI with a 500.00 float', cur1?.opening === '500.00' && cur1.salesCount === 0, JSON.stringify(cur1).slice(0, 160))
   const opId = randomUUID()
@@ -251,7 +251,7 @@ try {
   step('F3. the process dies right after the commit: the sale survives, the attempt is CONFIRMED, nothing is pending, a retry only replays it', !dead2.ok && st4.v?.attemptState === 'CONFIRMED' && st4.v.folio === 'LAB-C01-00000005' && pend4.length === 0 && rep4.v?.replayed === true && (await salesN()) === 5, `${st4.v?.attemptState} ${st4.v?.folio} pending=${pend4.length}`)
 
   // ---- 9. Cash movements, roles ----
-  await page.click('#tillMove'); await answer('E'); await answer('100.00'); await answer('Cambio adicional')
+  await page.dispatchEvent('#tillMove', 'click'); await answer('E'); await answer('100.00'); await answer('Cambio adicional')
   const mvIn = await until(async () => (await T('movements')).v?.movements?.find((m) => m.kind === 'IN'))
   const outNoSup = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '50.00', reason: 'Pago proveedor' })
   const outSelf = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '50.00', reason: 'Pago proveedor', approver: { userId: B.users.cashier, pin: PIN.cashier } })
@@ -261,7 +261,7 @@ try {
   const tooBig = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '999999.00', reason: 'x', approver: { userId: B.users.supervisor, pin: PIN.supervisor } })
   const noReason = await T('movement', { opId: randomUUID(), kind: 'IN', amount: '5.00', reason: '' })
   step('M1. cash in from the UI with a reason; a withdrawal needs a supervisor other than the cashier with a correct PIN; a retry with the same op id is not counted twice; no withdrawal above the expected cash; no movement without reason', mvIn?.amount === '100.00' && !outNoSup.ok && !outSelf.ok && !outBad.ok && outOk.ok && (await T('movements')).v.movements.filter((m) => m.kind === 'OUT').length === 1 && !tooBig.ok && !noReason.ok, [why(outNoSup), why(outSelf), why(outBad), why(outRe), why(tooBig), why(noReason)].join(' | '))
-  await page.keyboard.press('F3'); await page.waitForSelector('#tillform input[aria-label="PIN"]', { timeout: 6000 })
+  await page.keyboard.press('F3'); await page.waitForSelector('#lock input[aria-label="PIN"]', { timeout: 6000 })
   await login(B.users.plain, PIN.plain)
   const plainMv = await T('movement', { opId: randomUUID(), kind: 'IN', amount: '5.00', reason: 'x' }), plainCount = await T('count', { counted: '1.00' })
   const plainSale = (await prepCart([[{ code: SK3 }, 1]])).v, plainCharge = await chargeDirect(plainSale, '100.00')
