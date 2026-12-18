@@ -137,6 +137,7 @@
     show(el('ul', { className: 'setup-check' }, ...r.items.map((i) => el('li', {}, el('span', { textContent: i.label }), el('span', { className: `pill ${i.ok ? 'ok' : i.blocking ? 'bad' : 'warn'}`, textContent: i.detail }), i.ok || !i.fix ? '' : el('span', { className: 'sub', textContent: i.fix })))),
       el('p', { className: `sub ${r.ready ? 'ok' : 'warn'}`, textContent: r.ready ? 'La caja esta lista. Un operador inicia sesion con su PIN.' : `La caja no vendera hasta resolver: ${r.blocking.map((b) => b.label.toLowerCase()).join(', ')}.${why ? ` ${why}` : ''}` }),
       el('div', { className: 'row' }, el('button', { type: 'button', className: r.ready ? 'secondary' : '', textContent: 'Reintentar descarga', onclick: firstDownload }),
+        identity?.revoked ? el('button', { type: 'button', id: 'setupRecovery', className: 'secondary', textContent: 'Recuperar ventas pendientes', onclick: () => window.runlyAirflow?.go('sync') }) : '',
         r.needsLink ? el('button', { type: 'button', className: 'secondary', textContent: 'Vincular de nuevo', onclick: () => { delete $('setup').dataset.after; $('setup').dataset.relink = '1'; stepConnect() } }) : '',
         el('button', { type: 'button', textContent: 'Ir a la caja', disabled: r.needsLink, onclick: () => { delete $('setup').dataset.after; $('setup').dataset.skip = '1'; window.runly.refresh() } })))
     status('')

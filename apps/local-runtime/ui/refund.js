@@ -197,7 +197,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
   }
   function done(r) {
     panel = null
-    const b = box(); b.textContent = ''; b.onkeydown = null
+    const b = box(); b.textContent = ''; b.onkeydown = null; b.dataset.refund = r.refundId
     const st = el('span')
     const handed = el('div', { className: 'row' })
     const deliver = async (outcome) => {
@@ -245,11 +245,13 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
         btn('Revisar', async () => { try { const st = a.edge ? await edgeCall('recover', { attemptId: a.attemptId }) : await call('refundStatus', { attemptId: a.attemptId }); if (st?.attemptState === 'CONFIRMED') { box().hidden = false; done({ ...st, replayed: true }) } else if (st) P.say(a.edge ? 'Edge todavía no confirmó la devolución. Conserva el intento y no entregues efectivo.' : 'No se confirmó ninguna devolución: indica que no se devolvió', 'warn'); window.runly.refresh() } catch (e) { P.say(P.explain(e), 'bad') } }),
         ...(a.edge ? [btn('Reportar efectivo entregado', () => reportIncident(a.attemptId, alert), true)] : [btn('No se devolvio', async () => { const why = await askText(alert, 'Motivo (obligatorio)'); if (why && await call('refundAbandon', { attemptId: a.attemptId, reason: why }, 'Registrado como incidencia')) window.runly.refresh() }, true)])))
     }
-    for (const h of r.handovers.filter((x) => x.interrupted)) {
+    // Unrecorded handovers: interrupted ones, and any of this run whose panel was closed (never left without a way to record it).
+    const shown = !box().hidden && box().querySelector('.done') ? box().dataset.refund : null
+    for (const h of r.handovers.filter((x) => x.interrupted || x.refundId !== shown)) {
       alert.hidden = false
-      const ask = async (outcome) => { const approver = await supervisor(alert); if (!approver) return; const note = await askText(alert, 'Nota del supervisor (obligatoria)'); if (!note) return
-        if (await call('refundHandover', { refundId: h.refundId, outcome, approver, note }, 'Registrado como incidencia')) window.runly.refresh() }
-      alert.append(el('div', { className: 'row' }, `Devolucion ${h.folio}: falta registrar si el efectivo se entrego (la terminal se cerro). Nunca se paga de nuevo automaticamente.`,
+      const ask = async (outcome) => { let saved = false; alert.dataset.busy = '1'; try { const approver = await supervisor(alert); if (!approver) return; const note = await askText(alert, 'Nota del supervisor (obligatoria)'); if (!note) return
+        saved = await call('refundHandover', { refundId: h.refundId, outcome, approver, note }, 'Registrado como incidencia') } finally { delete alert.dataset.busy } if (saved) window.runly.refresh() }
+      alert.append(el('div', { className: 'row' }, `Devolucion ${h.folio}: falta registrar si el efectivo se entrego${h.interrupted ? ' (la terminal se cerro)' : ''}. Nunca se paga de nuevo automaticamente.`,
         btn('Se entrego', () => ask('DELIVERED')), btn('No se entrego', () => ask('NOT_DELIVERED'), true)))
     }
   }

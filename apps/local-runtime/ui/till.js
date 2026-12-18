@@ -75,7 +75,7 @@
     else { st.textContent = `${c.state === 'CLOSING' ? 'En arqueo' : 'Caja abierta'} · fondo ${c.opening} · ${c.salesCount} venta(s)${c.summary ? ` · esperado ${c.summary.expected}` : ''}`; st.className = `pill ${c.state === 'OPEN' ? 'ok' : 'warn'}` }
     $('tillOpen').hidden = c?.state !== 'NONE'
     const alert = $('tillalert')
-    if (alert.querySelector('input')) return // preserve a supervisor's pending PIN/note while background sync refreshes
+    if (alert.querySelector('input') || alert.dataset.busy) return // preserve a supervisor's pending PIN/note while background sync refreshes
     alert.textContent = ''; alert.hidden = true
     if (c?.reconciliationRequired) { alert.hidden = false; alert.append('Hay una caja que requiere conciliacion (dispositivo revocado o sin autoridad). Sus ventas se conservan.') }
     const pend = await till('attempts').catch(() => null)

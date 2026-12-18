@@ -242,7 +242,7 @@
     if (!pj) { pill.textContent = 'Catalogo: pendiente de descarga'; pill.className = 'pill warn' }
     else if (pj.state === 'COMPLETE') { pill.textContent = `Catalogo: ${new Date(pj.completedAt).toLocaleDateString('es-MX')}`; pill.className = 'pill ok' }
     else { pill.textContent = pj.state === 'DOWNLOADING' ? 'Catalogo: en descarga' : 'Catalogo: invalidado'; pill.className = 'pill bad' }
-    if (s.operator && !current) { const open = await cart('list', { states: ['DRAFT'] }).catch(() => null); const mine = open?.carts?.find((x) => x.operatorId === s.operator); if (mine) { const r = await run('get', { cartId: mine.cartId }); if (r) render(r) } renderHeld() }
+    if (s.operator && !current) { const open = await cart('list', { states: ['DRAFT', 'READY_FOR_PAYMENT'] }).catch(() => null); const mine = open?.carts?.find((x) => x.operatorId === s.operator); if (mine) { const r = await run('get', { cartId: mine.cartId }); if (r) render(r) } renderHeld() }
     if (!s.operator) { current = null; render(null) }
   })
   render(null)

@@ -31,7 +31,7 @@
     const s = ident
     let next
     if (!s || s.appId !== 'runly.pos') next = 'dev'
-    else if (!$('setup').hidden) next = 'setup'
+    else if (!$('setup').hidden) next = view === 'sync' ? 'sync' : 'setup' // a revoked register reaches its supervised recovery from the checklist
     else if (!$('diag').hidden) next = 'diag'
     else if (s.provisioned && !s.operator) next = 'login'
     else if (view === 'sync') next = 'sync'
@@ -55,7 +55,8 @@
   const press = (id) => () => { go('sale'); $(id)?.click() }
   function go(to) { view = to === 'sync' ? 'sync' : 'sale'; screen() }
   function openSheet() { window.runlyTill?.dismissDone(); app.dataset.sheet = 'till'; screen() } // a finished sale never hides the tool just opened
-  function closeSheet() { if (!app.dataset.sheet) return; delete app.dataset.sheet; screen(); window.runlyPos?.focusScan() }
+  // Closing dismisses the sheet's lists and an idle refund panel (an unrecorded handover stays in the till alert): left behind, any later refresh of the sheet would bring it back over the cart.
+  function closeSheet() { if (!app.dataset.sheet) return; delete app.dataset.sheet; $('tillout').textContent = ''; if (!window.runlyRefund?.busy) window.runlyRefund?.close(); screen(); window.runlyPos?.focusScan() }
   $('sheetClose').onclick = closeSheet
   const NAV = { sale: () => { closeSheet(); go('sale') }, till: () => (app.dataset.sheet ? closeSheet() : (go('sale'), openSheet())), sales: press('tillSales'), devices: press('tillPrinter'), more: () => more() }
   for (const b of document.querySelectorAll('#nav button')) b.onclick = () => NAV[b.dataset.go]()
