@@ -1,6 +1,6 @@
 # Runly POS AirFlow: function inventory and parity matrix (Delivery 3)
 
-Status: living document, updated with each AirFlow delivery. Date: 2026-12-17.
+Status: living document, updated with each AirFlow delivery. Date: 2026-12-18.
 
 Rule: AirFlow only arranges what the engine already runs. A function appears in the interface only if an engine
 command executes it on this device with the current grant; otherwise it is hidden or shown disabled with the reason.
@@ -19,7 +19,9 @@ engine with no product button (by design); **n/a** not offered by the engine (ne
 | shell_status, shell_set_kiosk, shell_set_autostart, shell_update_check | AF | Equipos > Shell | |
 | shell_update_verify, shell_update_apply | hidden | | signed update apply stays an operator/installer step (F08) |
 | local_catalog_search | AF | Vender: visual grid and counter list, search, scanner | |
+| catalog_images | AF | Vender: product photo on the tile | verified bounded cache; monogram when no photo is cached (photo-lab) |
 | pos_cart (add, setQty, addWeight, discount, suspend, resume, prepare...) | AF | cart panel | discounts within grant limits |
+| pos_cart customers/setCustomer | AF-gated | cart header: Cliente | only with `posPolicy.customers`; name and price group only, never credit or points (customer-lab) |
 | pos_till open/close/count/movement/movements/sessions | AF | Caja sheet, Entradas y salidas (F6), Arqueo y corte (F7), Cortes anteriores | |
 | pos_till chargeBegin/charge/chargeStatus/chargeAbandon/attempts | AF | Cobrar sheet | interrupted charge resolution |
 | pos_till paymentMethods/chargeTender/chargeTenderVoid | AF-gated | Cobrar sheet: Tarjeta, Mixto | only with `posPolicy.payments.card`; void needs supervisor |
@@ -62,8 +64,8 @@ engine with no product button (by design); **n/a** not offered by the engine (ne
 
 | Item | State |
 |---|---|
-| Product photos in the grid | Delivery 2 in progress: instance serves thumbnails (`/offline-devices/sync/catalog-image`), device cache pending; monogram until then |
-| Customers (minimal local data, price groups) | Delivery 2 pending; credit and points remain online-only |
+| Product photos in the grid | done 2026-12-18 (photo-lab 6/6) |
+| Customers (minimal local data, price groups) | done 2026-12-18 (customer-lab 6/6); Edge registers never receive customers; credit and points remain online-only |
 | Card reconciliation list | deferred (needs a migration; disposable DBs only until authorized) |
 
 Verification evidence for each row lives in the labs listed in `docs/RUNLY_POS_AIRFLOW_CANDIDATE.md`.

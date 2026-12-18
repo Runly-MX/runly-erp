@@ -154,7 +154,7 @@ try {
   await scan(SKU); await scan(SKU)
   const label = await page.evaluate(() => document.getElementById('lines').textContent)
   const cart = await page.evaluate(() => window.runlyPos.current)
-  step('P2. two scans of the 2x1 item: the cart line shows the promotion label and the total is 100.00 (one unit free)', Boolean(found) && /promo \(100\.00\)/.test(label) && (cart?.totals?.totalAmount ?? cart?.totalAmount) === '100.00', `${strip(label).slice(0, 120)} | ${JSON.stringify(cart?.total ?? cart?.totals)}`)
+  step('P2. two scans of the 2x1 item: the cart line shows the promotion label and the total is 100.00 (one unit free)', Boolean(found) && /Promoción, ahorra \$100\.00/.test(label) && !/Descuento/.test(label) /* AirFlow: the promotion once, never repeated as a manual discount */ && (cart?.totals?.totalAmount ?? cart?.totalAmount) === '100.00', `${strip(label).slice(0, 120)} | ${JSON.stringify(cart?.total ?? cart?.totals)}`)
   await charge()
   const sale = peek((db) => db.prepare('SELECT * FROM sale ORDER BY rowid DESC LIMIT 1').get())
   step('P3. the offline sale is confirmed at 100.00 with the rule discount sealed in the document', sale?.folio_text === 'LAB-CPRO-00000001' && sale?.folio_number === 1, String(sale?.folio_text))

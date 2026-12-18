@@ -388,4 +388,5 @@ try {
   console.log(`printed: ${pdfs().length} PDF jobs | screenshots: ${SHOTS}`)
   console.log(failed ? 'RECEIPT LAB FAILED' : 'RECEIPT LAB OK')
 } catch (e) { failed = true; console.error('LAB ERROR', e) }
-finally { await kill().catch(() => {}); await B.stop(); rmSync(ROOT, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }) /* Windows frees store.db a moment after the process ends */; if (WITH_RELEASE) REL.cleanup(); process.exitCode = failed ? 1 : 0 }
+finally { await kill().catch(() => {}); await B.stop(); if (WITH_RELEASE) REL.cleanup(); process.exitCode = failed ? 1 : 0; try { rmSync(ROOT, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }) /* Windows frees store.db a moment after the process ends */ } catch (e) { console.log(`cleanup: ${ROOT} still locked (${e.code}); remove it later`) }
+  setTimeout(() => process.exit(process.exitCode), 3000).unref() /* every process is killed above; a stray handle must not keep the lab alive */ }

@@ -212,8 +212,10 @@ try {
   const jobs = (await D('jobs', { limit: 20 })).v?.jobs ?? []
   const denied = await D('resolve', { jobId: lp.jobId, outcome: 'NOT_PRINTED' })
   const okPrinted = await D('resolve', { jobId: lp.jobId, outcome: 'PRINTED' })
+  await login(B.users.supervisor, PIN.supervisor) /* R08: reprinting needs pos.receipts.reprint, which the lab cashier role does not hold */
   const rpj = (await D('enqueue', { kind: 'SALE', id: s1.sale.saleId, origin: 'REPRINT', reason: 'Copia para el cliente' })).v?.jobId
   if (rpj) await PR('print', { jobId: rpj }); await sleep(800)
+  await login(B.users.cashier, PIN.cashier)
   step('W6. steps 16-17: the queue lists the receipt and the label (SUBMITTED); a cashier may confirm the label came out but may NOT declare it not printed (supervisor); a reprint makes a marked copy and opens nothing (still ONE pulse)',
     jobs.some((j) => j.jobId === lp.jobId) && j1.length === 1 && !denied.ok && okPrinted.ok && !!rpj && docsWith(s1.sale.folio) === 2 && pulses() === 1,
     `denied=${denied.e ?? denied.v?.reason} printed=${okPrinted.ok} reprint=${!!rpj} docs=${docsWith(s1.sale.folio)} pulses=${pulses()}`)
@@ -309,6 +311,7 @@ try {
   for (let i = 0; i < 10; i++) { await fresh(); await read(pA.sku); await until(async () => (await qtySum()) === 1, 3000, 5); const s = await sellOnScreen(); if (s.added === 1) full.push(s.ms) }
   metrics.commercialConfirmFromUiMs = stat(full, 'release-lab, Enter on the charge dialog to the sale listed by the till (UI path, includes AUTO receipt scheduling)')
   for (let i = 0; i < 10; i++) { const t0 = performance.now(); await D('preview', { kind: 'SALE', id: s1.sale.saleId }); render.push(Math.round(performance.now() - t0)) }
+  await login(B.users.supervisor, PIN.supervisor) /* R08: reprint enqueue needs pos.receipts.reprint */
   for (let i = 0; i < 10; i++) {
     let t0 = performance.now(); const j = (await D('enqueue', { kind: 'SALE', id: s1.sale.saleId, origin: 'REPRINT', reason: 'Medicion' })).v?.jobId; enq.push(Math.round(performance.now() - t0))
     t0 = performance.now(); await PR('print', { jobId: j }); tx.push(Math.round(performance.now() - t0))

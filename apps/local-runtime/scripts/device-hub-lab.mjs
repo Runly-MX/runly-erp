@@ -175,18 +175,20 @@ try {
 
   // ---- commercial documents ----
   await login(B.users.cashier, PIN.cashier)
-  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter') // AirFlow opening card; await until(async () => (await T('current')).v?.state === 'OPEN')
+  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter'); await until(async () => (await T('current')).v?.state === 'OPEN') // AirFlow opening card
   await login(B.users.supervisor, PIN.supervisor); await cfg({ mode: 'AUTO' }); await login(B.users.cashier, PIN.cashier)
   const tS = Date.now(); const sale1 = await uiSale(SK3); sales++; out.metrics.debugUiSaleMsAutoRaw = Date.now() - tS
   const j1 = await settled(sale1.saleId); const b1 = await sinkBytes(j1?.jobId)
   const ps = j1 ? payloadSha(j1.jobId) : null
   step('P1. a UI sale confirms first; its AUTO job renders the ISSUED document through ESC/POS: folio, business header, tax id, raster logo (GS v 0), cut at the end; one job, original, SUBMITTED; the stored hash and length are those of the bytes delivered', sale1?.folio === 'LAB-C01-00000001' && j1?.origin === 'AUTO' && j1.copy === false && j1.state === 'SUBMITTED' && (await jobsOf(sale1.saleId)).length === 1 && hasText(b1, sale1.folio) && hasText(b1, 'Abarrotes Laboratorio') && hasText(b1, 'XAXX010101000') && has(b1, 0x1d, 0x76, 0x30, 0x00) && has(b1.subarray(b1.length - 4), 0x1d, 0x56, 66, 3) && ps?.s === sha(b1) && ps.n === b1.length && j1.payloadBytes === b1.length && ps.adapter === 'ESCPOS_RAW', `${sale1?.folio} ${j1?.state} ${b1?.length}B hash ${ps?.s === (b1 && sha(b1))}`)
   await page.click('#chargebox button:has-text("Nueva venta")')
+  await login(B.users.supervisor, PIN.supervisor); await page.waitForFunction(() => document.getElementById('app').dataset.screen === 'sale', null, { timeout: 10000 }) /* R08: reprinting needs pos.receipts.reprint, which the lab cashier role does not hold */
   await page.keyboard.press('F10'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 }); await page.click(`#tillout li.pick:has-text("${sale1.folio}")`)
   await page.waitForSelector('#tillout button:has-text("Reimprimir copia")', { timeout: 8000 })
   await page.keyboard.press('Control+P'); await answer('AAA\u001b@BBB\u001dVCCC')
   const rj = await until(async () => { const j = (await jobsOf(sale1.saleId)).find((x) => x.origin === 'REPRINT'); return j && !['QUEUED', 'SENDING'].includes(j.state) && j })
   const br = await sinkBytes(rj?.jobId)
+  if (!rj) console.log('INFO P2 jobs', JSON.stringify((await jobsOf(sale1.saleId)).map((j) => [j.origin, j.state, j.copy])), 'tillform:', await page.locator('#tillform').innerText().catch(() => '?'), 'msg:', await page.locator('#tillmsg').innerText().catch(() => '?'))
   step('P2. reprint: a marked copy with who/when/reason; the reason is data, not commands (ESC/GS typed into it become spaces: exactly one ESC @ and one cut in the whole payload); same folio, new bytes', rj?.copy === true && hasText(br, '*** COPIA ***') && hasText(br, 'AAA') && hasText(br, '@BBB') && hasText(br, 'VCCC') && count(br, 0x1b, 0x40) === 1 && count(br, 0x1d, 0x56) === 1 && hasText(br, sale1.folio) && sha(br) !== sha(b1), `${rj?.state} ${br?.length}B ESC@=${br && count(br, 0x1b, 0x40)} cut=${br && count(br, 0x1d, 0x56)}`)
 
   // ---- faults on the thermal path: the sale is never affected ----
@@ -245,6 +247,8 @@ try {
 
   // ---- cut document, then the integrity of everything above ----
   await login(B.users.cashier, PIN.cashier)
+  // AirFlow: the charge layer covers the till; a finished sale or a notice left open is dismissed like a cashier would.
+  if (await page.locator('#chargebox').isVisible()) { console.log('INFO chargebox open before the cut:', (await page.locator('#chargebox').innerText()).replace(/\s+/g, ' ').slice(0, 200)); const b = page.locator('#chargebox button', { hasText: /Nueva venta|Entendido/ }).first(); if (await b.count()) await b.click() }
   const expNow = (await T('current')).v.summary.expected
   await page.keyboard.press('F7'); await answer(expNow)
   await page.waitForSelector('#tillform button:has-text("Cerrar caja")', { timeout: 6000 }); await page.click('#tillform button:has-text("Cerrar caja")')

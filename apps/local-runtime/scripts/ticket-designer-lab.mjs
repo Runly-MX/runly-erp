@@ -151,7 +151,7 @@ try {
   step('T3. the design test changed nothing commercial: same rows in sale, payment, stock, cash, journal, folio, outbox and drawer actions', JSON.stringify(fx0) === JSON.stringify(fx1), `${JSON.stringify(fx0)} vs ${JSON.stringify(fx1)}`)
 
   // ---- 3. Sale with V1 ----
-  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter') // AirFlow opening card; await until(async () => (await T('current')).v?.state === 'OPEN')
+  await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter'); await until(async () => (await T('current')).v?.state === 'OPEN') // AirFlow opening card
   const s1 = await sell(SK)
   const s1doc = await text(s1.saleId)
   step('T4. a sale issued with V1: its immutable snapshot names the template and version; the receipt is laid out with the design (marker, folio, total)', s1.receipt?.presentation?.template?.version === 1 && s1doc.body.includes('MARCA DISENO V1') && s1doc.body.includes('TD-C01-00000001') && /TOTAL/.test(s1doc.body), `${js(s1.receipt?.presentation?.template ?? s1.error).slice(0, 120)}`)
@@ -169,10 +169,12 @@ try {
   const on = await sync()
   const s3 = await sell(SK)
   const s3doc = await text(s3.saleId), s1again = await text(s1.saleId)
+  await login(B.users.supervisor, PIN.supervisor) /* R08: reprinting needs pos.receipts.reprint, which the lab cashier role does not hold */
   const rj = await D('enqueue', { kind: 'SALE', id: s1.saleId, origin: 'REPRINT', reason: 'Copia de laboratorio' })
   const rjRun = rj.ok ? await PR('print', { jobId: rj.v.jobId }) : rj
+  await login(B.users.cashier, PIN.cashier)
   const logoOf = (html) => (html.match(/data:image\/png;base64,([A-Za-z0-9+/=]+)/) ?? [])[1] ?? null
-  step('T6. back online V2 and the new logo install; a new sale uses V2; the first sale reprints with V1 and its ORIGINAL logo (byte-identical document), on paper as a copy', on.v?.summary?.commercial?.receiptProfile?.templates?.installed === true && s3.receipt?.presentation?.template?.version === 2 && s3doc.body.includes('MARCA DISENO V2') && s1again.body === s1doc.body && logoOf(s1again.html) === logo1.toString('base64') && logoOf(s3doc.html) === logo2.toString('base64') && rjRun.ok && await pdfOk(rj.v.jobId), `s3 v${s3.receipt?.presentation?.template?.version} same=${s1again.body === s1doc.body} logo1=${logoOf(s1again.html) === logo1.toString('base64')} logo2=${logoOf(s3doc.html) === logo2.toString('base64')}`)
+  step('T6. back online V2 and the new logo install; a new sale uses V2; the first sale reprints with V1 and its ORIGINAL logo (byte-identical document), on paper as a copy', on.v?.summary?.commercial?.receiptProfile?.templates?.installed === true && s3.receipt?.presentation?.template?.version === 2 && s3doc.body.includes('MARCA DISENO V2') && s1again.body === s1doc.body && logoOf(s1again.html) === logo1.toString('base64') && logoOf(s3doc.html) === logo2.toString('base64') && rjRun.ok && await pdfOk(rj.v.jobId), `installed=${on.v?.summary?.commercial?.receiptProfile?.templates?.installed} v2text=${s3doc.body.includes('MARCA DISENO V2')} print=${rjRun.ok ? 'ok' : JSON.stringify(rjRun.e ?? rjRun.v).slice(0, 160)} pdf=${rj.ok ? await pdfOk(rj.v.jobId) : 'no-job'} s3 v${s3.receipt?.presentation?.template?.version} same=${s1again.body === s1doc.body} logo1=${logoOf(s1again.html) === logo1.toString('base64')} logo2=${logoOf(s3doc.html) === logo2.toString('base64')}`)
 
   // ---- 6. Rollback by pinning V1, then no assignment (standard format); history never changes ----
   const pin1 = await assign(tid, 1); await sync()

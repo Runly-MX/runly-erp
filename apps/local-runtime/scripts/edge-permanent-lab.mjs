@@ -169,7 +169,7 @@ try {
   const login = (t) => t.inv('identity_login', { userId: cashier.id, pin: PIN.cashier })
   await login(T1); await login(T2)
   await T1.sync(URL_); await T2.sync(URL_)
-  const openTill = async (t, amount) => { await t.page.evaluate(() => window.runly.refresh()); const input = t.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(t, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
+  const openTill = async (t, amount) => { await t.page.evaluate(() => window.runly.refresh()); if (await t.page.locator('#setup').isVisible()) await t.page.locator('#setup').getByRole('button', { name: 'Ir a la caja' }).click() /* AirFlow: the post-link checklist hands over to the till */; const input = t.page.locator('#openFund'); await input.waitFor({ timeout: 15000 }).catch(async () => { throw new Error(`no opening card: ${await t.page.evaluate(() => [document.getElementById('app').dataset.screen, document.getElementById('pos').hasAttribute('data-closed'), document.getElementById('tillstate')?.textContent, document.getElementById('tillmsg')?.textContent].join(' | '))}`) }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(t, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
   await openTill(T1, '500.00'); await openTill(T2, '300.00')
 
   // ---- P4. selling: price, tax, folios, shared stock, last unit ----

@@ -182,6 +182,7 @@ try {
   const uiPrepare=async(t,sku,qty=1)=>{
     // F04-C: an open refund panel blocks reads into the sale; close it like a cashier would before selling.
     await t.page.evaluate(()=>{window.runlyRefund?.close();window.runlyPos.clear();return window.runly.refresh()})
+    if(await t.page.locator('#syncPage').isVisible())await t.page.locator('#syncClose').click() // AirFlow: an Edge query answer is shown on the connection screen; go back to sell
     for(let i=0;i<qty;i++){await t.page.locator('#scan').fill(sku);await t.page.locator('#scan').press('Enter');await sleep(120)}
     await t.page.keyboard.press('F8');await t.page.locator('#chargebox input.cash').waitFor({timeout:15000})
     await t.page.locator('#chargebox input.cash').fill('500')
@@ -214,7 +215,7 @@ try {
   step('P1. under an Edge each register has its own folio range from the Edge and NO stock quota (the Edge ledger is the only stock authority)', folio1?.series && Number(folio1.remaining ?? folio1.available ?? 1) > 0 && (quotas1?.quotas ?? []).length === 0, `${JSON.stringify(folio1).slice(0, 200)} ${JSON.stringify(quotas1).slice(0, 80)}`)
 
   // ---- P2-P3: independent cash sessions, shared availability from the Edge ----
-  const uiOpen=async(t,opening)=>{await t.page.evaluate(()=>window.runly.refresh());const input=t.page.getByLabel('Fondo inicial (ej. 500.00)',{exact:true});await input.fill(opening);await input.press('Enter');return until(async()=>{const r=await till(t,'current');return r.v?.state==='OPEN'?r:null})}
+  const uiOpen=async(t,opening)=>{await t.page.evaluate(()=>window.runly.refresh());if (await t.page.locator('#setup').isVisible()) await t.page.locator('#setup').getByRole('button', { name: 'Ir a la caja' }).click() /* AirFlow: the post-link checklist hands over to the till */; const input = t.page.locator('#openFund'); await input.waitFor({ timeout: 15000 }).catch(async () => { throw new Error(`no opening card: ${await t.page.evaluate(() => [document.getElementById('app').dataset.screen, document.getElementById('pos').hasAttribute('data-closed'), document.getElementById('tillstate')?.textContent, document.getElementById('tillmsg')?.textContent].join(' | '))}`) });await input.fill(opening);await input.press('Enter');return until(async()=>{const r=await till(t,'current');return r.v?.state==='OPEN'?r:null})}
   const o1 = await uiOpen(T1,'500.00'), o2 = await uiOpen(T2,'300.00')
   await T2.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
   const inv1 = (await T1.inv('edge_read', { kind: 'inventory' })).v?.edge, inv2 = (await T2.inv('edge_read', { kind: 'inventory' })).v?.edge
@@ -324,6 +325,7 @@ try {
   if (!found) throw new Error(`Edge refund lookup failed: ${await T2.page.locator('#refundbox').textContent()} / ${await T2.page.locator('#posmsg').textContent().catch(() => '')}`)
   step('B3-1. register 2 finds register 1 sale through the real refund screen, with historical amounts and origin register', found && (await T2.page.locator('#refundbox').textContent()).includes(terminals.t1), saleFolio)
   await T2.page.locator('#refundbox input[inputmode=numeric]').first().fill('1')
+  if (!await until(async () => T2.page.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).isEnabled(), 15000)) console.log('INFO B3-2 Edge quote never enabled confirm:', (await T2.page.locator('#refundbox').innerText()).replace(/\s+/g, ' ').slice(0, 400))
   await T2.page.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
   await T2.page.getByLabel('Supervisor', { exact: true }).selectOption(B.users.supervisor)
   await T2.page.getByLabel('PIN del supervisor', { exact: true }).fill(PIN.supervisor)
@@ -448,6 +450,7 @@ try {
   const recoveredRefund=await until(async()=>(await pendingRefund.textContent()).includes('Confirmada por Edge'))
   const fullyReturned=await B.db.posOrder.findUnique({where:{id:original.id}})
   step('B3-14. real UI restart recovers the same lost refund and persistent cash incident, completes successive partial refunds exactly once',incidentPersisted&&!!recoveredRefund&&Number(fullyReturned.refundedAmount)===44&&(await B.db.posRefund.count({where:{orderId:original.id}}))===2&&Math.round((Number(beforeLostCash)-Number((await till(T2,'current')).v.summary.expected))*100)===2200&&await stockOf(BULK)===45)
+  if(await T2.page.isVisible('#syncPage'))await T2.page.click('#syncClose') // AirFlow: the handover alert lives on the sale screen
   await T2.page.locator('#tillalert').getByRole('button',{name:'Se entrego',exact:true}).click()
   await uiApprove(T2,'#tillalert')
   await T2.page.getByLabel('Nota del supervisor (obligatoria)',{exact:true}).fill('Se verifico entrega anterior; no se paga nuevamente')
@@ -587,6 +590,7 @@ try {
   const lostLi=T2.page.locator('#edgeWorkspaceBody li').filter({hasText:lostIn.payload.attemptId})
   await lostLi.getByRole('button',{name:'Consultar resultado original',exact:true}).click()
   const learned=await until(async()=>(await lostLi.textContent()).includes('Confirmada por Edge'))
+  if(await T2.page.isVisible('#syncPage'))await T2.page.click('#syncClose').catch(()=>{})
   await T2.page.locator('#tillalert').getByRole('button',{name:'Se entrego',exact:true}).click().catch(()=>{})
   await uiApprove(T2,'#tillalert').catch(()=>{})
   await T2.page.getByLabel('Nota del supervisor (obligatoria)',{exact:true}).fill('Se verifico entrega anterior; no se paga nuevamente').catch(()=>{})
@@ -616,7 +620,9 @@ try {
   step('CP0-1. Edge permanent admin screen "Diseños": create from the base design, live preview over demonstration data, protected blocks (folio...) cannot be removed, add a free-text block, publish v1 and assign it to every register without any central',!!previewOk&&!!protectedNoRemove&&!!published&&!!assigned&&made?.documentType==='REFUND'&&edgeTemplates.assignments?.some((x)=>x.documentType==='REFUND'&&x.templateId===made.id),`protected=${protectedNoRemove} published=${!!published} assigned=${!!assigned} tpl=${made?.status}/${made?.publishedVersion}`)
 
   // ---- P13: closes (a voided sale must not break the Edge reconciliation of the drawer) ----
-  const closeOf = async (t) => {const c=(await till(t,'current')).v;await t.page.locator('#tillClose').dispatchEvent('click');const input=t.page.getByLabel('Efectivo contado',{exact:true});await input.fill(c.summary.expected);await input.press('Enter');await t.page.locator('#tillform').getByRole('button',{name:'Cerrar caja',exact:true}).click();return until(async()=>{const r=await till(t,'current');return r.v?.state==='NONE'?r:null})}
+  // A handover left unrecorded by an earlier race step is offered by the till alert: record it as a supervisor would.
+  const settleHandovers = async (t) => {for(let i=0;i<3;i++){const b=t.page.locator('#tillalert').getByRole('button',{name:'Se entrego',exact:true}).first();if(!await b.isVisible().catch(()=>false))return;let ce=null;for(let k=0;k<6&&!await b.click({timeout:3000}).then(()=>(ce=null,true),(e)=>{ce=e;return false});k++)await sleep(500);if(ce)throw ce;await uiApprove(t,'#tillalert');await t.page.getByLabel('Nota del supervisor (obligatoria)',{exact:true}).fill('Entrega verificada antes del corte');await t.page.locator('#tillalert').getByRole('button',{name:'Aceptar',exact:true}).click();await sleep(800)}}
+  const closeOf = async (t) => {await t.page.evaluate(()=>{window.runlyAirflow.closeSheet();window.runlyAirflow.go('sale');window.runly.refresh()});await sleep(800);await settleHandovers(t);let cb;for(let n=0;n<3;n++){const c=(await till(t,'current')).v;await t.page.locator('#tillClose').dispatchEvent('click');const input=t.page.getByLabel('Efectivo contado',{exact:true});await input.fill(c.summary.expected);await input.press('Enter');cb=t.page.locator('#tillform').getByRole('button',{name:'Cerrar caja',exact:true});if(await cb.waitFor({timeout:8000}).then(()=>true,()=>false))break;await t.page.evaluate(()=>{window.runlyAirflow.closeSheet();window.runly.refresh()});await sleep(1000);await settleHandovers(t)}await cb.click();return until(async()=>{const r=await till(t,'current');return r.v?.state==='NONE'?r:null})}
   const [cl1, cl2] = [await closeOf(T1), await closeOf(T2)]
   await Promise.all([T1.inv('sync_run', { baseUrl: URL_, real: true }), T2.inv('sync_run', { baseUrl: URL_, real: true })])
   await sleep(500); await Promise.all([T1.sync(URL_), T2.sync(URL_)])
