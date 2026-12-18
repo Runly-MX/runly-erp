@@ -56,6 +56,7 @@ export function createOfflineCatalogProjectionService({ prisma, instanceId, now 
     const slice = rows.slice(0, n)
     const projected = slice.length ? await sellables.project(companyId, outletId, slice.map((r) => r.id), { exact }) : { currency: null, products: [] }
     const byProduct = new Map(projected.products.map((p) => [p.productId, p.rows]))
+    const covers = await coverRefs(companyId, slice.map((r) => r.id))
     const items = slice.map((r) => ({
       productId: r.id, ver: r.ver,
       rows: (byProduct.get(r.id) ?? []).map((d) => ({
@@ -64,6 +65,8 @@ export function createOfflineCatalogProjectionService({ prisma, instanceId, now 
         priceMinor: minor(d.price), priceScale: 2, price: d.price, currency: d.currency, priceVersion: d.priceVersion,
         tax: d.tax, active: d.available || d.unavailableReason === 'OUT_OF_STOCK_AT_OUTLET', requiresPreparation: d.requiresPreparation, trackStock: d.trackStock === true,
         imageUrl: null,
+        // AirFlow D2 photos: a reference (asset id + content revision), never a URL; the device fetches a bounded thumbnail.
+        imageRef: covers.get(r.id) ?? null,
         // Only for a terminal that declared the exact-quantity contract: an older one never sees a unit rule it cannot honor.
         ...(exact ? { quantityUnit: d.quantityUnit ?? 'PIECE', quantityMin: d.quantityMin ?? '1.000', quantityStep: d.quantityStep ?? '1.000' } : {}),
       })),
@@ -79,5 +82,30 @@ export function createOfflineCatalogProjectionService({ prisma, instanceId, now 
     return out
   }
 
-  return { authenticate, page }
+  /** productId -> "<assetId>.<revision>" of its enabled cover image. Only where photos can be served (an Edge has no storage). */
+  async function coverRefs(companyId, productIds) {
+    if (!supabaseAdmin || !productIds.length) return new Map()
+    const rows = await prisma.$queryRaw`SELECT p.id::text AS id, f.id::text AS asset, f.content_revision AS rev FROM catalog_product p JOIN file_asset f ON f.id = p.cover_asset_id
+      WHERE p.company_id = ${companyId}::uuid AND f.entity_id = ${companyId}::uuid AND f.enabled = true AND f.mime_type LIKE 'image/%' AND p.id = ANY(${productIds}::uuid[])`
+    return new Map(rows.map((r) => [r.id, `${r.asset}.${r.rev ?? 0}`]))
+  }
+
+  /** A square WebP thumbnail of a product cover of the device's company, for the register's bounded photo cache. */
+  async function image({ device, ref }) {
+    const m = /^([0-9a-f-]{36})\.(\d{1,9})$/i.exec(ref ?? '')
+    if (!m || !supabaseAdmin) throw new OfflineDeviceError('Foto no disponible.', 404, 'IMAGE_UNAVAILABLE')
+    const [a] = await prisma.$queryRaw`SELECT f.bucket, f.object_key, f.content_revision AS rev, f.size_bytes FROM file_asset f
+      WHERE f.id = ${m[1]}::uuid AND f.entity_id = ${device.companyId}::uuid AND f.enabled = true AND f.mime_type LIKE 'image/%'
+        AND EXISTS (SELECT 1 FROM catalog_product p WHERE p.company_id = ${device.companyId}::uuid AND p.cover_asset_id = f.id)`
+    if (!a) throw new OfflineDeviceError('Foto no disponible.', 404, 'IMAGE_UNAVAILABLE')
+    if (String(a.rev ?? 0) !== m[2]) throw new OfflineDeviceError('La foto cambió: sincroniza el catálogo.', 409, 'IMAGE_STALE')
+    if (Number(a.size_bytes) > 25 * 1024 * 1024) throw new OfflineDeviceError('Foto demasiado grande.', 413, 'IMAGE_TOO_LARGE')
+    const { data, error } = await supabaseAdmin.storage.from(a.bucket).download(a.object_key)
+    if (error || !data) throw new OfflineDeviceError('Foto no disponible.', 404, 'IMAGE_UNAVAILABLE')
+    const sharp = (await import('sharp')).default
+    const bytes = await sharp(Buffer.from(await data.arrayBuffer()), { limitInputPixels: 50_000_000 }).rotate().resize(320, 320, { fit: 'cover' }).webp({ quality: 72 }).toBuffer()
+    return { bytes, sha256: sha(bytes) }
+  }
+
+  return { authenticate, page, image }
 }

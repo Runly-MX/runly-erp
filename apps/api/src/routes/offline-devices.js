@@ -113,6 +113,15 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       return c.json({ quotas: await createPosQuotaService({ prisma }).forDevice({ companyId: device.companyId, terminalId: device.terminalId, exact: c.req.header('x-runly-quantity') === 'exact-v1' }), serverTime: Date.now() })
     } catch (err) { return fail(c, err) }
   })
+  // AirFlow D2: one product photo as a small WebP for the register's cache (verified by the SHA-256 it is sent with).
+  app.get('/offline-devices/sync/catalog-image', async (c) => {
+    try {
+      const device = await deviceFor(c)
+      if (!catalog.image) throw new OfflineDeviceError('Foto no disponible.', 404, 'IMAGE_UNAVAILABLE')
+      const { bytes, sha256 } = await catalog.image({ device, ref: new URL(c.req.url).searchParams.get('ref') })
+      return new Response(bytes, { headers: { 'content-type': 'image/webp', 'x-runly-sha256': sha256, 'cache-control': 'no-store' } })
+    } catch (err) { return fail(c, err) }
+  })
   // F05-C: the company's versioned price rule set (public commercial data, like the catalog); the register evaluates it offline.
   app.get('/offline-devices/sync/price-rules', async (c) => {
     try {
