@@ -33,12 +33,12 @@ fn check_denominations(d: &Value, total: i128) -> Result<Value, String> {
 }
 
 /// F02-E2: refunds paid from the drawer are their own line (REFUND_OUT), never mixed with manual withdrawals.
-pub struct Summary { pub opening: i128, pub sales: i128, pub sales_count: i64, pub cash_in: i128, pub cash_out: i128, pub corr_in: i128, pub corr_out: i128, pub refunds: i128, pub refunds_count: i64, pub movements: i64 }
+pub struct Summary { pub opening: i128, pub sales: i128, pub card: i128, pub sales_count: i64, pub cash_in: i128, pub cash_out: i128, pub corr_in: i128, pub corr_out: i128, pub refunds: i128, pub refunds_count: i64, pub movements: i64 }
 impl Summary {
     pub fn expected(&self) -> i128 { self.opening + self.sales + self.cash_in - self.cash_out + self.corr_in - self.corr_out - self.refunds }
     pub fn json(&self) -> Value {
         json!({ "opening": fmt_minor(self.opening), "cashSales": fmt_minor(self.sales), "salesCount": self.sales_count, "cashIn": fmt_minor(self.cash_in), "cashOut": fmt_minor(self.cash_out),
-            "correctionsIn": fmt_minor(self.corr_in), "correctionsOut": fmt_minor(self.corr_out), "refundsOut": fmt_minor(self.refunds), "refundsCount": self.refunds_count, "expected": fmt_minor(self.expected()), "movements": self.movements, "byMethod": { "CASH": fmt_minor(self.sales) } })
+            "correctionsIn": fmt_minor(self.corr_in), "correctionsOut": fmt_minor(self.corr_out), "refundsOut": fmt_minor(self.refunds), "refundsCount": self.refunds_count, "expected": fmt_minor(self.expected()), "movements": self.movements, "byMethod": if self.card > 0 { json!({ "CASH": fmt_minor(self.sales), "CARD": fmt_minor(self.card) }) } else { json!({ "CASH": fmt_minor(self.sales) }) } })
     }
 }
 
@@ -62,7 +62,7 @@ impl Store {
     }
 
     pub(crate) fn summary(&self, conn: &rusqlite::Connection, company: &str, session: &str) -> Result<Summary, String> {
-        let mut s = Summary { opening: 0, sales: 0, sales_count: 0, cash_in: 0, cash_out: 0, corr_in: 0, corr_out: 0, refunds: 0, refunds_count: 0, movements: 0 };
+        let mut s = Summary { opening: 0, sales: 0, card: 0, sales_count: 0, cash_in: 0, cash_out: 0, corr_in: 0, corr_out: 0, refunds: 0, refunds_count: 0, movements: 0 };
         // Historical-schema upgrade fixtures must be writable before the additive Edge migrations are applied.
         let voided = if self.schema_version()? >= 9 { "EXISTS(SELECT 1 FROM sale_void v WHERE v.op_id=m.op_id)" } else { "0" };
         let mut st = conn.prepare_cached(&format!("SELECT m.movement_id,m.kind,m.body,m.body_mac,{voided} FROM cash_movement m WHERE m.session_id=?1")).map_err(db_err)?;
@@ -70,14 +70,15 @@ impl Store {
         for r in rows {
             let (id, kind, b, m, voided) = r.map_err(db_err)?;
             if voided { continue; } // F03-B2: a sale the Edge refused never reaches the drawer
-            let a = crate::money::cents(self.open_json(&aad("cash", company, &id), &b, &m)?["amount"].as_str().ok_or("RECORD_CORRUPT")?)?;
+            let body = self.open_json(&aad("cash", company, &id), &b, &m)?;
+            let a = crate::money::cents(body["amount"].as_str().ok_or("RECORD_CORRUPT")?)?;
             s.movements += 1;
             match kind.as_str() {
                 "OPENING" => s.opening += a,
-                "SALE" => { s.sales += a; s.sales_count += 1 }
+                "SALE" => { s.sales += a; s.sales_count += 1; if let Some(c) = body["card"].as_str() { s.card += crate::money::cents(c)?; } }
                 "IN" => s.cash_in += a,
                 "OUT" => s.cash_out += a,
-                "REFUND_OUT" => { s.refunds += a; s.refunds_count += 1 }
+                "REFUND_OUT" => { s.refunds += a; if a > 0 { s.refunds_count += 1 } } // a card-only refund takes no cash (the instance records no movement)
                 "CORRECTION_IN" => s.corr_in += a,
                 "CORRECTION_OUT" => s.corr_out += a,
                 _ => return Err("RECORD_CORRUPT".into()),

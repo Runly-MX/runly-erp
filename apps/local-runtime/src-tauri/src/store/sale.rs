@@ -49,9 +49,11 @@ impl Store {
         // Under an Edge the sale is an intent until the Edge's verified ack; VOIDED = the Edge refused it, nothing was sold.
         // F03-D: a contingency sale was confirmed locally (money taken): consolidated once the Edge acks it, never voided by a refusal.
         let contingent: bool = conn.query_row("SELECT COUNT(*) FROM contingency_sale WHERE sale_id=?1", [sale_id], |r| r.get::<_, i64>(0)).map_err(db_err)? > 0;
+        let none = Value::Null;
+        let cash = receipt["payments"].as_array().and_then(|p| p.iter().find(|x| x["method"] == "CASH")).unwrap_or(&none);
         let sale_state = if voided.is_some() { "VOIDED" } else if contingent { match state.as_str() { "ACKNOWLEDGED" => "CONFIRMED_EDGE", "CONFLICT" | "RECONCILIATION_REQUIRED" => "IN_RECONCILIATION", _ => "CONFIRMED_LOCAL" } } else if super::edge_mode() { if state == "ACKNOWLEDGED" { "CONFIRMED_EDGE" } else { "PENDING_EDGE" } } else { "CONFIRMED_LOCAL" };
         Ok(json!({ "ok": true, "replayed": replayed, "saleId": sale_id, "folio": folio, "state": sale_state, "voided": voided.map(|v| json!({ "code": v.0, "reason": v.1 })), "sync": sync_state(&state), "refundState": refund_state, "receipt": receipt, "receiptIntact": intact,
-            "total": receipt["totals"]["totalAmount"], "tendered": receipt["payments"][0]["tendered"], "change": receipt["payments"][0]["change"],
+            "total": receipt["totals"]["totalAmount"], "tendered": cash["tendered"].as_str().unwrap_or("0.00"), "change": cash["change"].as_str().unwrap_or("0.00"), "payments": receipt["payments"],
             "effects": { "print": print.unwrap_or(json!("NONE")), "drawer": "NOT_CONFIGURED" } }))
     }
 
@@ -89,21 +91,23 @@ impl Store {
     #[allow(clippy::too_many_arguments)]
     pub fn charge_confirm(&mut self, who: &Who, actor: &Actor, attempt_id: &str, payments: &Value, labels: &Value, policy_version: i64, now: i64) -> Result<Value, String> {
         fault("start")?;
+        // `payments` holds at most the cash entry; cards are the tenders already recorded on the attempt (AirFlow D2).
         let list = payments.as_array().ok_or("INVALID_PAYMENT")?;
-        if list.is_empty() { return Err("INVALID_PAYMENT".into()); }
-        if list.len() > 1 { return Err("SPLIT_NOT_ENABLED".into()); }
-        let method = list[0]["method"].as_str().ok_or("INVALID_PAYMENT")?;
-        if method != "CASH" {
-            // Card/transfer offline would mean recording money nobody verified; not enabled (no bank simulation, no PAN).
-            return Err(if ["CARD", "TRANSFER"].contains(&method) { "PAYMENT_METHOD_UNAVAILABLE_OFFLINE".into() } else { "INVALID_PAYMENT".into() });
+        if list.len() > 1 { return Err("INVALID_PAYMENT".into()); }
+        if let Some(method) = list.first().map(|p| p["method"].as_str().unwrap_or("")).filter(|m| *m != "CASH") {
+            // Transfers offline would mean recording money nobody verified (no bank simulation, no PAN). Cards go through charge_tender.
+            return Err(if method == "TRANSFER" { "PAYMENT_METHOD_UNAVAILABLE_OFFLINE".into() } else { "INVALID_PAYMENT".into() });
         }
-        let tendered = cash_cents(list[0]["tendered"].as_str().ok_or("INVALID_PAYMENT")?)?;
+        let tendered = match list.first() { Some(p) => Some(cash_cents(p["tendered"].as_str().ok_or("INVALID_PAYMENT")?)?), None => None };
         let tx = self.begin()?;
         let att: Option<(String, String, String, Option<String>, Option<String>)> = tx
             .query_row("SELECT cart_id,prepared_hash,state,request_hash,sale_id FROM charge_attempt WHERE attempt_id=?1 AND company_id=?2 AND terminal_id=?3", [attempt_id, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
             .optional().map_err(db_err)?;
         let (cart_id, prepared_hash, astate, areq, asale) = att.ok_or("ATTEMPT_UNKNOWN")?;
-        let request = sha_hex(&json!({ "attemptId": attempt_id, "cartId": cart_id, "preparedHash": prepared_hash, "method": method, "tendered": fmt_minor(tendered) }));
+        let tenders = self.tenders_of(&tx, who.company, attempt_id)?;
+        // Cash-only requests hash exactly as before D2, so a replay after an upgrade still matches.
+        let request = if tenders.is_empty() { sha_hex(&json!({ "attemptId": attempt_id, "cartId": cart_id, "preparedHash": prepared_hash, "method": "CASH", "tendered": fmt_minor(tendered.unwrap_or(-1)) })) }
+            else { sha_hex(&json!({ "attemptId": attempt_id, "cartId": cart_id, "preparedHash": prepared_hash, "tenders": tenders.iter().map(|t| &t.0).collect::<Vec<_>>(), "cash": tendered.map(fmt_minor) })) };
         match astate.as_str() {
             "CONFIRMED" => {
                 // Double click, double Enter, lost IPC reply, restart after commit: the original outcome, never a second sale.
@@ -128,8 +132,16 @@ impl Store {
         if sstate != "OPEN" { return Err("SESSION_CLOSING".into()); }
         if sbody["currency"] != prepared["currency"] { return Err("CURRENCY_MISMATCH".into()); }
         let total = cents(prepared["totals"]["totalAmount"].as_str().ok_or("CART_CORRUPT")?)?;
-        if tendered < total { return Err("INSUFFICIENT_CASH".into()); }
-        let change = tendered - total;
+        let card: i128 = tenders.iter().map(|t| t.1).sum();
+        if card > total { return Err("CARD_EXCEEDS_DUE".into()); }
+        let cash_due = total - card; // I1: card + cash applied == total
+        let (tendered, change) = match tendered {
+            Some(t) if cash_due == 0 && t > 0 => return Err("INVALID_PAYMENT".into()), // nothing left to pay in cash
+            Some(t) if t < cash_due => return Err("INSUFFICIENT_CASH".into()),
+            Some(t) => (t, t - cash_due), // I2: only cash gives change
+            None if cash_due > 0 => return Err("INSUFFICIENT_CASH".into()),
+            None => (0, 0),
+        };
         // Stock: the reservation must still be exactly what was prepared, and the quota must still cover it.
         let held: Vec<(String, i64)> = {
             let mut q = tx.prepare("SELECT item_id,qty FROM cart_reserve WHERE cart_id=?1 ORDER BY item_id").map_err(db_err)?;
@@ -159,7 +171,8 @@ impl Store {
             "unit": l["unit"].as_str().unwrap_or("PIECE"),
             "netBase": l["netBase"], "taxAmount": l["taxAmount"], "totalAmount": l["totalAmount"] })).collect();
         let measured: std::collections::BTreeSet<String> = prepared["lines"].as_array().into_iter().flatten().filter(|l| l["unit"].as_str().is_some_and(|u| u != "PIECE")).filter_map(|l| l["itemId"].as_str().map(str::to_string)).collect();
-        let pay = json!({ "method": "CASH", "applied": fmt_minor(total), "tendered": fmt_minor(tendered), "change": fmt_minor(change), "processedBy": "RUNLY_LOCAL_CASH" });
+        let mut pays: Vec<Value> = tenders.iter().map(|(_, a, b)| json!({ "method": "CARD", "applied": fmt_minor(*a), "reference": { "authCode": b["authCode"], "last4": b["last4"] }, "processedBy": "EXTERNAL_TERMINAL" })).collect();
+        if cash_due > 0 { pays.push(json!({ "method": "CASH", "applied": fmt_minor(cash_due), "tendered": fmt_minor(tendered), "change": fmt_minor(change), "processedBy": "RUNLY_LOCAL_CASH" })); }
         let totals = json!({ "netBase": prepared["totals"]["netBase"], "taxAmount": prepared["totals"]["taxAmount"], "totalAmount": prepared["totals"]["totalAmount"] });
         // F02-D snapshot v2: the receipt profile and local wall-clock time in force NOW are copied in, so a later
         // profile change or reprint never alters what this sale's document says.
@@ -168,14 +181,14 @@ impl Store {
         let mut receipt = json!({ "contract": "runly.receipt-snapshot/v2", "schemaVersion": 2, "saleId": sale_id, "folio": { "series": folio.code, "number": folio.number, "text": folio.text },
             "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "cashier": { "id": who.user, "name": labels["cashierName"] }, "issuedAt": now, "localTime": crate::localtime::local_text(now),
             "currency": prepared["currency"], "header": header, "presentation": presentation, "profileVersion": profile_version,
-            "lines": lines, "totals": totals, "payments": [pay], "authorizations": prepared["authorizations"], "notice": "Comprobante de venta. No es un CFDI." });
+            "lines": lines, "totals": totals, "payments": pays, "authorizations": prepared["authorizations"], "notice": "Comprobante de venta. No es un CFDI." });
         let receipt_hash = sha_hex(&receipt);
         receipt["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": receipt_hash });
         let seq: i64 = tx.query_row("SELECT COALESCE(MAX(seq),0)+1 FROM journal", [], |r| r.get(0)).map_err(db_err)?;
         let mut env = json!({ "contractVersion": 2, "kind": "SALE", "opId": op_id, "saleId": sale_id, "deviceId": actor.device_id, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal,
             "operatorId": who.user, "seriesId": series, "leaseId": folio.lease_id, "seq": seq, "grantSerial": actor.grant_serial, "policyVersion": policy_version, "restoreEpoch": epoch,
             "folio": { "series": folio.code, "number": folio.number, "text": folio.text }, "seriesGeneration": folio.generation, "localAt": now, "clockHighWater": actor.clock_high_water,
-            "dependsOn": [session], "sessionId": session, "cartId": cart_id, "attemptId": attempt_id, "snapshotRef": prepared["snapshotRef"], "lines": lines, "totals": totals, "payments": [pay],
+            "dependsOn": [session], "sessionId": session, "cartId": cart_id, "attemptId": attempt_id, "snapshotRef": prepared["snapshotRef"], "lines": lines, "totals": totals, "payments": pays,
             "consumption": wanted.iter().map(|(i, q)| consumption_entry(i, *q, measured.contains(i))).collect::<Vec<_>>(), "receiptHash": receipt_hash });
         if !measured.is_empty() { env["quantityContract"] = json!("exact-v1"); } // only a sale with measured lines needs a consumer that reads decimals
         // F03-D: under a supervised contingency the sale names it and its parent session (the Edge imports it against the
@@ -190,9 +203,11 @@ impl Store {
         tx.execute("INSERT INTO sale(sale_id,company_id,outlet_id,terminal_id,session_id,operator_id,cart_id,attempt_id,op_id,series_id,folio_number,folio_text,created_at,receipt,receipt_hash,receipt_mac) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)",
             params![sale_id, who.company, who.outlet, who.terminal, session, who.user, cart_id, attempt_id, op_id, series, folio.number, folio.text, now, rb, receipt_hash, rm]).map_err(db_err)?;
         fault("sale")?;
-        let pid = crate::runtime::uuid_v4()?;
-        let (pb, pm) = self.seal_json(&aad("payment", who.company, &pid), &pay)?;
-        tx.execute("INSERT INTO sale_payment(payment_id,sale_id,company_id,method,body,body_mac) VALUES(?1,?2,?3,'CASH',?4,?5)", params![pid, sale_id, who.company, pb, pm]).map_err(db_err)?;
+        for pay in &pays {
+            let pid = crate::runtime::uuid_v4()?;
+            let (pb, pm) = self.seal_json(&aad("payment", who.company, &pid), pay)?;
+            tx.execute("INSERT INTO sale_payment(payment_id,sale_id,company_id,method,body,body_mac) VALUES(?1,?2,?3,?4,?5,?6)", params![pid, sale_id, who.company, pay["method"].as_str().unwrap_or("CASH"), pb, pm]).map_err(db_err)?;
+        }
         fault("payment")?;
         // Under an Edge (not in contingency) the sale consumes the Edge ledger, never a terminal quota.
         for (item, qty) in wanted.iter().filter(|_| !super::edge_mode()) {
@@ -201,8 +216,11 @@ impl Store {
         if let Some(c) = &contingency { tx.execute("INSERT INTO contingency_sale(sale_id,company_id,contingency_id,parent_session_id,created_at) VALUES(?1,?2,?3,?4,?5)", params![sale_id, who.company, c["contingencyId"].as_str().unwrap_or(""), session, now]).map_err(db_err)?; }
         tx.execute("DELETE FROM cart_reserve WHERE cart_id=?1", [&cart_id]).map_err(db_err)?; // reservation became consumption
         fault("stock")?;
-        // Cash: the drawer gains what the sale is worth; the change handed back never counts as income.
-        self.add_movement(&tx, who.company, &session, "SALE", &op_id, &json!({ "amount": fmt_minor(total), "tendered": fmt_minor(tendered), "change": fmt_minor(change), "saleId": sale_id, "folio": folio.text, "by": who.user }), now)?;
+        // Cash: the drawer gains the cash part of the sale; the change handed back never counts as income, and a card
+        // amount is reported apart, never as cash (I3).
+        let mut mv = json!({ "amount": fmt_minor(cash_due), "tendered": fmt_minor(tendered), "change": fmt_minor(change), "saleId": sale_id, "folio": folio.text, "by": who.user });
+        if card > 0 { mv["card"] = json!(fmt_minor(card)); }
+        self.add_movement(&tx, who.company, &session, "SALE", &op_id, &mv, now)?;
         fault("cash")?;
         body["saleId"] = json!(sale_id);
         body["folio"] = json!(folio.text);
@@ -269,7 +287,15 @@ impl Store {
         let st: String = tx.query_row("SELECT state FROM charge_attempt WHERE attempt_id=?1 AND company_id=?2 AND terminal_id=?3", [attempt_id, who.company, who.terminal], |r| r.get(0)).optional().map_err(db_err)?.ok_or("ATTEMPT_UNKNOWN")?;
         if st == "CONFIRMED" { return Err("ALREADY_CHARGED".into()); }
         if st == "ABANDONED" { return Ok(json!({ "ok": true, "attemptId": attempt_id, "state": "ABANDONED", "replayed": true })); }
+        // I6: a card the bank terminal approved stays recorded; dropping the sale needs a supervisor and leaves an incident
+        // (the card must be reversed on the bank terminal, Runly cannot do it).
+        let cards = self.tenders_json(&tx, who.company, attempt_id)?;
+        if !cards.is_empty() && !who.is_supervisor { return Err("SUPERVISOR_REQUIRED".into()); }
         tx.execute("UPDATE charge_attempt SET state='ABANDONED', updated_at=?2 WHERE attempt_id=?1 AND state='STARTED'", params![attempt_id, now]).map_err(db_err)?;
+        if !cards.is_empty() {
+            let sid = self.live_session(&tx, who)?.map(|s| s.0);
+            self.add_incident(&tx, who.company, sid.as_deref(), "CHARGE_ABANDONED_WITH_CARD", Some(attempt_id), who.user, &json!({ "reason": reason, "tenders": cards }), now)?;
+        }
         if interrupted {
             let sid = self.live_session(&tx, who)?.map(|s| s.0);
             self.add_incident(&tx, who.company, sid.as_deref(), "CHARGE_INTERRUPTED_ABANDONED", Some(attempt_id), who.user, &json!({ "reason": reason }), now)?;
@@ -295,7 +321,8 @@ impl Store {
         let mut out = vec![];
         for r in rows {
             let (a, c, o, at) = r.map_err(db_err)?;
-            out.push(json!({ "attemptId": a, "cartId": c, "operatorId": o, "at": at, "interrupted": !self.attempts_this_run.iter().any(|x| *x == a) }));
+            let tenders = self.tenders_json(&self.conn, who.company, &a)?;
+            out.push(json!({ "attemptId": a, "cartId": c, "operatorId": o, "at": at, "interrupted": !self.attempts_this_run.iter().any(|x| *x == a), "tenders": tenders }));
         }
         Ok(json!({ "ok": true, "attempts": out }))
     }

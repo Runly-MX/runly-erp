@@ -227,6 +227,9 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     const issuedAt = now()
     const policy = normalizePolicy(device.policy)
     const printing = printPolicyClaim(await prisma.posPrintPolicy.findMany({ where: { companyId: device.companyId } }), { outletId: device.branchId, terminalId: device.terminalId })
+    // AirFlow D2 (I8): a register records externally approved cards only if this instance imports them into an enabled card method.
+    const card = Boolean(await prisma.posPaymentMethod.findFirst({ where: { companyId: device.companyId, kind: 'CARD', enabled: true }, select: { id: true } }))
+    const posPolicy = { ...(device.capabilities?.includes('pos.return.create') ? { refunds: normalizeRefundPolicy(device.policy?.refunds) } : {}), ...(printing ? { printing } : {}), ...(card ? { payments: { card: true } } : {}) }
     const claims = {
       v: GRANT_VERSION, iss: { instanceId: inst, kid: ring.current.kid }, instanceId: inst, companyId: device.companyId,
       appId: device.appId, deviceId: device.id, deviceKey: device.publicKey, mode: 'OFFLINE_AUTHORIZED', serial,
@@ -236,7 +239,7 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
       branchId: device.branchId ?? null, terminalId: device.terminalId ?? null,
       capabilities: device.capabilities, users,
       // F02-E2: the refund policy travels signed; only grants that carry the refund capability get it.
-      ...(device.capabilities?.includes('pos.return.create') || printing ? { posPolicy: { ...(device.capabilities?.includes('pos.return.create') ? { refunds: normalizeRefundPolicy(device.policy?.refunds) } : {}), ...(printing ? { printing } : {}) } } : {}),
+      ...(Object.keys(posPolicy).length ? { posPolicy } : {}),
     }
     return encodeSigned(claims, signerFor(ring.current.privateKey))
   }

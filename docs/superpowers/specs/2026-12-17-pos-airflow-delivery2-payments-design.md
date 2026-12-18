@@ -37,12 +37,12 @@ Parent spec: `2026-12-17-pos-airflow-production-design.md`. Local commits only; 
 `chargeTenderVoid` (supervisor) voids one before confirmation. `charge` takes the cash tendered and confirms with the
 recorded tenders; the request hash covers the tender ids. Recovery (`attempts`) returns the tenders of interrupted attempts.
 
-**Envelope.** contractVersion stays 2 for cash-only sales (old importers keep working); a sale with a card payment uses
-contractVersion 3 and payments `{ method:'CARD', applied, reference:{ authCode, last4 }, processedBy:'EXTERNAL_TERMINAL' }`.
+**Envelope.** contractVersion stays 2: the grant flag (I8) is the compatibility gate, since an instance that does not emit it never
+receives a card sale. Card payments are `{ method:'CARD', applied, reference:{ authCode, last4 }, processedBy:'EXTERNAL_TERMINAL' }`. Edge-hosted registers get no card flag until the Edge importer supports it.
 
-**Instance.** The grant gains `posPolicy.payments = { card: true }` under the rule of I8. The importer accepts contractVersion
-3, validates I1/I2/I5 again, maps CARD to the company's enabled card method (`RECONCILE NO_CARD_METHOD` if it vanished), stores
-`reference`. The Edge importer gets the same rules.
+**Instance.** The grant gains `posPolicy.payments = { card: true }` under the rule of I8. The importer accepts card payments,
+validates I1/I2/I5 again, maps CARD to the company's enabled card method (`RECONCILE NO_CARD_METHOD` if it vanished), stores
+`reference`. The Edge importer is a later step; until then the Edge never grants card.
 
 **Reconciliation.** Imported card payments are "por conciliar" until someone matches them with the bank settlement in
 the ERP. That list needs a new central table (forward migration, applied only to disposable lab databases until the owner
@@ -70,6 +70,6 @@ code; mixed shows the paid ledger with each tender and the remaining due, then c
 
 ## 5. Verification
 
-Rust store tests for I1-I7 before and after; API import tests for I5/I8 and contractVersion 3; `till-lab`/`pos-lab`/
+Rust store tests for I1-I7 before and after; API import tests for I1, I2, I5 and I8; `till-lab`/`pos-lab`/
 `receipt-lab`/`refund-lab` stay green; a new lab step charges a mixed card+cash sale, restarts mid-charge, confirms once,
 syncs it to a disposable instance and refunds the card portion.

@@ -18,6 +18,7 @@ import { checkRefundIntegrity, createRefundAppliers } from './pos-commerce-refun
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
+const CARD_CODE = /^[A-Z0-9]{4,12}$/;
 const NIL = '00000000-0000-0000-0000-000000000000';
 export const OP_TYPES = Object.freeze({ 'commerce.session.open': 'CASH_SESSION_OPEN', 'commerce.sale.commit': 'SALE', 'commerce.cash.movement': 'CASH_MOVEMENT', 'commerce.session.close': 'CASH_SESSION_CLOSE',
   'commerce.refund.commit': 'REFUND', 'commerce.refund.release': 'REFUND_RELEASE', 'commerce.print.exception': 'PRINT_EXCEPTION' });
@@ -56,9 +57,14 @@ export function checkIntegrity(type, p, attachments) {
     if (errors.length) bad('ENVELOPE_INVALID', `Sobre de venta inválido: ${errors.slice(0, 4).join(', ')}`);
     if (!UUID.test(p.sessionId ?? '') || p.dependsOn?.[0] !== p.sessionId) bad('ENVELOPE_INVALID', 'La venta no indica su caja.');
     const pays = p.payments ?? [];
-    if (!pays.length || pays.some((x) => x.method !== 'CASH' || !MONEY.test(x.applied ?? '') || !MONEY.test(x.tendered ?? '') || !MONEY.test(x.change ?? ''))) bad('PAYMENT_INVALID', 'Solo se aceptan pagos en efectivo con importes válidos.');
+    const cashPays = pays.filter((x) => x.method === 'CASH'), cards = pays.filter((x) => x.method === 'CARD');
+    if (!pays.length || pays.length > 6 || cashPays.length + cards.length !== pays.length || cashPays.length > 1) bad('PAYMENT_INVALID', 'Formas de pago no admitidas.');
+    if (cashPays.some((x) => !MONEY.test(x.applied ?? '') || !MONEY.test(x.tendered ?? '') || !MONEY.test(x.change ?? ''))) bad('PAYMENT_INVALID', 'Pago en efectivo con importes inválidos.');
+    // A card here is an approval the bank's own terminal gave; only its code and last four digits may travel (never card data).
+    if (cards.some((x) => !MONEY.test(x.applied ?? '') || decimal(x.applied).lte(0) || !CARD_CODE.test(x.reference?.authCode ?? '') || !(x.reference?.last4 == null || /^\d{4}$/.test(x.reference.last4)) || x.tendered != null || x.change != null)) bad('PAYMENT_INVALID', 'Pago con tarjeta inválido.');
+    if (pays.some(({ processedBy: _by, ...x }) => /\d{12,}/.test(JSON.stringify(x).replace(/[\s-]/g, '')))) bad('CARD_DATA_FORBIDDEN', 'El pago contiene datos de tarjeta.');
     if (!sum(pays, 'applied').eq(decimal(p.totals.totalAmount))) bad('PAYMENT_INVALID', 'El pago aplicado no coincide con el total.');
-    if (pays.some((x) => !decimal(x.tendered).minus(x.change).eq(decimal(x.applied)))) bad('PAYMENT_INVALID', 'Recibido menos cambio no coincide con lo aplicado.');
+    if (cashPays.some((x) => !decimal(x.tendered).minus(x.change).eq(decimal(x.applied)))) bad('PAYMENT_INVALID', 'Recibido menos cambio no coincide con lo aplicado.');
     const perItem = new Map();
     for (const l of p.lines) perItem.set(l.snapshot.itemId, decimal(perItem.get(l.snapshot.itemId) ?? 0).plus(l.quantity));
     for (const c of p.consumption ?? []) {
@@ -354,6 +360,9 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     if (session.status !== 'OPEN') reconcile('SESSION_CLOSED', 'La venta llegó después del cierre de su caja.', 'GRAVE');
     const cash = await tx.posPaymentMethod.findFirst({ where: { companyId, kind: 'CASH', enabled: true }, orderBy: { createdAt: 'asc' } });
     if (!cash) reconcile('NO_CASH_METHOD', 'La empresa no tiene un método de pago en efectivo activo.');
+    // A card sale is only possible under a grant that carried the card flag; if the method was disabled since, a person decides.
+    const card = p.payments.some((x) => x.method === 'CARD') ? await tx.posPaymentMethod.findFirst({ where: { companyId, kind: 'CARD', enabled: true }, orderBy: { createdAt: 'asc' } }) : null;
+    if (p.payments.some((x) => x.method === 'CARD') && !card) reconcile('NO_CARD_METHOD', 'La empresa no tiene un método de pago con tarjeta activo.');
     const receipt = attachments.receipt, at = asDate(p.localAt), currency = receipt.currency ?? p.lines[0].snapshot.currency;
     // Same lock key as online order creation (pos-recovery-orders.js): both take order numbers from one sequence.
     await commands.lock(tx, `order-number:${companyId}`);
@@ -377,8 +386,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
         ...(l.pricing ? { pricing: { ...l.pricing, ruleDiscount: l.ruleDiscount ?? '0.00' } } : {}) } }));
     }
     for (const pay of p.payments) {
-      await tx.posPayment.create({ data: { companyId, orderId: order.id, paymentMethodId: cash.id, amount: pay.applied, tenderedAmount: pay.tendered, changeAmount: pay.change,
-        status: 'CAPTURED', paidAt: at, createdById: UUID.test(pay.processedBy ?? '') ? pay.processedBy : p.operatorId, sessionId: session.id } });
+      await tx.posPayment.create({ data: { companyId, orderId: order.id, paymentMethodId: pay.method === 'CARD' ? card.id : cash.id, amount: pay.applied, tenderedAmount: pay.tendered ?? null, changeAmount: pay.change ?? null,
+        reference: cardReference(pay), status: 'CAPTURED', paidAt: at, createdById: UUID.test(pay.processedBy ?? '') ? pay.processedBy : p.operatorId, sessionId: session.id } });
     }
     await consumeStock(tx, device, p, order, lines, reviewed);
     // Same counter lock as online receipts; the folio is the one the device printed (never renumbered).
@@ -386,7 +395,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     const lastReceipt = await tx.posReceipt.findFirst({ where: { companyId }, orderBy: { receiptNumber: 'desc' }, select: { receiptNumber: true } });
     const receiptNumber = (lastReceipt?.receiptNumber ?? 0) + 1;
     const created = await tx.posReceipt.create({ data: { companyId, orderId: order.id, receiptNumber, kind: 'SALE', printedCount: 0, seriesId: series.id, folioNumber: n, folioText: p.folio.text,
-      payload: { source: 'OFFLINE_DEVICE', deviceId: device.id, envelopeHash: p.integrity.payloadHash, deviceReceipt: receipt, document: serverDocument(p, receipt, { order, receiptNumber, cashName: cash.name }) } } });
+      payload: { source: 'OFFLINE_DEVICE', deviceId: device.id, envelopeHash: p.integrity.payloadHash, deviceReceipt: receipt, document: serverDocument(p, receipt, { order, receiptNumber, cashName: cash.name, cardName: card?.name }) } } });
     return { state: 'APPLIED', centralRef: `order:${order.id}`, receiptId: created.id };
   }
 
@@ -527,7 +536,10 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
 }
 
 /** Server receipt document (schemaVersion 1) for an imported sale, so ERP views and reprints use the shared layout. */
-export function serverDocument(p, r, { order, receiptNumber, cashName }) {
+/** What the ERP keeps of a card approval: its code and, when given, the last four digits. */
+export const cardReference = (pay) => (pay.method === 'CARD' ? `${pay.reference.authCode}${pay.reference.last4 ? ` ****${pay.reference.last4}` : ''}` : null);
+
+export function serverDocument(p, r, { order, receiptNumber, cashName, cardName }) {
   const h = r.header ?? {};
   return {
     schemaVersion: 1, kind: 'SALE', copy: false, source: 'OFFLINE_DEVICE',
@@ -535,10 +547,12 @@ export function serverDocument(p, r, { order, receiptNumber, cashName }) {
       receiptNumber, orderId: order.id, orderNumber: order.orderNumber, currency: r.currency ?? null, issuedAt: new Date(p.localAt).toISOString(), folioText: p.folio.text, folioNumber: String(p.folio.number) },
     lines: p.lines.map((l) => ({ orderLineId: null, productId: l.snapshot.productId, variantId: l.snapshot.variantId ?? null, name: l.snapshot.name, variantLabel: l.snapshot.variantLabel ?? null, sku: l.snapshot.sku,
       quantity: decimal(l.quantity).toFixed(3), unitPrice: amount(l.snapshot.unitPrice), discountAmount: amount(l.discountAmount ?? 0), subtotalAmount: amount(l.netBase), taxAmount: amount(l.taxAmount), totalAmount: amount(l.totalAmount) })),
-    payments: p.payments.map((x) => ({ paymentId: null, paymentMethodId: null, name: cashName ?? 'Efectivo', kind: 'CASH', amount: amount(x.applied), tenderedAmount: amount(x.tendered), changeAmount: amount(x.change), reference: null })),
+    payments: p.payments.map((x) => (x.method === 'CARD'
+      ? { paymentId: null, paymentMethodId: null, name: cardName ?? 'Tarjeta', kind: 'CARD', amount: amount(x.applied), tenderedAmount: amount(x.applied), changeAmount: '0.00', reference: cardReference(x) }
+      : { paymentId: null, paymentMethodId: null, name: cashName ?? 'Efectivo', kind: 'CASH', amount: amount(x.applied), tenderedAmount: amount(x.tendered), changeAmount: amount(x.change), reference: null })),
     refundId: null,
     totals: { subtotalAmount: amount(p.totals.netBase), taxAmount: amount(p.totals.taxAmount), totalAmount: amount(p.totals.totalAmount), capturedAmount: amount(p.totals.totalAmount), refundedAmount: '0.00',
-      netPaidAmount: amount(p.totals.totalAmount), tenderedAmount: amount(sum(p.payments, 'tendered')), changeAmount: amount(sum(p.payments, 'change')) },
+      netPaidAmount: amount(p.totals.totalAmount), tenderedAmount: amount(sum(p.payments.map((x) => ({ t: x.tendered ?? x.applied })), 't')), changeAmount: amount(sum(p.payments.map((x) => ({ c: x.change ?? '0' })), 'c')) },
     notice: r.notice ?? 'Comprobante comercial. No es un CFDI.', historicalCurrencyUnknown: !/^[A-Z]{3}$/.test(r.currency ?? ''),
     profile: { businessName: h.businessName ?? null, address: h.address ?? null, phone: h.phone ?? null, taxId: h.taxId ?? null, thanks: r.presentation?.thanks ?? null, promo: r.presentation?.promo ?? null,
       returnPolicy: r.presentation?.returnPolicy ?? null, showSku: Boolean(r.presentation?.showSku), paperWidth: 58 },

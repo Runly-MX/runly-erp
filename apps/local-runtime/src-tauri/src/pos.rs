@@ -112,11 +112,11 @@ impl Runtime {
             return self.pos_edge_refund(action, a, &Value::Null, now);
         }
         let (capname, intent) = match action {
-            "current" | "movements" | "analytics" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" | "edgeResolve" | "edgeOperations" => ("sale.create", "read"),
+            "current" | "movements" | "analytics" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" | "edgeResolve" | "edgeOperations" | "paymentMethods" => ("sale.create", "read"),
             "open" => ("session.open", "create"),
             "movement" => ("cash.movement", "create"),
             "count" | "resume" | "close" => ("session.close", "create"),
-            "chargeBegin" | "charge" | "chargeAbandon" => ("sale.create", "create"),
+            "chargeBegin" | "charge" | "chargeAbandon" | "chargeTender" | "chargeTenderVoid" => ("sale.create", "create"),
             // F02-E2: refunds need their own capability (never added to an existing grant automatically).
             "refundQuote" | "refunds" | "refundGet" | "refundStatus" | "refundPending" => ("return.create", "read"),
             "refundBegin" | "refund" | "refundAbandon" | "refundHandover" | "refundRelease" => ("return.create", "create"),
@@ -145,6 +145,8 @@ impl Runtime {
             "movement" => match self.approver(&claims, &user, a, &capability, "cash-movement-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) },
             "close" => match self.approver(&claims, &user, a, &capability, "cash-close-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) },
             "refund" | "refundHandover" | "refundRelease" => match self.approver(&claims, &user, a, &capability, "refund-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) },
+            // AirFlow D2: dropping a recorded card (or the sale that holds one) needs a supervisor who proves their PIN now.
+            "chargeTenderVoid" | "chargeAbandon" => match self.approver(&claims, &user, a, &capability, "card-tender-dropped", now)? { Ok(v) => v, Err(d) => return Ok(d) },
             _ => None,
         };
         // F02-D: names the cut document may print (only users of this grant; others print shortened ids).
@@ -154,7 +156,9 @@ impl Runtime {
         let policy_version = claims["policyVersion"].as_i64().unwrap_or(1);
         let refund_policy = claims.pointer("/posPolicy/refunds").cloned().unwrap_or(Value::Null);
         let approver_name = approver.as_deref().and_then(|ap| claims["users"].as_array().and_then(|u| u.iter().find(|x| x["userId"].as_str() == Some(ap))).map(|x| x["name"].clone())).unwrap_or(Value::Null);
-        let who = Who { company: &company, outlet: &outlet, terminal: &terminal, user: &user, can_discount: false, is_supervisor: supervisor };
+        let who = Who { company: &company, outlet: &outlet, terminal: &terminal, user: &user, can_discount: false, is_supervisor: supervisor || (matches!(action, "chargeAbandon" | "chargeTenderVoid") && approver.is_some()) };
+        // I8: externally approved cards only under a grant whose instance imports them.
+        let card_enabled = claims.pointer("/posPolicy/payments/card") == Some(&json!(true));
         let uuid = |k: &str| -> Result<String, String> { let v = s(a, k)?; if is_uuid(v) { Ok(v.to_string()) } else { Err(format!("INVALID_ARG:{k}")) } };
         let st = self.store_mut()?;
         // R08: the signed grant carries the central printing policy; it is applied monotonically (an older or equal version is
@@ -180,6 +184,9 @@ impl Runtime {
             "chargeBegin" => st.charge_begin(&who, &uuid("attemptId")?, s(a, "cartId")?, s(a, "hash")?, now),
             "charge" => st.charge_confirm(&who, &actor, &uuid("attemptId")?, &a["payments"], &json!({ "cashierName": cashier }), policy_version, now),
             "chargeAbandon" => st.charge_abandon(&who, &uuid("attemptId")?, a["reason"].as_str(), now),
+            "chargeTender" => st.charge_tender(&who, &uuid("attemptId")?, &uuid("tenderId")?, &a["tender"], card_enabled, now),
+            "chargeTenderVoid" => st.charge_tender_void(&who, &uuid("attemptId")?, &uuid("tenderId")?, approver.as_deref(), now),
+            "paymentMethods" => Ok(json!({ "ok": true, "card": card_enabled, "transfer": false, "credit": false, "points": false })),
             "refundQuote" => st.refund_quote(&who, a["saleId"].as_str(), a["folio"].as_str(), &refund_policy, now),
             "refunds" => st.refunds_list(&who, a),
             "refundGet" => st.refund_get(&who, &uuid("refundId")?),
@@ -192,7 +199,7 @@ impl Runtime {
             "refundRelease" => st.refund_release(&who, &actor, op(a)?, &uuid("saleId")?, approver.as_deref(), now),
             _ => Err("UNKNOWN_ACTION".into()),
         }?;
-        if matches!(action, "open" | "movement" | "close" | "charge" | "chargeAbandon" | "refund" | "refundAbandon" | "refundHandover" | "refundRelease") || (action == "count" && after_expiry) {
+        if matches!(action, "open" | "movement" | "close" | "charge" | "chargeAbandon" | "chargeTender" | "chargeTenderVoid" | "refund" | "refundAbandon" | "refundHandover" | "refundRelease") || (action == "count" && after_expiry) {
             self.audit(now, &format!("till-{action}{}", if after_expiry { "-after-expiry" } else { "" }), Some(&user))?;
         }
         Ok(r)

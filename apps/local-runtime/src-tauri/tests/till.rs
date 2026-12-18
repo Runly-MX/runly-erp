@@ -87,9 +87,9 @@ fn cash_input_is_validated_and_other_methods_are_refused() {
     for (t, e) in [("185.49", "INSUFFICIENT_CASH"), ("10.005", "INVALID_AMOUNT"), ("-200", "INVALID_AMOUNT"), ("abc", "INVALID_AMOUNT"), ("", "INVALID_AMOUNT"), ("1e3", "INVALID_AMOUNT"), ("999999999999999.00", "INVALID_AMOUNT")] {
         assert_eq!(s.charge_confirm(&w, &a, &id(100), &cash(t), &json!({}), 1, 21).unwrap_err(), e, "{t}");
     }
-    assert_eq!(s.charge_confirm(&w, &a, &id(100), &json!([{ "method": "CARD", "amount": "185.50" }]), &json!({}), 1, 21).unwrap_err(), "PAYMENT_METHOD_UNAVAILABLE_OFFLINE");
+    assert_eq!(s.charge_confirm(&w, &a, &id(100), &json!([{ "method": "CARD", "amount": "185.50" }]), &json!({}), 1, 21).unwrap_err(), "INVALID_PAYMENT"); // cards are tenders (charge_tender), never inline
     assert_eq!(s.charge_confirm(&w, &a, &id(100), &json!([{ "method": "TRANSFER" }]), &json!({}), 1, 21).unwrap_err(), "PAYMENT_METHOD_UNAVAILABLE_OFFLINE");
-    assert_eq!(s.charge_confirm(&w, &a, &id(100), &json!([{ "method": "CASH", "tendered": "100.00" }, { "method": "CASH", "tendered": "100.00" }]), &json!({}), 1, 21).unwrap_err(), "SPLIT_NOT_ENABLED");
+    assert_eq!(s.charge_confirm(&w, &a, &id(100), &json!([{ "method": "CASH", "tendered": "100.00" }, { "method": "CASH", "tendered": "100.00" }]), &json!({}), 1, 21).unwrap_err(), "INVALID_PAYMENT");
     assert_eq!(count(&s, "sale") + count(&s, "folio_issued"), 0, "rejected payments leave nothing");
     // Exact payment and a large amount.
     let r = s.charge_confirm(&w, &a, &id(100), &cash("185.50"), &json!({}), 1, 22).unwrap();

@@ -53,7 +53,12 @@ export function checkRefundIntegrity(type, p, attachments, bad) {
   if (![t.totalAmount, t.taxAmount, t.netBase].every((x) => MONEY.test(x ?? '')) || decimal(t.totalAmount).lte(0) || !sum(lines, 'amount').eq(decimal(t.totalAmount))
     || !sum(lines, 'taxAmount').eq(decimal(t.taxAmount)) || !sum(lines, 'netBase').eq(decimal(t.netBase))) bad('TOTALS_INVALID', 'Los totales de la devolución no cuadran con sus líneas.');
   const pays = p.payments ?? [];
-  if (pays.length !== 1 || pays[0].method !== 'CASH' || !MONEY.test(pays[0].amount ?? '') || !decimal(pays[0].amount).eq(decimal(t.totalAmount))) bad('PAYMENT_INVALID', 'Solo se importan reembolsos en efectivo por el total.');
+  // AirFlow D2: at most one cash part and one card reversal (registered on the bank terminal, never card data), adding up to the total.
+  const methods = pays.map((x) => x.method);
+  if (!pays.length || pays.length > 2 || new Set(methods).size !== methods.length || methods.some((m) => !['CASH', 'CARD'].includes(m)) || pays.some((x) => !MONEY.test(x.amount ?? '') || decimal(x.amount).lte(0))
+    || !sum(pays, 'amount').eq(decimal(t.totalAmount))) bad('PAYMENT_INVALID', 'Formas de reembolso inválidas.');
+  if (pays.some((x) => x.method === 'CARD' && (!/^[A-Z0-9]{4,12}$/.test(x.reference?.authCode ?? '') || !(x.reference?.last4 == null || /^\d{4}$/.test(x.reference.last4))))) bad('PAYMENT_INVALID', 'Reembolso a tarjeta inválido.');
+  if (pays.some(({ processedBy: _by, ...x }) => /\d{12,}/.test(JSON.stringify(x).replace(/[\s-]/g, '')))) bad('CARD_DATA_FORBIDDEN', 'El reembolso contiene datos de tarjeta.');
   const r = attachments?.receipt;
   if (!r || typeof r !== 'object') bad('RECEIPT_MISSING', 'Falta el comprobante de devolución.');
   const { integrity, ...rbody } = r;
@@ -149,14 +154,18 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
     }
     const total = decimal(p.totals.totalAmount);
     if (decimal(fresh.refundedAmount).plus(total).gt(decimal(fresh.paidAmount))) reconcile('REFUND_EXCEEDS_AMOUNT', 'La devolución excede lo cobrado en la venta.', 'GRAVE');
-    const captures = await tx.posPayment.findMany({ where: { companyId, orderId: order.id, status: 'CAPTURED', paymentMethod: { kind: 'CASH' } }, include: { refundPayments: true }, orderBy: [{ paidAt: 'asc' }, { id: 'asc' }] });
-    let left = total;
+    // Each method gives back only from what that method took (I7).
     const payments = [];
-    for (const c of captures) {
-      const room = decimal(c.amount).minus(sum(c.refundPayments, 'amount')), take = room.lt(left) ? room : left;
-      if (take.gt(0)) { payments.push({ paymentId: c.id, amount: amount(take) }); left = left.minus(take); }
+    for (const part of p.payments) {
+      const captures = await tx.posPayment.findMany({ where: { companyId, orderId: order.id, status: 'CAPTURED', paymentMethod: { kind: part.method } }, include: { refundPayments: true }, orderBy: [{ paidAt: 'asc' }, { id: 'asc' }] });
+      let left = decimal(part.amount);
+      for (const c of captures) {
+        const room = decimal(c.amount).minus(sum(c.refundPayments, 'amount')), take = room.lt(left) ? room : left;
+        if (take.gt(0)) { payments.push({ paymentId: c.id, amount: amount(take) }); left = left.minus(take); }
+      }
+      if (left.gt(0)) reconcile('REFUND_EXCEEDS_AMOUNT', part.method === 'CARD' ? 'Los cobros con tarjeta de la venta no cubren el reembolso a tarjeta.' : 'Los cobros en efectivo de la venta no cubren la devolución.', 'GRAVE');
     }
-    if (left.gt(0)) reconcile('REFUND_EXCEEDS_AMOUNT', 'Los cobros en efectivo de la venta no cubren la devolución.', 'GRAVE');
+    const cashOut = sum(p.payments.filter((x) => x.method === 'CASH'), 'amount');
 
     const currency = order.currency ?? session.currency;
     if (!currency) reconcile('CURRENCY_MISMATCH', 'La venta no tiene moneda registrada: requiere conciliación.');
@@ -186,8 +195,8 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
       await tx.posOrderLine.update({ where: { id: line.id }, data: { returnedQuantity: { increment: l.quantity } } });
     }
     await tx.posRefundPayment.createMany({ data: payments.map((x) => ({ ...x, refundId: p.refundId })) });
-    // Cash leaves the drawer of the session where the refund was made (not the sale's).
-    await tx.posCashMovement.create({ data: { companyId, sessionId: session.id, kind: 'REFUND_OUT', amount: amount(total), reason: `Devolución ${p.folio.text} de ${p.saleFolio ?? order.id}`.slice(0, 500),
+    // Cash leaves the drawer of the session where the refund was made (not the sale's); a card reversal never touches it.
+    if (cashOut.gt(0)) await tx.posCashMovement.create({ data: { companyId, sessionId: session.id, kind: 'REFUND_OUT', amount: amount(cashOut), reason: `Devolución ${p.folio.text} de ${p.saleFolio ?? order.id}`.slice(0, 500),
       createdById: p.operatorId, createdAt: at, sourceOpId: op.opId } });
     const refunded = decimal(fresh.refundedAmount).plus(total);
     await tx.posOrder.update({ where: { id: order.id }, data: { refundedAmount: amount(refunded), version: { increment: 1 }, ...(refunded.eq(decimal(fresh.paidAmount)) ? { status: 'REFUNDED' } : {}) } });

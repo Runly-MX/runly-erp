@@ -67,6 +67,24 @@ impl Store {
         Ok(())
     }
 
+    /// (cash, card) minor units of a payments list; `key` is "applied" for a sale and "amount" for a refund.
+    pub(crate) fn by_method(pays: Option<&Vec<Value>>, key: &str) -> Result<(i128, i128), String> {
+        let mut out = (0, 0);
+        for p in pays.into_iter().flatten() {
+            let a = cents(p[key].as_str().ok_or("RECORD_CORRUPT")?)?;
+            match p["method"].as_str() { Some("CASH") => out.0 += a, Some("CARD") => out.1 += a, _ => return Err("RECORD_CORRUPT".into()) }
+        }
+        Ok(out)
+    }
+    /// What earlier refunds of a sale already gave back, per method.
+    fn refunded_by_method(&self, conn: &Connection, company: &str, sale_id: &str) -> Result<(i128, i128), String> {
+        let mut q = conn.prepare("SELECT refund_id,receipt,receipt_mac FROM refund WHERE sale_id=?1 AND company_id=?2").map_err(db_err)?;
+        let rows: Vec<(String, Vec<u8>, String)> = q.query_map([sale_id, company], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
+        let mut out = (0, 0);
+        for (id, b, m) in rows { let r = self.open_json(&aad("refund", company, &id), &b, &m)?; let x = Self::by_method(r["payments"].as_array(), "amount")?; out.0 += x.0; out.1 += x.1; }
+        Ok(out)
+    }
+
     /// What can still be returned of a sale, per line, from its snapshot; and whether this terminal may refund it now.
     pub fn refund_quote(&self, who: &Who, sale_id: Option<&str>, folio: Option<&str>, policy: &Value, now: i64) -> Result<Value, String> {
         let id: String = match (sale_id, folio) {
@@ -166,7 +184,11 @@ impl Store {
         let att: Option<(String, String, Option<String>, Option<String>)> = tx.query_row("SELECT sale_id,state,request_hash,refund_id FROM refund_attempt WHERE attempt_id=?1 AND company_id=?2 AND terminal_id=?3",
             [attempt_id, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional().map_err(db_err)?;
         let (sale_id, astate, areq, arefund) = att.ok_or("ATTEMPT_UNKNOWN")?;
-        let request = sha_hex(&json!({ "attemptId": attempt_id, "saleId": sale_id, "lines": wanted, "reason": code, "text": text, "cancel": cancel }));
+        // AirFlow D2: the part refunded to a card is a reversal the bank terminal already made (registered, not processed).
+        let card_back = if req["card"].is_null() { None } else { Some(super::tender::parse_card_refund(&req["card"])?) };
+        let mut request_body = json!({ "attemptId": attempt_id, "saleId": sale_id, "lines": wanted, "reason": code, "text": text, "cancel": cancel });
+        if let Some((a, c, l)) = &card_back { request_body["card"] = json!({ "amount": fmt_minor(*a), "authCode": c, "last4": l }); } // cash-only requests hash as before
+        let request = sha_hex(&request_body);
         match astate.as_str() {
             "CONFIRMED" if areq.as_deref() == Some(request.as_str()) => return self.refund_result(&tx, who.company, arefund.as_deref().unwrap_or(""), true),
             "CONFIRMED" => {
@@ -220,8 +242,14 @@ impl Store {
         }
         if refunded_before + total > cents(s.receipt["totals"]["totalAmount"].as_str().ok_or("RECORD_CORRUPT")?)? { return Err("REFUND_EXCEEDS_AMOUNT".into()); }
         if total > cents(policy["maxAmount"].as_str().unwrap_or("0"))? { return Err("REFUND_LIMIT_EXCEEDED".into()); }
+        // I7: each method gives back at most what it took minus what it already gave back.
+        let card_out = card_back.as_ref().map_or(0, |c| c.0);
+        if card_out > total { return Err("REFUND_METHOD_EXCEEDED".into()); }
+        let cash_out = total - card_out;
+        let (paid, back) = (Self::by_method(s.receipt["payments"].as_array(), "applied")?, self.refunded_by_method(&tx, who.company, &sale_id)?);
+        if card_out > paid.1 - back.1 || cash_out > paid.0 - back.0 { return Err("REFUND_METHOD_EXCEEDED".into()); }
         // Cash cannot leave a drawer that does not hold it (policy cashLimit EXPECTED_CASH, not relaxable offline).
-        if total > self.summary(&tx, who.company, &session)?.expected() { return Err("INSUFFICIENT_CASH".into()); }
+        if cash_out > self.summary(&tx, who.company, &session)?.expected() { return Err("INSUFFICIENT_CASH".into()); }
         fault("refund_validated")?;
         let series: String = tx.query_row("SELECT series_id FROM folio_series WHERE company_id=?1 AND terminal_id=?2 AND status='ACTIVE' ORDER BY generation DESC LIMIT 1", [who.company, who.terminal], |r| r.get(0)).optional().map_err(db_err)?.ok_or("SERIES_UNKNOWN")?;
         let (refund_id, op_id) = (crate::runtime::uuid_v4()?, crate::runtime::uuid_v4()?);
@@ -230,14 +258,15 @@ impl Store {
         fault("refund_folio")?;
         let reason = json!({ "code": code, "label": REASONS.iter().find(|r| r.0 == code).map(|r| r.1), "text": text });
         let totals = json!({ "netBase": fmt_minor(total - tax), "taxAmount": fmt_minor(tax), "totalAmount": fmt_minor(total) });
-        let pay = json!({ "method": "CASH", "amount": fmt_minor(total), "processedBy": "RUNLY_LOCAL_CASH" });
+        let mut pays: Vec<Value> = card_back.iter().map(|(a, c, l)| json!({ "method": "CARD", "amount": fmt_minor(*a), "reference": { "authCode": c, "last4": l }, "processedBy": "EXTERNAL_TERMINAL" })).collect();
+        if cash_out > 0 { pays.push(json!({ "method": "CASH", "amount": fmt_minor(cash_out), "processedBy": "RUNLY_LOCAL_CASH" })); }
         let (header, mut presentation, profile_version) = self.doc_header(&tx, who.company)?;
         presentation["template"] = self.template_ref(&tx, who.company, "REFUND")?;
         let mut receipt = json!({ "contract": "runly.refund-snapshot/v1", "schemaVersion": 1, "refundId": refund_id, "saleId": sale_id, "saleFolio": s.folio,
             "folio": { "series": folio.code, "number": folio.number, "text": folio.text }, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal,
             "cashier": { "id": who.user, "name": labels["cashierName"] }, "approver": { "id": approver, "name": labels["approverName"] }, "issuedAt": now, "localTime": crate::localtime::local_text(now),
             "currency": s.receipt["currency"], "header": header, "presentation": presentation, "profileVersion": profile_version, "reason": reason,
-            "lines": lines, "totals": totals, "payments": [pay], "notice": NOTICE });
+            "lines": lines, "totals": totals, "payments": pays, "notice": NOTICE });
         if cancel { receipt["cancellation"] = json!(true); }
         let receipt_hash = sha_hex(&receipt);
         receipt["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": receipt_hash });
@@ -248,7 +277,7 @@ impl Store {
             "deviceId": actor.device_id, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "operatorId": who.user, "approvedBy": approver, "sessionId": session,
             "seriesId": series, "leaseId": folio.lease_id, "seq": seq, "grantSerial": actor.grant_serial, "refundPolicyVersion": policy["version"], "restoreEpoch": epoch,
             "folio": { "series": folio.code, "number": folio.number, "text": folio.text }, "seriesGeneration": folio.generation, "localAt": now, "clockHighWater": actor.clock_high_water,
-            "dependsOn": [session, sale_id], "attemptId": attempt_id, "reason": reason, "lines": env_lines, "totals": totals, "payments": [pay], "receiptHash": receipt_hash, "quotaEffect": "NONE" });
+            "dependsOn": [session, sale_id], "attemptId": attempt_id, "reason": reason, "lines": env_lines, "totals": totals, "payments": pays, "receiptHash": receipt_hash, "quotaEffect": "NONE" });
         if any_measured { env["quantityContract"] = json!("exact-v1"); } // only a refund with measured lines needs a consumer that reads decimals
         if cancel { env["cancellation"] = json!({ "saleFolio": s.folio }); }
         let env_hash = sha_hex(&env);
@@ -265,7 +294,10 @@ impl Store {
         }
         fault("refund_lines")?;
         // The drawer loses what is refunded. Returned goods never re-enter the local quota (initial safe policy).
-        self.add_movement(&tx, who.company, &session, "REFUND_OUT", &op_id, &json!({ "amount": fmt_minor(total), "refundId": refund_id, "saleId": sale_id, "folio": folio.text, "saleFolio": s.folio, "by": who.user, "approvedBy": approver, "reason": code }), now)?;
+        // The drawer loses only the cash part; a card reversal is reported apart (I3).
+        let mut mv = json!({ "amount": fmt_minor(cash_out), "refundId": refund_id, "saleId": sale_id, "folio": folio.text, "saleFolio": s.folio, "by": who.user, "approvedBy": approver, "reason": code });
+        if card_out > 0 { mv["card"] = json!(fmt_minor(card_out)); }
+        self.add_movement(&tx, who.company, &session, "REFUND_OUT", &op_id, &mv, now)?;
         fault("refund_cash")?;
         tx.execute("UPDATE refund_attempt SET state='CONFIRMED', request_hash=?2, refund_id=?3, updated_at=?4 WHERE attempt_id=?1 AND state='STARTED'", params![attempt_id, request, refund_id, now]).map_err(db_err)?;
         let got = self.journal_append(&tx, actor, &Op { op_id: &op_id, op_type: "commerce.refund.commit", contract_version: 2, payload: env }, now)?;

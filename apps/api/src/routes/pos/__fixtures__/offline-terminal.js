@@ -28,15 +28,18 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
         currency, denominations: [], openedAt: at, clockHighWater: at, grantSerial: device.grantSerial, kind: 'CASH_SESSION', event: 'OPEN', dependsOn: [] });
     },
     /** lines: [{ product, variantId?, quantity:'1', unitPrice:'100.00', taxRate:'16', included:false, tracked:true }] */
-    sale(lines, { at = Date.now(), tendered = null, folioNumber = null, exact = false } = {}) {
+    /** card: { amount, authCode, last4? } registers an externally approved card for part or all of the total (AirFlow D2). */
+    sale(lines, { at = Date.now(), tendered = null, folioNumber = null, exact = false, card = null } = {}) {
       const saleId = randomUUID(), opId = randomUUID(), number = folioNumber ?? ++folio;
       const text = `${series.code}-${String(number).padStart(8, '0')}`;
       const built = computeTotals(lines.map((l) => ({ lineId: randomUUID(), quantity: l.quantity, discountAmount: l.discount ?? '0.00',
         snapshot: { itemId: l.variantId ?? l.productId, productId: l.productId, variantId: l.variantId ?? null, sku: l.sku ?? 'SKU-1', name: l.name ?? 'Artículo', variantLabel: null, currency, unitPrice: l.unitPrice, priceVersion: 1, tax: { rate: l.taxRate ?? '16', included: Boolean(l.included) } } })));
       const outLines = built.lines.map(({ lineId, quantity, discountAmount, snapshot, netBase, taxAmount, totalAmount }) => ({ lineId, quantity, discountAmount, snapshot, netBase, taxAmount, totalAmount }));
       const totals = { netBase: built.netBase, taxAmount: built.taxAmount, totalAmount: built.totalAmount };
-      const give = tendered ?? totals.totalAmount;
-      const pay = { method: 'CASH', applied: totals.totalAmount, tendered: give, change: fmt(minor(give) - minor(totals.totalAmount)), processedBy: operatorId };
+      const cashDue = minor(totals.totalAmount) - (card ? minor(card.amount) : 0);
+      const give = tendered ?? fmt(cashDue);
+      const cardPay = card ? [{ method: 'CARD', applied: card.amount, reference: { authCode: card.authCode, last4: card.last4 ?? null }, processedBy: 'EXTERNAL_TERMINAL' }] : [];
+      const payments = [...cardPay, ...(cashDue > 0 ? [{ method: 'CASH', applied: fmt(cashDue), tendered: give, change: fmt(minor(give) - cashDue), processedBy: operatorId }] : [])];
       const consumption = [];
       for (const l of lines.filter((x) => x.tracked !== false)) {
         const itemId = l.variantId ?? l.productId, c = consumption.find((x) => x.itemId === itemId);
@@ -44,12 +47,12 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
       }
       const receipt = seal({ contract: 'runly.receipt-snapshot/v2', schemaVersion: 2, saleId, folio: { series: series.code, number, text }, companyId, outletId, terminalId, cashier: { id: operatorId, name: 'Cajera' },
         issuedAt: at, localTime: '2026-12-06 10:00', currency, header: { businessName: 'Tienda Sintética', outletName: 'Centro', terminalName: 'Caja 1' }, presentation: { thanks: 'Gracias' }, profileVersion: 1,
-        lines: outLines, totals, payments: [pay], authorizations: [], notice: 'Comprobante de venta. No es un CFDI.' });
+        lines: outLines, totals, payments, authorizations: [], notice: 'Comprobante de venta. No es un CFDI.' });
       const env = seal({ contractVersion: 2, kind: 'SALE', opId, saleId, deviceId: device.id, companyId, outletId, terminalId, operatorId, seriesId: series.seriesId, leaseId: lease.leaseId, seq: seq + 1,
         grantSerial: device.grantSerial, policyVersion: 1, restoreEpoch: 0, ...(exact ? { quantityContract: 'exact-v1' } : {}), folio: { series: series.code, number, text }, seriesGeneration: 1, localAt: at, clockHighWater: at, dependsOn: [session.id], sessionId: session.id,
-        cartId: randomUUID(), attemptId: randomUUID(), snapshotRef: { projectionVersion: 1, outletId, manifestDigest: 'a'.repeat(64), completedAt: at }, lines: outLines, totals, payments: [pay], consumption,
+        cartId: randomUUID(), attemptId: randomUUID(), snapshotRef: { projectionVersion: 1, outletId, manifestDigest: 'a'.repeat(64), completedAt: at }, lines: outLines, totals, payments, consumption,
         receiptHash: receipt.integrity.payloadHash });
-      session.sales += minor(totals.totalAmount); session.count += 1;
+      session.sales += Math.max(cashDue, 0); session.count += 1;
       const op = push('commerce.sale.commit', env, { receipt }, opId);
       return op;
     },

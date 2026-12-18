@@ -103,7 +103,7 @@ try {
 
   // ---- C1. no operator (lock screen, PIN field): a read goes nowhere and never types into the PIN ----
   await page.evaluate(() => window.runly.refresh()); await sleep(500)
-  const pinField = page.locator('#tillform input[type=password]').first()
+  const pinField = page.locator('#lock input[aria-label="PIN"]').first()
   const hasPin = await pinField.count()
   if (hasPin) await pinField.focus()
   const st0 = await stats()

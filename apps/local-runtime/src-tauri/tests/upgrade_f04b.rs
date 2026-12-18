@@ -58,10 +58,11 @@ fn upgrade_from(version: usize) {
         if version == 12 { for c in ["adapter TEXT NOT NULL DEFAULT 'WINDOWS_GDI'", "profile TEXT NOT NULL DEFAULT 'generic-80'", "alias TEXT"] { s.conn.execute(&format!("ALTER TABLE printer_config ADD COLUMN {c}"), []).unwrap(); } }
         seed(&mut s);
         s.conn.execute_batch(include_str!("../src/store/sql/017_receipt_templates.sql")).unwrap(); // F05-B tables the sale reads, lent like the others
+        s.conn.execute_batch(include_str!("../src/store/sql/021_charge_tender.sql")).unwrap(); // AirFlow D2 tenders the charge reads, lent like the others
         s.conn.execute_batch("CREATE TABLE print_policy_local(company_id TEXT, terminal_id TEXT, version INTEGER, mandatory_sale INTEGER, mandatory_cancellation INTEGER, mandatory_refund INTEGER, copies INTEGER, primary_printer TEXT, fallback_printer TEXT, source TEXT, updated_at INTEGER, updated_by TEXT)").unwrap(); // R08 table the sale reads, lent like the others
         let a = sell(&mut s, 1, 10);
         sell(&mut s, 2, 11);
-        s.conn.execute_batch("DROP TABLE receipt_template_active; DROP TABLE receipt_template_version; DROP TABLE print_policy_local;").unwrap();
+        s.conn.execute_batch("DROP TABLE receipt_template_active; DROP TABLE receipt_template_version; DROP TABLE print_policy_local; DROP TABLE charge_tender;").unwrap();
         s.till_movement(&who("u1"), &actor("u1"), &id(77), "IN", "5.00", &json!({ "reason": "Cambio" }), None, 12).unwrap();
         sale_id = a["saleId"].as_str().unwrap().to_string();
         folio = a["folio"].as_str().unwrap().to_string();
