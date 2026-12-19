@@ -11,7 +11,7 @@ const files=new Map(),sha=bytes=>createHash('sha256').update(bytes).digest('hex'
 function include(path,target,{text=false}={}){
   if(!existsSync(path))throw Error(`Missing evidence: ${target}`)
   let bytes=readFileSync(path)
-  if(text){let value=bytes.toString(bytes[0]===255?'utf16le':'utf8').replace(/^\uFEFF/,'');for(const repo of ['runly-developer-hub','atlas-web-builder','runly'])for(const prefix of [resolve(`../${repo}`),resolve(`../${repo}`).replaceAll('\\','/'),resolve(`../${repo}`).replaceAll('\\','\\\\')])value=value.replaceAll(prefix,repo);bytes=Buffer.from(value)}
+  if(text){let value=bytes.toString(bytes[0]===255?'utf16le':'utf8').replace(/^\uFEFF/,'');for(const repo of ['runly-developer-hub','atlas-web-builder','runly'])for(const prefix of [resolve(`../${repo}`),resolve(`../${repo}`).replaceAll('\\','/'),resolve(`../${repo}`).replaceAll('\\','\\\\')])value=value.replaceAll(prefix,repo);value=value.replace(/[a-z]:[\\/]+Users[\\/]+[^\\/\s"'<>]+/gi,'<user-profile>');bytes=Buffer.from(value)}
   const destination=join(output,target);mkdirSync(dirname(destination),{recursive:true});writeFileSync(destination,bytes);files.set(target,bytes)
 }
 function add(target,value){const bytes=Buffer.from(typeof value==='string'?value:JSON.stringify(value,null,2));mkdirSync(dirname(join(output,target)),{recursive:true});writeFileSync(join(output,target),bytes);files.set(target,bytes)}
