@@ -133,10 +133,10 @@
     if (err && err.ok === false) { grid.replaceChildren(); $('gridMore').replaceChildren(window.RunlyPosUI.empty('cloud-off', 'El catálogo no está listo', window.runlyPos?.explain(err) ?? 'Sincroniza la caja con la tienda.')); return }
     const list = items.filter((i) => cat === 'all' || i.categoryName === cat)
     grid.replaceChildren(...list.map((it) => {
-      const q = inCart.get(it.sku), unit = window.runlyPosQty?.UNIT[it.quantityUnit], measured = unit && it.quantityUnit !== 'PIECE'
-      return h('button.tile', { type: 'button', dataset: { sku: it.sku }, onclick: () => window.runlyPos.pick(it), attrs: { 'aria-label': `${it.name}, ${priceText(it)}${measured ? ` por ${unit.name}` : ''}` } },
+      const q = inCart.get(it.id), unit = window.runlyPosQty?.UNIT[it.quantityUnit], measured = unit && it.quantityUnit !== 'PIECE'
+      return h('button.tile', { type: 'button', dataset: { item: it.id, ...(it.sku ? { sku: it.sku } : {}) }, onclick: () => window.runlyPos.pick(it), attrs: { 'aria-label': `${it.name}, ${priceText(it)}${measured ? ` por ${unit.name}` : ''}` } },
         h('span.tile-art', {}, pics.has(it.imageRef) ? h('img.pic.tile-pic', { src: pics.get(it.imageRef), alt: '', attrs: { loading: 'lazy', decoding: 'async' } }) : monogram(it.name, it.categoryName), q ? h('b.tile-qty', {}, q) : null, measured ? h('em', {}, `Por ${unit.short}`) : null),
-        h('span.tile-name', {}, `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`), h('span.tile-size', {}, it.categoryName ?? it.sku), h('span.tile-price', {}, priceText(it)))
+        h('span.tile-name', {}, `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`), h('span.tile-size', {}, it.categoryName ?? ''), h('span.tile-price', {}, priceText(it)))
     }))
     $('gridMore').replaceChildren(...(!items.length ? [window.RunlyPosUI.empty('package', 'Sin productos en esta caja', 'Cuando la tienda publique su catálogo y la caja se sincronice, los productos aparecen aquí.')]
       : next ? [h('p.sub', {}, `Mostrando ${items.length} productos. Busca por nombre o código para encontrar cualquier otro.`), btn('Mostrar más productos', () => loadCatalog(true), { icon: 'plus' })]
@@ -149,9 +149,9 @@
   // ---- the cart, the last reading and the phone bar ---------------------------------------------------------------
   let prevLines = new Map()
   function cartChanged(c) {
-    inCart = new Map((c?.lines ?? []).map((l) => [l.sku, l.qtyText ?? l.qty]))
+    inCart = new Map((c?.lines ?? []).map((l) => [l.itemId, l.qtyText ?? l.qty])) // by item id: several products may have no SKU
     // Only the quantity badges change: rebuilding every tile on each scan would cost the cashier time.
-    for (const tile of $('grid').children) { const q = inCart.get(tile.dataset.sku), art = tile.firstChild, b = art.querySelector('.tile-qty'); if (!q) b?.remove(); else if (b) b.textContent = q; else art.append(h('b.tile-qty', {}, q)) }
+    for (const tile of $('grid').children) { const q = inCart.get(tile.dataset.item), art = tile.firstChild, b = art.querySelector('.tile-qty'); if (!q) b?.remove(); else if (b) b.textContent = q; else art.append(h('b.tile-qty', {}, q)) }
     const changed = (c?.lines ?? []).find((l) => prevLines.get(l.lineId) !== (l.qtyText ?? String(l.qty))) ?? null
     prevLines = new Map((c?.lines ?? []).map((l) => [l.lineId, l.qtyText ?? String(l.qty)]))
     const ls = $('lastScan')

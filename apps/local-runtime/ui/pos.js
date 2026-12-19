@@ -62,7 +62,7 @@
       const source = measured ? `${l.qtySource?.kind === 'SCALE' ? (l.qtySource.simulated ? ' (bascula simulada)' : ' (bascula)') : l.qtySource?.kind === 'MIXED' ? ' (mixto)' : ''}` : ''
       const qtyText = `${l.qtyText ?? l.qty}${measured ? ` ${unit.short}` : ''}${source}`
       const main = h('button.line-main', { type: 'button', attrs: { 'aria-expanded': String(sel) }, onclick: () => { selLine = sel ? null : l.lineId; render(current) } },
-        monogram(l.name, l.categoryName), h('span.line-name', {}, `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`, h('small', {}, l.sku)),
+        monogram(l.name, l.categoryName), h('span.line-name', {}, `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`, h('small', {}, l.sku ?? '')),
         h('span.line-qty', {}, qtyText), h('span.line-unit', {}, `$${l.unitPrice}`), h('span.line-net', {}, `$${l.totalAmount}`),
         l.quote ? h('span.line-note', {}, icon('file-text', 15), `Cotización ${l.quote.number}: precio fijo${nonZero(l.quote.discountAmount) ? `, ahorra ${l.quote.discountAmount}` : ''}`) : saved ? h('span.line-note', {}, icon('badge-percent', 15), saved) : null)
       const li = h('li.line', { dataset: { line: l.lineId, ...(sel ? { sel: '' } : {}) } }, main)
@@ -147,7 +147,7 @@
       const unit = window.runlyPosQty?.UNIT[it.quantityUnit]
       const li = h('li.pick', { tabIndex: 0, attrs: { role: 'option' }, dataset: it.active === false ? { out: '' } : {} },
         monogram(it.name, it.categoryName),
-        h('span.line-name', {}, `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`, h('small', {}, `${it.sku}${it.barcode ? ` · ${it.barcode}` : ''}`)),
+        h('span.line-name', {}, `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`, h('small', {}, [it.sku, it.barcode].filter(Boolean).join(' · '))),
         h('small', {}, it.active === false ? 'Inactivo' : unit && it.quantityUnit !== 'PIECE' ? `Por ${unit.name}` : it.categoryName ?? ''),
         h('strong', {}, `$${it.price ?? (it.priceMinor / 100).toFixed(2)}${it.active === false ? ' INACTIVO' : ''}`))
       const pick = () => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan)

@@ -96,7 +96,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
       const qty = el('input', { inputMode: l.measured ? 'decimal' : 'numeric', value: '0', style: `width:${l.measured ? 88 : 64}px; text-align:center`, disabled: !l.returnable }); qty.setAttribute('aria-label', l.measured ? `Cantidad a devolver de ${l.name} (${UNIT_LABEL[l.unit] ?? l.unit})` : `Piezas a devolver de ${l.name}`)
       const disp = select(`Destino de ${l.name}`, DISP, 'RESALABLE'); disp.disabled = !l.returnable
       const all = btn(`Todo (${l.availableQty}${unitOf(l)})`, () => { qty.value = String(l.availableQty); qty.dispatchEvent(new Event('input')); qty.focus() }, true); all.disabled = !l.returnable
-      const info = `${l.name}${l.variantLabel ? ` ${l.variantLabel}` : ''} (${l.sku}) · vendidas ${l.soldQty}${unitOf(l)} · devueltas ${l.returnedQty}${unitOf(l)} · disponibles ${l.availableQty}${unitOf(l)} · ${l.availableAmount}`
+      const info = `${l.name}${l.variantLabel ? ` ${l.variantLabel}` : ''} ${l.sku ? `(${l.sku}) ` : ''}· vendidas ${l.soldQty}${unitOf(l)} · devueltas ${l.returnedQty}${unitOf(l)} · disponibles ${l.availableQty}${unitOf(l)} · ${l.availableAmount}`
       ul.append(el('li', {}, el('span', { className: 'line-name', textContent: l.reason === 'NON_RETURNABLE' ? `${info} · no admite devolucion` : info }), qty, all, disp))
       rows.push({ l, qty, disp })
     }

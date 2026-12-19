@@ -19,7 +19,7 @@
       const body = $('edgeWorkspaceBody'); body.textContent = ''
       body.append(el('strong', { textContent: `Venta ${sale.folio} · caja de origen ${sale.terminalId}` }), el('p', { textContent: `${sale.total} ${sale.currency} · devuelto ${sale.refunded} · ${sale.status}` }))
       const ul = el('ul')
-      for (const l of sale.lines) ul.append(el('li', { textContent: `${l.name} (${l.sku ?? ''}) · vendidas ${l.quantity} · devueltas ${l.returnedQuantity} · importe histórico ${l.totalAmount} · descuento ${l.discountAmount} · impuesto ${l.taxAmount}` }))
+      for (const l of sale.lines) ul.append(el('li', { textContent: `${l.name}${l.sku ? ` (${l.sku})` : ''} · vendidas ${l.quantity} · devueltas ${l.returnedQuantity} · importe histórico ${l.totalAmount} · descuento ${l.discountAmount} · impuesto ${l.taxAmount}` }))
       for (const r of sale.refunds ?? []) ul.append(el('li', { textContent: `Devolución ${r.folio} · ${r.receipt?.totals?.totalAmount ?? ''} · caja ${r.receipt?.terminalId ?? ''} · motivo ${r.receipt?.reason?.label ?? ''}` }))
       body.append(ul, button('Devolver esta venta', () => window.runlyRefund.start(sale.saleId)))
       message(`Consulta autorizada al Edge · ${when(Date.now())}`)

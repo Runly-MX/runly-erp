@@ -199,7 +199,7 @@ impl Store {
             "SELECT id,sku,name,active,product_id,variant_id,variant_label,price,currency,tax_rate,tax_included,price_version,track_stock,quantity_unit,quantity_min,quantity_step FROM catalog_item WHERE company_id=?1 AND id=?2",
             params![company, item_id],
             |r| {
-                Ok(json!({ "id": r.get::<_, String>(0)?, "sku": r.get::<_, String>(1)?, "name": r.get::<_, String>(2)?, "active": r.get::<_, i64>(3)? == 1, "productId": r.get::<_, Option<String>>(4)?, "variantId": r.get::<_, Option<String>>(5)?,
+                Ok(json!({ "id": r.get::<_, String>(0)?, "sku": r.get::<_, Option<String>>(1)?, "name": r.get::<_, String>(2)?, "active": r.get::<_, i64>(3)? == 1, "productId": r.get::<_, Option<String>>(4)?, "variantId": r.get::<_, Option<String>>(5)?,
                     "variantLabel": r.get::<_, Option<String>>(6)?, "price": r.get::<_, Option<String>>(7)?, "currency": r.get::<_, Option<String>>(8)?, "taxRate": r.get::<_, Option<String>>(9)?, "taxIncluded": r.get::<_, Option<i64>>(10)?.map(|v| v == 1),
                     "priceVersion": r.get::<_, Option<i64>>(11)?, "trackStock": r.get::<_, Option<i64>>(12)?.map(|v| v == 1),
                     "quantityUnit": r.get::<_, Option<String>>(13)?, "quantityMin": r.get::<_, Option<String>>(14)?, "quantityStep": r.get::<_, Option<String>>(15)? }))

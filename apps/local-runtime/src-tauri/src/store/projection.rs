@@ -76,7 +76,7 @@ impl Store {
                     let (id, name) = (r["id"].as_str().ok_or("BAD_ITEM")?, r["name"].as_str().ok_or("BAD_ITEM")?);
                     let label = r["variantLabel"].as_str();
                     let full_name = label.map(|l| format!("{name} {l}")).unwrap_or_else(|| name.to_string());
-                    ins.execute(params![company, id, r["sku"].as_str().unwrap_or(""), r["barcode"].as_str(), name, super::catalog::normalize(&full_name), r["priceMinor"].as_i64().ok_or("BAD_ITEM")?,
+                    ins.execute(params![company, id, r["sku"].as_str().filter(|s| !s.trim().is_empty()), r["barcode"].as_str(), name, super::catalog::normalize(&full_name), r["priceMinor"].as_i64().ok_or("BAD_ITEM")?,
                         i64::from(r["active"].as_bool().unwrap_or(false)), pid, r["variantId"].as_str(), label, r["categoryId"].as_str(), r["categoryName"].as_str(),
                         r["price"].as_str(), r["currency"].as_str(), r["tax"]["rate"].as_str(), r["tax"]["included"].as_bool().map(i64::from), r["priceVersion"].as_i64(), r["trackStock"].as_bool().map(i64::from), r["quantityUnit"].as_str(), r["quantityMin"].as_str(), r["quantityStep"].as_str(), r["imageRef"].as_str().filter(|x| super::images::valid_ref(x))]).map_err(db_err)?;
                     rows += 1;
@@ -104,7 +104,7 @@ impl Store {
                     let (id, name) = (r["id"].as_str().ok_or("BAD_ITEM")?, r["name"].as_str().ok_or("BAD_ITEM")?);
                     let label = r["variantLabel"].as_str();
                     let full_name = label.map(|l| format!("{name} {l}")).unwrap_or_else(|| name.to_string());
-                    ins.execute(params![company, id, r["sku"].as_str().unwrap_or(""), r["barcode"].as_str(), name, super::catalog::normalize(&full_name), r["priceMinor"].as_i64().ok_or("BAD_ITEM")?,
+                    ins.execute(params![company, id, r["sku"].as_str().filter(|s| !s.trim().is_empty()), r["barcode"].as_str(), name, super::catalog::normalize(&full_name), r["priceMinor"].as_i64().ok_or("BAD_ITEM")?,
                         i64::from(r["active"].as_bool().unwrap_or(false)), pid, r["variantId"].as_str(), label, r["categoryId"].as_str(), r["categoryName"].as_str(),
                         r["price"].as_str(), r["currency"].as_str(), r["tax"]["rate"].as_str(), r["tax"]["included"].as_bool().map(i64::from), r["priceVersion"].as_i64(), r["trackStock"].as_bool().map(i64::from), r["quantityUnit"].as_str(), r["quantityMin"].as_str(), r["quantityStep"].as_str(), r["imageRef"].as_str().filter(|x| super::images::valid_ref(x))]).map_err(db_err)?;
                     rows += 1;

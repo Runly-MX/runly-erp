@@ -389,3 +389,55 @@ fn bundled_sqlite_has_the_wal_page_size_fix() {
     let linked: String = s.conn.query_row("SELECT sqlite_version()", [], |r| r.get(0)).unwrap();
     assert_eq!(linked, rusqlite::version());
 }
+
+fn no_sku(pid: &str, sku: Value) -> Value {
+    json!({ "productId": pid, "ver": "v", "rows": [{ "id": format!("{pid}-0"), "productId": pid, "variantId": Value::Null, "sku": sku, "barcode": Value::Null,
+        "name": format!("Menu {pid}"), "variantLabel": Value::Null, "priceMinor": 4900, "price": "49.0000", "currency": "MXN", "tax": { "rate": "0.1600", "included": true }, "priceVersion": 1, "active": true }] })
+}
+
+#[test]
+fn products_without_sku_sync_full_incremental_and_after_reopen_while_real_skus_stay_unique() {
+    // rc.4 A-1: a cafe menu (several products without SKU) used to break the whole catalog download.
+    let d = dir("nosku");
+    let mut s = open(&d);
+    let (gen, full) = s.projection_begin("co", 1).unwrap();
+    s.apply_projection_page("co", &[no_sku("m1", Value::Null), no_sku("m2", json!("")), no_sku("m3", json!("  ")), rows_for("p1", 1, 1000)], "c1", gen, 2).unwrap();
+    assert_eq!(s.projection_finish("co", &manifest(&["m1", "m2", "m3", "p1"]), full, gen, &json!({}), 3).unwrap()["state"], "COMPLETE");
+    let skus: Vec<Option<String>> = s.conn.prepare("SELECT sku FROM catalog_item ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+    assert_eq!(skus, vec![None, None, None, Some("p1-S0".into())], "a missing SKU is NULL, never an invented or empty code");
+    assert_eq!(s.catalog_search("co", "menu", 10, None).unwrap()["items"].as_array().unwrap().len(), 3);
+    assert!(s.catalog_by_code("co", "").is_err() || s.catalog_by_code("co", "").unwrap().is_none(), "an empty code never matches a product without SKU");
+    // Incremental (staged) update of products without SKU, then a restart.
+    let (gen, full) = s.projection_begin("co", 4).unwrap();
+    assert!(!full);
+    s.apply_projection_page("co", &[no_sku("m2", Value::Null), no_sku("m4", Value::Null)], "c2", gen, 5).unwrap();
+    assert_eq!(s.projection_finish("co", &manifest(&["m1", "m2", "m3", "m4", "p1"]), full, gen, &json!({}), 6).unwrap()["activated"], true);
+    drop(s);
+    let mut s = open(&d);
+    assert_eq!(s.catalog_search("co", "menu", 10, None).unwrap()["items"].as_array().unwrap().len(), 4);
+    // Real SKUs keep the catalog contract: two different products with the same SKU are still refused.
+    let (gen, full) = s.projection_begin("co", 7).unwrap();
+    s.apply_projection_page("co", &[no_sku("x1", json!("DUP")), no_sku("x2", json!("DUP"))], "c3", gen, 8).unwrap();
+    assert!(s.projection_finish("co", &manifest(&["m1", "m2", "m3", "m4", "p1", "x1", "x2"]), full, gen, &json!({}), 9).is_err(), "duplicate real SKU refused on activation");
+    assert_eq!(s.catalog_search("co", "menu", 10, None).unwrap()["items"].as_array().unwrap().len(), 4, "the previous complete version keeps serving");
+}
+
+#[test]
+fn v26_migrates_a_v25_store_keeping_every_row_and_turning_empty_skus_into_null() {
+    let d = dir("v26");
+    let v25 = || Store::open_with(&d.join("store.db"), &MASTER, &MIGRATIONS[..25]);
+    {
+        let s = v25().unwrap();
+        s.conn.execute("INSERT INTO catalog_item(company_id,id,sku,name,name_norm,price_minor,rev,product_id,quantity_unit,image_ref) VALUES('co','a','','Cafe','cafe',4900,1,'pa','PIECE','img-a'),('co','b','SKU-B','Pan','pan',1500,1,'pb','KG',NULL)", []).unwrap();
+        s.conn.execute("INSERT INTO catalog_stage_item(company_id,id,sku,name,name_norm,price_minor,active,product_id) VALUES('co','a','','Cafe','cafe',4900,1,'pa')", []).unwrap();
+    }
+    let s = Store::open(&d.join("store.db"), &MASTER).unwrap();
+    let v: i64 = s.conn.query_row("SELECT MAX(version) FROM schema_migrations", [], |r| r.get(0)).unwrap();
+    assert_eq!(v, 26);
+    let rows: Vec<(String, Option<String>, Option<String>, Option<String>)> = s.conn.prepare("SELECT id,sku,quantity_unit,image_ref FROM catalog_item ORDER BY id").unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(|x| x.unwrap()).collect();
+    assert_eq!(rows, vec![("a".into(), None, Some("PIECE".into()), Some("img-a".into())), ("b".into(), Some("SKU-B".into()), Some("KG".into()), None)]);
+    let staged: Option<String> = s.conn.query_row("SELECT sku FROM catalog_stage_item", [], |r| r.get(0)).unwrap();
+    assert_eq!(staged, None);
+    assert!(d.join("store.pre-v25").exists(), "the pre-upgrade snapshot is the documented rollback");
+}
