@@ -1,6 +1,6 @@
 # Runly POS: certificacion de release local (Entrega 5)
 
-> Vigente: el candidato actual es 0.11.0-rc.5 y la lista unica de pendientes F08 esta en `docs/RUNLY_POS_RC5_CERTIFICATION.md`. Este documento queda como historico de E5.
+> Vigente: el candidato actual es 0.11.0-rc.6 y la lista unica de pendientes F08 esta en `docs/RUNLY_POS_RC6_CERTIFICATION.md`. Este documento queda como historico de E5.
 
 Fecha: 2026-12-17. Candidato **0.10.0-rc.2**, commit de compilacion `aeb9f4d1f` (Windows sin firmar; APK de depuracion ARM64 y x86_64).
 Dictamen: **produccion NO APTO, piloto NO APTO** (B3-19/S8 abierto, I8 no reproducido de forma estable, sin firma, sin hardware).

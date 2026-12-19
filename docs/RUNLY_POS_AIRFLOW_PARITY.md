@@ -120,4 +120,4 @@ it carries the owner's visual review of rc.4 (`docs/RUNLY_POS_AIRFLOW_RC4.md` se
 | Native register (Windows and Android), sale header | the header shows the customer or "Público en general"; on a short landscape screen a long name is cut, and a tap on the header shows it whole (another tap folds it); ticket lines and Cobrar keep their space | none |
 
 Matrix above unchanged: layaways and restaurant stay in the ERP/web POS; credit and points stay online-only.
-Verification on the final rc.5 artifacts: `docs/RUNLY_POS_RC5_CERTIFICATION.md`.
+Verification on the final rc.5 artifacts: `docs/RUNLY_POS_RC5_CERTIFICATION.md`. rc.6 (F08 preparation) changes no function or screen: `docs/RUNLY_POS_RC6_CERTIFICATION.md`.

@@ -1,5 +1,7 @@
 # Runly POS 0.11.0-rc.5: consolidated certification report
 
+> Superseded by `docs/RUNLY_POS_RC6_CERTIFICATION.md` (candidate 0.11.0-rc.6, current F08 list). rc.5 is not certified again: it lacks the F08 preparation.
+
 Date: 2026-12-19. AirFlow design and implementation are closed (frozen, `docs/RUNLY_POS_AIRFLOW_PARITY.md` section 7).
 rc.5 is the consolidated candidate after the owner's visual review of rc.4. Nothing was pushed, deployed, purchased or
 migrated on a commercial database; no firewall change. The rc.4 artifacts were not modified or renamed.

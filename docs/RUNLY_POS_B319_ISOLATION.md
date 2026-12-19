@@ -25,8 +25,8 @@ Limites conocidos:
 ## Requisitos
 - El equipo de la caja con Windows 10/11 y una cuenta de administrador.
 - Este repositorio en el equipo, con `node` instalado. En tu cuenta normal anota la ruta de node: `(Get-Command node).Source`.
-- El candidato rc.5: producto `apps\local-runtime\dist\product-0.11.0-rc.5\Runly POS_0.11.0-rc.5_x64-setup.exe` y, para la medicion,
-  el ejecutable de laboratorio `apps\local-runtime\dist\lab-0.11.0-rc.5\runly_local_runtime.exe` (solo laboratorio, no se instala).
+- El candidato rc.6: producto `apps\local-runtime\dist\product-0.11.0-rc.6\Runly POS_0.11.0-rc.6_x64-setup.exe` y, para la medicion,
+  el ejecutable de laboratorio `apps\local-runtime\dist\lab-0.11.0-rc.6\runly_local_runtime.exe` (solo laboratorio, no se instala).
 
 ## Procedimiento
 En los comandos, `<repo>` es la ruta del repositorio y `<node>` la ruta anotada de node.
@@ -39,7 +39,7 @@ En los comandos, `<repo>` es la ruta del repositorio y `<node>` la ruta anotada 
    ```
    cd $env:USERPROFILE
    $env:PROOF_SKIP_BASELINE = '1'; $env:PROOF_RUNS = '1'
-   & '<node>' '<repo>\apps\local-runtime\scripts\webview2-containment-proof.mjs' '<repo>\apps\local-runtime\dist\lab-0.11.0-rc.5\runly_local_runtime.exe' '<repo>\apps\local-runtime\dist\lab-0.11.0-rc.5\runly_local_runtime.exe' 1200
+   & '<node>' '<repo>\apps\local-runtime\scripts\webview2-containment-proof.mjs' '<repo>\apps\local-runtime\dist\lab-0.11.0-rc.6\runly_local_runtime.exe' '<repo>\apps\local-runtime\dist\lab-0.11.0-rc.6\runly_local_runtime.exe' 1200
    ```
    Dura 20 minutos. La evidencia queda en `%USERPROFILE%\.artifacts\b319-*`. Esperado: alguna conexion externa del proceso `browser`.
    Si no aparece ninguna, la corrida no prueba nada: repitela (la fuga observada no aparece en todas las corridas).
@@ -58,7 +58,7 @@ En los comandos, `<repo>` es la ruta del repositorio y `<node>` la ruta anotada 
    `Get-WinEvent -FilterHashtable @{ LogName='Security'; Id=5157 } -MaxEvents 200 | Where-Object { $_.Message -match 'msedgewebview2' } | Select-Object -First 5 TimeCreated, Message`
    muestra los intentos bloqueados de `msedgewebview2.exe` (evento 5157: la plataforma de filtrado bloqueo la conexion). Despues restaura la
    auditoria al valor anotado (si era "Sin auditoria": `auditpol /set /subcategory:"{0CCE9226-69AE-11D9-BED3-505054503030}" /failure:disable`).
-7. **Lo autorizado sigue funcionando** (como `RunlyPOS`): instala el instalador de producto rc.5 (se instala por usuario), vincula la caja contra
+7. **Lo autorizado sigue funcionando** (como `RunlyPOS`): instala el instalador de producto rc.6 (se instala por usuario), vincula la caja contra
    una instancia de prueba, vende con y sin red y sincroniza; con Edge, una venta contra el Edge de la red local. Esperado: todo funciona;
    solo WebView2 esta bloqueado. Despues de cada actualizacion de WebView2: `-Action Status -User RunlyPOS` y, si hay `NOT COVERED`, `-Action Install` de nuevo.
 8. **Reversion completa** (administrador): `powershell -ExecutionPolicy Bypass -File apps\local-runtime\scripts\b319-firewall.ps1 -Action Revert`
@@ -67,4 +67,4 @@ En los comandos, `<repo>` es la ruta del repositorio y `<node>` la ruta anotada 
 
 ## Criterio para levantar el NO APTO
 Paso 3 con la fuga visible (`external` mayor que 0), paso 6 con `external=0` en la misma maquina (la regla es lo que contiene), paso 7 en verde y el
-resultado anotado en `docs/RUNLY_POS_RC5_CERTIFICATION.md` (o el informe del candidato que se certifique). Una corrida con regla sin control previo no basta.
+resultado anotado en `docs/RUNLY_POS_RC6_CERTIFICATION.md` (o el informe del candidato que se certifique). Una corrida con regla sin control previo no basta.

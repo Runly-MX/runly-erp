@@ -51,7 +51,7 @@ Equipo Windows 10/11 limpio (o perfil de prueba) y el instalador `Runly POS_<ver
 4. Anota version de Windows y de WebView2.
 
 ## G. Android: telefonos y tabletas
-Un telefono y una tableta reales (Android 8+), APK de depuracion (`scripts/build-android.mjs --target aarch64`), cable USB con
+Un telefono y una tableta reales (Android 8+), APK de depuracion del candidato vigente (`apps/local-runtime/dist/android-0.11.0-rc.6/Runly POS_0.11.0-rc.6_arm64-debug.apk`, SHA-256 en su `artifacts.json`; solo pruebas: incluye los ajustes de laboratorio) y, para arranque y una venta, la compilacion release firmada por ti desde el AAB (`RUNLY_POS_RC6_CERTIFICATION.md`, F08 fila 4), cable USB con
 depuracion habilitada o transferencia del APK. Instalar (permitir origen desconocido para el APK de prueba), vincular, vender sin
 red, cerrar la app a la fuerza y reabrir (identidad y ventas intactas), reiniciar el telefono, volver la red y comprobar la
 consolidacion. **Camara**: Dispositivos no aplica; en la venta, boton "Camara", leer 20 codigos reales (EAN-13, Code 128, QR),
