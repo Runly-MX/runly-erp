@@ -165,3 +165,16 @@
 .ledger[data-paid] .due:not(.rest) strong { font-size: 30px; }
 .card-form .field input { width: 100%; min-width: 0; }
 .tile-art img.pic { display: block; width: 100%; object-fit: cover; background: var(--line); } /* D2: a verified cached product photo in place of the monogram */
+
+/* Link form: label above a full-width field (the generic label:has(input) rule set them side by side and squeezed phones). */
+:where(.app) .setup-grid .field { display: grid; gap: 6px; } :where(.app) .setup-grid .field input { width: 100%; min-width: 0; }
+@media (max-width: 639px) { :where(.app) .setup-grid .row > button { flex: 1; min-height: 52px; } }
+/* Phones in landscape: the bottom capsule took a third of the height and the ticket lines vanished behind the totals.
+   Rail on the left again, compact totals, so the lines (tap one to change its quantity or remove it) scroll above Cobrar. */
+@media (max-width: 1023px) and (max-height: 520px) and (orientation: landscape) {
+  .app:is([data-screen=sale], [data-screen=sync]) { grid-template: minmax(0, 1fr) / 76px minmax(0, 1fr); }
+  .app .nav { grid-row: auto; flex-direction: column; justify-content: flex-start; gap: 2px; width: auto; margin: 0; padding: calc(6px + var(--sat)) 4px calc(6px + var(--sab)); border-radius: 0; background: none; box-shadow: none; overflow-y: auto; }
+  .app .nav button { flex: 0 0 auto; font-size: 11px; } .nav button i { width: 48px; height: 28px; } .app .nav button:last-child { margin: auto 0 0; }
+  .side { margin: 8px 12px 8px 0; } .cart-head { padding: 6px 8px 2px; } .app .customer { min-height: 40px; }
+  .sum { gap: 2px; padding: 8px 14px 10px; } .sum-row { font-size: 13px; } .sum-total strong { font-size: 28px; } .app .sum .btn { min-height: 48px; margin-top: 4px; font-size: 18px !important; } .nopay { font-size: 11px; line-height: 1.25; }
+}

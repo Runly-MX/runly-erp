@@ -88,6 +88,9 @@ try {
   const wiz = await until(() => page.evaluate(() => !document.getElementById('setup').hidden), 8000)
   step('A2. the unlinked terminal shows the setup wizard', !!wiz, JSON.stringify(await page.evaluate(() => ({ hidden: document.getElementById('setup').hidden, app: window.runly.identity?.appId, body: document.getElementById('setupBody').textContent.slice(0, 60) }))))
   shot('wizard')
+  // rc.5: the link form stacks label over a full-width field on the phone (labels no longer squeeze the inputs).
+  const form = await page.evaluate(() => [...document.querySelectorAll('#setup .setup-grid .field')].map((f) => { const l = f.firstElementChild.getBoundingClientRect(), i = f.querySelector('input').getBoundingClientRect(); return { below: i.top >= l.bottom - 1, wide: i.width >= innerWidth * 0.7 } }))
+  step('A14. phone link form: every label sits above its field and the field spans the form width', form.length >= 4 && form.every((f) => f.below && f.wide), JSON.stringify(form))
   const T1 = (await B.db.posTerminal.findFirst({ where: { name: 'Caja Android' } })).id
   const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: B.company.id, label: 'Caja Android', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [{ userId: B.users.cashier, pin: PIN.cashier }] } })
   const first = await inv('sync_run', { baseUrl: B.apiUrl, real: true })
@@ -144,6 +147,12 @@ try {
   await until(() => page.evaluate(() => innerWidth > innerHeight), 10000); await sleep(800)
   const land = await geo(); shot('landscape')
   step('A13. landscape: content inside the system bars, no horizontal overflow, the search field in view with room to type', land.w > land.h && insetOk(land, phys) && land.scan?.t >= 0 && land.scan.b <= land.h && land.scan.w >= 120 && !land.over, JSON.stringify(land))
+  // rc.5: in landscape the ticket lines stay visible above the totals; tapping one shows quantity and remove, and Cobrar stays in view.
+  const lineBox = await page.evaluate(() => { const li = document.querySelector('#lines li'); const r = li?.getBoundingClientRect(); return r ? { t: Math.round(r.top), b: Math.round(r.bottom), h: Math.round(r.height) } : null })
+  await page.evaluate(() => document.querySelector('#lines li .line-main')?.click()); await sleep(500)
+  const acts = await page.evaluate(() => { const v = (el) => { const r = el?.getBoundingClientRect(); return !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight }; const a = document.querySelector('#lines .line-acts'); return { stepper: v(a?.querySelector('.stepper')), remove: v(a?.querySelector('.danger')), pay: v(document.getElementById('prepare').hidden ? document.getElementById('charge') : document.getElementById('prepare')) } })
+  shot('landscape-line')
+  step('A15. landscape: the ticket lines are visible, a tapped line offers quantity and remove, Cobrar stays visible', !!lineBox && lineBox.h > 0 && lineBox.b <= land.h && acts.stepper && acts.remove && acts.pay, JSON.stringify({ lineBox, acts }))
   adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
 } catch (e) { failed = true; console.log('FAIL lab error', String(e?.stack ?? e).slice(0, 500)) } finally {
   try { ws?.close() } catch { /* closed */ }

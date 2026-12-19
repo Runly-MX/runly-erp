@@ -242,7 +242,7 @@
     const tot = c.totals ?? {}
     // Esc closes the sheet wherever focus is (after a release focus sits on a button); the inputs handle it first.
     box.append(h('div.charge', { attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cobrar' }, onkeydown: (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel() } } },
-      h('header.ch-head', {}, h('h1', {}, 'Cobrar'), h('span.ch-who', {}, icon('receipt-text', 18), `Venta ${c.cartId.slice(-6)}`), h('button.btn.btn-ghost', { type: 'button', onclick: cancel }, 'Cancelar (Esc)')),
+      h('header.ch-head', {}, h('h1', {}, 'Cobrar'), h('span.ch-who', {}, icon('user-round', 18), c.customer?.name ?? 'Público en general'), h('button.btn.btn-ghost', { type: 'button', onclick: cancel }, 'Cancelar (Esc)')),
       entry,
       h('div.ledger', {},
         h('div.due', {}, h('span', {}, 'Total a cobrar'), h('strong', {}, `$${charging.total}`)),
