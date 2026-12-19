@@ -160,3 +160,32 @@ removes everything it created. It was stopped after the captures.
   monograms in the ERP grid, per-outlet menu, credit/points methods not creatable from the ERP.
 - scan-engine M1 burst measurement is load sensitive (one outlier of three runs).
 - Unsigned candidates (Authenticode, update signing, Android release signing belong to F08).
+
+## 9. Owner visual review of rc.4 (2026-12-19): corrections for the next consolidated build
+
+The owner approved the AirFlow direction (Windows register, charge and restaurant screens) and asked for seven
+usability corrections only. Done in `384e45fe5` (web) and `01b45f112` (native); no engine, formula, report,
+permission or contract change, no new feature, ERP administrative colours untouched.
+
+| # | Finding | Correction |
+|---|---|---|
+| 1 | Commerce Pro on phones | Quotes and layaways render as cards below 768 px; all actions wrap inside the card. |
+| 2 | Price rules on phones | Name (no truncation) and state, then the rule text, then priority and actions on their own row. |
+| 3 | ERP chat bubble over controls | `shellLayout.floatingTucked` + `useTuckFloatingChat()` on Commerce Pro (clients, quotes, price rules) and Ticket Designer: the bubble becomes a 16 px edge tab that still opens the chat; elsewhere it is unchanged. |
+| 4 | Analytics | Advanced filters fold (closed below 1024 px), KPIs two per row on phones with smaller figures. |
+| 5 | Android landscape, link form | Short landscape: left rail and compact totals, ticket lines visible above Cobrar, a tapped line keeps quantity and remove. Link form: label above a full-width field. |
+| 6 | Windows sale header | The sale and charge headers show the customer or "Público en general" instead of the internal cart id. |
+| 7 | POS Web | The operation bar no longer repeats the POS navigation the independent shell header already carries; product cards and cart monograms follow the AirFlow tile. The ERP POS keeps its own navigation. |
+
+Verification (browser and emulator, not a release artifact):
+
+- `.e2e/pos-acceptance-findings.mjs` on the local demo: 32/32 checks (no horizontal overflow and every action
+  inside the viewport on phones, full rule names, tucked bubble covers no control and opens the chat, normal bubble
+  elsewhere, KPIs on the first phone screen, one navigation row in POS Web, ERP POS navigation kept), light and dark.
+- `android-lab.mjs` on the x86_64 emulator with a debug APK of this tree: 16/16, including the new A14 (stacked
+  link form) and A15 (landscape lines, quantity and remove, Cobrar in view).
+- Windows captures with a throwaway release-lab build (`0.11.0-preview.1`, deleted afterwards).
+- Captures and before/after index: `.artifacts/airflow-acceptance/findings/index.html` (local, git-ignored).
+
+The rc.4 artifacts are unchanged and do not contain these corrections. They must be verified again on the final
+artifacts of the next consolidated build. B3-19, F08, signing and physical certification remain open.
