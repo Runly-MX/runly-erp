@@ -362,6 +362,7 @@ try {
 
   // ---- 11. Release measurement, offline, own lab identifier, on a copy of this device ----
   if (WITH_RELEASE && existsSync(RELEASE_EXE)) {
+    await kill() // copy a closed store: copying the live SQLite folder raced its WAL files (ENOENT, rc.6 runs 1 and 2)
     REL.prepare(DATA)
     try {
       // This pass specifically tests a refusing virtual printer, rather than the earlier silent-PDF success path.
