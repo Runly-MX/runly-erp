@@ -13,6 +13,24 @@ SHA-256 del tgz: `26d5dd810acac5e94ef6139642a79063ecb3bf9b707006cb22189908ff793b
 Los hashes de JS, CJS y CSS instalados están en `results/package-proof.json` del ZIP.
 La instalación aislada utilizó pnpm 10.14.0 y Node 22.23.3; el workspace usa pnpm 9.15.0. No se cambiaron sus manifiestos de dependencias ni lockfile.
 
+## Verificación final ejecutada
+
+| Comprobación | Resultado |
+| --- | --- |
+| Atlas unitarios / lint / build | 355 aprobados; lint y build aprobados |
+| Atlas W2/viewport/escala fluida | 19 casos por motor, Chromium y WebKit; negativo W2 incluido |
+| Atlas paridad responsive | Siete anchos, fixture sintético y revisión histórica 8; ambos motores |
+| ERP contratos dirigidos | 166 aprobados, sin omisiones |
+| PostgreSQL desechable | 90 aprobados, sin omisiones; contenedor y red retirados |
+| Matriz pública final | Chromium 183, WebKit 182; sin fallos ni 5xx |
+| Mismo borrador entre cuatro superficies | Nueve comparaciones, sin diferencias mayores de 1 px |
+| Estado / accesibilidad dirigida | Tres casos reales de estado y seis de contraste, foco y movimiento reducido |
+| Hub normal | 861 aprobados, cinco omisiones; lint y build aprobados |
+| Hub candidato aislado | Tres pruebas aprobadas, incluidos catálogos canónico/ERP y muestra 0.11.1 |
+| Privacidad | Cero hallazgos en los 58 archivos propios del índice; chequeo global con un hallazgo ajeno en POS |
+
+Las cinco omisiones del Hub normal son los tres casos del perfil candidato, un caso histórico de otro candidato responsive y una prueba de permisos POSIX que no aplica en Windows. El perfil candidato actual se ejecutó por separado. Las omisiones no se suman como pruebas aprobadas.
+
 ## Matriz de hallazgos
 
 | Hallazgo | Cambio y evidencia | Estado |

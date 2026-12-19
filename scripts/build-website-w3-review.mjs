@@ -44,7 +44,7 @@ if(existsSync(join(source,'package/consumer/node_modules/@raulbellosom/atlas-web
   writeFileSync(join(source,'results/conversion-limit.json'),JSON.stringify(conversions,null,2))
 }else conversions=JSON.parse(readFileSync(join(source,'results/conversion-limit.json')))
 add('results/conversion-limit.json',conversions)
-for(const file of ['resources.json','commits.json','privacy-own.json'])if(existsSync(join(source,'results',file)))include(join(source,'results',file),`results/${file}`,{text:true})
+for(const file of ['resources.json','commits.json','privacy-own.json','catalog-proof.json'])if(existsSync(join(source,'results',file)))include(join(source,'results',file),`results/${file}`,{text:true})
 add('results/summary.json',{checks,sameRevisionSurfaces:surfaces.results.length,package:proof,hubHttpIntegration:'not executed: dedicated local SQL/Auth/Mail services unavailable',publication:'unpublished local candidate',resources:existsSync(join(source,'results/resources.json'))?JSON.parse(readFileSync(join(source,'results/resources.json'))):'cleanup pending'})
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const image=(path,label)=>`<figure><a href="${path}"><img loading="lazy" src="${path}" alt="${escape(label)}"></a><figcaption>${escape(label)}</figcaption></figure>`
