@@ -63,7 +63,7 @@ En los comandos, `<repo>` es la ruta del repositorio y `<node>` la ruta anotada 
    solo WebView2 esta bloqueado. Despues de cada actualizacion de WebView2: `-Action Status -User RunlyPOS` y, si hay `NOT COVERED`, `-Action Install` de nuevo.
 8. **Reversion completa** (administrador): `powershell -ExecutionPolicy Bypass -File apps\local-runtime\scripts\b319-firewall.ps1 -Action Revert`
    (esperado: `left: 0`). Si diste lectura al repositorio: `icacls <repo> /remove RunlyPOS`. Si ya no se usa la cuenta: `net user RunlyPOS /delete`
-   (su perfil en `C:\Users\RunlyPOS` se borra aparte desde Configuracion > Cuentas).
+   (su carpeta de perfil local se borra aparte desde Configuracion > Cuentas).
 
 ## Criterio para levantar el NO APTO
 Paso 3 con la fuga visible (`external` mayor que 0), paso 6 con `external=0` en la misma maquina (la regla es lo que contiene), paso 7 en verde y el
