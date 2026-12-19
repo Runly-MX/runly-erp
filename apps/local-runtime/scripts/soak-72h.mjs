@@ -31,6 +31,8 @@ if (cmd === 'status' || cmd === 'stop' || cmd === 'report') {
 }
 
 const HOURS = Number(process.env.SOAK_HOURS ?? 72), TICK = Number(process.env.SOAK_TICK_MIN ?? 10) * 60000, RESTART = Number(process.env.SOAK_RESTART_H ?? 6) * 3600000
+// UTC run stamp for a folder name, not a local date
+// eslint-disable-next-line no-restricted-syntax
 const ID = `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}-${randomUUID().slice(0, 6)}`
 const DIR = join(ART, `soak-72h-${ID}`), DATA = join(DIR, 'data'); mkdirSync(DATA, { recursive: true })
 writeFileSync(join(DIR, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/soak-72h.mjs', pid: process.pid, createdAt: new Date().toISOString() }))
