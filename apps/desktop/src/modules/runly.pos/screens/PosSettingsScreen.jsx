@@ -29,9 +29,9 @@ import { useCan } from '../../../auth/useCan.js'
 import PosBookingsLinkPanel from '../components/PosBookingsLinkPanel.jsx'
 import PrintPolicyTab from '../components/PrintPolicyTab.jsx'
 
-// The operating screens' default orange (pos-theme.css) first, then common brand colors.
-const POS_DEFAULT_ACCENT = '#F5411E'
-const POS_ACCENT_SWATCHES = [POS_DEFAULT_ACCENT, '#E11D48', '#D97706', '#16A34A', '#008C8C', '#0A7BFF', '#4F46E5', '#7C3AED', '#0F172A']
+// The operating screens' default AirFlow blue (@runly/pos-ui erp.css) first, then common brand colors (the POS orange among them).
+const POS_DEFAULT_ACCENT = '#2563EB'
+const POS_ACCENT_SWATCHES = [POS_DEFAULT_ACCENT, '#F5411E', '#E11D48', '#D97706', '#16A34A', '#008C8C', '#4F46E5', '#7C3AED', '#0F172A']
 
 function StatusPill({ active }) {
   return <UiStatusPill tone={active ? 'success' : 'neutral'}>{active ? 'Activa' : 'Inactiva'}</UiStatusPill>

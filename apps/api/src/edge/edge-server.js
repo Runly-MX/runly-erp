@@ -5,7 +5,7 @@
 // EDGE_AUTHORITY_NOT_IMPLEMENTED. No SQL, shell, file or generic command endpoint exists here.
 import { Hono } from 'hono'
 import { randomBytes, createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { createServer } from 'node:https'
 import { edgeMay, EDGE_IMPLEMENTED, verifyDelegation } from '@runly/local-identity'
@@ -252,6 +252,10 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   app.route('/', createEdgeLocalAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, topology, delegation: delegationNow, audit }))
   app.route('/', createEdgeRecoveryRouter({ prisma, admin, recovery, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit }))
   app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))
+  // AirFlow tokens and font for the admin page: next to the bundle in the distribution, the package in the repo.
+  const posUi = [new URL('./pos-ui/', import.meta.url), new URL('../../../../packages/pos-ui/', import.meta.url)].find((u) => existsSync(new URL('src/tokens.css', u)))
+  app.get('/edge/pos-ui/tokens.css', (c) => (posUi ? c.body(readFileSync(new URL('src/tokens.css', posUi)), 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-cache' }) : c.notFound()))
+  app.get('/edge/pos-ui/fonts/sn-pro.woff2', (c) => (posUi ? c.body(readFileSync(new URL('fonts/sn-pro.woff2', posUi)), 200, { 'content-type': 'font/woff2', 'cache-control': 'max-age=86400' }) : c.notFound()))
 
   app.notFound((c) => c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404))
   return { app, peers, sessions }

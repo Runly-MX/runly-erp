@@ -15,6 +15,8 @@ export function isPathAllowedByNavigation(module, subPath) {
   }
   // Reached from a site's Plantillas tab, so it is not a navigation entry of its own.
   if (module?.key === 'runly.website' && /^\/templates\/[^/]+\/(preview|detail)$/.test(subPath)) return true;
+  // Ticket Designer: reached from Dispositivos offline > comprobante, not a menu entry; both screens and the API check pos.receiptDesign.*.
+  if (module?.key === 'runly.identity' && /^\/identity\/receipt-designs(?:\/[^/]+)?$/.test(subPath)) return true;
   // Composed pages that are not menu entries are authorized per person by the API (routePermissions).
   const routes = module?.authorizedRoutes ?? module?.manifest?.authorizedRoutes ?? [];
   if (routes.some((path) => path !== '/' && new RegExp('^' + path.replace(/:[^/]+/g, '[^/]+') + '$').test(subPath))) return true;

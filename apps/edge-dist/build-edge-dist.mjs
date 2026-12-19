@@ -33,6 +33,7 @@ for (const [entry, file] of [[join(repo, 'apps/api/scripts/edge.mjs'), 'edge.mjs
   log(`bundle ${file}: ${statSync(join(app, file)).size} bytes, ${Object.keys(r.metafile.inputs).length} inputs`)
 }
 cpSync(join(here, 'ui'), join(app, 'ui'), { recursive: true }); cpSync(join(repo, 'apps/api/src/edge/edge-admin.html'), join(app, 'edge-admin.html')) // read via import.meta.url by edge-server.js
+for (const p of ['src/tokens.css', 'fonts/sn-pro.woff2', 'fonts/sn-pro-OFL.txt']) cpSync(join(repo, 'packages/pos-ui', p), join(app, 'pos-ui', p)) // AirFlow for edge-admin.html (/edge/pos-ui/)
  cpSync(join(here, 'sql'), join(app, 'sql'), { recursive: true })
 
 // 2. Real migration chain from git objects (+ lab-only extras for the upgrade test).

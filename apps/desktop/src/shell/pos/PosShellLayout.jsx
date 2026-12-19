@@ -10,6 +10,7 @@ import { buildPosShellNav, isShellPathAllowed } from './posShellNav.js'
 import { POS_SHELL_HOME, getPosHost } from './posHost.js'
 import { DEFAULT_LOCK_AFTER_MS, canExitKiosk, disableKiosk, enableKiosk, lockKiosk, readKiosk, shouldLock, unlockKiosk, writeKiosk } from './kiosk.js'
 import { ExitKioskDialog, KioskLockScreen } from './PosKioskControls.jsx'
+import { useAirflow } from './useAirflow.js'
 
 const ICONS = { BadgeDollarSign, BarChart3, Boxes, CalendarCheck, CalendarClock, Armchair, ChefHat, FileText, ReceiptText, Settings, Users }
 const OPERATING = new Set(['Ventas', 'Restaurante'])
@@ -26,6 +27,7 @@ export default function PosShellLayout() {
   const [exitOpen, setExitOpen] = useState(false)
   const lastActivity = useRef(Date.now())
   const update = useCallback((next) => setKiosk(writeKiosk(next)), [])
+  useAirflow()
 
   const nav = useMemo(() => buildPosShellNav(moduleMap), [moduleMap])
   const visible = kiosk.enabled ? nav.filter((item) => OPERATING.has(item.section)) : nav

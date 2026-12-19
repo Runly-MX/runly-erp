@@ -1,0 +1,36 @@
+/* AirFlow on the React surfaces. The @runly/ui components stay as they are; this maps their tokens to the AirFlow values
+   of tokens.css (same colours as HSL triplets) and the SN Pro font. Two scopes:
+   - .pos-theme: the ERP operating screens (Caja, Comandero, Cocina, register by link), set by PosThemeScope, which also
+     lets the company pick its accent (--pos-accent-*);
+   - html[data-airflow]: the independent web POS shell and the Ticket Designer (useAirflow()).
+   The ERP admin tabs and the module colour keep the Runly look. Selectors outrank :root/.dark of @runly/ui runtime.css. */
+@font-face { font-family: "SN Pro"; src: url(../fonts/sn-pro.woff2) format("woff2"); font-weight: 200 900; font-display: swap; }
+
+html[data-airflow], .pos-theme {
+  font-family: "SN Pro", system-ui, sans-serif;
+  --brand-primary: var(--pos-accent, #2563eb); --brand-primary-hover: var(--pos-accent-hover, #1d4fd0);
+  --brand-primary-foreground: var(--pos-accent-foreground, #fff); --brand-primary-text: var(--pos-accent-text, #1d4fd0);
+  --brand-primary-on-dark: var(--pos-accent-on-dark, #79a5ff); --brand-soft: #e6eefe;
+  --background: 210 20% 96%; --foreground: 207 40% 13%;
+  --card: 0 0% 100%; --card-foreground: 207 40% 13%; --popover: 0 0% 100%; --popover-foreground: 207 40% 13%;
+  --muted: 210 18% 94%; --muted-foreground: 207 15% 37%; --accent: 210 18% 94%; --accent-foreground: 207 40% 13%;
+  --border: 210 17% 89%; --input: 210 14% 78%; --ring: var(--pos-accent-ring, 221 83% 53%);
+  --destructive: 4 71% 43%; --destructive-foreground: 0 0% 100%;
+  --surface-1: 0 0% 100%; --surface-2: 210 20% 96%; --surface-3: 210 18% 94%;
+  --glass-tint: rgba(37, 99, 235, .08); --glass-glow: rgba(37, 99, 235, .25); --glass-tint-brand: rgba(37, 99, 235, .1); --glass-glow-brand: rgba(37, 99, 235, .3);
+}
+html.dark[data-airflow], .dark .pos-theme, .pos-theme.dark {
+  --brand-primary: var(--pos-accent, #79a5ff); --brand-primary-hover: var(--pos-accent-on-dark, #a9c5ff);
+  --brand-primary-foreground: var(--pos-accent-foreground, #071a3d); --brand-primary-text: var(--pos-accent-on-dark, #a9c5ff);
+  --brand-primary-on-dark: var(--pos-accent-on-dark, #79a5ff); --brand-soft: #1f3256;
+  --background: 215 27% 8%; --foreground: 207 45% 95%;
+  --card: 212 27% 14%; --card-foreground: 207 45% 95%; --popover: 212 27% 15%; --popover-foreground: 207 45% 95%;
+  --muted: 211 25% 18%; --muted-foreground: 208 18% 71%; --accent: 211 25% 18%; --accent-foreground: 207 45% 95%;
+  --border: 210 21% 24%; --input: 210 18% 32%; --ring: var(--pos-accent-ring, 220 100% 74%);
+  --destructive: 5 100% 79%; --destructive-foreground: 215 27% 8%;
+  --surface-1: 212 27% 14%; --surface-2: 215 27% 8%; --surface-3: 211 25% 18%;
+  --glass-tint: rgba(121, 165, 255, .14); --glass-glow: rgba(121, 165, 255, .36); --glass-tint-brand: rgba(121, 165, 255, .16); --glass-glow-brand: rgba(121, 165, 255, .4);
+}
+/* The ERP writes the company brand inline on <html> (brand theme); on the AirFlow pages the AirFlow accent wins. */
+html[data-airflow] { --brand-primary: #2563eb !important; --brand-primary-hover: #1d4fd0 !important; --brand-primary-foreground: #fff !important; --brand-primary-text: #1d4fd0 !important; --brand-primary-on-dark: #79a5ff !important; --ring: 221 83% 53% !important; }
+html.dark[data-airflow] { --brand-primary: #79a5ff !important; --brand-primary-hover: #a9c5ff !important; --brand-primary-foreground: #071a3d !important; --brand-primary-text: #a9c5ff !important; --ring: 220 100% 74% !important; }

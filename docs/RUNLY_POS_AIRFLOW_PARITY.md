@@ -25,6 +25,8 @@ engine with no product button (by design); **n/a** not offered by the engine (ne
 | pos_till open/close/count/movement/movements/sessions | AF | Caja sheet, Entradas y salidas (F6), Arqueo y corte (F7), Cortes anteriores | |
 | pos_till chargeBegin/charge/chargeStatus/chargeAbandon/attempts | AF | Cobrar sheet | interrupted charge resolution |
 | pos_till paymentMethods/chargeTender/chargeTenderVoid | AF-gated | Cobrar sheet: Tarjeta, Mixto | only with `posPolicy.payments.card`; void needs supervisor |
+| tender_online | AF-gated | Cobrar sheet: Crédito, Puntos, Transferencia | online with the central only; never under an Edge |
+| quote_online, pos_cart quoteContext/fromQuote | AF | Caja > Cotizaciones | online with the central only; the cart of a quote keeps its lines locked |
 | pos_till refund* | AF | Devolución (F12) | per-method: cash, card reversal when the sale had card |
 | pos_till incidents, analytics, sales, sale, folio, quotas | AF | Incidencias, Analítica, Ventas (F10) | |
 | pos_doc, pos_print | AF | Ventas, Impresiones (F11), ticket after sale | reprint, queue, supervisor for UNKNOWN jobs |
@@ -44,9 +46,9 @@ engine with no product button (by design); **n/a** not offered by the engine (ne
 | Efectivo | yes | AF | |
 | Tarjeta (terminal externa, registro) | yes, gated | AF-gated | registers an externally approved card (auth code, last 4); no processing |
 | Mixto (tarjeta + efectivo) | yes, gated | AF-gated | at most one cash entry; only cash gives change |
-| Transferencia | blocked offline | shown disabled: "No disponible" | no verifiable confirmation offline |
-| Crédito de cliente | not in engine | not shown | online authority required; separate spec |
-| Puntos | not in engine | not shown | online authority required; separate spec |
+| Transferencia | online, verified by a person | AF-gated | registered on the register, confirmed in the ERP Conciliación by another person, then recorded; unavailable offline and under an Edge (tender-lab U5/U6) |
+| Crédito de cliente | online, central hold | AF-gated | the central authorizes a hold against the limit; unused holds are released at the next sync (tender-lab U2/U3/U10-U12) |
+| Puntos | online, central hold | AF-gated | same hold mechanism as credit (tender-lab U4) |
 | Pasarela bancaria | not in engine | not shown | needs separate spec and owner authorization |
 
 ## 3. Devices (F04)
@@ -66,7 +68,9 @@ engine with no product button (by design); **n/a** not offered by the engine (ne
 |---|---|
 | Product photos in the grid | done 2026-12-18 (photo-lab 6/6) |
 | Customers (minimal local data, price groups) | done 2026-12-18 (customer-lab 6/6); Edge registers never receive customers; credit and points remain online-only |
-| Card reconciliation list | deferred (needs a migration; disposable DBs only until authorized) |
+| Card reconciliation list | done: ERP Conciliación (`pos_payment_review`, migration applied only on disposable DBs); browser QA 12/12 (`.e2e/pos-airflow-reviews-ui.mjs`, local evidence) |
+| Quotes on the register | done: Caja > Cotizaciones (create from the cart, list, refresh, cancel, charge); quoted lines pinned to the quoted price and locked; the import verifies them against the quote and uses it once (Rust payments test, PostgreSQL commerce-sync test, tender-lab U13-U15) |
+| Layaways on the register | not delivered: advances are payments on a central POS session; taking them in the register drawer needs a new link between the local till and the central order (risk of counting the cash twice). Layaways stay in the ERP POS |
 
 Verification evidence for each row lives in the labs listed in `docs/RUNLY_POS_AIRFLOW_CANDIDATE.md`.
 
@@ -79,12 +83,13 @@ no ERP or web surface uses it. Full audit: `docs/RUNLY_POS_AIRFLOW_CLOSURE_AUDIT
 |---|---|---|---|
 | Native register, Windows | `apps/local-runtime/ui` | AirFlow | yes, candidate 0.11.0-rc.2 |
 | Native register, Android | same UI, `build-android.mjs` | last APK is 0.10.0-rc.2 (pre-AirFlow) | not built, not validated |
-| Customer display | `apps/local-runtime/ui/customer.html` | own inline styles | no |
-| Edge admin center | `apps/api/src/edge/edge-admin.html` | own inline styles | no |
+| Customer display | `apps/local-runtime/ui/customer.html` | AirFlow tokens and font from `@runly/pos-ui` | yes |
+| Edge admin center | `apps/api/src/edge/edge-admin.html` | AirFlow tokens and font served by the Edge (`/edge/pos-ui/`) | yes |
 | Edge workspace on the register | `edge-workspace.js` inside the native UI | AirFlow | yes |
-| Independent web POS (POS host, kiosk) | `apps/desktop/src/shell/pos` | Runly ERP look (`@runly/ui`) | no (spec Delivery 3, React bindings) |
-| POS inside the ERP (Caja, Comandero, Cocina, Órdenes, Cotizaciones, Clientes, Analítica, Configuración) | `apps/desktop/src/modules/runly.pos` | Runly ERP look | no |
-| Ticket Designer | `apps/desktop/src/modules/runly.identity/screens/receipt-designer` | Runly ERP look | no; Edge manages templates (list, assign) without a visual editor |
+| Independent web POS (POS host, kiosk) | `apps/desktop/src/shell/pos` | `@runly/ui` components on AirFlow tokens (`packages/pos-ui/src/erp.css`, `useAirflow`) | yes |
+| POS inside the ERP: operating screens (Caja, Comandero, Cocina, register by link) | `apps/desktop/src/modules/runly.pos` | AirFlow tokens through `PosThemeScope` (company accent kept; default AirFlow blue) | yes |
+| POS inside the ERP: admin tabs (Órdenes, Cotizaciones, Clientes, Conciliación, Analítica, Configuración) | same | Runly ERP look | by decision: admin tabs keep the ERP look and the module colour |
+| Ticket Designer | `apps/desktop/src/modules/runly.identity/screens/receipt-designer` | AirFlow tokens (`useAirflow`) | yes; Edge manages templates (list, assign) without a visual editor |
 | Catalog, inventory, waste, import/export | `runly.catalog` screens | Runly ERP look | no (back-office, not a register screen) |
 | Prototype only | `design/pos-airflow` | fictitious data | views not carried to the product: transfer pending-verification flow, credit, points |
 
@@ -93,12 +98,13 @@ no ERP or web surface uses it. Full audit: `docs/RUNLY_POS_AIRFLOW_CLOSURE_AUDIT
 | Function | Online engine (ERP, web POS) | Native register | Gap |
 |---|---|---|---|
 | Cash | yes | yes | |
-| Card | yes (`CARD`, reference) | registered external approval, mixed | card reconciliation list (needs a migration) |
-| Transfer | yes (`TRANSFER`, required reference), captured at once; no pending-verification state | blocked ("No disponible") | verification flow is a product decision |
-| Store credit | yes: credit book, limit, due days, customer lock (`pos-customer-service.js`) | not offered | no path for an online register to ask the central for authority |
-| Points | yes: points book, redeem as payment, earn on full payment | not offered | same as credit |
-| Quotes and layaways | yes (`pos-quote-service.js`, `pos-layaway-hold.js`) | no | product decision: register scope |
-| Restaurant (floor, comandero, kitchen, table transfer) | yes | no | product decision: register scope |
+| Card | yes (`CARD`, reference), reconciled by batch in Conciliación | registered external approval, mixed | |
+| Transfer | yes: registered, confirmed by another person in Conciliación, applied once (sales and customer abonos) | yes, online (same review) | |
+| Store credit | yes: credit book, limit, due days, customer lock (`pos-customer-service.js`) | yes, online (central hold) | none offline, by decision |
+| Points | yes: points book, redeem as payment, earn on full payment | yes, online (central hold) | none offline, by decision |
+| Quotes | yes (`pos-quote-service.js`) | yes, online (pinned lines, verified at import) | |
+| Layaways | yes (`pos-layaway-hold.js`) | no | see section 4 |
+| Restaurant (floor, comandero, kitchen, table transfer) | yes, AirFlow on the operating screens | no | the native register is a retail register; restaurant runs in the ERP/web POS (AirFlow) |
 | Prices, promotions, wholesale | yes (pricing v1, JS) | yes (same vectors in Rust); customer price groups | |
 | Refunds by method | yes | yes (cash, card reversal registered) | |
 | Analytics | yes | yes (local, cost unavailable on devices) | |

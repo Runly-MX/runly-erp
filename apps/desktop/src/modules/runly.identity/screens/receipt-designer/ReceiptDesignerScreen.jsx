@@ -14,11 +14,13 @@ import BlockLibrary from "./BlockLibrary.jsx";
 import BlockList from "./BlockList.jsx";
 import BlockInspector from "./BlockInspector.jsx";
 import PreviewPanel from "./PreviewPanel.jsx";
+import { useAirflow } from "../../../../shell/pos/useAirflow.js";
 
 // F05-B Ticket Designer. A vertical document of blocks from a closed catalog: add from the library, drag or use the
 // keyboard to reorder, edit properties in the inspector, preview with the printers' own layout, save the draft and
 // publish an immutable version. Amounts, folios, taxes and payments are never editable: they come from each sale.
 export default function ReceiptDesignerScreen() {
+  useAirflow();
   const { id } = useParams();
   const { session } = useAuth();
   const token = session?.access_token;

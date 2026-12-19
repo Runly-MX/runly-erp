@@ -2,6 +2,8 @@
 // projection (runly.customer-display/v1) built from state it authorized; this page only renders it with textContent.
 (() => {
   const screen = document.getElementById('screen')
+  const dark = matchMedia('(prefers-color-scheme: dark)'), theme = () => { document.body.dataset.theme = dark.matches ? 'dark' : 'light' } // AirFlow theme follows the system
+  theme(); dark.addEventListener('change', theme)
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e }
   let lastSeq = 0, timer = null, welcome = { title: 'Bienvenido', message: '' }
   const UNIT = { KG: 'kg', L: 'L', M: 'm' }

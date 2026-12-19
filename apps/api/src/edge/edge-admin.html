@@ -4,24 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Runly Edge</title>
+<link rel="stylesheet" href="/edge/pos-ui/tokens.css">
 <style>
-  :root { color-scheme: light dark; --bg: #f7f7f8; --fg: #18181b; --muted: #52525b; --card: #fff; --line: #e4e4e7; --accent: #c2410c; --ok: #15803d; --bad: #b91c1c }
-  @media (prefers-color-scheme: dark) { :root { --bg: #0f0f12; --fg: #f4f4f5; --muted: #a1a1aa; --card: #18181b; --line: #27272a; --ok: #4ade80; --bad: #f87171 } }
-  * { box-sizing: border-box } body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--fg) }
+  /* AirFlow tokens from @runly/pos-ui (tokens.css, served at /edge/pos-ui/): the page keeps its own names as aliases. */
+  .app { --fg: var(--ink); --muted: var(--ink-2); --card: var(--surface); --accent: var(--primary) } .app { color-scheme: light } .app[data-theme=dark] { color-scheme: dark }
+  * { box-sizing: border-box } body { margin: 0; font: 500 14px/1.45 var(--font); background: var(--bg); color: var(--fg) }
   header { padding: 16px 24px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap }
   h1 { font-size: 18px; margin: 0 } h2 { font-size: 15px; margin: 0 0 8px } main { padding: 16px 24px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)) }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px } .muted { color: var(--muted) }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-m); padding: 16px } .muted { color: var(--muted) }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 } dt { color: var(--muted) } dd { margin: 0; overflow-wrap: anywhere }
-  label { display: grid; gap: 4px; margin-bottom: 8px } input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg) }
-  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer } button.primary { background: var(--accent); border-color: var(--accent); color: #fff }
+  label { display: grid; gap: 4px; margin-bottom: 8px } input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--bg); color: var(--fg) }
+  button { font: inherit; padding: 6px 12px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer } button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-primary) }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
   table { width: 100%; border-collapse: collapse } th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line) } .ok { color: var(--ok) } .bad { color: var(--bad) } [hidden] { display: none }
   nav { display:flex; gap:4px; padding:8px 24px 0; border-bottom:1px solid var(--line); overflow-x:auto } nav button { border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:8px 12px; white-space:nowrap } nav button[aria-selected=true] { border-bottom-color:var(--accent); font-weight:600 }
   .alert { border-left:3px solid var(--bad) } .wide { grid-column:1/-1 }
-  .row { display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 } #workspace, #sync { grid-column:1/-1 } dialog { max-width:min(92vw,520px);border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);padding:20px } dialog::backdrop { background:#0008 }
+  .row { display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 } #workspace, #sync { grid-column:1/-1 } dialog { max-width:min(92vw,520px);border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);padding:20px } dialog::backdrop { background:var(--scrim) }
 </style>
 </head>
-<body>
+<body class="app">
 <header><h1>Runly Edge</h1><span class="muted" id="sub">Servidor local de la sucursal</span></header>
 <nav id="areas" hidden role="tablist" aria-label="Áreas de administración"><button type="button" role="tab" data-area="home">Inicio</button><button type="button" role="tab" data-area="place">Establecimiento</button><button type="button" role="tab" data-area="commerce">Comercio</button><button type="button" role="tab" data-area="terminals">Terminales</button><button type="button" role="tab" data-area="sync">Sincronización</button><button type="button" role="tab" data-area="protect">Protección</button><button type="button" role="tab" data-area="system">Sistema</button></nav>
 <main>
@@ -70,6 +71,8 @@
 </main>
 <dialog id="confirmAction" aria-labelledby="confirmTitle"><form method="dialog"><h2 id="confirmTitle"></h2><p id="confirmText"></p><label>Motivo<input id="confirmReason" required minlength="3" maxlength="500"></label><div class="row"><button value="cancel" formnovalidate>Cancelar</button><button value="ok" class="primary">Confirmar</button></div></form></dialog>
 <script>
+// AirFlow theme follows the system, like the page did before.
+const themeQuery=matchMedia('(prefers-color-scheme: dark)'),applyTheme=()=>{document.body.dataset.theme=themeQuery.matches?'dark':'light'};applyTheme();themeQuery.addEventListener('change',applyTheme)
   const $ = (id) => document.getElementById(id)
   let token = null
   const el=(tag,props={},...children)=>{const e=Object.assign(document.createElement(tag),props);for(const [k,v]of Object.entries(props))if(k.startsWith('aria-'))e.setAttribute(k,v);e.append(...children);return e}
