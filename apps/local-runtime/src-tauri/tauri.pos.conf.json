@@ -1,6 +1,6 @@
 {
   "productName": "Runly POS",
-  "version": "0.11.0-rc.3",
+  "version": "0.11.0-rc.4",
   "identifier": "mx.runly.pos",
   "build": { "frontendDist": "../ui-dist" },
   "app": {
