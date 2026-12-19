@@ -153,6 +153,12 @@ try {
   const acts = await page.evaluate(() => { const v = (el) => { const r = el?.getBoundingClientRect(); return !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight }; const a = document.querySelector('#lines .line-acts'); return { stepper: v(a?.querySelector('.stepper')), remove: v(a?.querySelector('.danger')), pay: v(document.getElementById('prepare').hidden ? document.getElementById('charge') : document.getElementById('prepare')) } })
   shot('landscape-line')
   step('A15. landscape: the ticket lines are visible, a tapped line offers quantity and remove, Cobrar stays visible', !!lineBox && lineBox.h > 0 && lineBox.b <= land.h && acts.stepper && acts.remove && acts.pay, JSON.stringify({ lineBox, acts }))
+  // rc.5: a long customer name is cut in the narrow landscape panel; tapping the sale header shows it whole, then folds back.
+  const nameCheck = await page.evaluate(async () => { const t = document.getElementById('cartTitle'), head = document.getElementById('saleHead'), keep = t.textContent
+    t.textContent = 'Distribuidora de Abarrotes y Cremería La Esperanza del Norte'; const cut = t.scrollWidth > t.clientWidth + 1 || t.parentElement.scrollWidth > t.parentElement.clientWidth + 1
+    head.click(); await new Promise((r) => setTimeout(r, 200)); const sp = t.parentElement, full = sp.scrollWidth <= sp.clientWidth + 1 && head.hasAttribute('data-full'), pay = document.getElementById('prepare').getBoundingClientRect().bottom <= innerHeight
+    head.click(); const folded = !head.hasAttribute('data-full'); t.textContent = keep; return { cut, full, pay, folded } })
+  step('A16. landscape: a long customer name is cut by default, a tap on the sale header shows it whole with Cobrar still in view, a second tap folds it', nameCheck.cut && nameCheck.full && nameCheck.pay && nameCheck.folded, JSON.stringify(nameCheck))
   adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
 } catch (e) { failed = true; console.log('FAIL lab error', String(e?.stack ?? e).slice(0, 500)) } finally {
   try { ws?.close() } catch { /* closed */ }

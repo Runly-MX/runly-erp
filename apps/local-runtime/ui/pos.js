@@ -44,10 +44,12 @@
 
   const { h, icon, monogram } = window.RunlyPosUI
   const nonZero = (a) => a && !/^0(\.0+)?$/.test(String(a))
+  $('saleHead').onclick = () => $('saleHead').toggleAttribute('data-full')
   let selLine = null // line whose actions are open (AirFlow: one selected line, arrows move it)
   function render(c) {
     current = c
     $('cartTitle').textContent = c ? (c.customer?.name ?? 'Público en general') : 'Sin venta' // the customer leads, never the internal cart id
+    $('saleHead').title = $('cartTitle').textContent // full name on hover; a tap shows it whole when a narrow panel cuts it
     window.runlyCustomer?.update(c)
     const st = $('cartState'); st.textContent = c ? ({ DRAFT: 'En captura', SUSPENDED: 'Suspendida', READY_FOR_PAYMENT: 'Lista para cobro', CANCELLED: 'Cancelada', PAID: 'Cobrada' }[c.state] ?? c.state) : 'Escanea o elige un producto'; st.className = c?.state === 'READY_FOR_PAYMENT' ? 'ok' : ''
     const ul = $('lines'); ul.textContent = ''

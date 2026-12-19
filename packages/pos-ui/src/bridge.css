@@ -178,3 +178,5 @@
   .side { margin: 8px 12px 8px 0; } .cart-head { padding: 6px 8px 2px; } .app .customer { min-height: 40px; }
   .sum { gap: 2px; padding: 8px 14px 10px; } .sum-row { font-size: 13px; } .sum-total strong { font-size: 28px; } .app .sum .btn { min-height: 48px; margin-top: 4px; font-size: 18px !important; } .nopay { font-size: 11px; line-height: 1.25; }
 }
+/* A long customer name is cut in narrow panels; tapping the sale header shows it whole (pos.js toggles data-full). */
+.customer[data-full] > span { white-space: normal; overflow-wrap: anywhere; } .customer[data-full] > span strong { display: block; }

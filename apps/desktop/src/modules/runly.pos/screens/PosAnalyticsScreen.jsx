@@ -10,6 +10,7 @@ import OverviewTab from '../analytics/OverviewTab'
 import ReportsTab from '../analytics/ReportsTab'
 import { useAnalytics, downloadReport } from '../analytics/useAnalytics'
 import { PRESETS, daysAgoIso, fmtDate, todayIso } from '../analytics/analytics-format'
+import { useTuckFloatingChat } from '../../../stores/shellLayout.js'
 
 const ALL = '__all__'
 const initial = () => ({ from: daysAgoIso(29), to: todayIso(), outletId: '', terminalId: '', operatorId: '', categoryId: '', paymentMethodId: '', productId: '' })
@@ -32,6 +33,7 @@ function ScopeNotice({ scope }) {
 }
 
 export default function PosAnalyticsScreen() {
+  useTuckFloatingChat()
   const { session, userProfile } = useAuth()
   const token = session?.access_token
   const can = (k) => Boolean(userProfile?.isAdmin) || userProfile?.permissions?.includes(k)
