@@ -358,7 +358,8 @@
       P.say('Hay un pago recibido (tarjeta o transferencia): revierte o devuelve el pago y pide a un supervisor que cancele', 'warn')
       approver = await supervisor($('chargebox').querySelector('.ledger')); if (!approver) return
     }
-    if (!await t('chargeAbandon', { attemptId: charging.attemptId, approver, reason: approver ? 'Tarjeta revertida en la terminal bancaria' : undefined }) && approver) return
+    // A refused abandon keeps the sheet open with its reason: closing it would leave the attempt open, shown later as interrupted.
+    if (!await t('chargeAbandon', { attemptId: charging.attemptId, approver, reason: approver ? 'Tarjeta revertida en la terminal bancaria' : undefined })) return
     charging = null; $('chargebox').hidden = true; $('chargebox').textContent = ''; P.focusScan(); $('scan').focus()
   }
 
@@ -425,6 +426,8 @@
   $('charge').onclick = () => openCharge(P.current)
 
   addEventListener('keydown', (e) => {
+    // Focus can leave the charge sheet (a removed payment takes its button with it): Esc still cancels the attempt.
+    if (charging && e.key === 'Escape' && !e.defaultPrevented && !$('chargebox').contains(e.target)) { e.preventDefault(); cancel(); return }
     if (charging || window.runlyRefund?.busy) return // the charge/refund panels handle Enter/Esc themselves; nothing else fires while open
     const keys = { F9: () => (P.current?.state === 'READY_FOR_PAYMENT' ? openCharge(P.current) : !$('prepare').disabled && $('prepare').click()), F6: () => $('tillMove').click(), F7: () => $('tillClose').click(), F10: () => $('tillSales').click(), F3: () => $('switchOp').click() }
     if (keys[e.key]) { e.preventDefault(); keys[e.key]() }

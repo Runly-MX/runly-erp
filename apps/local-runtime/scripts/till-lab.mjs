@@ -170,7 +170,7 @@ try {
   await page.focus('#scan'); await page.fill('#scan', ''); await page.keyboard.type(SK4, { delay: 0 }); await page.keyboard.press('Enter'); await page.keyboard.press('F8')
   let racedOk = true
   try { await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }) } catch { racedOk = false }
-  step('C0. F8 pressed immediately after the scan Enter (add still in flight) waits for the add and opens the charge panel with every line', racedOk && (await page.evaluate(() => (window.runlyPos.current?.lines ?? []).reduce((a, l) => a + Number(l.qty), 0))) === 3, `opened=${racedOk}`)
+  step('C0. F8 pressed immediately after the scan Enter (add still in flight) waits for the add and opens the charge panel with every line', racedOk && (await page.evaluate(() => (window.runlyPos.current?.lines ?? []).reduce((a, l) => a + Number(l.qty), 0))) === 3, `opened=${racedOk} lines=${JSON.stringify(await page.evaluate(() => (window.runlyPos.current?.lines ?? []).map((l) => [l.sku, l.qty])))}`)
   const due = (await page.evaluate(() => window.runlyPos.current.totals.totalAmount))
   await shot('charge-panel')
   await page.type('#chargebox input.cash', '1', { delay: 60 }); await page.keyboard.press('Enter'); await sleep(400)
