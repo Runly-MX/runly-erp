@@ -14,11 +14,11 @@ import { fmtDate, fmtMoney } from '../analytics/analytics-format'
 const TABS = [
   { value: 'transfers', label: 'Transferencias por verificar', query: { kind: 'TRANSFER', state: 'PENDING' } },
   { value: 'cards', label: 'Tarjetas por conciliar', query: { kind: 'CARD', state: 'PENDING' } },
-  { value: 'holds', label: 'Autorizaciones sin venta', query: { state: 'CONFIRMED', stale: 'true' } },
+  { value: 'holds', label: 'Autorizaciones sin venta', query: { kind: 'CREDIT,POINTS,TRANSFER', state: 'CONFIRMED', stale: 'true' } },
   { value: 'history', label: 'Historial', query: {} },
 ]
 const KIND = { CARD: 'Tarjeta', TRANSFER: 'Transferencia', CREDIT: 'Crédito', POINTS: 'Puntos' }
-const STATE = { PENDING: ['Pendiente', 'warning'], CONFIRMED: ['Confirmada', 'success'], REJECTED: ['Rechazada', 'destructive'], CONSUMED: ['Aplicada a una venta', 'outline'], RECONCILED: ['Conciliada', 'success'] }
+const STATE = { PENDING: ['Pendiente', 'warning'], CONFIRMED: ['Confirmada', 'success'], REJECTED: ['Rechazada', 'destructive'], CONSUMED: ['Aplicada', 'outline'], RECONCILED: ['Conciliada', 'success'] }
 const ICON = { CARD: CreditCard, TRANSFER: Landmark, CREDIT: Wallet, POINTS: Wallet }
 
 export default function PosReconciliationScreen() {
@@ -32,8 +32,8 @@ export default function PosReconciliationScreen() {
   const [text, setText] = useState('')
   const current = TABS.find((t) => t.value === tab)
   const list = useQuery({ queryKey: ['pos-payment-reviews', token, tab], queryFn: () => runly.posCustomers.reviews({ pageSize: 200, ...current.query }, token), enabled: Boolean(token) })
-  // Holds: only credit and points (a held CARD or TRANSFER does not exist).
-  const rows = (list.data?.data ?? []).filter((r) => tab !== 'holds' || r.kind === 'CREDIT' || r.kind === 'POINTS')
+  // The route wraps the page ({ data: { data, total } }). Holds tab: credit/points holds and confirmed transfers no sale used.
+  const rows = list.data?.data?.data ?? []
   const done = (msg) => { toast.success(msg); setPicked([]); setDecide(null); setText(''); qc.invalidateQueries({ queryKey: ['pos-payment-reviews'] }) }
   const fail = (e) => toast.error(e?.message ?? 'No se pudo completar.')
   const decideM = useMutation({
@@ -59,7 +59,7 @@ export default function PosReconciliationScreen() {
           </div>
         </div>
       )}
-      {tab === 'holds' && <p className="text-sm text-[hsl(var(--muted-foreground))]">Autorizaciones de más de 24 horas que ninguna venta usó. Liberarlas devuelve el crédito o los puntos al cliente; una venta que ya las usó no se puede liberar.</p>}
+      {tab === 'holds' && <p className="text-sm text-[hsl(var(--muted-foreground))]">Autorizaciones de más de 24 horas que ninguna venta usó. Liberarlas devuelve el crédito o los puntos al cliente; una venta que ya las usó no se puede liberar. Una transferencia confirmada sin venta es dinero recibido: devuélvela al cliente por el banco.</p>}
 
       {list.isLoading ? <Skeleton className="h-40 w-full" /> : list.error ? <ErrorState title="No se pudo cargar la conciliación" description={list.error?.message} onRetry={list.refetch} /> : rows.length === 0 ? (
         <EmptyState icon={ListChecks} title="Nada pendiente" description={tab === 'history' ? 'Aún no hay movimientos por verificar.' : 'No hay registros en esta vista.'} />
@@ -81,7 +81,7 @@ export default function PosReconciliationScreen() {
                   <Button type="button" size="sm" variant="outline" onClick={() => { setDecide({ row: r, decision: 'REJECT' }); setText('') }}>Rechazar</Button>
                   <Button type="button" size="sm" onClick={() => { setDecide({ row: r, decision: 'CONFIRM' }); setText('') }}>Confirmar</Button>
                 </>}
-                {tab === 'holds' && <Button type="button" size="sm" variant="outline" disabled={releaseM.isPending} onClick={() => releaseM.mutate(r.id)}>Liberar</Button>}
+                {tab === 'holds' && r.kind !== 'TRANSFER' && <Button type="button" size="sm" variant="outline" disabled={releaseM.isPending} onClick={() => releaseM.mutate(r.id)}>Liberar</Button>}
               </div>
             )
           })}

@@ -130,7 +130,8 @@ export function createPosPaymentReviewService({ prisma }) {
   }
 
   async function list(companyId, q = {}) {
-    const kind = ['CARD', 'TRANSFER', 'CREDIT', 'POINTS'].includes(q.kind) ? q.kind : undefined;
+    const kinds = String(q.kind ?? '').split(',').filter((k) => ['CARD', 'TRANSFER', 'CREDIT', 'POINTS'].includes(k));
+    const kind = kinds.length > 1 ? { in: kinds } : kinds[0];
     const state = ['PENDING', 'CONFIRMED', 'REJECTED', 'CONSUMED', 'RECONCILED'].includes(q.state) ? q.state : undefined;
     const size = Math.min(200, Math.max(1, Number.parseInt(q.pageSize, 10) || 50)), page = Math.max(1, Number.parseInt(q.page, 10) || 1);
     // stale=true: register holds still unused after 24 h, for a person to release ("Autorizaciones sin venta").
