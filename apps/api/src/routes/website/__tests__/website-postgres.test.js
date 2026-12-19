@@ -9,6 +9,7 @@ import { createFormsService } from '../../../services/forms-service.js'
 import { createPublicWebsiteRouter } from '../../public-website.js'
 import { createWebsiteAdapter } from '../../../mcp/adapters/website.js'
 import { normalizeWebsiteDocument } from '../../../services/website-draft-service.js'
+import { createWebsiteCompositionService } from '../../../services/website-composition-service.js'
 import { websiteApp, request, ALL } from './security-fixtures.js'
 
 const url = process.env.RUNLY_WEBSITE_TEST_DATABASE_URL
@@ -141,7 +142,7 @@ test('rejected or failed save does not alter document, revision, audit or site c
 test('Data API grants are revoked and RLS denies even an accidental SELECT grant', async () => {
   const f = await fixture()
   const tables = await db.$queryRaw`SELECT relname,relrowsecurity FROM pg_class WHERE relname LIKE 'website_%' AND relkind='r'`
-  assert.equal(tables.length,24) // every Website table with the current migrations; each must keep RLS (next line)
+  assert.equal(tables.length,25) // every Website table with the current migrations; each must keep RLS (next line)
   assert.ok(tables.every(t => t.relrowsecurity))
   for (const role of ['anon','authenticated']) {
     const grants = await db.$queryRaw`SELECT has_table_privilege(${role},'website_form_submission','SELECT') allowed`
@@ -332,4 +333,34 @@ test('a malformed legacy alias cannot silently reset a stored draft', async () =
   await svc.saveDraft({...f,pageId:f.page.id,builderData:doc('keep'),expectedRevision:0})
   for(const body of [{},{seo:{}},{builderData:doc('one'),draft_builder_data:doc('two')}]) assert.equal((await request(app,`/website/pages/${f.page.id}/draft`,'POST',body)).status,422)
   const after=await svc.getPage({...f,pageId:f.page.id});assert.deepEqual(after.draftBuilderData,doc('keep'));assert.equal(after.revision,1)
+})
+
+test('saved designs: per-site isolation, permissions, revisions, validation and soft delete', async () => {
+  const a = await fixture(), b = await fixture(), lib = createWebsiteCompositionService({ prisma: db })
+  const fragment = { rootIds: ['box'], blocks: { box: { id: 'box', type: 'BoxBlock', name: 'Tarjeta', props: { layout: 'column' }, children: { children: ['txt'] } }, txt: { id: 'txt', type: 'TextElementBlock', props: { text: 'Hola' } } } }
+  const saved = await lib.save({ ...a, siteId: a.site.id, name: '  Tarjeta premium ', kind: 'section', fragment })
+  assert.deepEqual([saved.name, saved.kind, saved.blockCount, saved.revision], ['Tarjeta premium', 'section', 2, 1])
+  assert.deepEqual((await lib.get({ ...a, siteId: a.site.id, id: saved.id })).fragment, fragment)
+  // Another company, or another site of the same company, never sees it.
+  await assert.rejects(lib.get({ ...b, siteId: a.site.id, id: saved.id }), error(404))
+  await assert.rejects(lib.save({ ...b, siteId: a.site.id, name: 'x', kind: 'section', fragment }), error(404))
+  const second = await svc.createSite({ ...a, data: { name: 'Second site' } })
+  await assert.rejects(lib.get({ ...a, siteId: second.id, id: saved.id }), error(404))
+  assert.equal((await lib.list({ ...a, siteId: second.id })).length, 0)
+  const reader = createWebsiteAccess({ companyId: a.companyId, actorId: a.actor.id, can: p => p === 'website.pages.read' })
+  assert.equal((await lib.list({ ...a, access: reader, siteId: a.site.id })).length, 1)
+  await assert.rejects(lib.rename({ ...a, access: reader, siteId: a.site.id, id: saved.id, name: 'x' }), error(403))
+  // Invalid trees and unknown blocks are refused before storage.
+  await assert.rejects(lib.save({ ...a, siteId: a.site.id, name: 'x', kind: 'section', fragment: { rootIds: ['box'], blocks: { box: fragment.blocks.box } } }), error(422))
+  await assert.rejects(lib.save({ ...a, siteId: a.site.id, name: 'x', kind: 'section', fragment: { rootIds: ['u'], blocks: { u: { id: 'u', type: 'NoSuchBlock' } } } }), error(422, 'unknown_block_type'))
+  await assert.rejects(lib.save({ ...a, siteId: a.site.id, name: 'x', kind: 'page', fragment }), error(422))
+  const renamed = await lib.rename({ ...a, siteId: a.site.id, id: saved.id, name: 'Tarjeta oro', expectedRevision: 1 })
+  assert.equal(renamed.revision, 2)
+  await assert.rejects(lib.rename({ ...a, siteId: a.site.id, id: saved.id, name: 'tarde', expectedRevision: 1 }), error(409, 'revision_conflict'))
+  const copy = await lib.duplicate({ ...a, siteId: a.site.id, id: saved.id })
+  assert.equal(copy.name, 'Tarjeta oro (copia)')
+  await lib.remove({ ...a, siteId: a.site.id, id: saved.id, expectedRevision: 2 })
+  assert.deepEqual((await lib.list({ ...a, siteId: a.site.id })).map(item => item.id), [copy.id])
+  assert.equal((await db.websiteComposition.findUnique({ where: { id: saved.id } })).enabled, false)
+  assert.equal(await db.auditLog.count({ where: { entityType: 'website.composition', entityId: saved.id } }), 3)
 })

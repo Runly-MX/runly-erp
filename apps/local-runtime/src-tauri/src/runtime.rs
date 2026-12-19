@@ -434,8 +434,11 @@ impl Runtime {
 
     pub fn catalog_search(&mut self, query: &str, limit: i64, after: Option<String>, now: i64) -> Result<Value, String> {
         let (id, _) = match self.gate(&cap("catalog.read"), "read", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
+        let outlet = self.claims(&id).and_then(|c| c["branchId"].as_str().map(str::to_string)).unwrap_or_default();
         let company = id.company_id.ok_or("NOT_PROVISIONED")?;
         let mut page = self.store_mut()?.catalog_search(&company, query, limit, after.as_deref())?;
+        // rc.4: tile badges (display only; a store without rules or a read error simply shows none).
+        if after.is_none() { page["promos"] = self.store_mut()?.promo_badges(&company, &outlet, now).unwrap_or_else(|_| json!([])); }
         page["ok"] = json!(true);
         Ok(page)
     }

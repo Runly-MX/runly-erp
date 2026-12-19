@@ -106,22 +106,46 @@
   function renderKeybar() { $('keybar').replaceChildren(...KEYS.map(([k, t]) => h('button', { type: 'button', tabIndex: -1, onclick: () => dispatchEvent(new KeyboardEvent('keydown', { key: k })) }, h('kbd', {}, k), t))) }
 
   // ---- catalogue grid (visual mode) ------------------------------------------------------------------------------
-  let items = [], next = null, cat = 'all', loadedFor = null, inCart = new Map()
+  let items = [], next = null, cat = 'all', loadedFor = null, inCart = new Map(), promos = []
+  // rc.4: photo ref per catalogue item (cart lines carry only the item id), filled by the grid and by line lookups.
+  const refByItem = new Map()
   async function loadCatalog(more = false) {
     const r = await invoke('local_catalog_search', { query: '', limit: 120, after: more ? next : null }).catch(() => null)
     if (!r || r.ok === false) { if (!more) { items = []; next = null } return renderGrid(r) }
     items = more ? items.concat(r.items) : r.items; next = r.next
+    if (!more) promos = r.promos ?? []
+    for (const it of r.items) refByItem.set(it.id, it.imageRef ?? null)
     renderCats(); renderGrid(); loadPhotos(r.items)
   }
   // Product photos come from the register's verified cache (filled by sync); without one the tile keeps its monogram.
   const pics = new Map()
-  async function loadPhotos(list) {
+  async function loadPhotos(list, done = renderGrid) {
     const refs = [...new Set(list.map((i) => i.imageRef).filter((x) => x && !pics.has(x)))]
     if (!refs.length) return
     const r = await invoke('catalog_images', { refs }).catch(() => null)
     const got = Object.entries(r?.images ?? {}); for (const [k, v] of got) pics.set(k, v)
-    if (got.length) renderGrid()
+    if (got.length) done()
   }
+  // Cart lines and the counter card: the product photo when the register has it, else the monogram.
+  function lineArt(l) {
+    const ref = refByItem.get(l.itemId)
+    return ref && pics.has(ref) ? h('span.pic', {}, h('img', { src: pics.get(ref), alt: '', attrs: { decoding: 'async' } })) : monogram(l.name, l.categoryName)
+  }
+  // A line whose item the grid has not loaded (read by code, found by search): look its photo up once.
+  async function lookupLines(lines) {
+    const missing = lines.filter((l) => !refByItem.has(l.itemId)); if (!missing.length) return
+    for (const l of missing) {
+      refByItem.set(l.itemId, null)
+      const r = await invoke('local_catalog_search', { query: l.sku ?? l.name, limit: 10 }).catch(() => null)
+      const it = r?.items?.find((x) => x.id === l.itemId); if (it) refByItem.set(it.id, it.imageRef ?? null)
+    }
+    const refs = missing.map((l) => refByItem.get(l.itemId)).filter(Boolean)
+    const redraw = () => window.runlyPos?.current && window.runlyPos.render(window.runlyPos.current)
+    if (refs.some((x) => pics.has(x))) redraw()
+    await loadPhotos(refs.map((imageRef) => ({ imageRef })), redraw)
+  }
+  const promoFor = (it) => promos.find((p) => p.productIds?.includes(it.productId) || (it.categoryId && p.categoryIds?.includes(it.categoryId)))
+  const ruleName = (ids) => ids?.map((id) => promos.find((p) => p.id === id)?.name).find(Boolean) ?? null
   function renderCats() {
     const cats = [...new Set(items.map((i) => i.categoryName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
     if (cat !== 'all' && !cats.includes(cat)) cat = 'all'
@@ -133,10 +157,12 @@
     if (err && err.ok === false) { grid.replaceChildren(); $('gridMore').replaceChildren(window.RunlyPosUI.empty('cloud-off', 'El catálogo no está listo', window.runlyPos?.explain(err) ?? 'Sincroniza la caja con la tienda.')); return }
     const list = items.filter((i) => cat === 'all' || i.categoryName === cat)
     grid.replaceChildren(...list.map((it) => {
-      const q = inCart.get(it.id), unit = window.runlyPosQty?.UNIT[it.quantityUnit], measured = unit && it.quantityUnit !== 'PIECE'
-      return h('button.tile', { type: 'button', dataset: { item: it.id, ...(it.sku ? { sku: it.sku } : {}) }, onclick: () => window.runlyPos.pick(it), attrs: { 'aria-label': `${it.name}, ${priceText(it)}${measured ? ` por ${unit.name}` : ''}` } },
-        h('span.tile-art', {}, pics.has(it.imageRef) ? h('img.pic.tile-pic', { src: pics.get(it.imageRef), alt: '', attrs: { loading: 'lazy', decoding: 'async' } }) : monogram(it.name, it.categoryName), q ? h('b.tile-qty', {}, q) : null, measured ? h('em', {}, `Por ${unit.short}`) : null),
-        h('span.tile-name', {}, `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`), h('span.tile-size', {}, it.categoryName ?? ''), h('span.tile-price', {}, priceText(it)))
+      const q = inCart.get(it.id), unit = window.runlyPosQty?.UNIT[it.quantityUnit], measured = unit && it.quantityUnit !== 'PIECE', promo = promoFor(it)
+      // Prototype structure: promotion badge on the photo, presentation (variant, "por kg" or "Pieza") under the name.
+      const size = it.variantLabel ?? (measured ? `por ${unit.short}` : 'Pieza')
+      return h('button.tile', { type: 'button', dataset: { item: it.id, ...(it.sku ? { sku: it.sku } : {}) }, onclick: () => window.runlyPos.pick(it), attrs: { 'aria-label': `${it.name}${it.variantLabel ? ` ${it.variantLabel}` : ''}, ${priceText(it)}${measured ? ` por ${unit.name}` : ''}${promo ? `, promoción ${promo.label}` : ''}` } },
+        h('span.tile-art', {}, pics.has(it.imageRef) ? h('img.pic.tile-pic', { src: pics.get(it.imageRef), alt: '', attrs: { loading: 'lazy', decoding: 'async' } }) : monogram(it.name, it.categoryName), q ? h('b.tile-qty', {}, q) : null, promo ? h('em', { title: promo.name ?? '' }, promo.label) : null),
+        h('span.tile-name', {}, it.name), h('span.tile-size', {}, size), h('span.tile-price', {}, priceText(it)))
     }))
     $('gridMore').replaceChildren(...(!items.length ? [window.RunlyPosUI.empty('package', 'Sin productos en esta caja', 'Cuando la tienda publique su catálogo y la caja se sincronice, los productos aparecen aquí.')]
       : next ? [h('p.sub', {}, `Mostrando ${items.length} productos. Busca por nombre o código para encontrar cualquier otro.`), btn('Mostrar más productos', () => loadCatalog(true), { icon: 'plus' })]
@@ -150,13 +176,14 @@
   let prevLines = new Map()
   function cartChanged(c) {
     inCart = new Map((c?.lines ?? []).map((l) => [l.itemId, l.qtyText ?? l.qty])) // by item id: several products may have no SKU
+    if (c?.lines?.length) lookupLines(c.lines)
     // Only the quantity badges change: rebuilding every tile on each scan would cost the cashier time.
     for (const tile of $('grid').children) { const q = inCart.get(tile.dataset.item), art = tile.firstChild, b = art.querySelector('.tile-qty'); if (!q) b?.remove(); else if (b) b.textContent = q; else art.append(h('b.tile-qty', {}, q)) }
     const changed = (c?.lines ?? []).find((l) => prevLines.get(l.lineId) !== (l.qtyText ?? String(l.qty))) ?? null
     prevLines = new Map((c?.lines ?? []).map((l) => [l.lineId, l.qtyText ?? String(l.qty)]))
     const ls = $('lastScan')
     if (!c?.lines?.length) { ls.setAttribute('data-idle', ''); ls.replaceChildren(icon('scan-barcode', 38), h('h3', {}, 'Listo para escanear'), h('p', {}, 'Pasa el código por el lector. El producto se agrega solo.')) }
-    else if (changed) { ls.removeAttribute('data-idle'); ls.replaceChildren(monogram(changed.name, changed.categoryName), h('div', {}, h('p.scan-ok', {}, icon('check', 16), 'Agregado a la venta'), h('h3', {}, changed.name), h('p', {}, changed.sku)), h('strong', {}, `$${changed.totalAmount}`, h('small', {}, `${changed.qtyText ?? changed.qty} en la venta`))) }
+    else if (changed) { ls.removeAttribute('data-idle'); ls.replaceChildren(lineArt(changed), h('div', {}, h('p.scan-ok', {}, icon('check', 16), 'Agregado a la venta'), h('h3', {}, changed.name), h('p', {}, changed.variantLabel ?? changed.sku ?? '')), h('strong', {}, `$${changed.totalAmount}`, h('small', {}, `${changed.qtyText ?? changed.qty} en la venta`))) }
     const t = c?.totals
     $('cartbar').replaceChildren(...(t?.lineCount ? [h('button.cartbar-open', { type: 'button', onclick: () => $('cart').toggleAttribute('data-open') }, h('span', {}, h('strong', {}, `$${t.totalAmount}`), h('small', {}, `${t.lineCount} ${t.lineCount === 1 ? 'partida' : 'partidas'}`)), h('em', {}, icon('chevron-down', 22))),
       h('button.btn.btn-pay', { type: 'button', onclick: () => ($('charge').hidden ? $('prepare') : $('charge')).click() }, 'Cobrar')] : []))
@@ -218,6 +245,6 @@
     applyPrefs(); if (kept.mode && kept.mode !== pos.dataset.mode) setMode(kept.mode, false)
   }).catch(() => {})
   cartChanged(null)
-  window.runlyAirflow = { cartChanged, go, openSheet, closeSheet, setMode }
+  window.runlyAirflow = { cartChanged, go, openSheet, closeSheet, setMode, lineArt, ruleName }
   window.runly.refresh() // the first refresh (app.js) ran before the later modules registered: run one with all of them
 })()

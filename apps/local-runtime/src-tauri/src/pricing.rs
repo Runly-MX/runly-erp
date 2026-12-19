@@ -129,3 +129,40 @@ pub fn manual_discount(gross: i128, rule: i128, kind: Option<&str>, value: Optio
     if rule + manual > gross { return Err("DISCOUNT_EXCEEDS_LINE".into()); }
     Ok((rule, manual))
 }
+
+/// rc.4 tile badges: the rules in force now for this outlet (no customer group, offline), as short labels and targets.
+/// Display only: the cart is still priced by `price_cart`.
+pub fn promo_badges(rule_set: &Value, ctx: &Value) -> Value {
+    let trim = |x: &str| { let t = if x.contains('.') { x.trim_end_matches('0').trim_end_matches('.') } else { x }; t.to_string() };
+    let out: Vec<Value> = rule_set.get("rules").and_then(Value::as_array).into_iter().flatten().filter(|r| eligible(r, ctx)).filter_map(|r| {
+        let label = match s(r, "kind")? {
+            "BUY_PAY" => format!("{} x {}", int(r, "buy"), int(r, "pay")),
+            "PERCENT" => format!("-{} %", trim(s(r, "percent")?)),
+            "AMOUNT" => format!("-${}", s(r, "amount")?),
+            "PRICE" => "Precio especial".into(),
+            _ => "Paquete".into(),
+        };
+        let t = r.get("target").cloned().unwrap_or(json!({}));
+        let products = if s(r, "kind") == Some("BUNDLE") { json!(r.get("components").and_then(Value::as_array).into_iter().flatten().filter_map(|c| s(c, "productId")).collect::<Vec<_>>()) } else { t.get("productIds").cloned().unwrap_or(json!([])) };
+        Some(json!({ "id": r.get("id"), "name": r.get("name"), "label": label, "productIds": products, "categoryIds": t.get("categoryIds").cloned().unwrap_or(json!([])) }))
+    }).collect();
+    json!(out)
+}
+
+#[cfg(test)]
+mod badge_tests {
+    use super::*;
+    #[test]
+    fn badges_follow_eligibility_and_label_each_kind() {
+        let set = json!({ "rules": [
+            { "id": "a", "kind": "BUY_PAY", "buy": 3, "pay": 2, "target": { "productIds": ["p1"] } },
+            { "id": "b", "kind": "PERCENT", "percent": "10.0000", "target": { "categoryIds": ["c1"] } },
+            { "id": "c", "kind": "PERCENT", "percent": "5", "validTo": "2026-01-01T00:00:00.000Z" },
+            { "id": "d", "kind": "AMOUNT", "amount": "4.50", "customerGroups": ["MAYOREO"] },
+            { "id": "e", "kind": "PRICE", "unitPrice": "9.00", "limited": true }
+        ] });
+        let b = promo_badges(&set, &json!({ "at": "2026-12-19T00:00:00.000Z", "outletId": "o1", "offline": true }));
+        let labels: Vec<&str> = b.as_array().unwrap().iter().map(|x| x["label"].as_str().unwrap()).collect();
+        assert_eq!(labels, ["3 x 2", "-10 %"]); // expired, group-only and offline-limited rules are not shown
+    }
+}

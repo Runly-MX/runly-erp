@@ -58,12 +58,13 @@
       const sel = editable && selLine === l.lineId
       // discount.amount is the whole line discount (promotion first, then the manual part): show each part once.
       const manual = (Math.round(Number(l.discount?.amount ?? 0) * 100) - Math.round(Number(l.ruleDiscount ?? 0) * 100)) / 100
-      const saved = [manual > 0 ? `Descuento${l.discount.type === 'PERCENT' && l.discount.value ? ` ${Number(l.discount.value)} %` : ''}, ahorra $${manual.toFixed(2)}` : null, l.pricing?.appliedRuleIds?.length && nonZero(l.ruleDiscount) ? `Promoción, ahorra $${l.ruleDiscount}` : null].filter(Boolean).join(' · ')
+      const saved = [manual > 0 ? `Descuento${l.discount.type === 'PERCENT' && l.discount.value ? ` ${Number(l.discount.value)} %` : ''}, ahorra $${manual.toFixed(2)}` : null, l.pricing?.appliedRuleIds?.length && nonZero(l.ruleDiscount) ? `${window.runlyAirflow?.ruleName?.(l.pricing.appliedRuleIds) ?? 'Promoción'}, ahorra $${l.ruleDiscount}` : null].filter(Boolean).join(' · ')
       const source = measured ? `${l.qtySource?.kind === 'SCALE' ? (l.qtySource.simulated ? ' (bascula simulada)' : ' (bascula)') : l.qtySource?.kind === 'MIXED' ? ' (mixto)' : ''}` : ''
       const qtyText = `${l.qtyText ?? l.qty}${measured ? ` ${unit.short}` : ''}${source}`
       const main = h('button.line-main', { type: 'button', attrs: { 'aria-expanded': String(sel) }, onclick: () => { selLine = sel ? null : l.lineId; render(current) } },
-        monogram(l.name, l.categoryName), h('span.line-name', {}, `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`, h('small', {}, l.sku ?? '')),
-        h('span.line-qty', {}, qtyText), h('span.line-unit', {}, `$${l.unitPrice}`), h('span.line-net', {}, `$${l.totalAmount}`),
+        window.runlyAirflow?.lineArt?.(l) ?? monogram(l.name, l.categoryName), h('span.line-name', {}, `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`, h('small', {}, l.sku ?? '')),
+        // A discounted line shows what it would have cost, struck through (prototype).
+        h('span.line-qty', {}, qtyText), h('span.line-unit', {}, `${l.unitPrice}`), h('span.line-net', {}, `${l.totalAmount}`, nonZero(l.discount?.amount) ? h('s.line-was', {}, `$${((Math.round(Number(l.totalAmount) * 100) + Math.round(Number(l.discount.amount) * 100)) / 100).toFixed(2)}`) : null),
         l.quote ? h('span.line-note', {}, icon('file-text', 15), `Cotización ${l.quote.number}: precio fijo${nonZero(l.quote.discountAmount) ? `, ahorra ${l.quote.discountAmount}` : ''}`) : saved ? h('span.line-note', {}, icon('badge-percent', 15), saved) : null)
       const li = h('li.line', { dataset: { line: l.lineId, ...(sel ? { sel: '' } : {}) } }, main)
       if (sel && l.quote) li.append(h('div.line-acts', {}, h('span.sub', {}, 'Línea de cotización: cantidad y precio no se modifican. Para cambiarla, cancela la venta y actualiza la cotización.')))

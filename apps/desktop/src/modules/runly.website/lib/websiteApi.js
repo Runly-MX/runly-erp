@@ -87,6 +87,13 @@ export function createWebsiteApi(token) {
     getComponents: (siteId, o) => call(site(siteId) + '/components', o),
     saveComponents: (siteId, body, idempotencyKey) =>
       call(site(siteId) + '/components', { method: 'PUT', body, idempotencyKey }),
+    listCompositions: (siteId, o) => call(`${site(siteId)}/compositions`, o),
+    getComposition: (siteId, id, o) => call(`${site(siteId)}/compositions/${s(id)}`, o),
+    createComposition: (siteId, body) => call(`${site(siteId)}/compositions`, { method: 'POST', body }),
+    replaceComposition: (siteId, id, body) => call(`${site(siteId)}/compositions/${s(id)}`, { method: 'PUT', body }),
+    renameComposition: (siteId, id, body) => call(`${site(siteId)}/compositions/${s(id)}`, { method: 'PATCH', body }),
+    duplicateComposition: (siteId, id) => call(`${site(siteId)}/compositions/${s(id)}/duplicate`, { method: 'POST' }),
+    removeComposition: (siteId, id, revision) => call(`${site(siteId)}/compositions/${s(id)}?expectedRevision=${s(revision)}`, { method: 'DELETE' }),
     getDraft: (siteId, pageId, o) => call(`${site(siteId)}/pages/${s(pageId)}/draft`, o),
     saveDraft: (siteId, pageId, data, idempotencyKey) =>
       call(`${site(siteId)}/pages/${s(pageId)}/draft`, { method: 'PUT', body: data, idempotencyKey }),

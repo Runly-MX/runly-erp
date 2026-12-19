@@ -1493,6 +1493,7 @@ model UserPreference {
 model WebsiteSite {
   catalogMode String @default("explicit") @map("catalog_mode")
   catalogProducts WebsiteCatalogProduct[]
+  compositions WebsiteComposition[]
   publicationRevision Int @default(0) @map("publication_revision")
   activeReleaseId String? @db.Uuid @map("active_release_id")
   lastPublishedReleaseId String? @db.Uuid @map("last_published_release_id")
@@ -1531,6 +1532,25 @@ model WebsiteSite {
   @@unique([companyId, id])
   @@index([companyId, enabled])
   @@map("website_site")
+}
+
+model WebsiteComposition {
+  id         String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId  String      @db.Uuid @map("company_id")
+  siteId     String      @db.Uuid @map("site_id")
+  name       String
+  kind       String
+  fragment   Json
+  blockCount Int         @map("block_count")
+  revision   Int         @default(1)
+  enabled    Boolean     @default(true)
+  createdBy  String?     @db.Uuid @map("created_by")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  site       WebsiteSite @relation(fields: [companyId, siteId], references: [companyId, id], onDelete: Restrict, onUpdate: NoAction, map: "website_composition_site_fkey")
+
+  @@index([companyId, siteId, enabled], map: "website_composition_site_idx")
+  @@map("website_composition")
 }
 
 model WebsiteCatalogProduct {

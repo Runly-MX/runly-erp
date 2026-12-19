@@ -20,7 +20,8 @@ export const priceRuleBody = z.discriminatedUnion('kind', [
 ]).refine((r) => !r.validFrom || !r.validTo || r.validFrom < r.validTo, 'La vigencia termina antes de empezar.');
 
 const bad = (m, s = 400) => new CommerceError('VALIDATION_ERROR', m, s);
-const toEngine = (row) => { const { name, ...rest } = row.rule; return { ...rest, id: row.id, active: row.active }; };
+// The name travels with the rule (rc.4: the register shows it on the cart line and the tile); the engines ignore it.
+const toEngine = (row) => ({ ...row.rule, id: row.id, active: row.active });
 
 export function createCatalogPriceRules({ prisma }) {
   const parse = (body) => { const r = priceRuleBody.safeParse(body); if (!r.success) throw bad(r.error.issues[0]?.message ?? 'Regla inválida.'); return r.data; };

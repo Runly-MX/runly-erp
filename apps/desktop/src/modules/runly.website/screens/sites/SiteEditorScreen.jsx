@@ -185,6 +185,33 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
       },
     }
   }, [componentQuery.data, privateAssets.query.isPending, toView, toStored, caps.siteEdit.allowed, api, siteId, companyId, queryClient, componentKey])
+  // "Mis diseños": independent copies saved per site. Private images travel as file:<id> like page drafts.
+  const compositions = useMemo(() => {
+    const mapFragment = (fragment, mapPage) => {
+      const page = mapPage({ schemaVersion: 1, regions: { main: { children: fragment.rootIds } }, blocks: fragment.blocks })
+      return { rootIds: fragment.rootIds, blocks: page.blocks }
+    }
+    const conflict = error => {
+      if (isRevisionConflict(error)) throw new Error('El diseño cambió en otra sesión. Actualiza la lista.')
+      throw error
+    }
+    return {
+      list: async () => (await api.listCompositions(siteId)).data,
+      get: async id => {
+        const item = (await api.getComposition(siteId, id)).data
+        return { ...item, fragment: mapFragment(item.fragment, toView) }
+      },
+      ...(caps.pagesUpdate.allowed && {
+        save: async ({ id, expectedRevision, name, kind = 'section', fragment }) => {
+          const body = { name, kind, fragment: mapFragment(fragment, toStored) }
+          return (await (id ? api.replaceComposition(siteId, id, { ...body, expectedRevision }) : api.createComposition(siteId, body)).catch(conflict)).data
+        },
+        rename: async (id, name, expectedRevision) => (await api.renameComposition(siteId, id, { name, expectedRevision }).catch(conflict)).data,
+        duplicate: async id => (await api.duplicateComposition(siteId, id)).data,
+        remove: async (id, revision) => { await api.removeComposition(siteId, id, revision).catch(conflict) },
+      }),
+    }
+  }, [api, siteId, toView, toStored, caps.pagesUpdate.allowed])
   const initialPage = useMemo(
     () => (draft && !privateAssets.query.isPending ? (page => (page ? privateAssets.toView(page) : page))(toInitialPage(draft.document, pageMeta)) : null),
     // editorKey remounts with fresh server content after "discard".
@@ -383,6 +410,8 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
             key={editorKey}
             blocks={blocks}
             syncedComponents={syncedComponents}
+            compositions={compositions}
+            clipboardScope={siteId}
             templates={templates}
             initialPage={initialPage}
             theme={theme}

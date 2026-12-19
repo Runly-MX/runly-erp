@@ -24,6 +24,15 @@ impl Store {
         Ok(json!({ "installed": true, "version": version }))
     }
 
+    /// rc.4: promotion badges for the catalogue tiles (rules in force now for the outlet).
+    pub fn promo_badges(&self, company: &str, outlet: &str, now: i64) -> Result<Value, String> {
+        let has: bool = self.conn.query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='price_rule_set'", [], |_| Ok(true)).optional().map_err(db_err)?.is_some();
+        let set: Option<String> = if !has { None } else { self.conn.query_row("SELECT rules FROM price_rule_set WHERE company_id=?1", [company], |r| r.get(0)).optional().map_err(db_err)? };
+        let Some(rules) = set else { return Ok(json!([])) };
+        let rules: Value = serde_json::from_str(&rules).map_err(|e| e.to_string())?;
+        Ok(crate::pricing::promo_badges(&json!({ "rules": rules }), &json!({ "at": iso_z(now), "outletId": outlet, "offline": true })))
+    }
+
     /// Re-evaluates every cart line against the installed rule set at `now`. No rule set (or no rule) leaves lines without rule effects.
     pub(crate) fn reprice(conn: &Connection, company: &str, outlet: &str, body: &mut Value, now: i64) -> Result<(), String> {
         // A store still on an older schema (migration < 20) simply has no rules.
