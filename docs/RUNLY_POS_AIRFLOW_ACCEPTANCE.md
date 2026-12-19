@@ -5,6 +5,8 @@ development phase. Nothing was pushed, deployed or migrated on a real database; 
 
 ## Verdict
 
+> Follow-up: the findings below were corrected in 0.11.0-rc.4, see `docs/RUNLY_POS_AIRFLOW_RC4.md`.
+
 **NOT READY TO CERTIFY.** The register is close to the approved prototype and sells correctly, but these block
 certification:
 
