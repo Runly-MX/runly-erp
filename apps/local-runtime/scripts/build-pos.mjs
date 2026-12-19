@@ -94,16 +94,21 @@ rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 const files = [{ kind: 'executable', file: exe }]
 const nsis = join(targetDir, 'release', 'bundle', 'nsis')
-if (bundle && existsSync(nsis)) for (const f of readdirSync(nsis).filter((n) => n.endsWith('.exe') && n.includes(version))) files.push({ kind: 'installer', file: join(nsis, f) })
+// Exact name: a substring match took a throwaway 0.11.0-rc.6.1 installer left in the same bundle folder into the 0.11.0-rc.6 candidate.
+const installerName = `${config.productName}_${version}_x64-setup.exe`
+if (bundle && !existsSync(join(nsis, installerName))) throw new Error(`missing installer ${installerName}`)
+if (bundle) files.push({ kind: 'installer', file: join(nsis, installerName) })
 const artifacts = files.map(({ kind, file }) => {
   const name = file.split(/[\\/]/).pop()
   cpSync(file, join(out, name))
   return { kind, name, bytes: readFileSync(file).length, sha256: sha256(file), authenticode: authenticode(join(out, name)) }
 })
+const installers = artifacts.filter((a) => a.kind === 'installer')
 const manifest = {
   product: config.productName, identifier: config.identifier, version, variant, build: lab ? 'release-lab' : 'release',
-  signed: artifacts.every((a) => a.authenticode.status === 'Valid'),
-  signature: artifacts.every((a) => a.authenticode.status === 'Valid') ? 'Authenticode, trusted chain' : artifacts.some((a) => a.authenticode.signerThumbprint) ? 'Authenticode with an untrusted certificate (lab or self-signed): not distributable' : 'none: unsigned local candidate (Authenticode and update signing pending, see docs/RUNLY_POS_WINDOWS_RELEASE_CHECKLIST.md)',
+  // The installer is what ships: Tauri signs the copy of the executable it packs (and the uninstaller), not target/release.
+  signed: installers.length > 0 && installers.every((a) => a.authenticode.status === 'Valid'),
+  signature: installers.length && installers.every((a) => a.authenticode.status === 'Valid') ? 'Authenticode, trusted chain (installer and the executable inside it)' : installers.some((a) => a.authenticode.signerThumbprint) ? 'Authenticode with an untrusted certificate (lab or self-signed): not distributable' : 'none: unsigned local candidate (Authenticode and update signing pending, see docs/RUNLY_POS_WINDOWS_RELEASE_CHECKLIST.md)',
   distributable: false, labOverridesScan: lab ? 'not applicable (lab build)' : 'passed', builtAt: new Date().toISOString(),
   commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(),
   dirty: spawnSync('git', ['status', '--porcelain', '--', '.'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() !== '',
