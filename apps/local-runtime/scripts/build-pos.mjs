@@ -7,6 +7,8 @@
 //            full development UI. For isolated laboratories only; never distributed.
 //
 // Usage: node scripts/build-pos.mjs <product|lab> [--version 0.9.0-rc.1] [--no-bundle]
+// Authenticode (F08): with RUNLY_WIN_SIGN_THUMBPRINT set, Tauri signs the executable, the uninstaller and the installer through
+// scripts/win-sign.ps1 (certificate from Cert:\CurrentUser\My, see that file); artifacts.json records each signature.
 // Output: apps/local-runtime/dist/<variant>-<version>/ (installer + artifacts.json with SHA-256). Nothing is signed or
 // published here; artifacts.json says so.
 import { spawnSync } from 'node:child_process'
@@ -18,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const TAURI_DIR = join(ROOT, 'src-tauri')
 const TAURI_CLI = resolve(ROOT, '../desktop/node_modules/.bin', process.platform === 'win32' ? 'tauri.CMD' : 'tauri')
-const LAB_STRINGS = ['RUNLY_LR_DATA_DIR', 'RUNLY_LR_LAB_CA_PEM', 'RUNLY_LR_FAULT', 'RUNLY_LR_CLOCK_OFFSET_MS', 'RUNLY_LR_PRINT_FAULT', 'RUNLY_LR_PRINT_OUTPUT_DIR', 'RUNLY_LR_EXPORT_DIR', '.runly-lab-owner']
+const LAB_STRINGS = ['RUNLY_LR_UPDATE_SILENT', 'RUNLY_LR_DATA_DIR', 'RUNLY_LR_LAB_CA_PEM', 'RUNLY_LR_FAULT', 'RUNLY_LR_CLOCK_OFFSET_MS', 'RUNLY_LR_PRINT_FAULT', 'RUNLY_LR_PRINT_OUTPUT_DIR', 'RUNLY_LR_EXPORT_DIR', '.runly-lab-owner']
 
 const args = process.argv.slice(2)
 const variant = args[0]
@@ -52,6 +54,12 @@ function makeUi(dest) {
   }
 }
 
+// Signature status as Windows reports it (Valid only with a trusted chain; a lab self-signed certificate reads UnknownError).
+function authenticode(file) {
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', `$s = Get-AuthenticodeSignature -LiteralPath '${file.replace(/'/g, "''")}'; "$($s.Status)|$($s.SignerCertificate.Thumbprint)|$($s.TimeStamperCertificate.Subject)"`], { encoding: 'utf8' })
+  const [status, thumbprint, timestamp] = (r.stdout ?? '').trim().split('|')
+  return { status: status || 'Unknown', signerThumbprint: thumbprint || null, timestamped: Boolean(timestamp) }
+}
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
 function scanProduct(exe) {
   const bytes = readFileSync(exe)
@@ -66,6 +74,7 @@ const config = {
   ...base, version, build: { frontendDist: `../${uiDir}` },
   ...(lab ? { productName: 'Runly POS LAB', identifier: 'mx.runly.pos.lab', app: { windows: [{ ...base.app.windows[0], title: 'Runly POS LAB - no usar en un establecimiento', maximized: false, center: false, focus: false, alwaysOnBottom: true }] } } : {}),
 }
+if (process.env.RUNLY_WIN_SIGN_THUMBPRINT) config.bundle = { ...config.bundle, windows: { ...config.bundle.windows, signCommand: { cmd: 'powershell', args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts', 'win-sign.ps1'), '%1'] } } }
 const configFile = join(targetDir, `tauri.pos.${variant}.gen.json`)
 mkdirSync(targetDir, { recursive: true })
 writeFileSync(configFile, JSON.stringify(config, null, 2))
@@ -87,11 +96,12 @@ if (bundle && existsSync(nsis)) for (const f of readdirSync(nsis).filter((n) => 
 const artifacts = files.map(({ kind, file }) => {
   const name = file.split(/[\\/]/).pop()
   cpSync(file, join(out, name))
-  return { kind, name, bytes: readFileSync(file).length, sha256: sha256(file) }
+  return { kind, name, bytes: readFileSync(file).length, sha256: sha256(file), authenticode: authenticode(join(out, name)) }
 })
 const manifest = {
   product: config.productName, identifier: config.identifier, version, variant, build: lab ? 'release-lab' : 'release',
-  signed: false, signature: 'none: unsigned local candidate (Authenticode and update signing pending, see docs/RUNLY_POS_WINDOWS_RELEASE_CHECKLIST.md)',
+  signed: artifacts.every((a) => a.authenticode.status === 'Valid'),
+  signature: artifacts.every((a) => a.authenticode.status === 'Valid') ? 'Authenticode, trusted chain' : artifacts.some((a) => a.authenticode.signerThumbprint) ? 'Authenticode with an untrusted certificate (lab or self-signed): not distributable' : 'none: unsigned local candidate (Authenticode and update signing pending, see docs/RUNLY_POS_WINDOWS_RELEASE_CHECKLIST.md)',
   distributable: false, labOverridesScan: lab ? 'not applicable (lab build)' : 'passed', builtAt: new Date().toISOString(),
   commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(),
   dirty: spawnSync('git', ['status', '--porcelain', '--', '.'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() !== '',

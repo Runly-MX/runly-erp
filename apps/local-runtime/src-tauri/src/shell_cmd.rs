@@ -183,7 +183,11 @@ pub fn shell_update_apply(window: WebviewWindow, app: tauri::AppHandle, rt: Rt, 
     let r = lock(&rt)?;
     let m = authorize_update(&app, &*r, &path, &manifest, &signature)?;
     #[cfg(windows)] {
-        std::process::Command::new(&path).spawn().map_err(|_| "UPDATE_LAUNCH_FAILED".to_string())?;
+        let mut installer = std::process::Command::new(&path);
+        // Lab builds only: the signed-update lab runs the verified installer silently (no wizard taking the focus). The product
+        // always shows the installer to the supervisor; this branch is compiled out of it.
+        if crate::net::LAB_OVERRIDES && std::env::var("RUNLY_LR_UPDATE_SILENT").as_deref() == Ok("1") { installer.arg("/S"); }
+        installer.spawn().map_err(|_| "UPDATE_LAUNCH_FAILED".to_string())?;
         // rc.4 A-2 handoff: the register leaves so the installer finds the executable released (its hook waits for that)
         // instead of having to shut a running register down. The pause only lets this answer reach the screen.
         let h = app.clone();

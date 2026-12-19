@@ -2,18 +2,48 @@
 // F07: builds the debug Runly POS APK (x86_64 for the emulator by default) from the SAME Rust runtime as Windows.
 // gen/ is generated and git-ignored; this script recreates it (tauri android init), applies the manifest permissions the POS
 // needs and works around Windows' symlink restriction (copy + strip the .so, then Gradle without the Rust task).
-// Usage: node scripts/build-android.mjs [--target x86_64|aarch64]   Output: gen/android/app/build/outputs/apk/<arch>/debug/
+// Usage: node scripts/build-android.mjs [--target x86_64|aarch64] [--version X]   Output: gen/android/app/build/outputs/apk/<arch>/debug/
+// Distribution AAB (F08): node scripts/build-android.mjs --aab [--targets aarch64,x86_64] [--version X] [--out <dir>]
+//   Needs RUNLY_ANDROID_SIGNING = absolute path of a properties file OUTSIDE the repository with storeFile (absolute, outside
+//   the repository too), keyAlias and, preferably not in the file, the passwords in RUNLY_ANDROID_STORE_PASSWORD and
+//   RUNLY_ANDROID_KEY_PASSWORD. Nothing secret is printed or written into the repository. Output: <out>/Runly POS_<ver>_release.aab
+//   and aab-artifacts.json (default <out> = dist/android-<ver>; an existing aab-artifacts.json is never overwritten).
+// versionCode comes from android-version-code.mjs (strictly increasing; Tauri's default repeated 11000 for every 0.11.0-rc.N).
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { androidVersionCode } from './android-version-code.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const TAURI = join(ROOT, 'src-tauri')
 const CLI = resolve(ROOT, '../desktop/node_modules/.bin', process.platform === 'win32' ? 'tauri.CMD' : 'tauri')
-const t = process.argv.includes('--target') ? process.argv[process.argv.indexOf('--target') + 1] : 'x86_64'
-const ABI = { x86_64: ['x86_64', 'x86_64-linux-android', 'X86_64'], aarch64: ['arm64-v8a', 'aarch64-linux-android', 'Arm64'] }[t]
-if (!ABI) throw new Error('target must be x86_64 or aarch64')
+const flag = (n) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : undefined)
+const ABIS = { x86_64: ['x86_64', 'x86_64-linux-android', 'X86_64', 'x86_64'], aarch64: ['arm64-v8a', 'aarch64-linux-android', 'Arm64', 'arm64'], armv7: ['armeabi-v7a', 'armv7-linux-androideabi', 'Arm', 'arm'] }
+const AAB = process.argv.includes('--aab')
+const targets = AAB ? (flag('--targets') ?? 'aarch64,x86_64').split(',') : [flag('--target') ?? 'x86_64']
+if (!targets.every((x) => ABIS[x]) || (!AAB && targets[0] === 'armv7')) throw new Error('target must be x86_64 or aarch64 (--aab also accepts armv7)')
+const t = targets[0], ABI = ABIS[t]
+const REPO = resolve(ROOT, '../..')
+const version = flag('--version') ?? JSON.parse(readFileSync(join(TAURI, 'tauri.pos.conf.json'), 'utf8')).version
+const versionCode = androidVersionCode(version)
+const insideRepo = (p) => resolve(p).toLowerCase().startsWith(REPO.toLowerCase() + sep)
+let signing = null
+if (AAB) {
+  const f = process.env.RUNLY_ANDROID_SIGNING
+  if (!f || !isAbsolute(f) || !existsSync(f) || insideRepo(f)) { console.error('[build-android] --aab needs RUNLY_ANDROID_SIGNING: absolute path of an existing signing properties file outside the repository'); process.exit(2) }
+  signing = Object.fromEntries(readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()]))
+  if (!signing.storeFile || !isAbsolute(signing.storeFile) || !existsSync(signing.storeFile) || insideRepo(signing.storeFile) || !signing.keyAlias) { console.error('[build-android] the signing file needs keyAlias and an absolute storeFile that exists outside the repository'); process.exit(2) }
+  if (!(signing.storePassword || process.env.RUNLY_ANDROID_STORE_PASSWORD) || !(signing.keyPassword || process.env.RUNLY_ANDROID_KEY_PASSWORD)) { console.error('[build-android] missing store or key password (RUNLY_ANDROID_STORE_PASSWORD / RUNLY_ANDROID_KEY_PASSWORD)'); process.exit(2) }
+}
+// Version and versionCode go in a per-run config merged after tauri.pos.conf.json (tauri.properties is rewritten from it).
+const runDir = mkdtempSync(join(tmpdir(), 'runly-android-build-'))
+const runConfig = join(runDir, 'version.conf.json')
+writeFileSync(runConfig, JSON.stringify({ version, bundle: { android: { versionCode } } }))
+process.on('exit', () => rmSync(runDir, { recursive: true, force: true }))
+console.log(`[build-android] ${AAB ? 'release AAB' : 'debug APK'} ${version} versionCode ${versionCode} targets ${targets.join(',')}`)
 const SDK = process.env.ANDROID_HOME ?? join(process.env.LOCALAPPDATA ?? '', 'Android/Sdk')
 const NDK = process.env.NDK_HOME ?? join(SDK, 'ndk', 'android-ndk-r27c')
 const env = { ...process.env, ANDROID_HOME: SDK, NDK_HOME: NDK, RUNLY_LR_APP_ID: 'runly.pos', CARGO_TARGET_DIR: join(TAURI, 'target-pos-android') }
@@ -53,8 +83,12 @@ class MainActivity : TauriActivity() {
 }
 `)
 
+if (AAB) await buildAab()
+else buildDebug()
+
+function buildDebug() {
 // 1) Rust (the symlink step of tauri fails on Windows without Developer Mode; that failure is expected here).
-run(CLI, ['android', 'build', '--debug', '--apk', '--target', t, '--config', 'tauri.pos.conf.json'], TAURI, [0, 1])
+run(CLI, ['android', 'build', '--debug', '--apk', '--target', t, '--config', 'tauri.pos.conf.json', '--config', runConfig], TAURI, [0, 1])
 const so = join(TAURI, 'target-pos-android', ABI[1], 'debug', 'librunly_local_runtime_lib.so')
 if (!existsSync(so)) { console.error('[build-android] the Rust library was not produced'); process.exit(1) }
 const jni = join(gen, 'app/src/main/jniLibs', ABI[0]); mkdirSync(jni, { recursive: true })
@@ -63,3 +97,59 @@ run(join(NDK, 'toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-strip.exe'), ['-
 // 2) Gradle packaging without the Rust task.
 run(process.platform === 'win32' ? '.\\gradlew.bat' : './gradlew', [`assemble${ABI[2]}Debug`, `-x`, `rustBuild${ABI[2]}Debug`, '--rerun-tasks'], gen)
 console.log(`[build-android] APK: ${join(gen, 'app/build/outputs/apk', ABI[0], 'debug')} (debug build: signed with the debug key; release signing and Play publication belong to F08)`)
+}
+
+async function buildAab() {
+  // Release signing read by Gradle at build time from the external file; passwords may come from the environment instead.
+  const gradleFile = join(gen, 'app/build.gradle.kts')
+  const MARK = '// runly: release signing (RUNLY_ANDROID_SIGNING)'
+  if (!readFileSync(gradleFile, 'utf8').includes(MARK)) writeFileSync(gradleFile, readFileSync(gradleFile, 'utf8') + `
+${MARK}: a properties file outside the repository; never commit a keystore or a password.
+val runlySigningFile = System.getenv("RUNLY_ANDROID_SIGNING")
+if (runlySigningFile != null) {
+    val p = Properties().apply { file(runlySigningFile).inputStream().use { load(it) } }
+    android {
+        signingConfigs {
+            create("runlyRelease") {
+                storeFile = file(p.getProperty("storeFile"))
+                storePassword = p.getProperty("storePassword") ?: System.getenv("RUNLY_ANDROID_STORE_PASSWORD")
+                keyAlias = p.getProperty("keyAlias")
+                keyPassword = p.getProperty("keyPassword") ?: System.getenv("RUNLY_ANDROID_KEY_PASSWORD")
+            }
+        }
+        buildTypes { getByName("release") { signingConfig = signingConfigs.getByName("runlyRelease") } }
+    }
+}
+`)
+  // wry 0.55's generated proguard-wry.pro does not keep WryActivity.getId(), which the runtime calls over JNI at start-up: R8 removes
+  // it and the release app aborts (JavaException in tao ndk_glue). The release build type picks up every *.pro in app/.
+  writeFileSync(join(gen, 'app/proguard-runly.pro'), '# runly (build-android.mjs): classes the Rust runtime reaches over JNI keep their public members.\n-keep class mx.runly.pos.** { public *; }\n')
+  const jniRoot = join(gen, 'app/src/main/jniLibs'); rmSync(jniRoot, { recursive: true, force: true }) // no stale debug library in a release bundle
+  for (const x of targets) {
+    // One target per call: tauri stops at the symlink step (expected on Windows) right after the first library.
+    run(CLI, ['android', 'build', '--aab', '--target', x, '--config', 'tauri.pos.conf.json', '--config', runConfig], TAURI, [0, 1])
+    const [abi, triple] = ABIS[x]
+    const lib = join(TAURI, 'target-pos-android', triple, 'release', 'librunly_local_runtime_lib.so')
+    if (!existsSync(lib)) { console.error(`[build-android] the release Rust library for ${x} was not produced`); process.exit(1) }
+    mkdirSync(join(jniRoot, abi), { recursive: true }); cpSync(lib, join(jniRoot, abi, 'librunly_local_runtime_lib.so'))
+    run(join(NDK, 'toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-strip.exe'), ['--strip-debug', join(jniRoot, abi, 'librunly_local_runtime_lib.so')], TAURI)
+  }
+  const props = [`-PabiList=${targets.map((x) => ABIS[x][0]).join(',')}`, `-ParchList=${targets.map((x) => ABIS[x][3]).join(',')}`, `-PtargetList=${targets.join(',')}`]
+  run(process.platform === 'win32' ? '.\\gradlew.bat' : './gradlew', ['bundleUniversalRelease', '-x', 'rustBuildUniversalRelease', ...props, '--rerun-tasks'], gen)
+  const built = join(gen, 'app/build/outputs/bundle/universalRelease/app-universal-release.aab')
+  if (!existsSync(built)) { console.error('[build-android] the AAB was not produced'); process.exit(1) }
+  const out = resolve(flag('--out') ?? join(ROOT, 'dist', `android-${version}`))
+  if (existsSync(join(out, 'aab-artifacts.json'))) { console.error(`[build-android] ${out} already holds an AAB candidate: not overwritten`); process.exit(2) }
+  mkdirSync(out, { recursive: true })
+  const name = `Runly POS_${version}_release.aab`; cpSync(built, join(out, name))
+  const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin') : 'C:/Program Files/Android/Android Studio/jbr/bin'
+  const cert = spawnSync(join(java, 'keytool'), ['-printcert', '-jarfile', join(out, name)], { encoding: 'utf8' }).stdout ?? ''
+  const bytes = readFileSync(join(out, name))
+  const git = (a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim()
+  const manifest = { product: 'Runly POS', identifier: 'mx.runly.pos', version, versionCode, variant: 'android-release-aab', abis: targets.map((x) => ABIS[x][0]),
+    signer: { sha256: cert.match(/SHA256:\s*([0-9A-F:]+)/)?.[1] ?? null, owner: cert.match(/Owner:\s*(.+)/)?.[1]?.trim() ?? null },
+    distributable: 'only when signed with the owner upload key and uploaded by the owner', commit: git(['rev-parse', 'HEAD']), dirty: git(['status', '--porcelain', '--', '.']) !== '',
+    builtAt: new Date().toISOString(), artifacts: [{ kind: 'aab', name, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }] }
+  writeFileSync(join(out, 'aab-artifacts.json'), JSON.stringify(manifest, null, 2))
+  console.log(JSON.stringify(manifest, null, 2))
+}
