@@ -1,7 +1,9 @@
 # B3-19/S8: aislamiento de WebView2 con Firewall e identidad dedicada
 
-Estado: **preparado, NO verificado** (la maquina de desarrollo es Windows 11 Home sin Hyper-V ni Windows Sandbox y sin permisos de
-administrador; no hay entorno Windows aislado). Produccion y piloto siguen **NO APTO** hasta ejecutar la verificacion de abajo con resultado verde.
+Estado: **preparado, NO verificado**. La maquina de desarrollo es Windows 11 Home sin Hyper-V ni Windows Sandbox y sin permisos de
+administrador; no hay entorno Windows aislado. Produccion y piloto siguen **NO APTO** hasta completar la verificacion de abajo en verde.
+Revisado 2026-12-19: el script tenia un fallo que le impedia instalar incluso como administrador (la comprobacion de administrador
+usaba un nombre de grupo literal y siempre fallaba); corregido. Sin elevacion, `Install` y `Revert` se niegan sin cambiar nada; `Status` solo lee.
 
 ## Por que
 Los argumentos de Chromium y el proxy muerto de entorno (`net_contain.rs`) contienen el trafico del NetworkService, pero el proceso
@@ -9,19 +11,60 @@ navegador de WebView2 abre una conexion directa tras unos 13 minutos (evidencia:
 no depende de WebView2 es el sistema operativo.
 
 ## Que hace la solucion
-Una regla de Firewall de **bloqueo de salida** por cada `msedgewebview2.exe` instalado, limitada con `-LocalUser` al SID de **una cuenta
-de Windows dedicada a la caja**. No cambia la politica por defecto, no afecta a otras cuentas ni a otras aplicaciones WebView2 de otras
-cuentas, y todas las reglas llevan el grupo `RunlyPOS-B319`. La comunicacion autorizada (central, Edge) la hace `runly_local_runtime.exe`, que no esta bloqueado.
-Limite conocido: las reglas son por ruta; tras actualizar el runtime de WebView2 hay que volver a ejecutar `Install` (`Status` lista los directorios sin regla).
+Una regla de Firewall de **bloqueo de salida** por cada `msedgewebview2.exe` instalado para toda la maquina, limitada con `-LocalUser` al
+SID de **una cuenta de Windows dedicada a la caja**. No cambia la politica por defecto, no afecta a otras cuentas y todas las reglas llevan el
+grupo `RunlyPOS-B319`. La comunicacion autorizada (central, Edge) la hace `runly_local_runtime.exe`, que no esta bloqueado.
+`Install` relee cada regla creada (bloqueo, salida, habilitada, cuenta correcta) y falla si alguna no coincide.
 
-## Procedimiento (lo ejecutas tu, PowerShell como administrador)
-1. Crear la cuenta dedicada (usuario estandar): `net user RunlyPOS * /add` (te pide la contrasena; no se guarda en ningun lado).
-2. Instalar las reglas: `powershell -ExecutionPolicy Bypass -File apps\local-runtime\scripts\b319-firewall.ps1 -Action Install -User RunlyPOS`
-3. Comprobar: `... -Action Status -User RunlyPOS` (todo `covered`).
-4. Verificar contencion, iniciando sesion como `RunlyPOS` (no como tu cuenta): instalar el candidato, abrirlo y dejarlo 15 min en reposo; despues, en otra
-   consola de esa cuenta: `node apps\local-runtime\scripts\webview2-containment-proof.mjs <exe> <exe> 900` con `PROOF_SKIP_BASELINE=1`. Aceptacion: `containedShowsNone:true` (0 conexiones externas del arbol de procesos).
-5. Verificar que lo autorizado funciona con la misma cuenta: vincular la caja contra central, vender y sincronizar; con Edge: `edge-pos-lab` o una venta contra el Edge de la red local.
-6. Reversion completa: `... -Action Revert` (y `net user RunlyPOS /delete` si ya no se usa la cuenta).
+Limites conocidos:
+- Las reglas son por ruta y la ruta incluye la version de WebView2. Cuando WebView2 se actualiza (Windows lo hace solo), la nueva carpeta queda
+  sin regla hasta volver a ejecutar `Install`; `Status` la marca `NOT COVERED`. La revision periodica es parte de la operacion (paso 7).
+- Solo cubre el runtime instalado para toda la maquina (Program Files). `Status` lista tambien las rutas de los WebView2 en ejecucion: si
+  alguna aparece `NOT COVERED` fuera de Program Files, la regla no la protege.
+
+## Requisitos
+- El equipo de la caja con Windows 10/11 y una cuenta de administrador.
+- Este repositorio en el equipo, con `node` instalado. En tu cuenta normal anota la ruta de node: `(Get-Command node).Source`.
+- El candidato rc.5: producto `apps\local-runtime\dist\product-0.11.0-rc.5\Runly POS_0.11.0-rc.5_x64-setup.exe` y, para la medicion,
+  el ejecutable de laboratorio `apps\local-runtime\dist\lab-0.11.0-rc.5\runly_local_runtime.exe` (solo laboratorio, no se instala).
+
+## Procedimiento
+En los comandos, `<repo>` es la ruta del repositorio y `<node>` la ruta anotada de node.
+
+1. **Cuenta dedicada** (PowerShell como administrador): `net user RunlyPOS * /add`. Pide la contrasena; no se guarda en ningun lado. Usuario estandar, sin administrador.
+2. **Estado inicial** (PowerShell como administrador, desde `<repo>`):
+   `powershell -ExecutionPolicy Bypass -File apps\local-runtime\scripts\b319-firewall.ps1 -Action Status -User RunlyPOS`
+   Esperado: `rules in group RunlyPOS-B319: 0` y las versiones de WebView2 como `NOT COVERED`.
+3. **Corrida de control SIN regla** (prueba que la medicion detecta la fuga). Inicia sesion como `RunlyPOS`, abre PowerShell y:
+   ```
+   cd $env:USERPROFILE
+   $env:PROOF_SKIP_BASELINE = '1'; $env:PROOF_RUNS = '1'
+   & '<node>' '<repo>\apps\local-runtime\scripts\webview2-containment-proof.mjs' '<repo>\apps\local-runtime\dist\lab-0.11.0-rc.5\runly_local_runtime.exe' '<repo>\apps\local-runtime\dist\lab-0.11.0-rc.5\runly_local_runtime.exe' 1200
+   ```
+   Dura 20 minutos. La evidencia queda en `%USERPROFILE%\.artifacts\b319-*`. Esperado: alguna conexion externa del proceso `browser`.
+   Si no aparece ninguna, la corrida no prueba nada: repitela (la fuga observada no aparece en todas las corridas).
+   Si PowerShell niega acceso al repositorio, desde tu cuenta de administrador da lectura: `icacls <repo> /grant RunlyPOS:(OI)(CI)RX`
+   (se revierte en el paso 8).
+4. **Instalar las reglas** (tu cuenta, PowerShell como administrador, desde `<repo>`):
+   `powershell -ExecutionPolicy Bypass -File apps\local-runtime\scripts\b319-firewall.ps1 -Action Install -User RunlyPOS`
+   Esperado: una tabla con una fila `Block / Outbound / True / <equipo>\RunlyPOS` por version y `Installed and read back`. Despues `-Action Status -User RunlyPOS`: todo `covered`.
+5. **Auditoria opcional, prueba directa de que bloquea la regla** (administrador). Antes anota el estado:
+   `auditpol /get /subcategory:"{0CCE9226-69AE-11D9-BED3-505054503030}"` (Filtering Platform Connection). Activa los fallos:
+   `auditpol /set /subcategory:"{0CCE9226-69AE-11D9-BED3-505054503030}" /failure:enable`.
+6. **Corrida CON regla**: repite el paso 3 como `RunlyPOS`. Aceptacion: la linea `contained1: external=0` (ninguna conexion externa del arbol de
+   procesos de la caja durante 20 minutos) y `canaryReached=0/3`. `containedShowsNone:true` es lo ideal; si sale `false` solo por `newDnsEntries`
+   (la cache DNS es de todo el equipo y otros procesos de la sesion la llenan), revisa esas entradas en la evidencia: no cuentan si no son de la caja.
+   Si activaste la auditoria, en tu cuenta de administrador:
+   `Get-WinEvent -FilterHashtable @{ LogName='Security'; Id=5157 } -MaxEvents 200 | Where-Object { $_.Message -match 'msedgewebview2' } | Select-Object -First 5 TimeCreated, Message`
+   muestra los intentos bloqueados de `msedgewebview2.exe` (evento 5157: la plataforma de filtrado bloqueo la conexion). Despues restaura la
+   auditoria al valor anotado (si era "Sin auditoria": `auditpol /set /subcategory:"{0CCE9226-69AE-11D9-BED3-505054503030}" /failure:disable`).
+7. **Lo autorizado sigue funcionando** (como `RunlyPOS`): instala el instalador de producto rc.5 (se instala por usuario), vincula la caja contra
+   una instancia de prueba, vende con y sin red y sincroniza; con Edge, una venta contra el Edge de la red local. Esperado: todo funciona;
+   solo WebView2 esta bloqueado. Despues de cada actualizacion de WebView2: `-Action Status -User RunlyPOS` y, si hay `NOT COVERED`, `-Action Install` de nuevo.
+8. **Reversion completa** (administrador): `powershell -ExecutionPolicy Bypass -File apps\local-runtime\scripts\b319-firewall.ps1 -Action Revert`
+   (esperado: `left: 0`). Si diste lectura al repositorio: `icacls <repo> /remove RunlyPOS`. Si ya no se usa la cuenta: `net user RunlyPOS /delete`
+   (su perfil en `C:\Users\RunlyPOS` se borra aparte desde Configuracion > Cuentas).
 
 ## Criterio para levantar el NO APTO
-Paso 4 en verde con la regla instalada **y** una corrida de control sin la regla que muestre la conexion (para probar que la regla es lo que contiene), paso 5 en verde, y el resultado anotado en el informe de certificacion.
+Paso 3 con la fuga visible (`external` mayor que 0), paso 6 con `external=0` en la misma maquina (la regla es lo que contiene), paso 7 en verde y el
+resultado anotado en `docs/RUNLY_POS_RC5_CERTIFICATION.md` (o el informe del candidato que se certifique). Una corrida con regla sin control previo no basta.

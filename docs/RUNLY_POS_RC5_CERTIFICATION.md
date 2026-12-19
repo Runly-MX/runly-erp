@@ -44,7 +44,9 @@ All built from commit `559b171cf` with a clean tree (`dirty:false` in each `arti
 - After `559b171cf` only `30300b24b` (lab script `scan-engine-lab.mjs`, not packaged) and documentation changed.
 - rc.4 artifacts verified intact against their manifests (`docs/RUNLY_POS_AIRFLOW_RC4.md` section 7).
 
-## 3. Runs on the final artifacts (2026-12-19)
+## 3. Verified on rc.5: runs on the final artifacts (2026-12-19)
+
+Every row of this table ran on the rc.5 artifacts of section 2, or on the debug build of the same commit `559b171cf` where the lab requires it.
 
 | Check | Binary | Result |
 |---|---|---|
@@ -80,12 +82,23 @@ release build ran on the same machine) did not reappear, which supports that it 
 times larger does not change latency. Burst times are about 0.3-0.6 s above the "normal ~1.4 s" noted for rc.4; every read was
 added once, in order, in all runs.
 
-## 5. Not executed in software
+## 5. Inherited from rc.4: NOT executed on rc.5
 
-- edge-pos-lab, edge-hybrid-pos-lab, display-lab, photo-lab, shell-lab, ticket-designer-lab and visual-matrix-lab were not
-  repeated on rc.5: rc.5 changes no engine or Edge code; their last results (rc.4) stand, including the B3-19 census failure.
-- Native Windows gallery captures were not retaken on rc.5 (the Windows header change was captured in the visual review).
-- GDI against a real Windows spooler, ESC/POS against a physical printer, 72 h real offline: F08.
+These results come from the rc.4 artifacts or the debug build of the rc.4 tree (`docs/RUNLY_POS_AIRFLOW_RC4.md` section 7). They are
+**not** tests of the final candidate. rc.5 changes no engine, Edge, display, photo or Ticket Designer code (section 1), which is why
+they were not repeated, but certifying rc.5 itself requires running them on rc.5.
+
+| Check | Last result | Where it ran |
+|---|---|---|
+| edge-pos-lab | 60 pass, 1 fail: **B3-19** census (open blocker) | rc.4 debug |
+| edge-hybrid-pos-lab | 50/50 | rc.4 debug |
+| display-lab | 25/25 | rc.4 debug |
+| photo-lab / shell-lab (update contract U1-U3) / ticket-designer-lab / visual-matrix-lab | 6/6, 14/14, 12/12, 6/6 | rc.4 debug / release-lab |
+| Rust store / till / pricing tests, local-identity contracts | store 15, till 14, badge 1, contracts 60/60 | rc.4 tree |
+| Native Windows gallery captures | 125 captures | rc.4 release-lab |
+| B3-19 containment census | NetworkService contained; browser-process connection after ~13 min | 0.10.0-rc.2 (E5) |
+
+Never executed on any candidate: GDI against a real Windows spooler, ESC/POS against a physical printer, 72 h real offline (F08).
 
 ## 6. F08: the single definitive list of open items
 
@@ -97,10 +110,10 @@ $env:RUNLY_LR_APP_ID = 'runly.pos'; $env:CARGO_TARGET_DIR = 'target-pos'; cargo 
 
 | # | Item | You can run it yourself | Hardware | Command or procedure | Credentials / admin |
 |---|---|---|---|---|---|
-| 1 | **B3-19/S8**: block WebView2 outbound traffic for a dedicated Windows account | yes | the register PC (any Windows 10/11) | `net user RunlyPOS * /add`; `powershell -ExecutionPolicy Bypass -File apps\local-runtime\scripts\b319-firewall.ps1 -Action Install -User RunlyPOS`; `-Action Status`; then, logged in as RunlyPOS, install rc.5, leave it idle 15 min and run `node apps\local-runtime\scripts\webview2-containment-proof.mjs <exe> <exe> 900` with `PROOF_SKIP_BASELINE=1`; one control run without the rule; revert with `-Action Revert`. Full steps and acceptance: `docs/RUNLY_POS_B319_ISOLATION.md` | **admin** (account and firewall rules) |
-| 2 | Authenticode signing of the exe and installer | yes, after buying the certificate | none (a hardware token if the certificate is EV) | `signtool sign /fd SHA256 /tr <timestamp-url> /td SHA256 /a <file>` then `signtool verify /pa <file>` (Windows SDK) | OV/EV code-signing certificate (purchase) |
-| 3 | Production update key (Ed25519) | yes | none | Git Bash: `openssl genpkey -algorithm ed25519 -out update-private.pem` (keep it outside the repo); public key: `openssl pkey -in update-private.pem -pubout -outform DER \| tail -c 32 \| base64`; pin it in `UPDATE_PUBLIC_KEY` (`apps/local-runtime/src-tauri/src/update_sig.rs`) and rebuild; sign each manifest with `openssl pkeyutl -sign -inkey update-private.pem -rawin -in manifest.json \| base64` | private key custody |
-| 4 | Android release signing and Google Play | partly: keystore yes; the release AAB build is **not scripted yet** (`build-android.mjs` builds debug APKs only) | none | `keytool -genkeypair -v -keystore runly-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`; Play Console: internal track, then closed, then production; derive a strictly increasing versionCode per AAB | Play developer account (paid), upload keystore |
+| 1 | **B3-19/S8**: block WebView2 outbound traffic for a dedicated Windows account (script fixed and procedure rewritten 2026-12-19, section 8.4) | yes | the register PC (any Windows 10/11) | `docs/RUNLY_POS_B319_ISOLATION.md` steps 1-8: dedicated account, control run WITHOUT the rule (leak visible), `b319-firewall.ps1 -Action Install -User RunlyPOS` (reads every rule back), run WITH the rule (`external=0`), optional WFP audit (event 5157) proving the rule blocks, sale and sync as RunlyPOS, `-Action Revert` | **admin** (account, firewall rules, audit policy) |
+| 2 | Authenticode signing of the exe, uninstaller and installer | yes, after buying the certificate | none (a hardware token if the certificate is EV) | import the certificate into `Cert:\CurrentUser\My` (or plug the EV token); `$env:RUNLY_WIN_SIGN_THUMBPRINT = '<thumbprint>'; $env:RUNLY_WIN_SIGN_TIMESTAMP = '<RFC 3161 URL of the CA>'; node apps/local-runtime/scripts/build-pos.mjs product --version <next rc>`; `artifacts.json` must say `signed: true` (status `Valid` on every artifact). Flow verified with a disposable certificate (section 8.3) | OV/EV code-signing certificate (purchase) |
+| 3 | Production update key (Ed25519) | yes | none | Git Bash: `openssl genpkey -algorithm ed25519 -out update-private.pem` (outside the repo); public key: `openssl pkey -in update-private.pem -pubout -outform DER \| tail -c 32 \| base64`; pin it in `UPDATE_PUBLIC_KEY` (`apps/local-runtime/src-tauri/src/update_sig.rs`) and build a NEW candidate; per release, manifest `{"product":"mx.runly.pos","version":"<v>","sha256":"<installer sha256>","minSchema":<n>}` signed with `openssl pkeyutl -sign -inkey update-private.pem -rawin -in manifest.json \| base64`. End-to-end flow verified with disposable keys (section 8.3) | private key custody |
+| 4 | Android release signing and Google Play | yes (scripted 2026-12-19, section 8.2) | none | `keytool -genkeypair -keystore <outside the repo>\runly-upload.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 2048 -validity 10000`; a properties file outside the repo with `storeFile=<absolute path>` and `keyAlias=upload`; `$env:RUNLY_ANDROID_SIGNING = '<properties path>'; $env:RUNLY_ANDROID_STORE_PASSWORD = '...'; $env:RUNLY_ANDROID_KEY_PASSWORD = '...'; node apps/local-runtime/scripts/build-android.mjs --aab --version <next rc>`; upload `dist/android-<v>/Runly POS_<v>_release.aab` to the internal track, then closed, then production | Play developer account (paid), upload keystore |
 | 5 | Ticket printers Epson, Star, CLine, **per model** | yes | each printer model, paper; USB, LAN (9100) or Bluetooth/COM | Register > Dispositivos > Impresoras > profile, width, "Ticket de prueba"; rows of `docs/RUNLY_POS_PHYSICAL_CERTIFICATION_PROCEDURE.md` section A | admin only if the maker's driver needs it |
 | 6 | GDI printing with several copies against a real spooler | yes | a printer of your own (never OneNote or the Windows default) | `$env:RUNLY_LAB_SPOOLER_PRINTER = '<your printer name>'` then `node apps/local-runtime/scripts/device-hub-f04b-lab.mjs` | none |
 | 7 | Cash drawer | yes | drawer with RJ11/RJ12 to the printer (or COM pulse) | procedure section B (opens once per cash sale, not on reprint, manual open asks supervisor, pulse within the drawer manual) | none |
@@ -115,6 +128,7 @@ $env:RUNLY_LR_APP_ID = 'runly.pos'; $env:CARGO_TARGET_DIR = 'target-pos'; cargo 
 | 16 | Production migrations and deploy | yes | none | backup, `pnpm db:migrate`, `pnpm docker:release`, `./update-local.sh` on each VPS, then publish the installer (runbook section 4) | production database and VPS credentials |
 | 17 | Definitive logo | yes | none | replace `apps/local-runtime/src-tauri/icons/` and the web shell brand; rebuild | none |
 
+F08 preparation done without hardware, purchases or real credentials (section 8): versionCode, AAB pipeline, signed Windows update end to end, B3-19 procedure.
 Closed since the E5 report, not part of F08 any more: I8 (installer coordination since rc.4; 3/3 on rc.4 -> rc.5 and
 0.10.0-rc.1 -> rc.5). Product decisions outside F08 (unchanged): layaways and restaurant stay in the ERP/web POS.
 
@@ -133,3 +147,88 @@ Removed: `dist/product-0.11.0-rc.3` (superseded, NOT READY candidate), `target-p
 `gen/android/app/build` (intermediate; the APKs are in `dist/`), lab screenshot and data folders under `%TEMP%`, the
 idle Gradle daemons. The demo stack, the emulator and every lab stack were stopped and removed; no own container, VM,
 emulator or register process is left running.
+Section 8 verifications (2026-12-19), all removed afterwards: the disposable code-signing certificate (current user store), the
+disposable keystore, its properties file and password, the throwaway builds `dist/lab-0.11.1-updlab.1`, `lab-0.11.1-updlab.2` and
+the `0.11.1-aablab.1` AAB/APK, the Android release intermediates (`target-pos-android`, `gen/android/app/build`, `jniLibs`), the app
+installed on the emulator, the emulator, the Gradle daemons and the adb server. `target-pos-lab/release` now holds the last throwaway
+lab build, not the rc.5 binary: the rc.5 lab binary is the one in `dist/lab-0.11.0-rc.5`.
+
+## 8. F08 technical preparation without hardware, purchases or real credentials (2026-12-19)
+
+Code in `13c6be862` (build scripts, labs, the B3-19 script and one lab-only branch in `shell_cmd.rs`). The rc.5 artifacts were not rebuilt
+or modified (SHA-256 re-verified against their manifests after this work). Every verification below used a **throwaway version** built
+from the working tree of `13c6be862` and deleted afterwards. None of these builds is a candidate, and none of these checks ran on the
+rc.5 artifacts. The next candidate (rc.6 or the final version) carries this code.
+
+### 8.1 Android versionCode
+Tauri derived the code from the base version only (major*1000000 + minor*1000 + patch), so 0.11.0-rc.4 and rc.5 both got 11000 and Play
+would refuse the second one. `scripts/android-version-code.mjs` now gives major*10000000 + minor*100000 + patch*1000 + stage (stage = N for
+`-rc.N`, 999 for the final): 0.11.0-rc.6 = 1100006, 0.11.0 = 1100999, 0.11.1-rc.1 = 1101001. Every value is above the 11000 already used,
+so a device with rc.4/rc.5 accepts the next build as an update. Limits: minor and patch below 100, at most 998 candidates per version.
+Out-of-range versions fail the build instead of colliding. Test: `node --test apps/local-runtime/scripts/android-version-code.test.mjs`
+(2/2: strictly increasing order across candidates and finals, refusals). `build-android.mjs` passes the code to Tauri through a per-run
+config; the APK of rc.5 keeps its 11000 (not rebuilt).
+
+### 8.2 Distribution AAB
+`node apps/local-runtime/scripts/build-android.mjs --aab [--targets aarch64,x86_64] [--version X] [--out dir]`. Signing comes from
+`RUNLY_ANDROID_SIGNING`: a properties file that must be outside the repository, with an absolute `storeFile` also outside it. The
+passwords come from `RUNLY_ANDROID_STORE_PASSWORD` / `RUNLY_ANDROID_KEY_PASSWORD`. Nothing secret is printed or written into the repository,
+and `.gitignore` already excludes `*.jks` and `*.keystore`. The script refuses to run without signing, with a file inside the repository,
+or over an existing `aab-artifacts.json`. It writes the AAB plus `aab-artifacts.json` (SHA-256, versionCode, ABIs, signer fingerprint, commit).
+A defect found and fixed on the way: wry 0.55's generated R8 rules do not keep `WryActivity.getId()`, which the runtime calls over JNI. The
+first release build aborted at start-up (`JavaException`, tao `ndk_glue.rs:393`). The script now adds a keep rule for the app's own classes.
+Debug APKs never showed it because they are not minified.
+
+Verification with a disposable PKCS12 keystore (2-day validity, deleted) and the throwaway version `0.11.1-aablab.1`:
+
+| Check | Result |
+|---|---|
+| guards: no signing file, file inside the repository | refused before building |
+| AAB built (arm64-v8a + x86_64) | 16.2 MB, `jarsigner -verify`: jar verified; signer `CN=Runly POS LAB disposable upload` |
+| manifest inside the AAB (bundletool 1.18.3 `dump manifest`) | versionCode 1101001, versionName 0.11.1-aablab.1 |
+| universal APK from the AAB (bundletool `build-apks --mode universal`, same key), x86_64 emulator | installs; versionCode 1101001; not debuggable; cold start to the setup wizard; no panic |
+| secrets in logs | the keystore password does not appear in any build log |
+
+Not verified: Play upload and Play App Signing (owner's account), the ARM64 AAB on a physical device, armv7 (`--targets` accepts it; not built).
+
+### 8.3 Windows signed update, end to end
+- `build-pos.mjs` signs the executable, the uninstaller, the NSIS plugins and the installer when `RUNLY_WIN_SIGN_THUMBPRINT` is set. It
+  goes through `scripts/win-sign.ps1` (certificate from `Cert:\CurrentUser\My`, optional RFC 3161 timestamp). `artifacts.json` records
+  each signature and says `signed: true` only when Windows reports `Valid` (trusted chain).
+- New lab `scripts/signed-update-lab.mjs`. Lab builds can run the verified installer silently (`RUNLY_LR_UPDATE_SILENT`, behind
+  `LAB_OVERRIDES` and listed in the product's lab-string scan). The product keeps showing the installer to the supervisor.
+- Run with a disposable self-signed code-signing certificate (current user, no admin, 1-day validity, removed afterwards), a throwaway
+  Ed25519 update key pinned through the lab environment, and two signed lab installers `0.11.1-updlab.1` -> `0.11.1-updlab.2`
+  (deleted afterwards). Result: **6/6, PASS**.
+
+| Step | Result |
+|---|---|
+| S1 Authenticode | both installers signed by the disposable certificate (`UnknownError`: untrusted root, expected); a copy with one changed byte reports `HashMismatch` |
+| S2 install updlab.1 | silent per-user install, executable signed, provisioned over HTTPS (lab CA), till open, 3 sales pending offline |
+| S3 refusals | key pinned (`signedUpdater:true`); cashier `NOT_AUTHORIZED`; changed installer `UPDATE_HASH_MISMATCH`; manifest signed by another key or edited `UPDATE_SIGNATURE_INVALID`; same version `UPDATE_NOT_NEWER`; register still running, nothing installed |
+| S4 apply | a supervisor applies the downloaded updlab.2: verified, launched, the register leaves, the program is replaced in 29.6 s; new executable signed |
+| S5 after update | updlab.2 reports `upgraded:true` from updlab.1 once; identity, open till and 3 pending sales kept |
+| S6 consolidation and anti-rollback | 3 orders consolidated once; replaying the applied update and a signed older version both refused (`UPDATE_NOT_NEWER`) |
+
+What stays for the owner (F08 rows 2 and 3): a trusted certificate (status `Valid`, with timestamp), the production Ed25519 key pinned
+in `update_sig.rs`, a new candidate built with both, and a manifest per release.
+
+### 8.4 B3-19 procedure review
+- Defect found: `b319-firewall.ps1` checked administrator rights with `IsInRole('Administrator')`. The string form looks up a group with
+  that literal name and is always false, so `Install` and `Revert` would have refused to run even when elevated. Now it uses the
+  `WindowsBuiltInRole` enum.
+- `Install` now fails when no WebView2 runtime is found. It also reads every rule back (outbound, block, enabled, scoped to the dedicated
+  account's SID) and fails on any mismatch.
+- `Status` maps each rule's SID to its account and also lists the paths of running WebView2 processes (covered or not).
+- `Revert` reports how many rules it removed and how many are left.
+- Checked here without elevation: `Status` reads the machine correctly (WebView2 159.0.4402.55, `NOT COVERED`, 0 rules); `Install` and
+  `Revert` refuse without changing anything. No firewall rule was created.
+- `docs/RUNLY_POS_B319_ISOLATION.md` was rewritten as eight numbered, verifiable and reversible steps:
+  - exact paths of the rc.5 product installer and the lab measurement binary;
+  - a mandatory control run WITHOUT the rule, then a run WITH it (acceptance `external=0` for the register's process tree);
+  - an optional WFP audit (event 5157) proving the block comes from the rule, with how to restore the audit setting;
+  - authorized traffic checked as the dedicated account;
+  - repeating `Install` after WebView2 updates (rules are per versioned path);
+  - full reversion, including the account and any repository read access granted.
+- The containment proof's `containedShowsNone` also counts machine-wide DNS cache entries, so other processes in the session can make it
+  false. The acceptance is now stated on the register's own connections.
