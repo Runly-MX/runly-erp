@@ -48,9 +48,9 @@ export default function PosShellLayout() {
   if (kiosk.enabled && visible.length && !visible.some((item) => location.pathname.startsWith(item.path))) return <Navigate to={visible[0].path} replace />
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
       {kiosk.locked && <KioskLockScreen company={activeCompany?.name} operator={operator} email={email} onUnlock={() => update(unlockKiosk(kiosk))} onSwitchOperator={async () => { update(unlockKiosk(kiosk)); await logout() }} />}
-      <header data-pos-shell="header" className="sticky top-0 z-30 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))]">
+      <header data-pos-shell="header" className="z-30 shrink-0 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))]">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-(--brand-primary) text-(--brand-primary-foreground)"><Store className="h-5 w-5" aria-hidden="true" /></span>
@@ -76,7 +76,8 @@ export default function PosShellLayout() {
           })}
         </nav>
       </header>
-      <main className="min-w-0 flex-1">
+      {/* The page never scrolls: the sale screen splits catalog and cart into their own scroll regions, other screens scroll here. */}
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
         <Suspense fallback={<Skeleton className="m-6 h-64" />}><Outlet /></Suspense>
       </main>
       <ExitKioskDialog open={exitOpen} onOpenChange={setExitOpen} email={email} canExit={canExitKiosk(() => canAdmin)} onExit={() => { setExitOpen(false); update(disableKiosk(kiosk)) }} />

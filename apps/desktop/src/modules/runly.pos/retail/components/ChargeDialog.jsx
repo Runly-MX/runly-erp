@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, AlertDescription, AlertTitle, Button, CurrencyField, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, TextField, cn } from '@runly/ui'
-import { Banknote, CreditCard, Landmark, Loader2, Star, Wallet } from 'lucide-react'
+import { Banknote, CreditCard, Delete, Landmark, Loader2, Star, Wallet } from 'lucide-react'
 import { runly } from '../../../../lib/runly.js'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
 import { usePosCommand } from '../hooks/usePosCommand.js'
@@ -86,99 +86,116 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
   const preview = cash ? changePreview(amount, tendered) : null
   const partialPayments = (order.payments ?? []).filter((p) => p.status === 'CAPTURED')
 
+  // Keypad (AirFlow): types the cash received; the first key replaces the suggested amount.
+  function key(k) {
+    const base = typed ?? ''
+    const next = k === 'back' ? base.slice(0, -1) : k === '.' ? (base.includes('.') ? base : `${base || '0'}.`) : /\.\d{2}$/.test(base) ? base : base + k
+    setTyped(next); setTendered(Number(next || 0)); setErrors({})
+  }
+  const locked = (m) => ['CREDIT', 'POINTS'].includes(m.kind) && !order.customerId
+  const shown = methods.filter((m) => usable.includes(m) || locked(m))
+  const confirmLabel = processing ? null : isTransfer && !transferId ? 'Registrar transferencia' : isTransfer ? `Aplicar transferencia ${money(toMoneyString(amount))}` : `Confirmar pago ${toMoneyString(amount) ? money(toMoneyString(amount)) : ''}`
+
   return (
     <Dialog open onOpenChange={(v) => !v && !processing && onClose()}>
-      <DialogContent size="lg" scrollable className="p-0 md:p-0" onEscapeKeyDown={(e) => processing && e.preventDefault()} onInteractOutside={(e) => processing && e.preventDefault()}>
-        <form onSubmit={(e) => { e.preventDefault(); if (!processing) submit() }} className="flex min-h-0 flex-1 flex-col" noValidate>
-          <div className="shrink-0 border-b border-[hsl(var(--border))] px-6 pb-1 pt-5 pr-12">
+      <DialogContent size="2xl" scrollable className="p-0 md:max-w-5xl md:p-0" onEscapeKeyDown={(e) => processing && e.preventDefault()} onInteractOutside={(e) => processing && e.preventDefault()}>
+        <form onSubmit={(e) => { e.preventDefault(); if (!processing) submit() }} className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1.55fr)_minmax(16rem,1fr)]" noValidate>
+          <div className="flex min-h-0 flex-col overflow-y-auto px-5 pb-5 pt-5 pr-12 md:pr-5">
             <DialogHeader icon={Banknote}>
-              <DialogTitle>{title ?? `Cobrar venta${order.orderNumber ? ` #${order.orderNumber}` : ''}`}</DialogTitle>
-              <DialogDescription>Por cobrar <strong className="text-[hsl(var(--foreground))]">{money(order.remainingAmount)} {currency}</strong></DialogDescription>
+              <DialogTitle>{title ?? `Cobrar${order.orderNumber ? ` venta #${order.orderNumber}` : ''}`}</DialogTitle>
+              <DialogDescription className="md:hidden">Por cobrar <strong className="text-[hsl(var(--foreground))]">{money(order.remainingAmount)} {currency}</strong></DialogDescription>
             </DialogHeader>
-          </div>
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
-            <CommandFailureAlert failure={command.failure} onRetry={command.retry} retrying={processing} />
-            {partialPayments.length > 0 && (
-              <div className="rounded-xl border border-[hsl(var(--border))] p-3 text-sm">
-                <p className="font-semibold text-[hsl(var(--foreground))]">Pagos ya aplicados</p>
-                <ul className="mt-1 space-y-0.5 text-[hsl(var(--muted-foreground))]">
-                  {partialPayments.map((p) => <li key={p.id} className="flex justify-between"><span>{methods.find((m) => m.id === p.paymentMethodId)?.name ?? 'Pago'}</span><span className="tabular-nums">{money(p.amount)}</span></li>)}
-                </ul>
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium text-[hsl(var(--foreground))]" id="pay-method">Método</p>
-              {usable.length === 0 ? (
+            <div className="mt-4 space-y-4">
+              <CommandFailureAlert failure={command.failure} onRetry={command.retry} retrying={processing} />
+              {shown.length === 0 ? (
                 <p className="text-sm font-medium text-red-800 dark:text-red-300">No hay métodos de pago configurados. Pide a un administrador que los agregue.</p>
               ) : (
-                <div role="radiogroup" aria-labelledby="pay-method" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {usable.map((m) => {
+                <div role="radiogroup" aria-label="Método de pago" className="grid grid-cols-3 gap-2 lg:grid-cols-5">
+                  {shown.map((m) => {
                     const Icon = KIND_ICON[m.kind] ?? Banknote
                     const active = m.id === methodId
+                    const off = locked(m)
                     return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        disabled={processing}
+                      <button key={m.id} type="button" role="radio" aria-checked={active} disabled={processing || off}
                         onClick={() => { setMethodId(m.id); setErrors({}); setTransferId(null) }}
-                        className={cn('flex h-14 items-center justify-center gap-2 rounded-xl border px-3 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
-                          active ? 'border-(--brand-primary) bg-(--brand-primary) text-(--brand-primary-foreground)' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]')}
-                      >
-                        <Icon className="h-5 w-5" aria-hidden="true" />{m.name}
+                        className={cn('flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border px-2 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:cursor-not-allowed',
+                          active ? 'border-(--pos-accent,var(--brand-primary)) bg-(--pos-accent,var(--brand-primary)) text-(--pos-accent-foreground,var(--brand-primary-foreground))'
+                            : off ? 'border-[hsl(var(--border))] bg-transparent text-[hsl(var(--muted-foreground))]' : 'border-transparent bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent))]')}>
+                        <Icon className="h-5 w-5" aria-hidden="true" /><span>{m.name}</span>{off && <span className="text-[11px] font-normal">Elige un cliente</span>}
                       </button>
                     )
                   })}
                 </div>
               )}
               {errors.method && <p role="alert" className="text-sm font-semibold text-red-800 dark:text-red-300">{errors.method}</p>}
+              {partialPayments.length > 0 && (
+                <div className="rounded-md border border-[hsl(var(--border))] p-3 text-sm">
+                  <p className="font-semibold text-[hsl(var(--foreground))]">Pagos ya aplicados</p>
+                  <ul className="mt-1 space-y-0.5 text-[hsl(var(--muted-foreground))]">
+                    {partialPayments.map((p) => <li key={p.id} className="flex justify-between"><span>{methods.find((m) => m.id === p.paymentMethodId)?.name ?? 'Pago'}</span><span className="tabular-nums">{money(p.amount)}</span></li>)}
+                  </ul>
+                </div>
+              )}
+              {showAmount && (
+                <CurrencyField label="Importe a aplicar" value={amount} onChange={setAmount} currency={currency} min={0} error={errors.amount} disabled={processing || Boolean(fixedAmount) || Boolean(transferId)}
+                  hint={Number(amount) < Number(order.remainingAmount) ? 'Pago parcial: quedará saldo pendiente.' : 'Lo que se abona a la venta.'} className="h-12 text-lg font-bold" />
+              )}
+              {cash ? (
+                <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
+                  <div className="space-y-3">
+                    <CurrencyField label="Recibido" value={tendered} onChange={(v) => { setTendered(v); setTyped(null) }} currency={currency} min={0} error={errors.tendered} disabled={processing} className="h-14 text-right text-2xl font-bold" />
+                    <div className="grid grid-cols-4 gap-2" aria-label="Importes rápidos">
+                      {tenderSuggestions(amount).slice(0, 4).map((value, i) => (
+                        <Button key={value} type="button" variant="outline" className="h-11 px-1 text-sm font-semibold" disabled={processing} onClick={() => { setTendered(Number(value)); setTyped(null) }}>
+                          {i === 0 ? 'Exacto' : money(value)}
+                        </Button>
+                      ))}
+                    </div>
+                    <div className="flex items-baseline justify-between rounded-md bg-emerald-50 px-4 py-3 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200" aria-live="polite">
+                      <span className="text-sm font-semibold">Cambio</span>
+                      <span className="text-3xl font-bold tabular-nums">{preview !== null ? money(preview) : '—'}</span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 max-sm:hidden" aria-label="Teclado numérico">
+                    {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'].map((k) => (
+                      <button key={k} type="button" disabled={processing} onClick={() => key(k)} aria-label={k === 'back' ? 'Borrar' : k}
+                        className="flex h-12 items-center justify-center rounded-md bg-[hsl(var(--muted))] text-xl font-semibold tabular-nums text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">
+                        {k === 'back' ? <Delete className="h-5 w-5" aria-hidden="true" /> : k}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : method ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-[hsl(var(--muted-foreground))]">{isTransfer ? 'Registra la referencia. La transferencia se aplica solo cuando otra persona la confirma contra el banco en Conciliación.' : 'Registra un pago ya realizado en la terminal bancaria. No hay cambio.'}</p>
+                  <TextField label={method.requiresReference || isTransfer ? 'Referencia' : 'Referencia (opcional)'} required={method.requiresReference || isTransfer} value={reference} onChange={(e) => setReference(e.target.value)} error={errors.reference} maxLength={120} disabled={processing || Boolean(transferId)} icon={null} />
+                  {isTransfer && transferId && (
+                    <Alert variant={tState === 'REJECTED' ? 'destructive' : tState === 'CONFIRMED' ? 'success' : 'default'} role="status" aria-live="polite">
+                      <AlertTitle>{tState === 'CONFIRMED' ? 'Transferencia confirmada' : tState === 'REJECTED' ? 'Transferencia rechazada' : 'Esperando confirmación'}</AlertTitle>
+                      <AlertDescription>
+                        {tState === 'CONFIRMED' ? `Movimiento ${transfer.data.bankReference}. Ya puedes aplicarla a la venta.` : tState === 'REJECTED' ? `${transfer.data.note ?? ''} No se cobró: elige otro método o registra otra referencia.` : 'Otra persona la confirma contra el banco en Conciliación. La venta sigue abierta hasta entonces.'}
+                        {tState !== 'CONFIRMED' && <Button type="button" variant="link" className="ml-1 h-auto p-0" onClick={() => (tState === 'REJECTED' ? (setTransferId(null), setReference('')) : transfer.refetch())}>{tState === 'REJECTED' ? 'Registrar otra' : 'Verificar ahora'}</Button>}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </div>
+              ) : null}
+              {!fixedAmount && !showAmount && (
+                <Button type="button" variant="ghost" className="-ml-2 self-start" disabled={processing || Boolean(transferId)} onClick={() => setPartial(true)}>Cobrar solo una parte</Button>
+              )}
             </div>
-
-            {showAmount && (
-              <CurrencyField label="Importe a aplicar" value={amount} onChange={setAmount} currency={currency} min={0} error={errors.amount} disabled={processing || Boolean(fixedAmount) || Boolean(transferId)}
-                hint={Number(amount) < Number(order.remainingAmount) ? 'Pago parcial: quedará saldo pendiente.' : 'Lo que se abona a la venta.'} className="h-14 text-xl font-bold" />
-            )}
-
-            {cash ? (
-              <div className="space-y-3">
-                <CurrencyField label="Efectivo recibido" value={tendered} onChange={setTendered} currency={currency} min={0} error={errors.tendered} disabled={processing} className="h-14 text-xl font-bold" />
-                <div className="flex flex-wrap gap-2" aria-label="Importes rápidos">
-                  {tenderSuggestions(amount).map((value, i) => (
-                    <Button key={value} type="button" variant="outline" size="lg" className="h-12 min-w-24 text-base font-semibold" disabled={processing} onClick={() => setTendered(Number(value))}>
-                      {i === 0 ? 'Exacto' : money(value)}
-                    </Button>
-                  ))}
-                </div>
-                <div className="flex items-baseline justify-between rounded-md bg-(--pos-band) px-4 py-3 text-(--pos-band-foreground)" aria-live="polite">
-                  <span className="text-sm font-bold uppercase tracking-wide text-(--pos-band-accent)">Cambio</span>
-                  <span className="text-3xl font-bold">{preview !== null ? money(preview) : '—'}</span>
-                </div>
-              </div>
-            ) : method ? (
-              <div className="space-y-3">
-                <p className="text-sm text-[hsl(var(--muted-foreground))]">{isTransfer ? 'Registra la referencia. La transferencia se aplica solo cuando otra persona la confirma contra el banco en Conciliación.' : 'Registra un pago ya realizado en la terminal bancaria. No hay cambio.'}</p>
-                <TextField label={method.requiresReference || isTransfer ? 'Referencia' : 'Referencia (opcional)'} required={method.requiresReference || isTransfer} value={reference} onChange={(e) => setReference(e.target.value)} error={errors.reference} maxLength={120} disabled={processing || Boolean(transferId)} icon={null} />
-                {isTransfer && transferId && (
-                  <Alert variant={tState === 'REJECTED' ? 'destructive' : tState === 'CONFIRMED' ? 'success' : 'default'} role="status" aria-live="polite">
-                    <AlertTitle>{tState === 'CONFIRMED' ? 'Transferencia confirmada' : tState === 'REJECTED' ? 'Transferencia rechazada' : 'Esperando confirmación'}</AlertTitle>
-                    <AlertDescription>
-                      {tState === 'CONFIRMED' ? `Movimiento ${transfer.data.bankReference}. Ya puedes aplicarla a la venta.` : tState === 'REJECTED' ? `${transfer.data.note ?? ''} No se cobró: elige otro método o registra otra referencia.` : 'Otra persona la confirma contra el banco en Conciliación. La venta sigue abierta hasta entonces.'}
-                      {tState !== 'CONFIRMED' && <Button type="button" variant="link" className="ml-1 h-auto p-0" onClick={() => (tState === 'REJECTED' ? (setTransferId(null), setReference('')) : transfer.refetch())}>{tState === 'REJECTED' ? 'Registrar otra' : 'Verificar ahora'}</Button>}
-                    </AlertDescription>
-                  </Alert>
-                )}
-              </div>
-            ) : null}
-            {!fixedAmount && !showAmount && (
-              <Button type="button" variant="ghost" className="-ml-2 self-start" disabled={processing || Boolean(transferId)} onClick={() => setPartial(true)}>Cobrar solo una parte</Button>
-            )}
           </div>
-          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[hsl(var(--border))] px-6 py-4 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" size="lg" className="h-14" onClick={onClose} disabled={processing}>Cancelar</Button>
-            <Button type="submit" size="lg" className="h-14 min-w-56 text-lg font-bold" disabled={processing || register.isPending || !method || command.failure?.kind === 'lost' || (isTransfer && transferId && tState !== 'CONFIRMED')}>
-              {processing ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Procesando pago</> : isTransfer && !transferId ? 'Registrar transferencia' : isTransfer ? `Aplicar transferencia ${money(toMoneyString(amount))}` : `Confirmar pago ${toMoneyString(amount) ? money(toMoneyString(amount)) : ''}`}
+          <div className="flex shrink-0 flex-col gap-3 border-t border-[hsl(var(--border))] bg-[hsl(var(--muted))]/60 px-5 py-4 md:border-l md:border-t-0 md:px-6 md:py-6">
+            <div className="max-md:hidden">
+              <p className="text-sm font-medium text-[hsl(var(--muted-foreground))]">Total a cobrar</p>
+              <p className="text-4xl font-bold tabular-nums text-[hsl(var(--foreground))]">{money(order.remainingAmount)}</p>
+              {showAmount && Number(amount) !== Number(order.remainingAmount) && <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">Se aplica {money(toMoneyString(amount) || 0)}</p>}
+            </div>
+            <span className="flex-1" />
+            <Button type="submit" size="lg" className="h-14 w-full text-lg font-bold" disabled={processing || register.isPending || !method || command.failure?.kind === 'lost' || (isTransfer && transferId && tState !== 'CONFIRMED')}>
+              {processing ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Procesando pago</> : <>{confirmLabel}<kbd className="ml-2 rounded-sm border border-current/40 px-1.5 text-xs font-medium max-md:hidden">Enter</kbd></>}
             </Button>
+            <Button type="button" variant="ghost" size="lg" className="h-11 w-full" onClick={onClose} disabled={processing}>Cancelar</Button>
           </div>
         </form>
       </DialogContent>

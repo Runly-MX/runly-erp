@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // API is missing (iOS Safari) the cycle skips straight back to normal.
 const supportsFullscreen = () => typeof document !== 'undefined' && Boolean(document.documentElement?.requestFullscreen)
 
-export function useViewMode() {
-  const [mode, setModeState] = useState('normal')
+// initial: 'normal' (default) or 'clean' for screens that open without the app chrome.
+export function useViewMode(initial = 'normal') {
+  const [mode, setModeState] = useState(initial)
   const modeRef = useRef(mode)
   modeRef.current = mode
 

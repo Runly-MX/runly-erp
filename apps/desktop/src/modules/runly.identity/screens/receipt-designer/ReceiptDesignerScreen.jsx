@@ -33,6 +33,8 @@ export default function ReceiptDesignerScreen() {
   const [selected, setSelected] = useState(null);
   const [meta, setMeta] = useState({ name: "", description: "" });
   const [tab, setTab] = useState("document");
+  // rc.4: on a medium-width area (1366 px with the side menu) Bloques and Documento share one column.
+  const [pair, setPair] = useState("document");
   const [publishing, setPublishing] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const query = useQuery({ queryKey: ["receipt-template", id], queryFn: () => runly.posCommercial.getReceiptTemplate(id, token), enabled: Boolean(token && activeCompanyId && id) });
@@ -125,7 +127,7 @@ export default function ReceiptDesignerScreen() {
     ...(can("pos.receiptDesign.archive") && tpl.status !== "ARCHIVED" ? [{ label: "Archivar", icon: Archive, onClick: () => setArchiving(true) }] : []),
   ];
   const panel = (key, title, children) => (
-    <section aria-label={title} className={`min-w-0 space-y-3 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 ${tab === key ? "" : "hidden"} xl:block`}>
+    <section aria-label={title} className={`min-w-0 space-y-3 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 ${tab === key ? "" : "hidden"} ${key === "library" || key === "document" ? `${pair === key ? "@min-[60rem]:block" : "@min-[60rem]:hidden"} @min-[78rem]:block` : "@min-[60rem]:block"}`}>
       <h2 className="text-sm font-semibold">{title}</h2>
       {children}
     </section>
@@ -147,15 +149,19 @@ export default function ReceiptDesignerScreen() {
 
       {!validation.ok && <div role="alert" className="rounded-md border border-[hsl(var(--destructive))] p-3 text-sm"><p className="font-medium">El diseño no se puede publicar todavía:</p><ul className="mt-1 list-disc pl-5">{validation.errors.slice(0, 6).map((e, i) => <li key={i}>{e.message}</li>)}</ul></div>}
 
-      <div className="xl:hidden"><SegmentedControl ariaLabel="Sección" value={tab} onChange={setTab} options={[{ value: "library", label: "Bloques" }, { value: "document", label: "Documento" }, { value: "inspector", label: "Propiedades" }, { value: "preview", label: "Vista previa" }]} /></div>
-      <div className="grid gap-4 xl:grid-cols-[14rem_minmax(16rem,1fr)_17rem_29rem]">
-        {panel("library", "Bloques", <BlockLibrary documentType={tpl.documentType} blocks={blocks} disabled={!editable} onAdd={(t) => { add(t); setTab("document"); }} />)}
+      {/* Layout by the width of this area, not the window: 4 columns from 78rem, 3 from 60rem (Bloques/Documento switch), tabs below. */}
+      <div className="space-y-4 @container">
+      <div className="@min-[60rem]:hidden"><SegmentedControl ariaLabel="Sección" value={tab} onChange={setTab} options={[{ value: "library", label: "Bloques" }, { value: "document", label: "Documento" }, { value: "inspector", label: "Propiedades" }, { value: "preview", label: "Vista previa" }]} /></div>
+      <div className="hidden @min-[60rem]:block @min-[78rem]:hidden"><SegmentedControl ariaLabel="Columna de edición" value={pair} onChange={setPair} options={[{ value: "library", label: "Bloques" }, { value: "document", label: "Documento" }]} /></div>
+      <div className="grid gap-4 @min-[60rem]:grid-cols-[minmax(14rem,1fr)_16rem_minmax(22rem,29rem)] @min-[78rem]:grid-cols-[14rem_minmax(16rem,1fr)_17rem_29rem]">
+        {panel("library", "Bloques", <BlockLibrary documentType={tpl.documentType} blocks={blocks} disabled={!editable} onAdd={(t) => { add(t); setTab("document"); setPair("document"); }} />)}
         {panel("document", "Documento", <>
           <TextField label="Nombre del diseño" value={meta.name} maxLength={80} disabled={!editable} onChange={(e) => setMeta((m) => ({ ...m, name: e.target.value }))} />
           <BlockList blocks={blocks} selected={selected} disabled={!editable} errors={validation.errors} onSelect={(bid) => setSelected(bid)} onReorder={(next) => setBody({ ...body, blocks: next })} onRemove={remove} onDuplicate={duplicate} onMove={move} onInspect={() => setTab("inspector")} />
         </>)}
         {panel("inspector", "Propiedades", <BlockInspector block={sel} disabled={!editable} error={textError} onChange={update} />)}
         {panel("preview", "Vista previa", <PreviewPanel body={body} profile={profileQuery.data?.data} />)}
+      </div>
       </div>
 
       <Dialog open={publishing} onOpenChange={setPublishing}>

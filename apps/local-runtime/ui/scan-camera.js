@@ -36,5 +36,10 @@
     }, 250)
   }
   const row = $('scan')?.parentElement
-  if (row) row.append(el('button', { type: 'button', id: 'scanCamera', className: 'secondary', textContent: 'Camara', 'aria-label': 'Escanear con la camara', onclick: start }))
+  // rc.4: an icon button (AirFlow): the text label covered the search field on a phone.
+  if (row) {
+    const b = el('button', { type: 'button', id: 'scanCamera', className: 'iconbtn', title: 'Escanear con la cámara', 'aria-label': 'Escanear con la cámara', onclick: start })
+    if (window.RunlyPosUI?.icon) b.append(window.RunlyPosUI.icon('camera', 22)); else b.textContent = 'Cámara'
+    row.append(b)
+  }
 })()

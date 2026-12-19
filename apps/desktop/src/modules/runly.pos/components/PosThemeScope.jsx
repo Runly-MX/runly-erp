@@ -4,6 +4,7 @@ import { Button, cn, useViewMode } from '@runly/ui'
 import { deriveBrandVars } from '../../../lib/brandTheme.js'
 import { usePosSettings } from '../hooks/usePosSettings'
 import PosDeviceLinksDialog from './PosDeviceLinksDialog.jsx'
+import { getPosHost } from '../../../shell/pos/posHost.js'
 import '../pos-theme.css'
 
 // Only the operating screens (Caja, Comandero, Cocina, register by link) render
@@ -32,12 +33,14 @@ export const usePosView = () => useContext(PosViewContext)
 
 const VIEW_LABELS = { normal: 'Vista despejada', clean: 'Pantalla completa', fullscreen: 'Vista normal (Esc)' }
 
-// ERP operating screens: the accent comes from the POS settings; the screen sits
-// in the regular layout (ERP top bar, module menu folded) and the POS bar steps
-// through the same view cycle as Canvas: normal -> despejada -> pantalla completa.
+// ERP operating screens: the accent comes from the POS settings. rc.4: they open
+// in the despejada view (the POS bar is the only top bar: no ERP bar above it);
+// the POS bar steps through the same view cycle as Canvas, so the regular layout
+// is one click (or Esc) away: despejada -> pantalla completa -> normal.
 export function PosOperatingScope({ children }) {
   const { data: settings } = usePosSettings()
-  const view = useViewMode()
+  // POS Web (its own shell, own header) keeps the normal view.
+  const view = useViewMode(getPosHost() ? 'normal' : 'clean')
   const [linksOpen, setLinksOpen] = useState(false)
   const { stepBack, isImmersive } = view
   useEffect(() => {

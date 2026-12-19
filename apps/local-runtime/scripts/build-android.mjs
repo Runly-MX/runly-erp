@@ -30,6 +30,29 @@ const manifest = join(gen, 'app/src/main/AndroidManifest.xml')
 let m = readFileSync(manifest, 'utf8')
 if (!m.includes('android.permission.CAMERA')) { m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />'); writeFileSync(manifest, m) }
 
+// rc.4: with edge-to-edge on, the WebView reports no safe areas, so the status bar covered the search field. The activity
+// pads its content by the system bars, the display cutout and the keyboard (portrait and landscape).
+const activity = join(gen, 'app/src/main/java/mx/runly/pos/MainActivity.kt')
+if (existsSync(activity) && !readFileSync(activity, 'utf8').includes('setOnApplyWindowInsetsListener')) writeFileSync(activity, `package mx.runly.pos
+
+import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+
+class MainActivity : TauriActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    enableEdgeToEdge()
+    super.onCreate(savedInstanceState)
+    ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
+      val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+      v.setPadding(b.left, b.top, b.right, b.bottom)
+      WindowInsetsCompat.CONSUMED
+    }
+  }
+}
+`)
+
 // 1) Rust (the symlink step of tauri fails on Windows without Developer Mode; that failure is expected here).
 run(CLI, ['android', 'build', '--debug', '--apk', '--target', t, '--config', 'tauri.pos.conf.json'], TAURI, [0, 1])
 const so = join(TAURI, 'target-pos-android', ABI[1], 'debug', 'librunly_local_runtime_lib.so')
