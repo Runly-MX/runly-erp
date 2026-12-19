@@ -1,3 +1,6 @@
+import { draftType } from '../lib/websiteMode.js'
+import { createWebsiteApi } from '../lib/websiteApi.js'
+import { editableSections } from '../lib/editableSections.js'
 import { companyFetch } from '../../../lib/companyFetch.js'
 import { useEffect, useRef, useMemo } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
@@ -20,6 +23,7 @@ import { getApiUrl } from "../../../lib/runtimeConfig.js";
 import {
   buildRunlyBlocks,
   buildRunlyTemplates,
+  ecommerceRunlyBlocks,
 } from "../../../website/runlyBlocks/index.js";
 import { toast } from "sonner";
 import {usePrivateWebsiteAssets} from '../../../website/usePrivateWebsiteAssets.js';
@@ -255,7 +259,8 @@ export default function WebsitePageEditorScreen({
     return <LoadingState variant="page" message="Cargando editor..." />;
   }
 
-  const siteType = siteQuery.data?.data?.siteType ?? "informational";
+  const siteType = draftType(siteQuery.data?.data);
+  const retained = siteType === 'ecommerce' ? [] : ecommerceRunlyBlocks.map(block => ({ ...block, hidden: true }));
 
   return (
     <div
@@ -269,8 +274,8 @@ export default function WebsitePageEditorScreen({
     >
       <AtlasWebBuilderEditor
         syncedComponents={syncedComponents}
-        blocks={[...baseBlocks, ...componentBlocks, ...buildRunlyBlocks(siteType)].map(b=>({...b,fields:Object.fromEntries(Object.entries(b.fields??{}).map(([k,f])=>[k,f.type==='image'?{...f,withAssetMeta:false}:f]))}))}
-        templates={buildRunlyTemplates(siteType)}
+        blocks={[...baseBlocks, ...componentBlocks, ...buildRunlyBlocks(siteType), ...retained].map(b=>({...b,fields:Object.fromEntries(Object.entries(b.fields??{}).map(([k,f])=>[k,f.type==='image'?{...f,withAssetMeta:false}:f]))}))}
+        templates={[...editableSections(siteType), ...buildRunlyTemplates(siteType)]}
         initialPage={initialPage}
         theme={resolvedTheme}
         assets={privateAssets.query.data?.length?privateAssets.source:createAssetSource(token)}
@@ -279,16 +284,14 @@ export default function WebsitePageEditorScreen({
         onSaveDraft={(page) => saveDraftMutation.mutate(page)}
         onPublish={new URLSearchParams(location.search).get('draft')==='1'?undefined:(page) => publishMutation.mutate(privateAssets.toStored(page))}
         resources={
-          siteType === "ecommerce"
+          siteType === "ecommerce" && pageSiteId
             ? {
                 products: async ({ categoryId, limit }) => {
                   try {
-                    const url = `${getApiUrl()}/catalog/products?limit=${limit ?? 20}${categoryId ? `&categoryId=${categoryId}` : ""}`;
-                    const res = await companyFetch(url, {
-                      headers: { Authorization: `Bearer ${token}` },
+                    const response = await createWebsiteApi(token).listCatalogProducts(pageSiteId, {
+                      published: 'true', limit: limit ?? 20, ...(categoryId && { categoryId }),
                     });
-                    const data = await res.json();
-                    return data.data ?? [];
+                    return (response.data ?? []).filter(product => product.includedInSite);
                   } catch {
                     return [];
                   }

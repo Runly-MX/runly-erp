@@ -6,6 +6,9 @@ import { AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   AtlasWebBuilderEditor,
+  ComponentRefBlock,
+  pageFromComponent,
+  sectionFromComponentPage,
   baseBlocks,
   defaultTheme,
   defineTheme,
@@ -17,8 +20,10 @@ import '../../../../website/runlySite.css'
 import { useAuth } from '../../../../auth/AuthProvider.jsx'
 import { getApiUrl } from '../../../../lib/runtimeConfig.js'
 import { companyFetch } from '../../../../lib/companyFetch.js'
-import { buildRunlyBlocks, buildRunlyTemplates } from '../../../../website/runlyBlocks/index.js'
+import { buildRunlyBlocks, buildRunlyTemplates, ecommerceRunlyBlocks } from '../../../../website/runlyBlocks/index.js'
 import { usePrivateWebsiteAssets } from '../../../../website/usePrivateWebsiteAssets.js'
+import { draftType, SITE_TYPES } from '../../lib/websiteMode.js'
+import { editableSections } from '../../lib/editableSections.js'
 import { newIdempotencyKey } from '../../lib/websiteApi.js'
 import { withBookingFields, withTicketingFields } from '../../lib/bookingBlockFields.js'
 import { describeError, isRevisionConflict } from '../../lib/websiteErrors.js'
@@ -59,6 +64,13 @@ function createAssetSource(token) {
     },
     async remove(id) { await authed(`/files/${id}`, { method: 'DELETE' }) },
   }
+}
+
+// Resolve private URLs only for the canvas. Keep stable file references in each stored definition.
+function mapDefinitions(definitions, mapPage) {
+  return Object.fromEntries(Object.entries(definitions).map(([id, def]) => [
+    id, { ...def, section: sectionFromComponentPage(mapPage(pageFromComponent(id, def))) },
+  ]))
 }
 
 function blankPage(page) {
@@ -136,8 +148,43 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
 
   // Private site images (file:<id>: Marketplace templates, Studio → Website) are shown from
   // authorized bytes while editing and stored again as file:<id>.
-  const privateBlocks = useMemo(() => [...baseBlocks, ...buildRunlyBlocks(site.data?.siteType ?? 'website')], [site.data?.siteType])
+  const siteType = draftType(site.data)
+  const privateBlocks = useMemo(() => [
+    ...baseBlocks, ComponentRefBlock, ...buildRunlyBlocks(siteType),
+    // Old content remains visible and removable after switching types.
+    ...(siteType === 'ecommerce' ? [] : ecommerceRunlyBlocks.map(block => ({ ...block, hidden: true }))),
+  ], [siteType])
   const privateAssets = usePrivateWebsiteAssets({ token, siteId, blocks: privateBlocks })
+  const componentKey = useMemo(() => [...websiteKeys.site(companyId, siteId), 'components'], [companyId, siteId])
+  const componentQuery = useQuery({
+    queryKey: componentKey,
+    queryFn: async ({ signal }) => (await api.getComponents(siteId, { signal })).data,
+    enabled: ready && Boolean(siteId),
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
+  const { toView, toStored } = privateAssets
+  const syncedComponents = useMemo(() => {
+    const snapshot = componentQuery.data
+    if (!snapshot || privateAssets.query.isPending) return undefined
+    return {
+      definitions: mapDefinitions(snapshot.components ?? {}, toView),
+      async save(next) {
+        if (!caps.siteEdit.allowed) throw new Error('Necesitas permiso para editar el sitio y guardar componentes.')
+        try {
+          const body = { components: mapDefinitions(next, toStored), expectedRevision: snapshot.draftRevision }
+          const saved = await api.saveComponents(siteId, body, newIdempotencyKey())
+          queryClient.setQueryData(componentKey, saved.data)
+          queryClient.invalidateQueries({ queryKey: websiteKeys.site(companyId, siteId), exact: true })
+          queryClient.invalidateQueries({ queryKey: [...websiteKeys.site(companyId, siteId), 'state'] })
+        } catch (error) {
+          if (error.code === 'component_in_use') throw new Error('Desvincula el componente de las páginas que todavía lo utilizan.')
+          if (isRevisionConflict(error)) throw new Error('Cambió el borrador del sitio. Conserva tus cambios y vuelve a abrir el editor.')
+          throw error
+        }
+      },
+    }
+  }, [componentQuery.data, privateAssets.query.isPending, toView, toStored, caps.siteEdit.allowed, api, siteId, companyId, queryClient, componentKey])
   const initialPage = useMemo(
     () => (draft && !privateAssets.query.isPending ? (page => (page ? privateAssets.toView(page) : page))(toInitialPage(draft.document, pageMeta)) : null),
     // editorKey remounts with fresh server content after "discard".
@@ -173,7 +220,7 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
     enabled: ready && Boolean(token),
     staleTime: 60_000,
   })
-  const blocks = useMemo(() => [...baseBlocks, ...buildRunlyBlocks(site.data?.siteType ?? 'website')].map((block) => {
+  const blocks = useMemo(() => privateBlocks.map((block) => {
     if (block.type === 'BookingPortalBlock') return withBookingFields(block, bookingPagesQuery.data, Object.values(draft?.document?.blocks ?? {}))
     if (block.type === 'TicketingEventBlock') return withTicketingFields(block, ticketEventsQuery.data, Object.values(draft?.document?.blocks ?? {}))
     if (block.type !== 'ContactFormBlock') return block
@@ -184,8 +231,11 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
       if (id && !options.some((option) => option.value === id)) options.push({ value: id, label: 'Referencia no disponible' })
     }
     return { ...block, fields: { ...block.fields, formId: { type: 'select', label: 'Formulario del sitio', allowEmpty: true, options } } }
-  }), [site.data?.siteType, formsQuery.data, bookingPagesQuery.data, ticketEventsQuery.data, draft])
-  const templates = useMemo(() => buildRunlyTemplates(site.data?.siteType ?? 'website'), [site.data?.siteType])
+  }), [privateBlocks, formsQuery.data, bookingPagesQuery.data, ticketEventsQuery.data, draft])
+  const templates = useMemo(() => {
+    const paths = (pages.data ?? []).filter(p => p.visibility === 'public' && p.id !== pageId).map(p => p.routePath)
+    return [...editableSections(siteType, paths), ...buildRunlyTemplates(siteType)]
+  }, [siteType, pages.data, pageId])
   const assets = useMemo(() => createAssetSource(token), [token])
 
   const status = deriveEditorStatus({ saveState, savedAt, siteState: state })
@@ -286,7 +336,8 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
   const draftIssues = draft?.issues ?? []
   const emptyDraft = draft?.document && Object.keys(draft.document).length === 0 && draft.revision === 0
   const schemaBlocked = !emptyDraft && (draftIssues.includes('schema_unsupported') || (draft && !initialPage))
-  const localIssues = []
+  const incompatibleDraft = siteType !== 'ecommerce' && saveState === 'idle'
+    && Object.values(draft?.document?.blocks ?? {}).some(row => ecommerceRunlyBlocks.some(block => block.type === row?.type))
   const canEdit = caps.pagesUpdate.allowed
 
   let body
@@ -294,7 +345,9 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
     body = <div className="p-6"><ErrorState title={describeError(loadError).title} description={describeError(loadError).message} onRetry={() => draftQuery.refetch()} /></div>
   } else if (privateAssets.query.isError) {
     body = <div className="p-6"><ErrorState title="No se pudieron cargar las imágenes privadas" description="Vuelve a abrir el editor." onRetry={() => privateAssets.query.refetch()} /></div>
-  } else if (!draft || site.isPending || privateAssets.query.isPending) {
+  } else if (componentQuery.isError && !componentQuery.data) {
+    body = <ErrorState title="No se pudieron cargar los componentes" description="Reintenta para abrir la página con sus componentes guardados." onRetry={() => componentQuery.refetch()} />
+  } else if (!draft || site.isPending || privateAssets.query.isPending || componentQuery.isPending) {
     body = <LoadingState variant="page" message="Cargando editor…" />
   } else if (schemaBlocked) {
     body = <div className="p-6"><ErrorNotice error={{ code: 'schema_unsupported', status: 422 }} /></div>
@@ -315,15 +368,12 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
             <div><AlertTitle>{describeCode('unknown_block_type').title}</AlertTitle><AlertDescription>{describeCode('unknown_block_type').message}</AlertDescription></div>
           </Alert>
         )}
-        {localIssues.length > 0 && (
+        {incompatibleDraft && (
           <Alert variant="warning" className="m-3 w-auto" role="status">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             <div>
-              <AlertTitle>Esta página probablemente no se pueda publicar todavía</AlertTitle>
-              <AlertDescription>
-                {localIssues.map((issue) => describeCode(issue.code)?.message).filter((text, index, all) => all.indexOf(text) === index).join(' ')}
-                {' '}Puedes seguir editándola; el borrador es privado. Revisión local informativa.
-              </AlertDescription>
+              <AlertTitle>El borrador contiene bloques de tienda</AlertTitle>
+              <AlertDescription>{describeCode('store_block_requires_ecommerce').message}</AlertDescription>
             </div>
           </Alert>
         )}
@@ -332,22 +382,22 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
           <AtlasWebBuilderEditor
             key={editorKey}
             blocks={blocks}
+            syncedComponents={syncedComponents}
             templates={templates}
             initialPage={initialPage}
             theme={theme}
             assets={assets}
-            brandName={site.data?.name ?? 'Sitio'}
+            brandName={site.data?.draftIdentity?.name ?? site.data?.name ?? 'Sitio'}
             seo={seoContext}
             onSaveDraft={handleSave}
             onPublish={handleBuilderPublish}
             onLinkClick={handleLinkClick}
-            resources={site.data?.siteType === 'ecommerce' ? {
+            resources={siteType === 'ecommerce' && caps.sections?.catalog?.allowed ? {
               // Only products marked visible on the web (published) can render publicly.
               products: async ({ categoryId, limit }) => {
                 try {
-                  const url = `${getApiUrl()}/catalog/products?published=true&limit=${limit ?? 20}${categoryId ? `&categoryId=${categoryId}` : ''}`
-                  const res = await companyFetch(url, { headers: { Authorization: `Bearer ${token}` } })
-                  return (await res.json()).data ?? []
+                  const response = await api.listCatalogProducts(siteId, { published: 'true', limit: limit ?? 20, ...(categoryId && { categoryId }) })
+                  return (response.data ?? []).filter(product => product.includedInSite)
                 } catch { return [] }
               },
             } : undefined}
@@ -374,7 +424,8 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
       />
       {saveState === 'idle' && draft && canEdit && (
         <p className="px-4 py-1 text-xs text-[hsl(var(--muted-foreground))]">
-          Guarda con “Guardar borrador” del editor antes de salir. El editor no avisa de cambios sin guardar.
+          <strong>{SITE_TYPES.find(item => item.value === siteType)?.label ?? 'Sitio web'} · Borrador</strong>
+          {' '}Guarda antes de salir. En Plantillas puedes insertar secciones editables y ajustar cada elemento.
         </p>
       )}
       <div className="flex min-h-0 flex-1 flex-col">{body}</div>

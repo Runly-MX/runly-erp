@@ -71,9 +71,19 @@ async function fixture({ siteType = 'website', can = () => true, namespaceRoot =
 const draftsOf = (f) => db.websitePage.findMany({ where: { siteId: f.site.id }, select: { id: true, routePath: true, draftBuilderData: true } })
 const formBlocks = (page) => Object.values(page.draftBuilderData.blocks).filter((block) => block.type === 'ContactFormBlock')
 
+test('a store draft on an informational site remains editable but cannot go live', async () => {
+  const f = await fixture()
+  const applied = await f.apply('atlas-tienda', ['home'])
+  const changes = { publishPageIds: applied.pages.map(page => page.id) }
+  const report = await f.publication.releases.preflight({ ...f.args, changes })
+  assert.equal(report.canPublish, false)
+  assert.ok(report.issues.some(issue => issue.code === 'store_block_requires_ecommerce' && issue.blockId))
+  assert.equal((await draftsOf(f)).length, 1)
+})
+
 for (const template of allTemplates) {
   test(`${template.id}: apply, provision forms, pass the publish rules and activate a release`, async () => {
-    const f = await fixture({ siteType: template.id === 'atlas-tienda' ? 'ecommerce' : 'website' })
+    const f = await fixture({ siteType: ['atlas-tienda', 'atlas-mercado'].includes(template.id) ? 'ecommerce' : 'website' })
     const applied = await f.apply(template.id, template.pages.map((p) => p.id))
     const pages = await draftsOf(f)
     assert.equal(pages.length, template.pages.length)
@@ -199,8 +209,10 @@ async function publishedSite(templateId, siteType = 'website') {
     const page = await context.newPage()
     const problems = []
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
-    page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text().slice(0, 200)}`) })
-    page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()} ${new URL(r.url()).pathname}`) })
+    // An anonymous visitor's account portal asks /account/me: 404 without accounts, 401 signed out. Both are the real answers.
+    const anonymousAccount = (path, status) => path === '/public/website/account/me' && [401, 404].includes(status)
+    page.on('console', (m) => { if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && m.location()?.url?.includes('/public/website/account/me'))) problems.push(`console: ${m.text().slice(0, 200)}`) })
+    page.on('response', (r) => { if (r.status() >= 400 && !anonymousAccount(new URL(r.url()).pathname, r.status())) problems.push(`http ${r.status()} ${new URL(r.url()).pathname}`) })
     return { page, problems }
   }
   const close = async () => { await browser.close(); await new Promise((done) => server.close(done)) }
@@ -209,7 +221,7 @@ async function publishedSite(templateId, siteType = 'website') {
 
 for (const template of allTemplates) {
   test(`${template.id}: every route runs in a real browser without errors or horizontal overflow (desktop and phone)`, { skip: skipBrowser }, async () => {
-    const site = await publishedSite(template.id, template.id === 'atlas-tienda' ? 'ecommerce' : 'website')
+    const site = await publishedSite(template.id, ['atlas-tienda', 'atlas-mercado'].includes(template.id) ? 'ecommerce' : 'website')
     try {
       for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 800 }]) {
         const { page, problems } = await site.open(viewport)
@@ -375,7 +387,7 @@ test('Tienda: browse, add to cart, live cart count, checkout with trusted prices
 const perf = process.env.RUNLY_WEBSITE_PERF === '1'
 for (const template of allTemplates) {
   test(`${template.id}: phone performance probe`, { skip: skipBrowser || !perf }, async () => {
-    const site = await publishedSite(template.id, template.id === 'atlas-tienda' ? 'ecommerce' : 'website')
+    const site = await publishedSite(template.id, ['atlas-tienda', 'atlas-mercado'].includes(template.id) ? 'ecommerce' : 'website')
     try {
       const { page } = await site.open({ width: 390, height: 800 })
       const cdp = await page.context().newCDPSession(page)

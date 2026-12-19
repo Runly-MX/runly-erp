@@ -15,7 +15,7 @@ function fakePrisma({ stripeKey = 'enc', products = [{ id: productId, name: 'Ten
   const match = (order, where = {}) => Object.entries(where).every(([key, value]) => (value && typeof value === 'object' && 'lt' in value ? order[key] < value.lt : value && typeof value === 'object' && 'not' in value ? order[key] !== value.not : order[key] === value))
   const withLines = (order, select) => (select?.lines ? { ...order, lines: state.lines.filter((l) => l.orderId === order.id) } : { ...order })
   const tx = {
-    $queryRaw: async (strings) => (String(strings[0]).includes('catalog_product') ? products : String(strings[0]).includes('stripe_secret_key') ? [{ stripe_secret_key: stripeKey, stripe_success_message: null, company_id: companyId }] : []),
+    $queryRaw: async (strings) => (String(strings[0]).includes('catalog_product') ? products : String(strings[0]).includes('stripe_secret_key') ? [{ published_type: 'ecommerce', stripe_secret_key: stripeKey, stripe_success_message: null, company_id: companyId }] : []),
     websiteOrder: {
       aggregate: async ({ where }) => ({ _max: { orderNumber: Math.max(0, ...state.orders.filter((o) => o.siteId === where.siteId).map((o) => o.orderNumber)) || null } }),
       create: async ({ data, select }) => {

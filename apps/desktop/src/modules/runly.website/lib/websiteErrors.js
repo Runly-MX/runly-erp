@@ -28,6 +28,7 @@ const MAP = {
   feature_unavailable: { title: 'Aún no disponible', message: 'Esta función todavía no está disponible.', tone: 'info' },
   validation_failed: { title: 'Revisa los datos', message: 'Algunos datos no son válidos.', tone: 'warning' },
   schema_unsupported: { title: 'Formato no compatible', message: 'Esta página usa un formato más nuevo que este editor.', tone: 'danger' },
+  store_block_requires_ecommerce: { title: 'Bloque de tienda en otro tipo de sitio', message: 'Elige «Sitio con Catálogo» en Configuración o retira los bloques de tienda de las páginas que seguirán publicadas. El borrador se conserva.', tone: 'warning', blocker: true },
   unknown_block_type: { title: 'Bloques desconocidos', message: 'La página tiene bloques que ya no existen. Se conservan, pero no se podrá publicar hasta resolverlos.', tone: 'warning' },
   unknown_block_property: { title: 'Propiedades no soportadas', message: 'Un bloque tiene propiedades que no se pueden publicar.', tone: 'warning' },
   invalid_block_property: { title: 'Propiedad inválida', message: 'Un bloque tiene una propiedad con un valor no válido.', tone: 'warning' },

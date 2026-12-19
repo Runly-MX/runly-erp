@@ -167,14 +167,14 @@ export function componentUsage(pages) {
 }
 
 /** Catalog check of component definitions (block types and prop names). */
-export function componentCatalogErrors(components, catalog) {
+export function componentCatalogErrors(components, catalog, acceptsExtraProp = () => false) {
   if (!isObject(components)) return []
   const blocks = new Map((catalog?.blocks ?? []).map((block) => [block.type, block])), errors = []
   const check = (section, path, depth = 0) => {
     if (!isObject(section) || depth > COMPONENT_LIMITS.depth + 1) return
     const definition = blocks.get(section.type)
     if (!definition) { errors.push(error('block_unknown', `Bloque no permitido "${String(section.type).slice(0, 60)}".`, `${path}.type`)); return }
-    for (const name of Object.keys(isObject(section.props) ? section.props : {})) if (!Object.hasOwn(definition.fields ?? {}, name)) errors.push(error('prop_unknown', `La propiedad "${name.slice(0, 40)}" no existe en ${definition.type}.`, `${path}.props.${name.slice(0, 40)}`))
+    for (const name of Object.keys(isObject(section.props) ? section.props : {})) if (!Object.hasOwn(definition.fields ?? {}, name) && !acceptsExtraProp(name, section.props[name])) errors.push(error('prop_unknown', `La propiedad "${name.slice(0, 40)}" no existe en ${definition.type}.`, `${path}.props.${name.slice(0, 40)}`))
     for (const [slot, list] of Object.entries(isObject(section.children) ? section.children : {})) if (Array.isArray(list)) list.forEach((child, index) => check(child, `${path}.children.${slot}[${index}]`, depth + 1))
   }
   for (const [id, definition] of Object.entries(components)) check(definition?.section, `components.${id.slice(0, 40)}.section`)

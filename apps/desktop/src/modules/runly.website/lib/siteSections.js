@@ -1,3 +1,4 @@
+import { draftType, sectionForMode } from './websiteMode.js'
 import { useMemo } from 'react'
 import { PUBLIC_ROUTE_ROOT } from './pageRoute.js'
 import { useSite, useWebsiteCapabilities } from '../hooks/useWebsite.js'
@@ -33,7 +34,7 @@ export function useSiteSidebarModule(activeModule, pathname, search = '') {
   const caps = useWebsiteCapabilities(id)
   return useMemo(() => {
     if (!id) return activeModule
-    const allowed = SECTIONS.filter((item) => caps.sections?.[item.id]?.allowed)
+    const allowed = SECTIONS.filter((item) => sectionForMode(item.id, draftType(site.data)) && caps.sections?.[item.id]?.allowed)
     return {
       ...activeModule,
       name: site.data?.name ?? 'Sitio web',
@@ -46,5 +47,5 @@ export function useSiteSidebarModule(activeModule, pathname, search = '') {
         ...(allowed.length ? allowed : SECTIONS.slice(0, 1)).map((item) => ({ label: item.label, path: `/sites/${siteId}${item.id === 'overview' ? '' : `/${item.id}`}`, icon: item.icon })),
       ],
     }
-  }, [activeModule, id, siteId, fromQuery, pathname, site.data?.name, caps.sections])
+  }, [activeModule, id, siteId, fromQuery, pathname, site.data, caps.sections])
 }

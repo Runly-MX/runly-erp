@@ -1,3 +1,4 @@
+import { isValidEffect } from './website-block-effects.js'
 import { createHash } from 'node:crypto'
 import {assertWebsiteAccess} from './website-authorization-service.js'
 import { WebsiteServiceError, notFound } from '../routes/website/service-helpers.js'
@@ -137,7 +138,7 @@ export function createWebsiteDraftService({ prisma }) {
   async function saveComponents(args) {
     if (args.expectedRevision === undefined) throw fail('expectedRevision requerida.')
     const components = args.components ?? {}
-    const problems = [...validateComponentDefinitions(components), ...componentCatalogErrors(components, BLOCK_CATALOG)]
+    const problems = [...validateComponentDefinitions(components), ...componentCatalogErrors(components, BLOCK_CATALOG, isValidEffect)]
     if (problems.length) throw Object.assign(fail(`Componentes no válidos: ${problems[0].message}`, problems[0].code), { details: problems.slice(0, 20) })
     return prisma.$transaction(async tx => {
       await lockSite(tx, args.companyId, args.siteId)

@@ -401,7 +401,7 @@ export default function WebsiteWizard() {
               />
             )}
             {currentStep === "template" && (
-              <WizardStepTemplate
+              <WizardStepTemplate siteType={data.siteType}
                 onNext={advance}
                 onBack={back}
                 isPending={createMutation.isPending}

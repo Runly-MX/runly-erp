@@ -1,3 +1,4 @@
+import { draftType } from '../lib/websiteMode.js'
 import { companyFetch } from '../../../lib/companyFetch.js'
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -119,13 +120,13 @@ export default function WebsitePaymentsScreen({ siteId: siteIdProp = null }) {
         />
       ) : (
         <>
-          {site.siteType !== 'ecommerce' && (
+          {draftType(site) !== 'ecommerce' && (
             <Alert role="status">
               <Info className="h-4 w-4" aria-hidden="true" />
               <div>
                 <AlertTitle>El checkout solo aplica a tiendas</AlertTitle>
                 <AlertDescription>
-                  Este sitio es de tipo <strong>{site.siteType}</strong>. El checkout de Stripe solo aplica a sitios de tipo <strong>ecommerce</strong>.
+                  Este sitio es de tipo <strong>{draftType(site)}</strong>. El checkout de Stripe solo aplica a sitios de tipo <strong>ecommerce</strong>.
                 </AlertDescription>
               </div>
             </Alert>

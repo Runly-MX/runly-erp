@@ -144,7 +144,8 @@ export function createWebsiteReleaseService({prisma,storage,runtime,readFile,aft
         if(base)verify(base)
         const pages=await tx.websitePage.findMany({where:{companyId:a.companyId,siteId:a.siteId,enabled:true}})
         const posts=await tx.websiteBlogPost.findMany({where:{companyId:a.companyId,siteId:a.siteId,enabled:true}})
-        const identity={...(current.draftIdentity??current),analyticsMode:current.analyticsMode,turnstileSiteKey:current.turnstileSiteKey}
+        // siteType gates store blocks and checkout; an identity written without it inherits the column.
+        const identity={siteType:current.siteType,...(current.draftIdentity??current),analyticsMode:current.analyticsMode,turnstileSiteKey:current.turnstileSiteKey}
         const theme=identity.themeId?await tx.websiteTheme.findFirst({where:{id:identity.themeId,companyId:a.companyId,siteId:a.siteId,enabled:true}}):null
         if(identity.themeId&&!theme)throw notFound('Recurso')
         const menus=await tx.websiteMenu.findMany({where:{companyId:a.companyId,siteId:a.siteId,enabled:true}})
@@ -236,6 +237,10 @@ export function createWebsiteReleaseService({prisma,storage,runtime,readFile,aft
             try {
               const definition=definitions.get(block.type)
               if(!definition)throw failure('unknown_block_type',422)
+              // Check the final, expanded tree, including retained routes and shared components.
+              if (definition.group === 'ecommerce' && captured.identity.siteType !== 'ecommerce') {
+                throw failure('store_block_requires_ecommerce', 422)
+              }
               // BookingFormBlock has no executable public booking contract, even with an empty ID.
               if(block.type==='ContactFormBlock'&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(block.props?.formId??''))throw failure('form_not_found',422)
               if(block.type==='BookingFormBlock')throw failure('dynamic_binding_unavailable',422)

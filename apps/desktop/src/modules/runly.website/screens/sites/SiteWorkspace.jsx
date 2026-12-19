@@ -1,3 +1,4 @@
+import { draftType, sectionForMode } from '../../lib/websiteMode.js'
 import { lazy, Suspense, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, AlertDescription, AlertTitle, ChipTabs, ErrorState, LoadingState } from '@runly/ui'
@@ -37,7 +38,7 @@ const APPEARANCE_TABS = [
   { value: 'templates', label: 'Plantillas', icon: LayoutTemplate },
 ]
 
-function Appearance({ siteId }) {
+function Appearance({ siteId, site }) {
   // ?tab= lets other screens (the template preview's back button) return to a specific tab.
   const [searchParams] = useSearchParams()
   const [tab, setTab] = useState(() => (APPEARANCE_TABS.some((item) => item.value === searchParams.get('tab')) ? searchParams.get('tab') : 'theme'))
@@ -49,7 +50,7 @@ function Appearance({ siteId }) {
       <Lazy>
         {tab === 'theme' && <ThemeScreen siteId={siteId} />}
         {tab === 'menus' && <MenusScreen siteId={siteId} />}
-        {tab === 'templates' && <TemplatesScreen siteId={siteId} />}
+        {tab === 'templates' && <TemplatesScreen siteId={siteId} siteType={draftType(site)} />}
       </Lazy>
     </div>
   )
@@ -78,7 +79,16 @@ export default function SiteWorkspace({ siteId, section = 'overview' }) {
 
   const data = site.data
   const props = { site: data, siteId, state, release: release.data ?? null, caps, pages, onPublish: () => setPublishOpen(true), onPreview: () => setPreviewOpen(true) }
-  const body = {
+  // Order history must remain reachable after a change of site type.
+  const unavailable = current !== 'orders' && !sectionForMode(current, draftType(data))
+  const body = unavailable ? (
+    <Alert className="m-4 w-auto" role="status">
+      <div>
+        <AlertTitle>Sección de tienda</AlertTitle>
+        <AlertDescription>Para usar esta sección, elige «Sitio con Catálogo» en Configuración y guarda el borrador. El sitio público conserva su versión hasta que publiques.</AlertDescription>
+      </div>
+    </Alert>
+  ) : {
     overview: <SiteOverview {...props} />,
     pages: <SitePages {...props} />,
     publishing: <SitePublishing {...props} />,

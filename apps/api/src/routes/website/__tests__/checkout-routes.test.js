@@ -20,18 +20,18 @@ const VARIANT_ID = "01900000-0000-7000-8000-0000000000v1";
 // this, never a client-supplied override.
 const REAL_PRICE = "500.0000";
 
-function buildPrisma({ hasStripeKey = true, hasProduct = true, hasVariant = true, variantMatchesProduct = true } = {}) {
+function buildPrisma({ publishedType = "ecommerce", inherited = false, hasStripeKey = true, hasProduct = true, hasVariant = true, variantMatchesProduct = true } = {}) {
   return {
     $queryRaw: async (strings) => {
       const text = strings.join(" ");
       if (/FROM\s+website_site\s+WHERE/.test(text)) {
         return hasStripeKey
-          ? [{ stripe_secret_key: "encrypted:sk_test_xxx", stripe_success_message: null, company_id: COMPANY_ID }]
-          : [{ stripe_secret_key: null, stripe_success_message: null, company_id: COMPANY_ID }];
+          ? [{ published_type: publishedType, stripe_secret_key: "encrypted:sk_test_xxx", stripe_success_message: null, company_id: COMPANY_ID }]
+          : [{ published_type: publishedType, stripe_secret_key: null, stripe_success_message: null, company_id: COMPANY_ID }];
       }
       if (text.includes("FROM catalog_product_variant")) {
         return hasVariant
-          ? [{ id: VARIANT_ID, product_id: variantMatchesProduct ? PRODUCT_ID : "other-product", price: "999.0000" }]
+          ? [{ id: VARIANT_ID, product_id: variantMatchesProduct ? PRODUCT_ID : "other-product", price_inherited: inherited, price: inherited ? "0" : "999.0000" }]
           : [];
       }
       if (text.includes("FROM catalog_product")) {
@@ -109,6 +109,33 @@ describe("POST /checkout — price/currency/name come from the catalog, never th
     assert.equal(res.status, 200);
     assert.equal(capture.sessionParams.line_items[0].price_data.unit_amount, 99900);
   });
+
+  it("uses the parent price for a variant with inherited price", async () => {
+    const { app, capture } = buildApp({ prismaOverrides: { inherited: true } });
+    const res = await app.request("/checkout", {
+      method: "POST",
+      headers: { "X-Site-Id": SITE_ID, "Content-Type": "application/json" },
+      body: JSON.stringify({ items: [{ productId: PRODUCT_ID, variantId: VARIANT_ID, qty: 1 }] }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(capture.sessionParams.line_items[0].price_data.unit_amount, 50000);
+    assert.equal(capture.order.lines[0].price, 500);
+  });
+
+  for (const publishedType of ["website", "landing", "blog", null]) {
+    it(`refuses a checkout before creating an order for published type ${publishedType}`, async () => {
+      const { app, capture } = buildApp({ prismaOverrides: { publishedType } });
+      const res = await app.request("/checkout", {
+        method: "POST",
+        headers: { "X-Site-Id": SITE_ID, "Content-Type": "application/json" },
+        body: JSON.stringify({ items: [{ productId: PRODUCT_ID, qty: 1 }] }),
+      });
+      assert.equal(res.status, 409);
+      assert.equal((await res.json()).code, "store_unavailable");
+      assert.equal(capture.order, undefined);
+      assert.equal(capture.sessionParams, undefined);
+    });
+  }
 
   it("rejects a variant that belongs to a different product", async () => {
     const { app } = buildApp({ prismaOverrides: { variantMatchesProduct: false } });

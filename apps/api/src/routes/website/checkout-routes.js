@@ -27,13 +27,23 @@ export function createPublicCheckoutRouter({ prisma, StripeImpl = Stripe, decryp
 
     try {
       const sites = await prisma.$queryRaw`
-        SELECT stripe_secret_key, stripe_success_message, company_id
+        SELECT stripe_secret_key, stripe_success_message, company_id,
+          CASE WHEN NOT release_managed THEN site_type::text
+            ELSE (SELECT r.manifest->'identity'->>'siteType' FROM website_release r
+              WHERE r.id = website_site.active_release_id AND r.site_id = website_site.id
+                AND r.company_id = website_site.company_id AND r.state = 'ready'
+                AND r.manifest->>'kind' = 'builder')
+          END AS published_type
         FROM website_site
-        WHERE id = ${siteId}::uuid AND enabled = true
+        WHERE id = ${siteId}::uuid AND enabled = true AND status = 'published' AND source_type = 'builder'
         LIMIT 1
       `
       const site = sites[0]
-      if (!site?.stripe_secret_key) {
+      // Draft edits do not change the active store. Rollback must follow the active manifest.
+      if (site?.published_type !== 'ecommerce') {
+        return c.json({ code: 'store_unavailable', error: 'Este sitio no tiene una tienda publicada.' }, 409)
+      }
+      if (!site.stripe_secret_key) {
         return c.json({ error: 'Stripe no configurado para este sitio' }, 400)
       }
 
@@ -58,7 +68,7 @@ export function createPublicCheckoutRouter({ prisma, StripeImpl = Stripe, decryp
       const variantIds = [...new Set(items.map((i) => i.variantId).filter(Boolean).map(String))]
       const variants = variantIds.length
         ? await prisma.$queryRaw`
-            SELECT id, product_id, price
+            SELECT id, product_id, price, price_inherited
             FROM catalog_product_variant
             WHERE id = ANY(${variantIds}::uuid[])
               AND company_id = ${site.company_id}::uuid
@@ -79,7 +89,7 @@ export function createPublicCheckoutRouter({ prisma, StripeImpl = Stripe, decryp
           if (!variant || variant.product_id !== product.id) {
             return c.json({ error: 'Una variante seleccionada ya no esta disponible' }, 400)
           }
-          unitPrice = variant.price
+          unitPrice = variant.price_inherited ? product.price : variant.price
         }
         resolvedLines.push({ productId: product.id, variantId: item.variantId ? String(item.variantId) : null, name: product.name, price: Number(unitPrice), currency: product.currency, qty: Number(item.qty) })
       }

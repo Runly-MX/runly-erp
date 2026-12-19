@@ -13,12 +13,7 @@ import { ErrorNotice } from '../../components/ErrorNotice.jsx'
 import { SiteSectionHeader } from '../../components/SiteSectionHeader.jsx'
 import { SiteIconChip, SitePanel } from '../../components/SitePanel.jsx'
 
-const TYPES = [
-  { value: 'website', label: 'Sitio informativo' },
-  { value: 'ecommerce', label: 'Sitio con Catálogo' },
-  { value: 'blog', label: 'Blog' },
-  { value: 'landing', label: 'Landing page' },
-]
+import { draftType, SITE_TYPES } from '../../lib/websiteMode.js'
 
 // Navigation row to a sub-screen: tinted chip, label, hint and chevron; 44px+ tall.
 function LinkRow({ icon, tone, label, hint, onClick }) {
@@ -39,7 +34,7 @@ export default function SiteSettings({ site, siteId, caps }) {
   const queryClient = useQueryClient()
   const { api, companyId } = useWebsiteScope()
   const baseName = site.draftIdentity?.name ?? site.name ?? ''
-  const baseType = site.draftIdentity?.siteType ?? site.siteType ?? 'website'
+  const baseType = draftType(site)
   const [name, setName] = useState(baseName)
   const [siteType, setSiteType] = useState(baseType)
   const [busy, setBusy] = useState(false)
@@ -95,7 +90,7 @@ export default function SiteSettings({ site, siteId, caps }) {
       <SitePanel id="identity-title" icon={IdCard} tone="blue" title="Identidad" description="Los cambios se guardan en el borrador y llegan al sitio público cuando publiques.">
         <div className="grid gap-4 md:grid-cols-2">
           <TextField label="Nombre del sitio" value={name} onChange={(e) => setName(e.target.value)} required />
-          <SelectField label="Tipo de sitio" value={siteType} onChange={setSiteType} options={TYPES} />
+          <SelectField label="Tipo de sitio" value={siteType} onChange={setSiteType} options={SITE_TYPES} />
         </div>
         {siteType !== baseType && (
           <p className="mt-3 flex gap-2 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
@@ -142,7 +137,10 @@ export default function SiteSettings({ site, siteId, caps }) {
       <SitePanel id="adv-title" icon={SlidersHorizontal} tone="neutral" title="Avanzado" description="El correo (SMTP) es de la empresa y lo comparten sus sitios. La analítica, el antispam y los pagos se guardan en este sitio.">
         <div className="grid gap-2 sm:grid-cols-2">
           <LinkRow icon={Mail} tone="blue" label="Correo, antispam y analítica" hint="Envío de formularios, protección y métricas" onClick={() => navigate(sitePath(siteId, 'advanced'))} />
-          <LinkRow icon={CreditCard} tone="emerald" label="Pagos" hint="Cobros en línea de este sitio" onClick={() => navigate(sitePath(siteId, 'payments'))} />
+          {baseType === 'ecommerce' && caps.sections?.payments?.allowed && <LinkRow icon={CreditCard} tone="emerald" label="Pagos" hint="Cobros en línea de este sitio" onClick={() => navigate(sitePath(siteId, 'payments'))} />}
+          {baseType !== 'ecommerce' && caps.sections?.orders?.allowed && (
+            <LinkRow icon={CreditCard} tone="blue" label="Historial de pedidos" hint="Consulta pedidos anteriores aunque el sitio haya cambiado de tipo." onClick={() => navigate(sitePath(siteId, 'orders'))} />
+          )}
         </div>
       </SitePanel>
 

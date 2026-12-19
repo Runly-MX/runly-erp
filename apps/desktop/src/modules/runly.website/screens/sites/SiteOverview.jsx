@@ -1,3 +1,4 @@
+import { draftType } from '../../lib/websiteMode.js'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Alert, AlertDescription, AlertTitle, StatusPill } from '@runly/ui'
@@ -34,12 +35,12 @@ export default function SiteOverview({ site, siteId, state, release, caps, pages
   const items = [
     { id: 'pages', label: 'Crear tus páginas', icon: FileText, hint: 'Empieza con una plantilla o una página en blanco.', done: pageList.length > 0, action: () => navigate(sitePath(siteId, 'pages')), cta: 'Ir a Páginas' },
     { id: 'content', label: 'Agregar contenido en el editor', icon: Pencil, hint: 'Escribe tus textos y agrega imágenes y secciones.', done: Number(site.draftRevision ?? 0) > 0, action: () => firstPage && navigate(editorPath(siteId, firstPage.id)), cta: 'Abrir el editor', disabled: !firstPage },
-    { id: 'catalog', label: 'Conectar tu Catálogo', icon: ShoppingBag, hint: 'Muestra tus productos en el sitio.', optional: true, done: false, action: () => navigate('/app/m/runly.catalog'), cta: 'Abrir Catálogo' },
+    { id: 'catalog', label: 'Conectar tu Catálogo', icon: ShoppingBag, hint: 'Muestra tus productos en el sitio.', optional: true, done: false, action: () => navigate(sitePath(siteId, 'catalog')), cta: 'Abrir Catálogo' },
     { id: 'form', label: 'Agregar un formulario de contacto', icon: Mail, hint: 'Recibe mensajes de tus visitantes.', optional: true, done: false, action: () => navigate(sitePath(siteId, 'forms')), cta: 'Ir a Formularios' },
     { id: 'domain', label: 'Elegir la dirección del sitio', icon: Globe, hint: 'El nombre con el que te encuentran.', optional: true, done: hasDomain, action: () => navigate(sitePath(siteId, 'domains')), cta: 'Ir a Dominios' },
     { id: 'preview', label: 'Ver una vista previa', icon: Eye, hint: 'Revisa cómo se ve antes de publicar.', done: false, action: onPreview, cta: 'Ver vista previa', disabled: !caps.previewSite.allowed },
     { id: 'publish', label: 'Publicar', icon: Rocket, hint: 'Haz visible tu sitio para todos.', done: Boolean(site.activeReleaseId), action: onPublish, cta: 'Publicar', disabled: !caps.publish.allowed },
-  ].filter((item) => !dismissed.has(item.id))
+  ].filter((item) => !dismissed.has(item.id) && (item.id !== 'catalog' || (draftType(site) === 'ecommerce' && caps.sections?.catalog?.allowed)))
   const doneCount = items.filter((item) => item.done).length
 
   function dismiss(id) {

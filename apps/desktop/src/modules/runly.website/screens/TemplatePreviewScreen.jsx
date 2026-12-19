@@ -1,3 +1,4 @@
+import { draftType } from '../lib/websiteMode.js'
 import { companyFetch } from '../../../lib/companyFetch.js'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
@@ -22,6 +23,7 @@ import {usePages, useWebsiteCapabilities} from '../hooks/useWebsite.js'
 import {newIdempotencyKey} from '../lib/websiteApi.js'
 import {describeError} from '../lib/websiteErrors.js'
 import { allTemplates } from '../../../website/runlyTemplates/index.js'
+import { templatesForType } from '../lib/compatibleTemplates.js'
 import { RunlySiteFrame } from '../../../website/RunlySiteFrame.jsx'
 import {
   universalRunlyBlocks,
@@ -144,6 +146,7 @@ export default function TemplatePreviewScreen() {
     const routes = new Set((template?.pages ?? []).filter((p) => selectedPageIds.includes(p.id)).map((p) => p.routePath))
     return (sitePages.data ?? []).filter((page) => routes.has(page.routePath))
   }, [template, selectedPageIds, sitePages.data])
+  const incompatible = site && template && !templatesForType(draftType(site)).includes(template)
   const replacing = replaceExisting && conflicts.length > 0
 
   const applyMutation = useMutation({
@@ -151,6 +154,10 @@ export default function TemplatePreviewScreen() {
       if (!template || !site) throw new Error('Sin plantilla o sitio seleccionado')
       // Every page write bumps the site revision, so read the current one instead of the cached site.
       const fresh=await apiFetch(`/website/sites/${site.id}`,token)
+      if (!templatesForType(draftType(fresh.data)).includes(template)) {
+        await siteQuery.refetch()
+        throw Object.assign(new Error('El tipo del sitio cambió'), { code: 'revision_conflict' })
+      }
       const body={expectedRevision:fresh.data.draftRevision,pageIds:selectedPageIds,includeTheme:Boolean(template.themeTokens&&caps.templatesApplyTheme?.allowed),replaceExisting:replacing}
       const hash=JSON.stringify({...body,expectedRevision:undefined})
       if(commandRef.current?.hash!==hash)commandRef.current={hash,body,key:newIdempotencyKey()}
@@ -247,6 +254,9 @@ export default function TemplatePreviewScreen() {
         </div>
 
         <div className="space-y-2 border-t border-[hsl(var(--border))] p-4">
+          {incompatible && (
+            <p role="status" className="text-sm">La plantilla requiere bloques de otro tipo de sitio. Revisa el tipo del borrador en Configuración antes de aplicarla.</p>
+          )}
           {!site && (
             <p className="flex gap-2 text-xs text-amber-700 dark:text-amber-400">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -273,7 +283,7 @@ export default function TemplatePreviewScreen() {
           <Button
             className="w-full"
             onClick={() => setConfirmOpen(true)}
-            disabled={applyMutation.isPending || selectedPageIds.length === 0 || !site || !caps.templatesApply?.allowed || (conflicts.length > 0 && !replaceExisting)}
+            disabled={Boolean(incompatible) || applyMutation.isPending || selectedPageIds.length === 0 || !site || !caps.templatesApply?.allowed || (conflicts.length > 0 && !replaceExisting)}
           >
             <Wand2 className="mr-1.5 h-4 w-4" aria-hidden />
             {applyMutation.isPending

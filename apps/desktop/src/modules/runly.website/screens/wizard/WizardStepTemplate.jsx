@@ -2,9 +2,9 @@
 import { useState } from 'react'
 import { Badge, Button, Checkbox } from '@runly/ui'
 import { ArrowLeft, FilePlus2, Loader2 } from 'lucide-react'
-import { allTemplates } from '../../../../website/runlyTemplates/index.js'
+import { templatesForType } from '../../lib/compatibleTemplates.js'
 
-export function WizardStepTemplate({ onNext, onBack, isPending }) {
+export function WizardStepTemplate({ onNext, onBack, isPending, siteType = 'website' }) {
   const [selectedTemplate, setSelectedTemplate] = useState(null)
   const [selectedPages,    setSelectedPages]    = useState([])
 
@@ -31,7 +31,7 @@ export function WizardStepTemplate({ onNext, onBack, isPending }) {
               <span className="block text-sm text-[hsl(var(--muted-foreground))]">Sin plantilla: tú agregas las páginas.</span>
             </span>
           </button>
-          {allTemplates.map((tpl) => (
+          {templatesForType(siteType).map((tpl) => (
             <button
               key={tpl.id}
               type="button"

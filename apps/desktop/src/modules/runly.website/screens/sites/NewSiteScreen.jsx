@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { defaultTheme, defineTheme } from '@raulbellosom/atlas-web-builder'
 import { Alert, AlertDescription, AlertTitle, Button, ProgressBar, StatusPill, TextField } from '@runly/ui'
-import { AlertTriangle, Archive, ArrowLeft, Check, CheckCircle2, Circle, FileText, Loader2, LayoutTemplate, PanelsTopLeft, Palette, ShoppingBag, Sparkles } from 'lucide-react'
+import { AlertTriangle, Archive, BookOpen, ArrowLeft, Check, CheckCircle2, Circle, FileText, Loader2, LayoutTemplate, PanelsTopLeft, Palette, ShoppingBag, Sparkles } from 'lucide-react'
 import { companyFetch } from '../../../../lib/companyFetch.js'
 import { getApiUrl } from '../../../../lib/runtimeConfig.js'
 import { useAuth } from '../../../../auth/AuthProvider.jsx'
@@ -25,6 +25,8 @@ const STEPS = [
 const SCENARIOS = [
   { id: 'website', icon: FileText, art: 'from-orange-500 to-amber-400', title: 'Sitio informativo', description: 'Páginas, contacto y blog, sin tienda. Es lo más simple para empezar.', recommended: true },
   { id: 'ecommerce', icon: ShoppingBag, art: 'from-sky-500 to-cyan-400', title: 'Sitio con Catálogo', description: 'Muestra los productos publicados de tu Catálogo. No los duplica.' },
+  { id: 'blog', icon: BookOpen, art: 'from-teal-700 to-emerald-500', title: 'Blog', description: 'Publica artículos y organiza tus páginas editoriales.' },
+  { id: 'landing', icon: LayoutTemplate, art: 'from-indigo-600 to-blue-500', title: 'Landing page', description: 'Presenta una campaña con una llamada a la acción.' },
   { id: 'zip', icon: Archive, art: 'from-slate-600 to-slate-400', title: 'Importar un sitio (ZIP)', description: 'Sube un sitio estático ya compilado. No se instala ni se ejecuta código del servidor.' },
 ]
 
@@ -86,7 +88,7 @@ export default function NewSiteScreen() {
   const mark = (id, status, detail) => setSteps((prev) => prev?.map((item) => (item.id === id ? { ...item, status, detail } : item)) ?? prev)
 
   async function run(template, selectedPages, currentIdentity, startFrom = 0) {
-    const siteType = scenario === 'ecommerce' ? 'ecommerce' : 'website'
+    const siteType = scenario
     const plan = [
       { id: 'site', label: 'Crear el sitio (borrador privado)', optional: false },
       { id: 'logo', label: 'Subir el logo', optional: true, skip: !currentIdentity?.logoFile },
@@ -283,7 +285,7 @@ export default function NewSiteScreen() {
       )}
       {step === 2 && (
         <section aria-label={current.title} className="space-y-4">
-          <WizardStepTemplate onBack={() => setStep(1)} isPending={false} onNext={({ template, selectedPages }) => run(template, selectedPages, identity)} />
+          <WizardStepTemplate siteType={scenario} onBack={() => setStep(1)} isPending={false} onNext={({ template, selectedPages }) => run(template, selectedPages, identity)} />
         </section>
       )}
       {step === 0 && (

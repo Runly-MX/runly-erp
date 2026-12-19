@@ -84,6 +84,9 @@ export function createWebsiteApi(token) {
     deleteSite: (siteId, confirmName) => call(`/website/sites/${s(siteId)}`, { method: 'DELETE', body: { confirmName } }),
     listPages: (siteId, o) => call(`${site(siteId)}/pages`, o),
     createPage: (siteId, data, idempotencyKey) => call(`${site(siteId)}/pages`, { method: 'POST', body: data, idempotencyKey }),
+    getComponents: (siteId, o) => call(site(siteId) + '/components', o),
+    saveComponents: (siteId, body, idempotencyKey) =>
+      call(site(siteId) + '/components', { method: 'PUT', body, idempotencyKey }),
     getDraft: (siteId, pageId, o) => call(`${site(siteId)}/pages/${s(pageId)}/draft`, o),
     saveDraft: (siteId, pageId, data, idempotencyKey) =>
       call(`${site(siteId)}/pages/${s(pageId)}/draft`, { method: 'PUT', body: data, idempotencyKey }),
