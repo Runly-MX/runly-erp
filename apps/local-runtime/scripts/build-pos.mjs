@@ -87,6 +87,8 @@ if (r.status !== 0) { console.error(`[build-pos] tauri build failed (${r.status}
 const exe = join(targetDir, 'release', 'runly_local_runtime.exe')
 if (!existsSync(exe)) throw new Error(`missing ${exe}`)
 if (!lab) scanProduct(exe)
+// Build record next to the binary: lab-preflight.mjs refuses a release-lab binary whose version is not the tree's (throwaway builds).
+writeFileSync(join(targetDir, 'release', 'runly-build.json'), JSON.stringify({ version, variant, sha256: sha256(exe), builtAt: new Date().toISOString() }, null, 2))
 const out = join(ROOT, 'dist', `${variant}-${version}`)
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })

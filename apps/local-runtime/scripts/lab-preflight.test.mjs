@@ -1,9 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { fnv1a64, preflight, EXES } from './lab-preflight.mjs'
+import { fnv1a64, preflight, EXES, releaseVersionProblems } from './lab-preflight.mjs'
 
 test('FNV-1a 64 matches the reference vectors', () => {
   assert.equal(fnv1a64([]), 'cbf29ce484222325')
@@ -32,4 +34,19 @@ test('a binary without identity, missing or of another kind is refused with the 
 test('the debug binary built from this tree is accepted (when present)', { skip: !existsSync(EXES.debug) }, () => {
   const r = preflight(EXES.debug, { kind: 'debug' })
   assert.deepEqual(r.problems, [], 'rebuild the debug binary if this fails after a code change')
+})
+
+test('a release-lab binary of another version (throwaway build) or without its build record is refused', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'runly-preflight-rec-')), exe = join(dir, 'runly_local_runtime.exe')
+  const tree = JSON.parse(readFileSync(new URL('../src-tauri/tauri.pos.conf.json', import.meta.url), 'utf8')).version
+  try {
+    writeFileSync(exe, 'binary bytes'); const sha256 = createHash('sha256').update('binary bytes').digest('hex')
+    assert.match(releaseVersionProblems(exe).join(), /BUILD_RECORD_MISSING/)
+    writeFileSync(join(dir, 'runly-build.json'), JSON.stringify({ version: '0.11.1-updlab.2', variant: 'lab', sha256 }))
+    assert.match(releaseVersionProblems(exe).join(), /BUILD_VERSION/)
+    writeFileSync(join(dir, 'runly-build.json'), JSON.stringify({ version: tree, variant: 'lab', sha256: '0'.repeat(64) }))
+    assert.match(releaseVersionProblems(exe).join(), /BUILD_RECORD_MISMATCH/)
+    writeFileSync(join(dir, 'runly-build.json'), JSON.stringify({ version: tree, variant: 'lab', sha256 }))
+    assert.deepEqual(releaseVersionProblems(exe), [])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

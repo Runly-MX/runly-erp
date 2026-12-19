@@ -6,6 +6,8 @@
 //   1. Disposable certificate (current user, no admin), e.g.:
 //      New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Runly POS LAB disposable' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
 //   2. RUNLY_WIN_SIGN_THUMBPRINT=<thumbprint> RUNLY_WIN_SIGN_UNTRUSTED=1 node apps/local-runtime/scripts/build-pos.mjs lab --version <from>   (and <to>)
+//      FROM may also be the unsigned lab build of the current candidate (dist/lab-<candidate>): the updater under test is then
+//      the candidate's own code, updating to a signed throwaway build of the same commit (e.g. 0.11.0-rc.6 -> 0.11.0-rc.6.1).
 //   3. RUNLY_LAB_FROM_VERSION=<from> RUNLY_LAB_TO_VERSION=<to> RUNLY_LAB_SIGN_THUMBPRINT=<thumbprint> node apps/local-runtime/scripts/signed-update-lab.mjs
 //   4. Remove the certificate (Remove-Item Cert:\CurrentUser\My\<thumbprint>) and the two dist/lab-<version> folders.
 // The app runs on its REAL lab data directory (%LOCALAPPDATA%\mx.runly.pos.lab), which must not exist or be empty; the run removes
@@ -89,7 +91,8 @@ try {
   const tampered = join(ROOT, 'downloads', 'tampered-setup.exe'); copyFileSync(installer(TO), tampered)
   const bytes = readFileSync(tampered); bytes[Math.floor(bytes.length / 2)] ^= 0xff; writeFileSync(tampered, bytes)
   const sigs = { from: authenticode(installer(FROM)), to: authenticode(installer(TO)), tampered: authenticode(tampered) }
-  step('S1. both lab installers carry an Authenticode signature by the disposable certificate (untrusted root: UnknownError); a copy with one changed byte reports HashMismatch', signedBy(installer(FROM)) && signedBy(installer(TO)) && sigs.tampered.status === 'HashMismatch', JSON.stringify(sigs))
+  const fromSigned = signedBy(installer(FROM))
+  step(`S1. the ${TO} installer carries an Authenticode signature by the disposable certificate (untrusted root: UnknownError); a copy with one changed byte reports HashMismatch; ${FROM} is ${fromSigned ? 'signed too' : 'the unsigned candidate'}`, signedBy(installer(TO)) && sigs.tampered.status === 'HashMismatch' && (fromSigned || sigs.from.status === 'NotSigned'), JSON.stringify(sigs))
 
   const pki = labCerts(join(ROOT, 'pki'), RUN)
   B = await startRealBackend({ products: 60 })
@@ -112,7 +115,7 @@ try {
   const opened = await T('open', { opId: randomUUID(), opening: '500.00' })
   B.faults.offline = true
   const s = []; for (let i = 0; i < 3; i++) s.push(await sell(codes[i]))
-  step(`S2. ${FROM} installed silently (its executable signed by the same certificate), provisioned over HTTPS, till open, 3 sales pending offline`, r1.status === 0 && info1?.version === FROM && signedBy(EXE) && prov.ok && first.ok && opened.ok && s.every((x) => x.ok) && (await salesPending()) === 3, `exit=${r1.status} v=${info1?.version} exe=${JSON.stringify(authenticode(EXE))} pending=${await salesPending()}`)
+  step(`S2. ${FROM} installed silently (${fromSigned ? 'its executable signed by the same certificate' : 'unsigned candidate'}), provisioned over HTTPS, till open, 3 sales pending offline`, r1.status === 0 && info1?.version === FROM && (!fromSigned || signedBy(EXE)) && prov.ok && first.ok && opened.ok && s.every((x) => x.ok) && (await salesPending()) === 3, `exit=${r1.status} v=${info1?.version} exe=${JSON.stringify(authenticode(EXE))} pending=${await salesPending()}`)
 
   // ---- What must never run ----
   const download = join(ROOT, 'downloads', `Runly POS LAB_${TO}_x64-setup.exe`); copyFileSync(installer(TO), download)

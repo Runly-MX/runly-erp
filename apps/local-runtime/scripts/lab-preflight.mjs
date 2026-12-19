@@ -6,6 +6,7 @@
 //
 // Usage in a lab:   import { preflightOrExit } from './lab-preflight.mjs'; preflightOrExit(EXE, { kind: 'debug' })
 // CLI:              node apps/local-runtime/scripts/lab-preflight.mjs [debug|release-lab] [exe]
+import { createHash } from 'node:crypto'
 import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -71,6 +72,24 @@ export function binaryIdentity(exe) {
   return { ...fields, schema: Number(fields.schema), files: Number(fields.files) }
 }
 
+/** rc.6: the source identity does not cover the version, so a throwaway build of the same tree (build-pos.mjs lab --version X,
+ *  e.g. the signed-update lab's) would pass as the candidate. A release-lab binary must sit next to its build record: artifacts.json
+ *  (a dist/ candidate) or runly-build.json (written by build-pos.mjs into target-pos-lab/release), with the same SHA-256 and the
+ *  version of tauri.pos.conf.json. */
+export function releaseVersionProblems(exe) {
+  const want = JSON.parse(readFileSync(join(TAURI_DIR, 'tauri.pos.conf.json'), 'utf8')).version
+  const dir = dirname(exe)
+  let rec = null
+  if (existsSync(join(dir, 'runly-build.json'))) rec = JSON.parse(readFileSync(join(dir, 'runly-build.json'), 'utf8'))
+  else if (existsSync(join(dir, 'artifacts.json'))) { const m = JSON.parse(readFileSync(join(dir, 'artifacts.json'), 'utf8')); rec = { version: m.version, variant: m.variant, sha256: m.artifacts?.find((a) => a.kind === 'executable')?.sha256 } }
+  if (!rec) return ['BUILD_RECORD_MISSING: no runly-build.json or artifacts.json next to the binary (built before rc.6 or copied by hand)']
+  const problems = []
+  if (rec.variant !== 'lab') problems.push(`BUILD_VARIANT: record says ${rec.variant}, lab needs the lab variant`)
+  if (rec.version !== want) problems.push(`BUILD_VERSION: binary is ${rec.version}, the tree is at ${want} (a throwaway or older build)`)
+  if (rec.sha256 !== createHash('sha256').update(readFileSync(exe)).digest('hex')) problems.push('BUILD_RECORD_MISMATCH: the binary is not the one its build record describes')
+  return problems
+}
+
 /** Returns { ok, problems[], binary, tree, rebuild }. `needs`: native commands the lab will call. */
 export function preflight(exe, { kind = 'debug', app = 'runly.pos', needs = [] } = {}) {
   const problems = []
@@ -85,6 +104,7 @@ export function preflight(exe, { kind = 'debug', app = 'runly.pos', needs = [] }
       if (binary.app !== app) problems.push(`APP_ID: binary is ${binary.app}, lab needs ${app}`)
       if (binary.schema !== tree.schema) problems.push(`SCHEMA: binary migrates to v${binary.schema}, tree is at v${tree.schema}`)
       if (binary.id !== tree.id) problems.push(`SOURCES_CHANGED: binary ${binary.id}, tree ${tree.id} (Rust, migrations, UI, manifests or permissions changed since the build)`)
+      if (kind === 'release-lab') problems.push(...releaseVersionProblems(exe))
     }
   }
   const allowed = readFileSync(join(TAURI_DIR, 'permissions/local-identity.toml'), 'utf8')
