@@ -96,6 +96,7 @@ export default function ProductsGridRenderer({ categorySlug = '', limit = 8, col
 
   return (
     <section style={{ padding: 'clamp(40px, 6cqw, 72px) 24px', background: PAPER }}>
+      <noscript><p>Activa JavaScript para consultar los productos y sus precios actuales del catálogo.</p></noscript>
       <Styles />
       <div style={{ maxWidth: 1200, marginInline: 'auto' }}>
         {(showSearch || showCategories) && (

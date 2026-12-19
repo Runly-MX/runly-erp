@@ -1,10 +1,10 @@
-import { createRequire } from 'node:module'
+import { BLOCK_CATALOG } from '../routes/website/page-document.js'
 import { isEffectProp } from './website-block-effects.js'
 
 // Built-in templates were authored against looser block props than the publishable catalog enforces
 // (select values outside the options, props the block does not have). They are conformed when applied so a template
 // never produces a draft that publishing rejects: selects snap to the nearest option, unknown props are dropped.
-const catalog = createRequire(import.meta.url)('../routes/website/block-catalog.json')
+const catalog = BLOCK_CATALOG
 const definitions = new Map(catalog.blocks.map((block) => [block.type, block]))
 // Rough conversion to pixels (900px viewport, 8px per ch) only to pick the closest option across units.
 const px = (value) => {

@@ -4,7 +4,7 @@ const MODES = [
   {
     value: 'web_builder',
     label: 'Web Builder',
-    description: 'Editor visual de paginas, bloques y plantillas.',
+    description: 'Editor visual de p?ginas, bloques y plantillas.',
     icon: Globe,
     features: ['Editor visual', 'Plantillas prediseñadas', 'Blog y formularios'],
   },
@@ -13,19 +13,21 @@ const MODES = [
     label: 'Subir ZIP / Pre-render',
     description: 'Sube el dist de tu proyecto ya compilado.',
     icon: Upload,
-    features: ['Sitio estatico personalizado', 'Cualquier framework', 'Sin editor visual'],
+    features: ['Sitio est?tico personalizado', 'Cualquier framework', 'Sin editor visual'],
   },
 ]
 
 export function WizardStepMode({ value, onNext }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" role="radiogroup" aria-label="Forma de crear el sitio">
       {MODES.map((mode) => {
         const Icon = mode.icon
         const selected = value === mode.value
         return (
           <button
             key={mode.value}
+            role="radio"
+            aria-checked={selected}
             type="button"
             onClick={() => onNext(mode.value)}
             className={`w-full text-left rounded-2xl border-2 p-5 transition-all duration-200 ${

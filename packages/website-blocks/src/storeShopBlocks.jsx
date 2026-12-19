@@ -45,7 +45,7 @@ function ProductDetail({ backHref, cartHref, addLabel, zoomImage }) {
   }, [configured])
 
   const { product } = state
-  if (state.status === 'loading') return <section style={section}><div style={{ ...wrap, aspectRatio: '16 / 9', borderRadius: 20, background: '#EFE7DB' }} aria-busy="true" /></section>
+  if (state.status === 'loading') return <section style={section}><noscript><p>Activa JavaScript para consultar el precio y las variantes de este producto.</p></noscript><div style={{ ...wrap, aspectRatio: '16 / 9', borderRadius: 20, background: '#EFE7DB' }} aria-busy="true" /></section>
   if (!product) {
     return (
       <section style={section}><div style={{ ...wrap, textAlign: 'center', padding: '64px 0' }}>

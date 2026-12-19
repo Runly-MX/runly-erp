@@ -18,6 +18,7 @@ import {createWebsiteRouter} from '../index.js'
 import {createDistServeService} from '../../../services/dist-serve-service.js'
 import {createWebsiteOriginGuard} from '../../../services/website-origin-guard.js'
 import {createWebsiteAdapter} from '../../../mcp/adapters/website.js'
+import {createCatalogPublicService} from '../../catalog/catalog-public-service.js'
 import {createWebsiteDomain} from '../../../../../../packages/sdk/src/domains/website.js'
 import {testPermission,ALL} from './security-fixtures.js'
 const url=process.env.RUNLY_WEBSITE_TEST_DATABASE_URL,marker=process.env.RUNLY_WEBSITE_TEST_DISPOSABLE
@@ -266,7 +267,9 @@ test('history cursor is scoped to the same tenant and site',async()=>{
  assert.ok([a.id,b.id].includes(next.data[0].id))
 })
 test('a real loopback HTTP server resolves a Host header without public DNS and keeps Catalog accessible',async()=>{
- const f=await fixture(),r=await f.prepare();await f.activate(r)
+ const f=await fixture()
+ await f.svc.saveSiteDraft({...f.args,expectedRevision:(await db.websiteSite.findUnique({where:{id:f.site.id}})).draftRevision,data:{siteType:'ecommerce'}})
+ const r=await f.prepare();await f.activate(r)
  const product=await db.catalogProduct.create({data:{id:await uuid(),companyId:f.company.id,name:'Public fixture',slug:'public-fixture',price:10,published:true}})
  // New sites use explicit catalog selection (20261218120000): a published product stays hidden until the site includes it.
  const hiddenFirst=await db.$queryRaw`SELECT count(*)::int n FROM website_catalog_product WHERE site_id=${f.site.id}::uuid AND product_id=${product.id}::uuid`;assert.equal(hiddenFirst[0].n,0)
@@ -281,6 +284,24 @@ test('a real loopback HTTP server resolves a Host header without public DNS and 
    const catalog=await httpFetch(base+'/public/catalog/products',{headers});assert.equal(catalog.status,200);assert.equal((await catalog.json()).data[0].id,product.id)
    assert.equal((await httpFetch(base+'/public/site/',{headers:{Host:'unknown.example.test'}})).status,404)
  }finally{await new Promise(resolve=>server.close(resolve))}
+})
+
+test('catalog exposure follows the active release mode through draft changes and rollback',async()=>{
+ const f=await fixture(),catalog=createCatalogPublicService({prisma:db})
+ const product=await db.catalogProduct.create({data:{companyId:f.company.id,name:'Mode fixture',slug:`mode-${f.site.id}`,price:10,published:true}})
+ await db.websiteCatalogProduct.create({data:{companyId:f.company.id,siteId:f.site.id,productId:product.id,included:true}})
+ const a=await f.prepare('mode-original-prepare-key');await f.activate(a,'mode-original-activate-key')
+ const args={companyId:f.company.id,siteId:f.site.id}
+ assert.deepEqual((await catalog.listPublicProducts(args)).data,[])
+ const current=await db.websiteSite.findUnique({where:{id:f.site.id}})
+ await f.svc.saveSiteDraft({...f.args,expectedRevision:current.draftRevision,data:{siteType:'ecommerce'}})
+ assert.deepEqual((await catalog.listPublicProducts(args)).data,[],'draft cannot expose products')
+ const b=await f.prepare('mode-commerce-prepare-key');await f.activate(b,'mode-commerce-activate-key')
+ assert.equal((await catalog.listPublicProducts(args)).data[0].id,product.id)
+ await f.publication.releases.rollback({...f.args,releaseId:a.id,expectedPublicationRevision:(await db.websiteSite.findUnique({where:{id:f.site.id}})).publicationRevision,idempotencyKey:'mode-rollback-original-key'})
+ assert.deepEqual((await catalog.listPublicProducts(args)).data,[])
+ assert.equal(await catalog.getPublicProductBySlug({...args,slug:product.slug}),null)
+ assert.deepEqual(await catalog.listPublicCategories(args),[])
 })
 test('ambiguous historical hostnames are quarantined without moving either site',async()=>{
  const f=await fixture();for(const host of ['duplicate.example.test','www.duplicate.example.test']) {

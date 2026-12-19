@@ -37,6 +37,10 @@ function buildCrumbs(pathname, moduleMap, siteName) {
   }
 
   const siteMatch = moduleKey === "runly.website" && rawSub.match(/^sites\/([^/]+)(?:\/([^/]+))?/);
+  if (moduleKey === "runly.website" && rawSub === "sites/new") return [
+    { label: mod.name, path: moduleRoot, color: mod.color, isLast: false },
+    { label: "Nuevo sitio", path: pathname, isLast: true },
+  ];
   if (siteMatch && siteMatch[1] !== "new") {
     // Show the site name and its section instead of the raw "sites/<uuid>" path.
     const section = SECTIONS.find((s) => s.id === siteMatch[2]);

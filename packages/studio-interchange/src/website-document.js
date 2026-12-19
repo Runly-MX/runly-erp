@@ -25,7 +25,11 @@ export function atlasPageToSections(page) {
   function visit(id, depth) {
     const block = page.blocks[id]
     if (!block || block.id !== id || seen.has(id) || depth > 6 || seen.size >= 300) throw new TypeError('INVALID_ATLAS_TREE')
-    if (Object.keys(block).some(key => !['id', 'type', 'props', 'children'].includes(key))) throw new TypeError('BLOCK_NOT_PORTABLE')
+    if (Object.keys(block).some(key => !['id', 'type', 'props', 'children', 'name', 'locked'].includes(key))) throw new TypeError('BLOCK_NOT_PORTABLE')
+    // Editor-only metadata is validated here and omitted only in the portable
+    // representation. The original Atlas document retains names and locks.
+    if (Object.hasOwn(block, 'name') && (typeof block.name !== 'string' || block.name.length > 80)) throw new TypeError('INVALID_BLOCK_NAME')
+    if (Object.hasOwn(block, 'locked') && typeof block.locked !== 'boolean') throw new TypeError('INVALID_BLOCK_LOCK')
     seen.add(id)
     const children = {}
     for (const [slot, ids] of Object.entries(block.children ?? {})) {

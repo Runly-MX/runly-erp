@@ -2,7 +2,7 @@ import { ArrowRight, FileText } from 'lucide-react'
 
 // Built-in template card: a miniature of the site drawn from the template's own theme colors,
 // name and page list, so each card reads as a real preview instead of a placeholder.
-export function TemplatesCard({ template, onPreview }) {
+export function TemplatesCard({ template, onPreview, actionLabel = 'Previsualizar' }) {
   const c = template.themeTokens?.color ?? {}
   const primary = c.primary ?? template.color
   const bg = c.bg ?? '#ffffff'
@@ -53,7 +53,7 @@ export function TemplatesCard({ template, onPreview }) {
         </div>
         <p className="line-clamp-2 text-sm text-[hsl(var(--muted-foreground))]">{template.description}</p>
         <span className="mt-auto inline-flex items-center gap-1 pt-2 text-sm font-medium text-[hsl(var(--ring))]">
-          Previsualizar<ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+          {actionLabel}<ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
         </span>
       </div>
     </button>

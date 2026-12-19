@@ -81,7 +81,9 @@ export function createWebsiteDraftService({ prisma }) {
     const id = kind === 'page' ? args.pageId : args.postId
     const initial = await prisma[model].findFirst({ where: { id, companyId: args.companyId, enabled: true } })
     if (!initial || (args.siteId && initial.siteId !== args.siteId)) throw notFound('Recurso')
-    const document = normalizeWebsiteDocument(args.builderData, { strict: args.strictDocument })
+    const metadataOnly = kind === 'page' && args.strictDocument && args.builderData === undefined && (args.metadata !== undefined || args.seo !== undefined)
+    if (args.builderData === undefined && !metadataOnly) throw fail('Documento o metadatos requeridos.')
+    const document = metadataOnly ? undefined : normalizeWebsiteDocument(args.builderData, { strict: args.strictDocument })
     if (args.strictDocument && args.expectedRevision === undefined) throw fail('expectedRevision requerida.')
     if (args.seo !== undefined && !plain(args.seo)) throw fail('SEO inválido.')
     return prisma.$transaction(async tx => {
@@ -104,13 +106,13 @@ export function createWebsiteDraftService({ prisma }) {
           if (others.some(row => row.routePath === args.metadata.routePath || row.draftMetadata?.routePath === args.metadata.routePath)) throw fail('La ruta está reservada por otra página.', 'route_conflict', 409)
         }
         const updated = await tx[model].update({ where: { id, companyId: args.companyId, siteId: current.siteId, revision: current.revision ?? 0 }, data: {
-          draftBuilderData: document, revision: { increment: 1 },
+          ...(!metadataOnly && { draftBuilderData: document }), revision: { increment: 1 },
           ...(args.seo !== undefined && { draftSeo: args.seo }),
           ...(kind === 'page' && args.metadata && { draftMetadata: { ...(current.draftMetadata ?? { title: current.title, slug: current.slug, routePath: current.routePath, visibility: current.visibility }), ...args.metadata } }),
           ...(kind === 'page' && { updatedById: args.actorId }),
         } })
         await tx.auditLog.create({ data: { actorId: args.actorId, moduleKey: 'runly.website', entityType: `website.${kind}`, entityId: id, action: `${kind}.save_draft`, metadata: { companyId: args.companyId, siteId: current.siteId, revision: updated.revision } } })
-        return { ...updated, documentHash: websiteDocumentHash(document), concurrency: args.expectedRevision === undefined ? 'legacy_last_write_wins' : 'compare_and_swap' }
+        return { ...updated, documentHash: websiteDocumentHash(updated.draftBuilderData), concurrency: args.expectedRevision === undefined ? 'legacy_last_write_wins' : 'compare_and_swap' }
       })
     })
   }

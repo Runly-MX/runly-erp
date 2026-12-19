@@ -40,7 +40,7 @@ export function EditorTopBar({ title, siteName, status, caps, saveState, onBack,
           </Button>
         )}
         <CapabilityButton capability={caps.previewDraft} variant="outline" size="sm" onClick={onPreview}>
-          <Eye className="h-4 w-4" /> <span className="hidden sm:inline">Vista previa del sitio</span>
+          <Eye className="h-4 w-4" /> <span>Vista previa privada del sitio guardado</span>
         </CapabilityButton>
         <CapabilityButton capability={caps.publish} size="sm" onClick={onPublish}>
           <Rocket className="h-4 w-4" /> Publicar lo guardado

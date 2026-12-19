@@ -28,6 +28,9 @@ import { WebsiteServiceError } from './service-helpers.js'
 
 export function createWebsiteRouter({ prisma, requirePermission, supabaseAdmin, publicationContext, marketplace, filesService }) {
   const app = new Hono()
+  // "new" is the client-side creation screen, never a persistent site identity.
+  app.use('/website/sites/new', c => c.json({ error: 'Sitio no encontrado.', code: 'not_found' }, 404))
+  app.use('/website/sites/new/*', c => c.json({ error: 'Sitio no encontrado.', code: 'not_found' }, 404))
   app.use('*',async(c,next)=>{c.header('Cache-Control','no-store');return next()})
   app.onError(websiteErrorHandler)
   if(marketplace&&filesService)app.route('/website',createWebsiteMarketplaceRoutes({prisma,requirePermission,supabaseAdmin,marketplace,filesService}))

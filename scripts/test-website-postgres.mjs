@@ -10,6 +10,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const temp = mkdtempSync(join(tmpdir(), 'runly-website-postgres-'))
 const name = `runly-website-test-${randomUUID().slice(0, 12)}`
 const network = `${name}-network`
+const session = process.env.RUNLY_LAB_SESSION ?? 'website-postgres'
+const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
+const resourceLabels = ['--label', `runly.session=${session}`, '--label', `runly.owner=${session}`, '--label', `runly.commit=${revision}`, '--label', 'runly.project=website', '--label', 'runly.purpose=postgres-regression', '--label', `runly.expires=${new Date(Date.now()+4*3600*1000).toISOString()}`]
 const docker = args => execFileSync('docker', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
 let started = false
 let networkCreated = false
@@ -17,9 +20,9 @@ const major = process.argv.includes('--postgres17') ? '17' : '18'
 try {
   // A dedicated bridge permits the host-only published port on Docker Desktop.
   // No existing container is joined; inter-container communication is disabled.
-  docker(['network','create','--driver','bridge','--opt','com.docker.network.bridge.enable_icc=false','--label','runly.test=website',network])
+  docker(['network','create','--driver','bridge','--opt','com.docker.network.bridge.enable_icc=false',...resourceLabels,'--label','runly.test=website',network])
   networkCreated = true
-  docker(['run', '--pull=never', '--detach', '--rm', '--name', name, '--network', network, '--label', 'runly.test=website', '--tmpfs', `${major === '17' ? '/var/lib/postgresql/data' : '/var/lib/postgresql'}:rw`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=website_s2_test', '-p', '127.0.0.1::5432', `postgres:${major}-alpine`])
+  docker(['run', '--pull=never', '--detach', '--rm', '--name', name, '--network', network, ...resourceLabels, '--log-opt', 'max-size=10m', '--log-opt', 'max-file=3', '--label', 'runly.test=website', '--tmpfs', `${major === '17' ? '/var/lib/postgresql/data' : '/var/lib/postgresql'}:rw`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=website_s2_test', '-p', '127.0.0.1::5432', `postgres:${major}-alpine`])
   started = true
   let ready = false
   for (let i = 0; i < 60; i++) {

@@ -20,7 +20,7 @@ export const SECTIONS = [
   { id: 'orders', label: 'Pedidos', icon: 'ShoppingBag' },
 ]
 
-const SITE_PATH = new RegExp(`^${PUBLIC_ROUTE_ROOT}/sites/([^/]+)`)
+const SITE_PATH = new RegExp(`^${PUBLIC_ROUTE_ROOT}/sites/((?!new(?:/|$))[^/]+)`)
 const TEMPLATE_PATH = new RegExp(`^${PUBLIC_ROUTE_ROOT}/templates/`)
 
 // While a site is open the shell sidebar belongs to that site: its name on top, a way back to the list and only its

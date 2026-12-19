@@ -7,7 +7,20 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
   const selection=(parameter)=>`(${parameter}::uuid IS NULL OR EXISTS(SELECT 1 FROM website_site s WHERE s.id=${parameter}::uuid AND s.company_id=p.company_id AND s.enabled=true AND s.status='published' AND s.source_type<>'none' AND (NOT s.release_managed OR s.active_release_id IS NOT NULL) AND COALESCE((SELECT l.included FROM website_catalog_product l WHERE l.company_id=p.company_id AND l.site_id=s.id AND l.product_id=p.id),s.catalog_mode='legacy_all')))`
   const images = createCatalogProductService({ prisma, supabaseAdmin })
 
+  async function activeStore(companyId, siteId) {
+    if (!siteId) return true // Historical company-only SDK consumers.
+    const rows = await prisma.$queryRaw`
+      SELECT s.id FROM website_site s
+      LEFT JOIN website_release r ON r.id=s.active_release_id AND r.site_id=s.id AND r.company_id=s.company_id
+      WHERE s.id=${siteId}::uuid AND s.company_id=${companyId}::uuid AND s.enabled=true
+        AND s.status='published' AND s.source_type<>'none'
+        AND CASE WHEN s.release_managed THEN r.manifest->'identity'->>'siteType' ELSE s.site_type END = 'ecommerce'
+      LIMIT 1`
+    return rows.length > 0
+  }
+
   async function listPublicProducts({ companyId, siteId = null, categorySlug, search, limit = 20, offset = 0 }) {
+    if (!await activeStore(companyId, siteId)) return { data: [], total: 0 }
     const safeLimit  = Math.min(Math.max(Number.parseInt(String(limit  ?? 20),  10) || 20,  1), 200)
     const safeOffset = Math.max(Number.parseInt(String(offset ?? 0), 10) || 0, 0)
     const likeSearch = search ? `%${String(search).trim()}%` : null
@@ -48,6 +61,7 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
   }
 
   async function getPublicProductBySlug({ companyId, siteId = null, slug }) {
+    if (!await activeStore(companyId, siteId)) return null
     // Public storefront endpoint (no auth): expose only shopper-facing columns,
     // never company_id / internal SEO / stock-tracking flags.
     // Accepts either the product slug or its id, since the SDK's getProduct(id)
@@ -84,6 +98,7 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
   }
 
   async function listPublicCategories({ companyId, siteId = null }) {
+    if (!await activeStore(companyId, siteId)) return []
     const rows = await prisma.$queryRaw`
       SELECT c.id, c.name, c.slug, c.description, c.parent_id,
              c.cover_asset_id, c.position,
@@ -91,7 +106,7 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
       FROM catalog_category c
       LEFT JOIN catalog_product p
         ON p.category_id = c.id AND p.company_id = c.company_id AND p.enabled = true AND p.published = true
-        AND (${siteId}::uuid IS NULL OR EXISTS(SELECT 1 FROM website_site s WHERE s.id=${siteId}::uuid AND s.company_id=p.company_id AND s.enabled=true AND s.status='published' AND COALESCE((SELECT l.included FROM website_catalog_product l WHERE l.company_id=p.company_id AND l.site_id=s.id AND l.product_id=p.id),s.catalog_mode='legacy_all')))
+        AND (${siteId}::uuid IS NULL OR EXISTS(SELECT 1 FROM website_site s WHERE s.id=${siteId}::uuid AND s.company_id=p.company_id AND s.enabled=true AND s.site_type='ecommerce' AND s.status='published' AND COALESCE((SELECT l.included FROM website_catalog_product l WHERE l.company_id=p.company_id AND l.site_id=s.id AND l.product_id=p.id),s.catalog_mode='legacy_all')))
       WHERE c.company_id = ${companyId}::uuid AND c.enabled = true
       GROUP BY c.id, c.name, c.slug, c.description, c.parent_id, c.cover_asset_id, c.position
       ORDER BY c.position ASC, c.name ASC

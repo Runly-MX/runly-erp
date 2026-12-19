@@ -48,7 +48,7 @@ export async function websiteFetch(path, token, { method = 'GET', body, idempote
     })
   } catch (error) {
     if (error?.name === 'AbortError') throw error
-    throw new WebsiteApiError({ status: 0, code: 'network', message: 'Sin conexion', retryable: true })
+    throw new WebsiteApiError({ status: 0, code: 'network', message: 'Sin conexión', retryable: true })
   }
   if (res.status === 204) return null
   let json = null

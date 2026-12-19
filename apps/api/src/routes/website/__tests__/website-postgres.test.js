@@ -23,6 +23,27 @@ if (label !== 'website' || binding !== `127.0.0.1:${new URL(url).port}`) throw n
 let db, peer, svc, other, counter = 0
 const doc = text => ({ schemaVersion: 1, regions: { main: { children: ['a'] } }, blocks: { a: { id: 'a', type: 'UnknownHistoricalBlock', props: { text } } } })
 const error = (status, code) => e => e.status === status && (!code || e.code === code)
+
+test('W2 immediate metadata edits preserve content, permissions and compare-and-swap on PostgreSQL', async () => {
+  const f = await fixture(), initial = structuredClone(f.page.draftBuilderData)
+  const saved = await svc.saveDraft({ ...f, pageId: f.page.id, strictDocument: true, expectedRevision: 0, metadata: { title: 'Inicio revisado', visibility: 'private' }, seo: { title: 'SEO inmediato' } })
+  assert.deepEqual(saved.draftBuilderData, initial)
+  assert.equal(saved.revision, 1)
+  await assert.rejects(other.saveDraft({ ...f, pageId: f.page.id, strictDocument: true, expectedRevision: 0, metadata: { title: 'Edición concurrente' } }), error(409, 'revision_conflict'))
+  await db.websitePage.update({ where: { id: f.page.id }, data: { draftBuilderData: { schemaVersion: 99, future: ['keep'] } } })
+  const current = await db.websitePage.findUnique({ where: { id: f.page.id } })
+  const unknown = await svc.saveDraft({ ...f, pageId: f.page.id, strictDocument: true, expectedRevision: current.revision, metadata: { title: 'Sin tocar contenido futuro' } })
+  assert.deepEqual(unknown.draftBuilderData, { schemaVersion: 99, future: ['keep'] })
+})
+
+test('W2 concurrent root creation serializes and exactly one page reserves /', async () => {
+  const f = await fixture(), site = await svc.createSite({ ...f, data: { name: 'Sitio vacío de concurrencia' } })
+  const results = await Promise.allSettled([svc, other].map((service, index) => service.createPage({ ...f, siteId: site.id, data: { title: `Inicio ${index}`, slug: `inicio-${index}`, routePath: '/' } })))
+  assert.equal(results.filter(row => row.status === 'fulfilled').length, 1)
+  const rejected = results.find(row => row.status === 'rejected')
+  assert.equal(rejected.reason.status, 409)
+  assert.equal(await db.websitePage.count({ where: { siteId: site.id, routePath: '/' } }), 1)
+})
 before(() => {
   db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) })
   peer = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) })

@@ -238,7 +238,7 @@ export function createWebsiteService({ prisma, publicationContext, supabaseAdmin
             status: 'draft',
             pageType: data.pageType ?? 'page',
             visibility: data.visibility ?? 'public',
-            draftBuilderData: {},
+            draftBuilderData: emptyWebsitePage(data),
             seo: data.seo ?? {},
             createdById: actorId ?? null,
             updatedById: actorId ?? null,
@@ -621,3 +621,4 @@ export function createWebsiteService({ prisma, publicationContext, supabaseAdmin
     softDeleteBlogPost,
   }, WEBSITE_METHOD_PERMISSIONS, createWebsiteResourcePolicy({ prisma }).before)
 }
+import { emptyWebsitePage } from '../../../../shared/website/empty-page.js'

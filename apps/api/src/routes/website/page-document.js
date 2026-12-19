@@ -5,8 +5,9 @@
 // types, unknown props, invalid select values and unsafe URLs are rejected with
 // path-precise messages so the assistant can correct its own output.
 import { createRequire } from 'node:module'
+import { websiteCandidateCatalogs } from './candidate-catalogs.js'
 
-const catalog = createRequire(import.meta.url)('./block-catalog.json')
+const catalog = websiteCandidateCatalogs()?.erp ?? createRequire(import.meta.url)('./block-catalog.json')
 
 export const BLOCK_CATALOG = catalog
 export const MAX_BLOCKS = 300

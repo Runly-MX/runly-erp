@@ -74,17 +74,7 @@ function mapDefinitions(definitions, mapPage) {
 }
 
 function blankPage(page) {
-  return {
-    schemaVersion: 1,
-    id: `page_${page?.id ?? 'new'}`,
-    slug: page?.slug ?? '/',
-    title: page?.title ?? 'Nueva página',
-    visibility: 'public',
-    regions: { main: { id: 'region_main', children: [] } },
-    blocks: {},
-    seo: { title: page?.title ?? '', description: '', canonical: null, ogImageAssetId: null },
-    updatedAt: new Date().toISOString(),
-  }
+  return emptyWebsitePage(page)
 }
 
 function toInitialPage(document, pageMeta) {
@@ -154,7 +144,7 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
     // Old content remains visible and removable after switching types.
     ...(siteType === 'ecommerce' ? [] : ecommerceRunlyBlocks.map(block => ({ ...block, hidden: true }))),
   ], [siteType])
-  const privateAssets = usePrivateWebsiteAssets({ token, siteId, blocks: privateBlocks })
+  const privateAssets = usePrivateWebsiteAssets({ token, siteId, blocks: privateBlocks, document: draft?.document })
   const componentKey = useMemo(() => [...websiteKeys.site(companyId, siteId), 'components'], [companyId, siteId])
   const componentQuery = useQuery({
     queryKey: componentKey,
@@ -301,11 +291,6 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
     }
   }, [caps.pagesUpdate.allowed, ready, companyId, siteId, pageId, persist, refreshSiteQueries, privateAssets])
 
-  const handleBuilderPublish = useCallback(async (page) => {
-    const ok = await handleSave(page)
-    if (ok) setPublishOpen(true)
-  }, [handleSave])
-
   async function resolveConflict(kind) {
     setConflictBusy(true); setConflictError('')
     try {
@@ -361,7 +346,7 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
   const back = () => navigate(sitePath(siteId, 'pages'))
   const loadError = draftQuery.error ?? site.error
   const draftIssues = draft?.issues ?? []
-  const emptyDraft = draft?.document && Object.keys(draft.document).length === 0 && draft.revision === 0
+  const emptyDraft = draft?.document && Object.keys(draft.document).length === 0
   const schemaBlocked = !emptyDraft && (draftIssues.includes('schema_unsupported') || (draft && !initialPage))
   const incompatibleDraft = siteType !== 'ecommerce' && saveState === 'idle'
     && Object.values(draft?.document?.blocks ?? {}).some(row => ecommerceRunlyBlocks.some(block => block.type === row?.type))
@@ -419,7 +404,6 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
             brandName={site.data?.draftIdentity?.name ?? site.data?.name ?? 'Sitio'}
             seo={seoContext}
             onSaveDraft={handleSave}
-            onPublish={handleBuilderPublish}
             onLinkClick={handleLinkClick}
             resources={siteType === 'ecommerce' && caps.sections?.catalog?.allowed ? {
               // Only products marked visible on the web (published) can render publicly.
@@ -478,3 +462,4 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
     </div>
   )
 }
+import { emptyWebsitePage } from '../../../../../../shared/website/empty-page.js'

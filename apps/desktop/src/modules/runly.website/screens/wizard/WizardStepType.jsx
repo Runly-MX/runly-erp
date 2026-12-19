@@ -83,13 +83,15 @@ const ACCENT_CLASSES = {
 
 export function WizardStepType({ value, onNext, onBack }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" role="radiogroup" aria-label="Modo del sitio">
       {SITE_TYPES.map((t) => {
         const isSelected = value === t.value
         const ac = ACCENT_CLASSES[t.accent]
         return (
           <button
             key={t.value}
+            role="radio"
+            aria-checked={isSelected}
             type="button"
             onClick={() => onNext(t.value)}
             className={`w-full group text-left rounded-2xl border-2 p-5 transition-all duration-200 ${

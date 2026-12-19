@@ -18,6 +18,7 @@ import {
   StatusPill,
   TextField,
   Button,
+  CheckboxField,
   useIsMobile,
 } from '@runly/ui'
 import { AlertTriangle, CircleDashed, EyeOff, FilePlus2, FileText, Globe, Lock, PauseCircle, Pencil, PencilLine, Plus, Settings2, Trash2, Users } from 'lucide-react'
@@ -51,16 +52,17 @@ function PublicState({ state, retired }) {
   return <StatusPill tone="neutral" size="sm" icon={CircleDashed}>Solo borrador</StatusPill>
 }
 
-function NewPageDialog({ open, onOpenChange, siteId, onCreated }) {
+function NewPageDialog({ open, onOpenChange, siteId, onCreated, hasHomepage }) {
   const { api } = useWebsiteScope()
   const [title, setTitle] = useState('')
   const [slug, setSlug] = useState('')
   const [touchedSlug, setTouchedSlug] = useState(false)
+  const [homepage, setHomepage] = useState(!hasHomepage)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const key = useMemo(() => (open ? newIdempotencyKey() : null), [open])
   const effectiveSlug = touchedSlug ? slug : slugify(title)
-  const route = routeFromSlug(effectiveSlug)
+  const route = homepage ? '/' : routeFromSlug(effectiveSlug)
   const routeError = effectiveSlug ? validateRoute(route) : 'Escribe un título.'
   const conflict = error?.code === 'route_conflict' || (error?.status === 409 && !error?.code)
 
@@ -82,6 +84,7 @@ function NewPageDialog({ open, onOpenChange, siteId, onCreated }) {
         </DialogHeader>
         <div className="space-y-4">
           <TextField label="Título" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Contacto" required />
+          <CheckboxField label="Página de inicio" checked={homepage} onChange={e => setHomepage(e.target.checked)} hint={hasHomepage ? 'La ruta / ya está ocupada. No se reemplazará la portada actual.' : 'Esta página se abrirá en la ruta /.'} />
           <TextField
             label="Dirección de la página"
             value={effectiveSlug}
@@ -101,13 +104,14 @@ function NewPageDialog({ open, onOpenChange, siteId, onCreated }) {
 }
 
 // Title/route/visibility live in `draftMetadata` and only reach the public
-// site when published (S2). Saving needs the current document, so we read the
-// draft first and send it back unchanged with the revision it came with.
+// site when published (S2). Metadata-only saves keep even unknown documents intact.
 function PageSettingsDialog({ page, siteId, onClose, onSaved }) {
   const { api } = useWebsiteScope()
   const [title, setTitle] = useState(page?.draftMetadata?.title ?? page?.title ?? '')
   const [routePath, setRoutePath] = useState(page?.draftMetadata?.routePath ?? page?.routePath ?? '/')
   const [visibility, setVisibility] = useState(page?.draftMetadata?.visibility ?? page?.visibility ?? 'public')
+  const [seoTitle, setSeoTitle] = useState(page?.draftSeo?.title ?? page?.seo?.title ?? '')
+  const [seoDescription, setSeoDescription] = useState(page?.draftSeo?.description ?? page?.seo?.description ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const routeError = validateRoute(routePath)
@@ -118,8 +122,8 @@ function PageSettingsDialog({ page, siteId, onClose, onSaved }) {
     try {
       const draft = (await api.getDraft(siteId, page.id)).data
       await api.saveDraft(siteId, page.id, {
-        document: draft.document && typeof draft.document === 'object' ? draft.document : {},
         metadata: { title: title.trim(), routePath, visibility },
+        seo: { ...(draft.seo ?? {}), title: seoTitle.trim(), description: seoDescription.trim() },
         expectedRevision: draft.revision,
       }, newIdempotencyKey())
       toast.success('Ajustes guardados en el borrador')
@@ -139,6 +143,8 @@ function PageSettingsDialog({ page, siteId, onClose, onSaved }) {
           <TextField label="Ruta" value={routePath} onChange={(e) => setRoutePath(e.target.value)} error={routeError || undefined} />
           {wasPublic && routePath !== page?.routePath && <p className="text-xs text-amber-700 dark:text-amber-300">La dirección anterior dejará de funcionar cuando publiques.</p>}
           <SelectField label="Visibilidad" value={visibility} onChange={setVisibility} options={VISIBILITY} />
+          <TextField label="Título SEO" value={seoTitle} onChange={e => setSeoTitle(e.target.value)} />
+          <TextField label="Descripción SEO" value={seoDescription} onChange={e => setSeoDescription(e.target.value)} />
           {error && <ErrorNotice error={error} />}
         </div>
         <DialogFooter>
@@ -260,7 +266,7 @@ export default function SitePages({ siteId, site, caps, pages }) {
         viewStorageKey={`website-pages-view:${isMobile ? 'm' : 'd'}`}
         renderCard={renderCard}
       />
-      <NewPageDialog open={newOpen} onOpenChange={setNewOpen} siteId={siteId} onCreated={(page) => { refresh(); navigate(editorPath(siteId, page.id)) }} />
+      <NewPageDialog key={String(newOpen)} open={newOpen} onOpenChange={setNewOpen} siteId={siteId} hasHomepage={(pages.data ?? []).some(page => (page.draftMetadata?.routePath ?? page.routePath) === '/')} onCreated={(page) => { refresh(); navigate(editorPath(siteId, page.id)) }} />
       {settingsPage && <PageSettingsDialog page={settingsPage} siteId={siteId} onClose={() => setSettingsPage(null)} onSaved={() => { setSettingsPage(null); refresh() }} />}
       <ConfirmDialog
         open={Boolean(deletePage)}

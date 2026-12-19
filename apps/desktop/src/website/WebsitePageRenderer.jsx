@@ -29,7 +29,7 @@ export function WebsitePageRenderer({ page, theme }) {
   if (!page?.publishedBuilderData) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
-        <p className="text-sm text-gray-400">Esta pagina no tiene contenido publicado aun.</p>
+        <p className="text-sm text-gray-400">Esta página no tiene contenido publicado aún.</p>
       </div>
     )
   }
@@ -43,7 +43,7 @@ export function WebsitePageRenderer({ page, theme }) {
   } catch {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
-        <p className="text-sm text-gray-400">Esta pagina no tiene contenido publicado aun.</p>
+        <p className="text-sm text-gray-400">Esta página no tiene contenido publicado aún.</p>
       </div>
     )
   }

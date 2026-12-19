@@ -35,12 +35,12 @@ export function useWebsiteScope() {
 
 export function useSiteState(siteId) {
   const {api,companyId,ready}=useWebsiteScope();const {session}=useAuth();
-  return useQuery({queryKey:[...websiteKeys.site(companyId,siteId),'state',session?.user?.id],queryFn:async({signal})=>(await api.getState(siteId,{signal})).data,enabled:ready&&Boolean(siteId),staleTime:0,retry:false});
+  return useQuery({queryKey:[...websiteKeys.site(companyId,siteId),'state',session?.user?.id],queryFn:async({signal})=>(await api.getState(siteId,{signal})).data,enabled:ready&&Boolean(siteId)&&siteId!=='new',staleTime:0,retry:false});
 }
 export function useWebsiteCapabilities(siteId) {
   const {userProfile}=useAuth(),state=useSiteState(siteId);
   return useMemo(()=>{
-    if(!siteId)return buildCapabilities(key=>Boolean(userProfile?.isAdmin||userProfile?.permissions?.includes(key)));
+    if(!siteId||siteId==='new')return buildCapabilities(key=>Boolean(userProfile?.isAdmin||userProfile?.permissions?.includes(key)));
     const raw=state.data,cap=raw?.capabilities??{},permissions=raw?.effectivePermissions??[];
     const unavailable={allowed:false,reason:{code:state.isError?'dependency_unavailable':'loading'}};
     const need=permission=>raw?(permissions.includes(permission)?{allowed:true}:{allowed:false,reason:{code:'permission_denied',requiredPermission:permission}}):unavailable;
@@ -78,7 +78,7 @@ export function useSite(siteId) {
   return useQuery({
     queryKey: websiteKeys.site(companyId, siteId),
     queryFn: async ({ signal }) => (await api.getSite(siteId, { signal })).data,
-    enabled: ready && Boolean(siteId),
+    enabled: ready && Boolean(siteId) && siteId !== 'new',
     staleTime: 10_000,
     retry: (count, error) => error?.status >= 500 && count < 2,
   })

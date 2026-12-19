@@ -19,6 +19,14 @@
   font-family: var(--atlas-font-sans);
 }
 
+/* Match the editor's normalized baseline. Explicit local weights still win. */
+.runly-site .atlas-element-text {
+  font-weight: inherit;
+}
+.runly-site [data-atlas-page] {
+  background: var(--atlas-color-bg, #fff);
+}
+
 /*
  * atlas-web-builder <= 0.2.4: the image-bg HeroBlock forces white text but its
  * secondary CTA keeps the theme fg color, so it is invisible on the dark background.

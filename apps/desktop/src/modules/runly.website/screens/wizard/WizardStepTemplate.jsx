@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Badge, Button, Checkbox } from '@runly/ui'
 import { ArrowLeft, FilePlus2, Loader2 } from 'lucide-react'
+import { TemplatesCard } from '../../components/TemplatesCard.jsx'
 import { templatesForType } from '../../lib/compatibleTemplates.js'
 
 export function WizardStepTemplate({ onNext, onBack, isPending, siteType = 'website' }) {
@@ -32,27 +33,7 @@ export function WizardStepTemplate({ onNext, onBack, isPending, siteType = 'webs
             </span>
           </button>
           {templatesForType(siteType).map((tpl) => (
-            <button
-              key={tpl.id}
-              type="button"
-              onClick={() => handleSelect(tpl)}
-              className="group overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-left transition-colors hover:border-orange-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-            >
-              <div className="relative h-24 overflow-hidden" style={{ background: `linear-gradient(135deg, ${tpl.color}, ${tpl.color}aa)` }}>
-                <div className="absolute left-3 top-3 right-3 space-y-1.5" aria-hidden>
-                  <span className="block h-1.5 w-1/3 rounded-full bg-white/70" />
-                  <span className="block h-1.5 w-1/2 rounded-full bg-white/40" />
-                  <span className="block h-5 w-16 rounded-md bg-white/80" />
-                </div>
-                <span className="absolute bottom-2 right-2 rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
-                  {tpl.pages?.length ?? 0} {tpl.pages?.length === 1 ? 'página' : 'páginas'}
-                </span>
-              </div>
-              <div className="p-3.5">
-                <p className="text-sm font-semibold group-hover:text-orange-600 dark:group-hover:text-orange-400">{tpl.label}</p>
-                <p className="mt-0.5 line-clamp-2 text-xs text-[hsl(var(--muted-foreground))]">{tpl.description}</p>
-              </div>
-            </button>
+            <TemplatesCard key={tpl.id} template={tpl} onPreview={() => handleSelect(tpl)} actionLabel="Elegir plantilla" />
           ))}
         </div>
       ) : (
