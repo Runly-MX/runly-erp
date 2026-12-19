@@ -138,8 +138,8 @@ try {
     return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, over: document.documentElement.scrollWidth > innerWidth + 1, scan: r('scan'), cam: r('scanCamera') } })
   const insetOk = (g, [pw, ph]) => { const [W, H] = g.w > g.h ? [Math.max(pw, ph), Math.min(pw, ph)] : [Math.min(pw, ph), Math.max(pw, ph)]; return Math.round(g.w * g.dpr) < W - 20 || Math.round(g.h * g.dpr) < H - 20 }
   const portrait = await geo()
-  step('A12. portrait: the content sits inside the system bars (viewport smaller than the display), the search field is in view with room to type, the camera is a compact icon',
-    insetOk(portrait, phys) && portrait.scan?.t >= 0 && portrait.scan.w >= 120 && (portrait.cam?.w ?? 0) <= 60 && !portrait.over, JSON.stringify({ phys, ...portrait }))
+  step('A12. portrait: the content sits inside the system bars (viewport smaller than the display), the search field is in view with room to type, the camera is a compact icon that covers nothing',
+    insetOk(portrait, phys) && portrait.scan?.t >= 0 && portrait.scan.w >= 100 && (portrait.cam?.w ?? 0) <= 60 && (!portrait.cam || portrait.cam.l >= portrait.scan.l + portrait.scan.w) && !portrait.over, JSON.stringify({ phys, ...portrait }))
   adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); adb('shell', 'settings', 'put', 'system', 'user_rotation', '1')
   await until(() => page.evaluate(() => innerWidth > innerHeight), 10000); await sleep(800)
   const land = await geo(); shot('landscape')
