@@ -74,7 +74,7 @@ export default function PosReconciliationScreen() {
                 <Icon size={18} className="text-[hsl(var(--muted-foreground))]" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{KIND[r.kind]} · {r.kind === 'POINTS' ? `${r.points} pts` : fmtMoney(r.amount)}</p>
-                  <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{[fmtDate(r.createdAt), r.reference && `Ref. ${r.reference}`, r.bankReference && `Banco ${r.bankReference}`, r.note].filter(Boolean).join(' · ')}</p>
+                  <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{[fmtDate(r.createdAt), r.kind === 'TRANSFER' && (r.deviceId ? 'Caja' : r.contactId ? 'Abono de cliente' : 'Venta en ERP'), r.reference && `Ref. ${r.reference}`, r.bankReference && `Banco ${r.bankReference}`, r.note].filter(Boolean).join(' · ')}</p>
                 </div>
                 <Badge variant={tone}>{stateLabel}</Badge>
                 {tab === 'transfers' && <>

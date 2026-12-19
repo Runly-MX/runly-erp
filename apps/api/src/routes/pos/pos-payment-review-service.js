@@ -53,6 +53,22 @@ export function createPosPaymentReviewService({ prisma }) {
     return view(row);
   }
 
+  /** ERP collector: a customer says they paid an abono by transfer; it waits in Conciliación (keyed `abono:<contact>`). */
+  async function requestAbonoTransfer({ companyId, actorId, contactId, amount: value, reference }) {
+    if (!UUID.test(contactId ?? '')) throw bad('VALIDATION_ERROR', 'Cliente inválido.', 400);
+    const ref = text(reference, 80);
+    if (!ref || ref.length < 4) throw bad('VALIDATION_ERROR', 'Escribe la referencia de la transferencia.', 400);
+    const v = money(value);
+    const contact = await prisma.contact.findFirst({ where: { id: contactId, companyId }, select: { id: true } });
+    if (!contact) throw bad('NOT_FOUND', 'Cliente no encontrado.', 404);
+    const attemptId = `abono:${contactId}`;
+    const again = await prisma.posPaymentReview.findFirst({ where: { companyId, kind: 'TRANSFER', deviceId: null, attemptId, reference: ref, state: { in: ['PENDING', 'CONFIRMED'] } } });
+    if (again) { if (!decimal(again.amount).eq(v)) throw bad('IDEMPOTENCY_CONFLICT', 'Esa referencia ya se registró con otro importe.'); return view(again); }
+    const row = await prisma.posPaymentReview.create({ data: { companyId, kind: 'TRANSFER', attemptId, contactId, amount: amount(v), reference: ref, requestedById: actorId } });
+    await audit(prisma, companyId, actorId, row.id, 'pos.transfer.request', { amount: row.amount.toString(), contactId, abono: true });
+    return view(row);
+  }
+
   async function reviewStatus(companyId, id) {
     const row = UUID.test(id ?? '') ? await prisma.posPaymentReview.findFirst({ where: { id, companyId, kind: 'TRANSFER' } }) : null;
     if (!row) throw bad('NOT_FOUND', 'Transferencia no encontrada.', 404);
@@ -86,9 +102,10 @@ export function createPosPaymentReviewService({ prisma }) {
   }
 
   /** Import side: a TRANSFER payment needs a confirmed, unconsumed request of the same device and amount. */
-  async function consumeTransfer(tx, { companyId, deviceId, reviewId, amount: value, paymentId, orderId }) {
-    // A register request belongs to its device; an ERP request (no device) to its order.
-    const row = UUID.test(reviewId ?? '') ? await tx.posPaymentReview.findFirst({ where: { id: reviewId, companyId, deviceId: deviceId ?? null, kind: 'TRANSFER', ...(deviceId ? {} : { attemptId: orderId }) } }) : null;
+  async function consumeTransfer(tx, { companyId, deviceId, reviewId, amount: value, paymentId, orderId, contactId }) {
+    // A register request belongs to its device; an ERP request (no device) to its order, an abono request to its customer.
+    const scope = deviceId ? {} : contactId ? { attemptId: `abono:${contactId}`, contactId } : { attemptId: orderId };
+    const row = UUID.test(reviewId ?? '') ? await tx.posPaymentReview.findFirst({ where: { id: reviewId, companyId, deviceId: deviceId ?? null, kind: 'TRANSFER', ...scope } }) : null;
     if (!row || row.state !== 'CONFIRMED' || !decimal(row.amount).eq(decimal(value))) return false;
     const done = await tx.posPaymentReview.updateMany({ where: { id: row.id, state: 'CONFIRMED' }, data: { state: 'CONSUMED', paymentId } });
     return done.count === 1;
@@ -124,5 +141,5 @@ export function createPosPaymentReviewService({ prisma }) {
     return { data: rows.map(view), total, page, pageSize: size };
   }
 
-  return { requestTransfer, requestErpTransfer, reviewStatus, transferStatus, decide, consumeTransfer, cardCaptured, reconcile, list };
+  return { requestTransfer, requestErpTransfer, requestAbonoTransfer, reviewStatus, transferStatus, decide, consumeTransfer, cardCaptured, reconcile, list };
 }

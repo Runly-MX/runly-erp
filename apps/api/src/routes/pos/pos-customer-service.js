@@ -2,6 +2,7 @@
 // append-only entries (DB triggers refuse UPDATE/DELETE); a credit charge locks the customer first so two sales cannot both fit the limit.
 import { Prisma } from '@prisma/client';
 import { CommerceError, amount, decimal, money } from './pos-contracts.js';
+import { createPosPaymentReviewService } from './pos-payment-review-service.js';
 
 const { sql } = Prisma;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,6 +12,7 @@ const KEY = /^[\x21-\x7e]{8,128}$/;
 
 export function createPosCustomerService({ prisma }) {
   const lockCustomer = (tx, companyId, contactId) => tx.$executeRaw(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`pos-customer:${companyId}:${contactId}`}, 0))`);
+  const reviews = createPosPaymentReviewService({ prisma });
   const must = (v, msg) => { if (!UUID.test(v ?? '')) throw bad('VALIDATION_ERROR', msg, 400); return v; };
 
   async function contactOf(db, companyId, contactId) {
@@ -120,7 +122,11 @@ export function createPosCustomerService({ prisma }) {
       if (v.gt(owed)) throw bad('OVERPAYMENT', `El abono excede el saldo (${owed.toFixed(2)}).`);
       const method = await tx.posPaymentMethod.findFirst({ where: { id: must(body.paymentMethodId, 'Método de pago inválido.'), companyId, enabled: true } });
       if (!method || !['CASH', 'CARD', 'TRANSFER'].includes(method.kind)) throw bad('VALIDATION_ERROR', 'Método de pago no admitido para abonos.', 400);
-      if (method.requiresReference && !body.reference) throw bad('VALIDATION_ERROR', 'El método requiere referencia.', 400);
+      // A transfer abono applies only with a request someone else confirmed against the bank (AirFlow closure D).
+      const transfer = method.kind === 'TRANSFER';
+      if (transfer && !UUID.test(body.transferReviewId ?? '')) throw bad('TRANSFER_UNVERIFIED', 'Registra la transferencia y espera su confirmación antes de aplicarla.');
+      if (!transfer && body.transferReviewId) throw bad('VALIDATION_ERROR', 'Solo una transferencia lleva registro de verificación.', 400);
+      if (!transfer && method.requiresReference && !body.reference) throw bad('VALIDATION_ERROR', 'El método requiere referencia.', 400);
       let sessionId = null;
       if (method.kind === 'CASH') {
         // Cash enters the open session the collector holds (or the one named); without one the abono is refused.
@@ -129,7 +135,11 @@ export function createPosCustomerService({ prisma }) {
         sessionId = s.id;
         await tx.posCashMovement.create({ data: { companyId, sessionId, kind: 'IN', amount: amount(v), reason: `Abono de cliente ${contactId}`.slice(0, 200), createdById: actorId } });
       }
-      const entry = await tx.posCreditEntry.create({ data: { companyId, contactId, kind: 'PAYMENT', amount: amount(v.neg()), sessionId, methodId: method.id, reference: body.reference ?? null, note: body.note ?? null, createdById: actorId ?? null, idempotencyKey: key } });
+      const review = transfer ? await tx.posPaymentReview.findFirst({ where: { id: body.transferReviewId, companyId }, select: { reference: true } }) : null;
+      const entry = await tx.posCreditEntry.create({ data: { companyId, contactId, kind: 'PAYMENT', amount: amount(v.neg()), sessionId, methodId: method.id, reference: review?.reference ?? body.reference ?? null, note: body.note ?? null, createdById: actorId ?? null, idempotencyKey: key } });
+      if (transfer && !(await reviews.consumeTransfer(tx, { companyId, deviceId: null, reviewId: body.transferReviewId, amount: v, paymentId: entry.id, contactId }))) {
+        throw bad('TRANSFER_UNVERIFIED', 'La transferencia no está confirmada para este cliente e importe, o ya se aplicó.');
+      }
       await tx.auditLog.create({ data: { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_credit_entry', entityId: entry.id, action: 'pos.credit.payment', metadata: { contactId, amount: amount(v) } } });
       return { entry, balance: amount(await balance(tx, companyId, contactId)), replay: false };
     });

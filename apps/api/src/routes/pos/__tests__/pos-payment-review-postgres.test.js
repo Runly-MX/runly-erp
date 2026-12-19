@@ -60,6 +60,36 @@ describe('AirFlow closure: transfer verification and card reconciliation on Post
     assert.equal(await consume(orderId), false, 'once');
   });
 
+  it('an abono by transfer applies only once confirmed, to its own customer and amount, with no duplicate', async () => {
+    const [companyId, collector, supervisor] = [await company(), await person(), await person()];
+    const [a, b] = [await db.contact.create({ data: { id: await uuid(), companyId, type: 'PERSON', name: 'A' } }), await db.contact.create({ data: { id: await uuid(), companyId, type: 'PERSON', name: 'B' } })];
+    const other = await company();
+    for (const c of [a, b]) {
+      await cust.saveProfile(companyId, collector, c.id, { creditLimit: '1000.00', creditDays: 30 });
+      await db.$transaction((tx) => cust.charge(tx, { companyId, actorId: collector }, { contactId: c.id, orderId: randomUUID(), amount: '500.00', key: `ch-${randomUUID()}` }));
+    }
+    const method = await db.posPaymentMethod.create({ data: { companyId, name: 'Transferencia', code: 'transfer', kind: 'TRANSFER', requiresReference: true } });
+    const pay = (body, key = `ab-${randomUUID()}`) => cust.payment(companyId, collector, a.id, { paymentMethodId: method.id, amount: '200.00', ...body }, key);
+    assert.equal(await code(pay({ reference: 'SPEI 777888' })), 'TRANSFER_UNVERIFIED', 'a reference alone is not money');
+    assert.equal(await code(svc.requestAbonoTransfer({ companyId: other, actorId: collector, contactId: a.id, amount: '200.00', reference: 'SPEI 777888' })), 'NOT_FOUND', 'another company');
+    const req = await svc.requestAbonoTransfer({ companyId, actorId: collector, contactId: a.id, amount: '200.00', reference: 'SPEI 777888' });
+    assert.equal((await svc.requestAbonoTransfer({ companyId, actorId: collector, contactId: a.id, amount: '200.00', reference: 'SPEI 777888' })).id, req.id, 'retry');
+    assert.equal(await code(pay({ transferReviewId: req.id })), 'TRANSFER_UNVERIFIED', 'pending');
+    assert.equal(await code(svc.decide(companyId, collector, req.id, { decision: 'CONFIRM', bankReference: 'MOV-5' })), 'FOUR_EYES');
+    await svc.decide(companyId, supervisor, req.id, { decision: 'CONFIRM', bankReference: 'MOV-5' });
+    assert.equal(await code(pay({ transferReviewId: req.id, amount: '150.00' })), 'TRANSFER_UNVERIFIED', 'another amount');
+    assert.equal(await code(cust.payment(companyId, collector, b.id, { paymentMethodId: method.id, amount: '200.00', transferReviewId: req.id }, `ab-${randomUUID()}`)), 'TRANSFER_UNVERIFIED', 'another customer');
+    const key = `ab-${randomUUID()}`;
+    const done = await pay({ transferReviewId: req.id }, key);
+    assert.equal(done.balance, '300.00');
+    assert.equal(done.entry.reference, 'SPEI 777888');
+    assert.equal((await pay({ transferReviewId: req.id }, key)).replay, true, 'same key replays');
+    assert.equal(await code(pay({ transferReviewId: req.id })), 'TRANSFER_UNVERIFIED', 'consumed once');
+    assert.equal((await cust.balance(db, companyId, a.id)).toFixed(2), '300.00');
+    assert.equal((await svc.reviewStatus(companyId, req.id)).state, 'CONSUMED');
+    assert.ok(await db.auditLog.findFirst({ where: { companyId, entityId: req.id, action: 'pos.transfer.confirm', actorId: supervisor } }));
+  });
+
   it('a rejected transfer needs a reason and is never consumable', async () => {
     const [companyId, deviceId, cashier, supervisor, attemptId] = [await company(), await uuid(), await person(), await person(), randomUUID()];
     const req = await svc.requestTransfer({ companyId, deviceId, operatorId: cashier, attemptId, amount: '80.00', reference: 'REF-9876' });

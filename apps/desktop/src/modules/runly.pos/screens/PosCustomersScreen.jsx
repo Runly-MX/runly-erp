@@ -3,7 +3,7 @@
 // points and loyalty settings. Balances are the server's append-only books; nothing here edits a balance.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, CurrencyField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorState, PageHeader, SearchInput, SegmentedControl, SelectField, Skeleton, TextField } from '@runly/ui'
+import { Alert, Badge, Button, CurrencyField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorState, PageHeader, SearchInput, SegmentedControl, SelectField, Skeleton, TextField } from '@runly/ui'
 import { Settings2, UserRound, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
@@ -23,7 +23,7 @@ export default function PosCustomersScreen() {
   const [edit, setEdit] = useState(null)
   const [form, setForm] = useState({ priceGroup: '', creditLimit: '0', creditDays: '0', loyaltyEnabled: true })
   const [stmt, setStmt] = useState(null)
-  const [pay, setPay] = useState({ amount: '', methodId: '' })
+  const [pay, setPay] = useState({ amount: '', methodId: '', reference: '', reviewId: null })
   const [loy, setLoy] = useState(null)
   const list = useQuery({ queryKey: ['pos-customers', token, text, only], queryFn: () => runly.posCustomers.list({ pageSize: 100, search: text.trim() || undefined, onlyProfiles: only === 'profiles' ? 'true' : undefined }, token), enabled: Boolean(token) })
   const statement = useQuery({ queryKey: ['pos-customer-statement', token, stmt?.id], queryFn: () => runly.posCustomers.statement(stmt.id, {}, token), enabled: Boolean(stmt) })
@@ -33,10 +33,18 @@ export default function PosCustomersScreen() {
     mutationFn: () => runly.posCustomers.saveProfile(edit.id, { priceGroup: form.priceGroup.trim() || null, creditLimit: form.creditLimit || '0', creditDays: Number(form.creditDays) || 0, loyaltyEnabled: form.loyaltyEnabled }, token),
     onSuccess: () => { toast.success('Cliente actualizado.'); setEdit(null); refresh() }, onError: (e) => toast.error(e?.message ?? 'No se pudo guardar.'),
   })
+  const resetPay = () => setPay({ amount: '', methodId: '', reference: '', reviewId: null })
   const collect = useMutation({
-    mutationFn: () => runly.posCustomers.pay(stmt.id, { amount: pay.amount, paymentMethodId: pay.methodId }, token, attempt()),
-    onSuccess: () => { toast.success('Abono registrado.'); setPay({ amount: '', methodId: '' }); refresh() }, onError: (e) => toast.error(e?.message ?? 'No se pudo registrar el abono.'),
+    mutationFn: () => runly.posCustomers.pay(stmt.id, { amount: pay.amount, paymentMethodId: pay.methodId, ...(pay.reviewId ? { transferReviewId: pay.reviewId } : {}) }, token, attempt()),
+    onSuccess: () => { toast.success('Abono registrado.'); resetPay(); refresh() }, onError: (e) => toast.error(e?.message ?? 'No se pudo registrar el abono.'),
   })
+  // A transfer abono is registered first, verified by another person in Conciliación, then applied (never on the reference alone).
+  const register = useMutation({
+    mutationFn: () => runly.posCustomers.requestAbonoTransfer(stmt.id, { amount: pay.amount, reference: pay.reference }, token),
+    onSuccess: (r) => setPay((p) => ({ ...p, reviewId: (r?.data ?? r).id })), onError: (e) => toast.error(e?.message ?? 'No se pudo registrar la transferencia.'),
+  })
+  const review = useQuery({ queryKey: ['pos-abono-transfer', token, pay.reviewId], queryFn: () => runly.posCustomers.transferRequest(pay.reviewId, token), enabled: Boolean(pay.reviewId),
+    refetchInterval: (q) => ((q.state.data?.data ?? q.state.data)?.state === 'PENDING' ? 5000 : false) })
   const saveLoy = useMutation({
     mutationFn: () => runly.posCustomers.saveLoyaltySettings({ enabled: loy.enabled === 'on', earnPer100: loy.earnPer100, redeemValue: loy.redeemValue }, token),
     onSuccess: () => { toast.success('Puntos configurados.'); setLoy(null) }, onError: (e) => toast.error(e?.message ?? 'No se pudo guardar.'),
@@ -45,7 +53,9 @@ export default function PosCustomersScreen() {
   const openLoyalty = async () => { const s = (await runly.posCustomers.loyaltySettings(token))?.data; setLoy({ enabled: s?.enabled ? 'on' : 'off', earnPer100: String(s?.earnPer100 ?? '5.00'), redeemValue: String(s?.redeemValue ?? '0.1000') }) }
   const rows = list.data?.data?.rows ?? []
   const s = statement.data?.data
+  const reviewState = (review.data?.data ?? review.data)?.state
   const nonCredit = (methods.data?.data ?? methods.data ?? []).filter?.((m) => ['CASH', 'CARD', 'TRANSFER'].includes(m.kind)) ?? []
+  const kind = nonCredit.find((m) => m.id === pay.methodId)?.kind
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -93,10 +103,21 @@ export default function PosCustomersScreen() {
             <div className="flex flex-col gap-3">
               {canCollect && Number(s.balance) > 0 && (
                 <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[hsl(var(--border))] p-3">
-                  <TextField label="Abono" inputMode="decimal" value={pay.amount} onChange={(e) => setPay((p) => ({ ...p, amount: e.target.value }))} />
-                  <SelectField label="Método" value={pay.methodId} onChange={(e) => setPay((p) => ({ ...p, methodId: e?.target ? e.target.value : e }))} options={nonCredit.map((m) => ({ value: m.id, label: m.name }))} placeholder="Elige" />
-                  {nonCredit.find((m) => m.id === pay.methodId)?.kind === 'CASH' && <p className="pb-2 text-xs text-[hsl(var(--muted-foreground))]">El efectivo entra a tu caja abierta.</p>}
-                  <Button type="button" disabled={!pay.amount || !pay.methodId || collect.isPending} onClick={() => collect.mutate()}>Registrar abono</Button>
+                  <TextField label="Abono" inputMode="decimal" value={pay.amount} disabled={Boolean(pay.reviewId)} onChange={(e) => setPay((p) => ({ ...p, amount: e.target.value }))} />
+                  <SelectField label="Método" value={pay.methodId} disabled={Boolean(pay.reviewId)} onChange={(e) => setPay((p) => ({ ...p, methodId: e?.target ? e.target.value : e }))} options={nonCredit.map((m) => ({ value: m.id, label: m.name }))} placeholder="Elige" />
+                  {kind === 'CASH' && <p className="pb-2 text-xs text-[hsl(var(--muted-foreground))]">El efectivo entra a tu caja abierta.</p>}
+                  {kind === 'TRANSFER' && <TextField label="Referencia de la transferencia" value={pay.reference} disabled={Boolean(pay.reviewId)} onChange={(e) => setPay((p) => ({ ...p, reference: e.target.value }))} />}
+                  {kind === 'TRANSFER' && !pay.reviewId && <Button type="button" disabled={!pay.amount || pay.reference.trim().length < 4 || register.isPending} onClick={() => register.mutate()}>Registrar transferencia</Button>}
+                  {(kind !== 'TRANSFER' || reviewState === 'CONFIRMED') && <Button type="button" disabled={!pay.amount || !pay.methodId || collect.isPending} onClick={() => collect.mutate()}>{kind === 'TRANSFER' ? 'Aplicar abono' : 'Registrar abono'}</Button>}
+                  {pay.reviewId && (
+                    <Alert className="basis-full" role="status" aria-live="polite" variant={reviewState === 'REJECTED' ? 'destructive' : reviewState === 'CONFIRMED' ? 'success' : 'default'}>
+                      {reviewState === 'CONFIRMED' ? 'Transferencia confirmada contra el banco. Ya puedes aplicar el abono.' : reviewState === 'REJECTED' ? 'La transferencia fue rechazada. No se aplicó ningún abono.' : 'Transferencia registrada. Espera a que otra persona la confirme en Conciliación; el saldo no cambia hasta entonces.'}
+                      <div className="mt-2 flex gap-2">
+                        {reviewState === 'PENDING' && <Button type="button" size="sm" variant="outline" onClick={() => review.refetch()}>Verificar ahora</Button>}
+                        <Button type="button" size="sm" variant="outline" onClick={resetPay}>{reviewState === 'REJECTED' ? 'Registrar otra' : 'Cancelar'}</Button>
+                      </div>
+                    </Alert>
+                  )}
                 </div>
               )}
               <div className="overflow-x-auto rounded-xl border border-[hsl(var(--border))]">
