@@ -218,3 +218,40 @@ fn credit_of_another_customer_is_refused_at_commit() {
     assert_eq!(confirm(&mut s, &w, 100, json!([])).unwrap_err(), "CUSTOMER_CHANGED");
     assert_eq!(count(&s, "sale"), 0);
 }
+
+#[test]
+fn unused_holds_are_released_by_sync_and_a_hold_alone_needs_no_supervisor() {
+    let d = dir("holds"); let mut s = setup(&d); let w = who("u1", false);
+    let ana = id(900);
+    s.customers_install("co", &[json!({ "id": ana, "name": "Ana" })], 7).unwrap();
+    let begin = |s: &mut Store, n: u32, attempt: u32| {
+        let c = id(n);
+        s.cart_create(&w, &id(10_000 + n), &c, 10).unwrap();
+        s.cart_add(&w, &c, &id(20_000 + n), Some("SKU-E"), None, 1, 11).unwrap();
+        s.cart_set_customer(&w, &c, &id(25_000 + n), Some(&ana), 12).unwrap();
+        let v = s.cart_prepare(&w, &c, &id(30_000 + n), "185.50", 13).unwrap();
+        s.charge_begin(&w, &id(attempt), &c, v["preparedHash"].as_str().unwrap(), 20).unwrap();
+    };
+    // A: hold recorded, sale abandoned by the cashier (no supervisor: nobody was charged).
+    begin(&mut s, 1, 100);
+    s.hold_intent("co", &id(100), "CREDIT", 21).unwrap();
+    s.hold_intent("co", &id(100), "CREDIT", 22).unwrap();
+    s.charge_tender_online(&w, &id(100), &id(700), &json!({ "method": "CREDIT", "amount": "100.00", "centralId": id(700), "contactId": ana }), 23).unwrap();
+    assert!(s.holds_to_release("co").unwrap().is_empty(), "an open attempt is left alone");
+    s.charge_abandon(&w, &id(100), None, 24).unwrap();
+    // B: the answer was lost (no tender), the customer paid cash.
+    begin(&mut s, 2, 101);
+    s.hold_intent("co", &id(101), "POINTS", 25).unwrap();
+    confirm(&mut s, &w, 101, json!([{ "method": "CASH", "tendered": "200.00" }])).unwrap();
+    // C: the hold was used by the sale: never released.
+    begin(&mut s, 3, 102);
+    s.hold_intent("co", &id(102), "CREDIT", 26).unwrap();
+    s.charge_tender_online(&w, &id(102), &id(702), &json!({ "method": "CREDIT", "amount": "185.50", "centralId": id(702), "contactId": ana }), 27).unwrap();
+    confirm(&mut s, &w, 102, json!([])).unwrap();
+    // Survives a restart.
+    drop(s); let mut s = open(&d);
+    let due = s.holds_to_release("co").unwrap();
+    assert_eq!(due, vec![(id(100), "CREDIT".to_string()), (id(101), "POINTS".to_string())]);
+    s.hold_released("co", &id(100), "CREDIT", 30).unwrap();
+    assert_eq!(s.holds_to_release("co").unwrap(), vec![(id(101), "POINTS".to_string())], "released once");
+}

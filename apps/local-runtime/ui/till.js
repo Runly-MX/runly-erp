@@ -24,7 +24,9 @@
     REFUND_METHOD_EXCEEDED: 'Cada forma de pago solo puede devolver lo que cobró',
   })
   /** One line per payment of a stored receipt (card approvals and cash with its change). */
-  const payText = (pays = []) => pays.map((x) => (x.method === 'CARD' ? `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} aut. ${x.reference?.authCode ?? ''} ${x.applied}` : `Efectivo ${x.tendered} · Cambio ${x.change}`)).join(' · ')
+  const HOLD = ['CREDIT', 'POINTS']
+  const ONLINE = { CREDIT: 'Credito', POINTS: 'Puntos', TRANSFER: 'Transferencia' }
+  const payText = (pays = []) => pays.map((x) => (x.method === 'CARD' ? `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} aut. ${x.reference?.authCode ?? ''} ${x.applied}` : ONLINE[x.method] ? `${ONLINE[x.method]} ${x.applied}` : `Efectivo ${x.tendered} · Cambio ${x.change}`)).join(' · ')
   const SYNC = { PENDING_SYNC: 'pendiente de sincronizar', IN_RECONCILIATION: 'en conciliacion', ATTENTION: 'requiere atencion', SYNCED: 'sincronizada' }
   let charging = null // { cartId, attemptId, total, busy }
   let status = null
@@ -82,8 +84,9 @@
     for (const a of pend?.attempts ?? []) {
       if (!a.interrupted || charging?.attemptId === a.attemptId) continue
       alert.hidden = false
-      const cards = (a.tenders ?? []).map((x) => `tarjeta ${x.last4 ? `****${x.last4} ` : ''}aut. ${x.authCode} por ${x.amount}`).join(', ')
-      alert.append(el('div', { className: 'row' }, `Cobro interrumpido (venta ${a.cartId.slice(-6)}): el resultado no se registro.${cards ? ` Ya se registro ${cards}.` : ''} Si recibiste el pago, registralo; si no, indicalo.`,
+      const cards = (a.tenders ?? []).filter((x) => !HOLD.includes(x.method)).map((x) => x.method === 'CARD' ? `tarjeta ${x.last4 ? `****${x.last4} ` : ''}aut. ${x.authCode} por ${x.amount}` : `transferencia confirmada por ${x.amount}`).join(', ')
+      const holds = (a.tenders ?? []).filter((x) => HOLD.includes(x.method)).map((x) => `${x.method === 'CREDIT' ? 'credito' : 'puntos'} por ${x.amount}`).join(', ')
+      alert.append(el('div', { className: 'row' }, `Cobro interrumpido (venta ${a.cartId.slice(-6)}): el resultado no se registro.${cards ? ` Ya se registro ${cards}.` : ''}${holds ? ` Autorizacion de ${holds}: si no se cobra, se libera en la siguiente sincronizacion.` : ''} Si recibiste el pago, registralo; si no, indicalo.`,
         btn('Registrar cobro', async () => { const r = await P.run('get', { cartId: a.cartId }); if (r) { P.render(r); openCharge(r, a.attemptId) } }),
         btn('No se cobro', async () => {
           const why = await ask('Motivo (obligatorio)'); if (!why) return
@@ -348,8 +351,10 @@
     if (!charging || charging.busy) return
     // A recorded card stays recorded unless a supervisor drops the sale (the bank terminal must reverse it first).
     let approver
-    if (charging.tenders?.length) {
-      P.say('Hay una tarjeta registrada: revierte el cargo en la terminal bancaria y pide a un supervisor que cancele', 'warn')
+    // A credit or points hold charged nobody: it is released at the central now, or by the next sync round.
+    for (const x of (charging.tenders ?? []).filter((x) => HOLD.includes(x.method))) await invoke('tender_online', { action: 'release', args: { attemptId: charging.attemptId, tenderId: x.tenderId, method: x.method } }).catch(() => null)
+    if ((charging.tenders ?? []).some((x) => !HOLD.includes(x.method))) {
+      P.say('Hay un pago recibido (tarjeta o transferencia): revierte o devuelve el pago y pide a un supervisor que cancele', 'warn')
       approver = await supervisor($('chargebox').querySelector('.ledger')); if (!approver) return
     }
     if (!await t('chargeAbandon', { attemptId: charging.attemptId, approver, reason: approver ? 'Tarjeta revertida en la terminal bancaria' : undefined }) && approver) return

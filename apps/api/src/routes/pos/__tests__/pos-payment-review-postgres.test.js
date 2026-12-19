@@ -138,5 +138,12 @@ describe('AirFlow closure: transfer verification and card reconciliation on Post
     assert.equal((await cust.releaseHold({ companyId, actorId: op, deviceId, attemptId: p1, method: 'POINTS' })).state, 'REJECTED');
     assert.equal((await hold(a3, 'POINTS', '3.00')).points, 6, 'released points are available again');
     assert.equal(await cust.points(db, companyId, contact.id), 20, 'holds never touch the book');
+    // Sync sweep and Conciliación both release: a second release is a no-op, a released hold is never consumed (a late
+    // import becomes HOLD_INVALID for a person), and a re-authorization of the same attempt is refused, never a new hold.
+    assert.equal((await cust.releaseHold({ companyId, actorId: null, deviceId, attemptId: p1, method: 'POINTS' })).state, 'REJECTED', 'repeat');
+    assert.equal(await db.$transaction((tx) => cust.consumeHold(tx, ctx, { deviceId, holdId: hp.id, method: 'POINTS', contactId: contact.id, amount: '8.00', orderId: randomUUID(), paymentId: randomUUID() })), false);
+    assert.equal(await code(hold(p1, 'POINTS', '8.00')), 'IDEMPOTENCY_CONFLICT');
+    assert.equal(await code(cust.releaseHold({ companyId, actorId: null, deviceId, attemptId: randomUUID(), method: 'CREDIT' })), 'NOT_FOUND', 'a lost request never reached the central');
+    assert.equal(await cust.points(db, companyId, contact.id), 20);
   });
 });

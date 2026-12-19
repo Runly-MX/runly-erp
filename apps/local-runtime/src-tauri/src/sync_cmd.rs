@@ -109,6 +109,7 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
     // D1: a device provisioned before the URL was kept in its identity adopts it once the instance accepted its signed requests.
     if real && summary["pull"]["error"].is_null() { lock(&rt)?.set_instance_url(&base, true)?; }
     if real && summary["pull"]["error"].is_null() { summary["commercial"] = commercial_sync(&rt, &http, &base, &device_id, &company_id, &instance_id).await; }
+    if real && summary["pull"]["error"].is_null() && !crate::store::edge_mode() && lock(&rt)?.identity()?.edge.is_none() { summary["holds"] = crate::tender_cmd::release_unused_holds(&rt, &http, &base, &device_id, &company_id, &instance_id).await; }
     if real && summary["pull"]["error"].is_null() && !crate::store::edge_mode() { summary["images"] = image_sync(&rt, &http, &base, &device_id, &company_id, &instance_id).await; }
     let r = lock(&rt)?;
     let status = r.store.as_ref().map(|s| s.sync_status(&company_id, now())).transpose()?;

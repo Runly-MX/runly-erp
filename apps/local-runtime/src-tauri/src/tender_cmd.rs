@@ -10,6 +10,21 @@ use tauri::WebviewWindow;
 fn till(rt: &Rt<'_>, action: &str, a: Value) -> Result<Value, String> { lock(rt)?.pos_till(action, &a, now()) }
 fn refused(reason: impl Into<String>) -> Value { json!({ "ok": false, "reason": reason.into() }) }
 
+/// Sync round: releases the holds no sale of this register will use (see `Store::holds_to_release`). A hold the
+/// central no longer has, or already consumed, needs nothing more; a network failure leaves it for the next round.
+pub(crate) async fn release_unused_holds(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device_id: &str, company: &str, instance_id: &str) -> Value {
+    let due = match lock(rt).and_then(|r| r.store.as_ref().ok_or("STORE_UNAVAILABLE".to_string())?.holds_to_release(company)) { Ok(v) => v, Err(e) => return json!({ "error": e }) };
+    let (mut released, mut left) = (0, 0);
+    for (attempt, method) in due {
+        let done = match signed_post(rt, http, base, "/offline-devices/sync/tender-release", device_id, instance_id, &json!({ "attemptId": attempt, "method": method })).await {
+            Ok(_) => true,
+            Err(e) => matches!(e.as_str(), "NOT_FOUND" | "INVALID_TRANSITION"),
+        };
+        if done && lock(rt).and_then(|mut r| r.store_mut()?.hold_released(company, &attempt, &method, now())).is_ok() { released += 1 } else { left += 1 }
+    }
+    json!({ "released": released, "left": left })
+}
+
 /// `action`: authorize (CREDIT/POINTS), transfer (register a transfer to verify), transferStatus, release (CREDIT/POINTS).
 #[tauri::command]
 pub async fn tender_online(window: WebviewWindow, rt: Rt<'_>, action: String, args: Value) -> Result<Value, String> {
@@ -30,6 +45,8 @@ pub async fn tender_online(window: WebviewWindow, rt: Rt<'_>, action: String, ar
             if chk["ok"] != json!(true) { return Ok(chk); }
             let operator = chk["operator"].clone();
             if action == "authorize" {
+                // Noted first: if the answer is lost or the sale is dropped, the next sync round releases the hold.
+                { let (_, company, _) = lock(&rt)?.sync_context()?; lock(&rt)?.store_mut()?.hold_intent(&company, &attempt, &method, now())?; }
                 let r = match call("/offline-devices/sync/tender-authorize", json!({ "attemptId": attempt, "method": method, "contactId": s("contactId"), "amount": amount, "operatorId": operator })).await { Ok(v) => v, Err(e) => return Ok(refused(e)) };
                 return record(&method, &amount, &r["hold"]["id"], json!(s("contactId")));
             }

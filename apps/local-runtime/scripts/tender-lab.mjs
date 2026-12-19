@@ -188,6 +188,34 @@ try {
   // ---- U9. A sale paid on credit cannot be refunded on the register: the quote says where ----
   const q9 = await T('refundQuote', { folio: String(folio2).match(/LAB-T01-\d+/)?.[0] })
   step('U9. refunding the credit sale on the register is blocked with REFUND_AT_INSTANCE (the account is returned centrally)', q9.v?.blocked === 'REFUND_AT_INSTANCE', JSON.stringify(q9.v?.blocked ?? q9.e ?? q9.v?.reason))
+
+  // ---- U10. Abandon with a credit hold only: no supervisor, the hold is released at the central at once ----
+  await sheet(P3.sku, 1, ana.id)
+  await pick('credit'); await page.click('#onlineGo')
+  await page.waitForSelector('#chargebox .paid li', { timeout: 15000 })
+  const hold10 = await review({ kind: 'CREDIT', state: 'CONFIRMED' })
+  await abandon()
+  const closed10 = await until(async () => page.locator('#chargebox').isHidden(), 8000)
+  const supervisor10 = await page.locator('input[aria-label="ID de supervisor"]').count()
+  step('U10. cancelling a sale that holds only a credit authorization asks no supervisor and releases the hold at the central (REJECTED)', Boolean(hold10) && closed10 && supervisor10 === 0 && (await review({ id: hold10?.id }))?.state === 'REJECTED', `${(await review({ id: hold10?.id }))?.state}`)
+
+  // ---- U11. Lost answer + restart: the central kept a hold the register never heard of; the next sync releases it ----
+  B.faults.dropTenderReply = 1
+  await sheet(P3.sku, 1, ana.id)
+  await pick('credit'); await page.click('#onlineGo')
+  const why11 = await until(async () => { const t = await help(); return t }, 20000)
+  const lost11 = await review({ kind: 'CREDIT', state: 'CONFIRMED' })
+  await abandon()
+  await kill(); await launch(); await login()
+  await syncNow()
+  const after11 = await until(async () => { const r = await review({ id: lost11?.id }); return r?.state === 'REJECTED' && r }, 20000)
+  step('U11. the authorization answer is lost (central holds, register shows a reason), the sale is dropped and the register restarted: the next sync releases the orphan hold', Boolean(why11) && Boolean(lost11) && Boolean(after11), `${why11} | ${lost11?.state} -> ${after11?.state}`)
+
+  // ---- U12. Repeated consolidation: more sync rounds change nothing (one charge, nothing more to release) ----
+  const again12 = [await inv('sync_run', { baseUrl: '', real: true }), await inv('sync_run', { baseUrl: '', real: true })]
+  const charges12 = await B.db.posCreditEntry.count({ where: { companyId: A, contactId: ana.id, kind: 'CHARGE' } })
+  const consumed12 = await B.db.posPaymentReview.count({ where: { companyId: A, kind: 'CREDIT', state: 'CONSUMED' } })
+  step('U12. two more sync rounds: still one CHARGE on Ana\'s account, one consumed hold, and nothing left to release', again12.every((x) => x.ok) && charges12 === 1 && consumed12 === 1 && again12[1].v?.summary?.holds?.released === 0 && again12[1].v?.summary?.holds?.left === 0, `charges=${charges12} consumed=${consumed12} holds=${JSON.stringify(again12[1].v?.summary?.holds)}`)
 } catch (e) {
   failed = true
   console.log(`LAB ERROR ${e?.stack ?? e}`)

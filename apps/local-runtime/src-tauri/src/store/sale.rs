@@ -296,7 +296,9 @@ impl Store {
         if st == "ABANDONED" { return Ok(json!({ "ok": true, "attemptId": attempt_id, "state": "ABANDONED", "replayed": true })); }
         // I6: a card the bank terminal approved stays recorded; dropping the sale needs a supervisor and leaves an incident
         // (the card must be reversed on the bank terminal, Runly cannot do it).
-        let cards = self.tenders_json(&tx, who.company, attempt_id)?;
+        // Money already received (a card, a confirmed transfer) needs a supervisor; a credit or points hold charged nobody
+        // and is released at the central by the next sync round (online_hold_intent).
+        let cards: Vec<Value> = self.tenders_json(&tx, who.company, attempt_id)?.into_iter().filter(|t| !matches!(t["method"].as_str(), Some("CREDIT" | "POINTS"))).collect();
         if !cards.is_empty() && !who.is_supervisor { return Err("SUPERVISOR_REQUIRED".into()); }
         tx.execute("UPDATE charge_attempt SET state='ABANDONED', updated_at=?2 WHERE attempt_id=?1 AND state='STARTED'", params![attempt_id, now]).map_err(db_err)?;
         if !cards.is_empty() {

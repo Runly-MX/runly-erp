@@ -148,6 +148,25 @@ impl Store {
         Ok(out)
     }
 
+    /// Notes a credit or points hold before it is requested (see 025_online_hold_intent.sql). A repeat keeps the first note.
+    pub fn hold_intent(&mut self, company: &str, attempt_id: &str, method: &str, now: i64) -> Result<(), String> {
+        self.conn.execute("INSERT INTO online_hold_intent(attempt_id,method,company_id,created_at) VALUES(?1,?2,?3,?4) ON CONFLICT DO NOTHING", params![attempt_id, method, company, now]).map(|_| ()).map_err(db_err)
+    }
+
+    /// Holds no sale of this register will use: the attempt was abandoned, or it confirmed without a recorded tender of
+    /// that method (the answer was lost and the customer paid another way). A still-open attempt is left alone.
+    pub fn holds_to_release(&self, company: &str) -> Result<Vec<(String, String)>, String> {
+        let mut q = self.conn.prepare_cached("SELECT i.attempt_id,i.method FROM online_hold_intent i JOIN charge_attempt a ON a.attempt_id=i.attempt_id AND a.company_id=i.company_id
+            WHERE i.company_id=?1 AND i.released_at IS NULL AND (a.state='ABANDONED' OR (a.state='CONFIRMED' AND NOT EXISTS
+            (SELECT 1 FROM charge_tender t WHERE t.attempt_id=i.attempt_id AND t.method=i.method AND t.state='RECORDED'))) ORDER BY i.created_at LIMIT 50").map_err(db_err)?;
+        let rows = q.query_map([company], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
+        rows.collect::<Result<_, _>>().map_err(db_err)
+    }
+
+    pub fn hold_released(&mut self, company: &str, attempt_id: &str, method: &str, now: i64) -> Result<(), String> {
+        self.conn.execute("UPDATE online_hold_intent SET released_at=?4 WHERE company_id=?1 AND attempt_id=?2 AND method=?3 AND released_at IS NULL", params![company, attempt_id, method, now]).map(|_| ()).map_err(db_err)
+    }
+
     /// Drops a credit or points tender after the central released its hold (nothing was charged to anyone). Audited.
     pub fn tender_online_void(&mut self, who: &Who, attempt_id: &str, tender_id: &str, now: i64) -> Result<Value, String> {
         let tx = self.begin()?;

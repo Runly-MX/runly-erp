@@ -126,13 +126,15 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
     app.route('/', createOfflineDeviceSyncRouter({ prisma: db, service, now, supabaseAdmin }))
     app.route('/', guarded)
     // dropCommerceReply (F02-E): the server COMMITS the batch, then the connection dies before the reply reaches the device.
-    const faults = { offline: false, cutNthSync: 0, dropCommerceReply: 0 }
+    const faults = { offline: false, cutNthSync: 0, dropCommerceReply: 0, dropTenderReply: 0 }
     server = createServer(async (req, res) => {
       if (faults.offline) return req.socket.destroy()
       if (faults.cutNthSync && req.url.startsWith('/offline-devices/sync/catalog') && --faults.cutNthSync === 0) return req.socket.destroy()
       const chunks = []; for await (const ch of req) chunks.push(ch)
       const r = await app.request(`http://127.0.0.1${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) })
       if (faults.dropCommerceReply > 0 && req.url.startsWith('/offline-devices/sync/commerce')) { faults.dropCommerceReply--; await r.arrayBuffer(); return req.socket.destroy() }
+      // The central applied the hold, the register never hears it (lost answer).
+      if (faults.dropTenderReply > 0 && req.url.startsWith('/offline-devices/sync/tender-authorize')) { faults.dropTenderReply--; await r.arrayBuffer(); return req.socket.destroy() }
       res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()))
     })
     await new Promise((r) => server.listen(0, '127.0.0.1', r))
