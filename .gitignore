@@ -116,9 +116,11 @@ infra/docker/.release-state.json
 # Local E2E runs (Playwright screenshots, state)
 .e2e/
 
-.artifacts/shared-release/
-.artifacts/shared-consumer/
-.artifacts/shared-consumer-source-*/
+# Local lab evidence: screenshots, logs, bundles, review packages (may hold host names,
+# addresses or user-supplied assets). Already-tracked JSON results under it stay tracked;
+# add a new one deliberately with git add -f.
+/.artifacts/
+
 apps/desktop/native-host/dist/
 # Native density icons and bundled legacy mark are derived by brand:native.
 apps/desktop/src-tauri/gen/android/app/src/main/res/mipmap-*/ic_launcher*.png
@@ -128,23 +130,9 @@ apps/desktop/native-host/shell/runly-mark.svg
 # Kotlin daemon/session diagnostics and machine-specific compiler state.
 .kotlin/
 kotlin-compiler-*.log
-# Local Studio verification artifacts (screenshots, bundles and logs).
-.artifacts/studio/
-.artifacts/realtime-2/
 infra/installer/.runly-installer/
-.artifacts/notifications/
-.artifacts/rc/
-.artifacts/rehearsal/
 
 # Content-addressed public runtime generated during the API build.
-.artifacts/website-public-runtime/
-.artifacts/website-s4/
-.artifacts/website-integration/
-.artifacts/releases/
-.artifacts/website-multi/
-.artifacts/marketplace/
-# Private evidence of the integrated Marketplace lab (reports, screenshots, timer drafts).
-/.artifacts/mklab/
 apps/api/public/website-runtime/
 
 # Impeccable design skill (vendored by its installer, includes binaries; reinstall per machine)
@@ -159,22 +147,7 @@ apps/api/public/website-runtime/
 **/.impeccable/build/
 **/.impeccable/critique/
 **/.impeccable/hook.cache.json
-# Local Website acceptance packages contain user-supplied assets and notices.
-/.artifacts/website-w1/
-.artifacts/website-w3/
-.artifacts/website-responsive-foundation/
-.artifacts/website-integration/
-# Local Content Intelligence corpus, native models and build diagnostics.
-.artifacts/content-intelligence/
 
-# F05-B Ticket Designer lab screenshots (regenerable); the JSON results stay tracked
-.artifacts/f05b/*.png
-
-# F05-C0 history verifier: generated Prisma client of the old schema (regenerable); the F05-B pos-lab result is rewritten on every lab run
-.artifacts/f05c0-old/
-.artifacts/f05b/pos-lab.json
+# Generated POS AirFlow kit for the local runtime UI
 apps/local-runtime/ui/pos-ui/
 
-# POS AirFlow lab batch and B3-19 probe evidence: local only (logs hold host names and network addresses)
-.artifacts/airflow-e1/
-.artifacts/b319-*/
