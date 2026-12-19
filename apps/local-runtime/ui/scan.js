@@ -11,7 +11,7 @@
   const listeners = []
   const visible = (el) => !!el && el.offsetParent !== null
   /** Conservative: anything that asks for money, a PIN, an approval, a reason or configuration blocks the sale. */
-  const sensitiveReason = () => (window.runlyTill?.busy() ? 'CHARGE' : window.runlyRefund?.busy || visible($('refundbox')) ? 'REFUND' : visible($('devicesHub')) ? 'DEVICE_HUB'
+  const sensitiveReason = () => (window.runlyTill?.busy() || window.runlyPos?.preparing ? 'CHARGE' : window.runlyRefund?.busy || visible($('refundbox')) ? 'REFUND' : visible($('devicesHub')) ? 'DEVICE_HUB'
     // #devmain: lab-only developer panel (stripped from product builds) with a permanent PIN field of its own.
     : [...document.querySelectorAll('input[type=password]')].some((e) => visible(e) && !e.closest('#devmain')) ? 'PIN' : [...($('tillform')?.querySelectorAll('input,select,textarea') ?? [])].some((e) => visible(e) && !e.closest('[data-scan-free]')) ? 'TILL_FORM'
       : [...document.querySelectorAll('[data-scan-sensitive]')].some(visible) ? 'APPROVAL' : !window.runly?.identity?.operator ? 'NO_OPERATOR' : null)

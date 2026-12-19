@@ -166,11 +166,39 @@ try {
   // ---- 5. Cash sale through the UI: insufficient cash, exact change, double Enter ----
   // F03-A: the last code's Enter and F8 back to back (no pause), as a fast cashier or a scanner + key does. Before the fix
   // F8 was ignored silently while the add was still in flight (cause of the F02-F release-pass timeout).
-  await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); await scan(SK3)
-  await page.focus('#scan'); await page.fill('#scan', ''); await page.keyboard.type(SK4, { delay: 0 }); await page.keyboard.press('Enter'); await page.keyboard.press('F8')
+  // C0b (acceptance 2026-12-19), deterministic: the two reads and F8 are dispatched in ONE browser task, so when F8 runs the
+  // first read has not reached the sale yet and the second is queued behind it. The charge panel is held closed (no attempt,
+  // no folio); the prepared cart in Rust must hold every read and its total, and no read may be refused.
+  await page.evaluate(() => window.runlyPos.clear()); await scan(SK3)
+  const c0b = await page.evaluate(async ([a, b]) => {
+    const real = window.runlyTill.charge; window.runlyTill.charge = () => {}
+    const fire = (key) => document.getElementById('scan').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }))
+    try {
+      for (const code of [a, b]) { for (const ch of code) fire(ch); fire('Enter') }
+      fire('F8')
+      await new Promise((r) => setTimeout(r, 1500))
+      const id = window.runlyPos.current?.cartId
+      const c = id ? await window.runlyPos.cart('get', { cartId: id }) : null
+      return { state: c?.state, lines: (c?.lines ?? []).map((l) => [l.sku, Number(l.qty), l.totalAmount]), total: c?.totals?.totalAmount, msg: document.getElementById('posmsg').textContent, cartId: id }
+    } finally { window.runlyTill.charge = real }
+  }, [SK3, SK4])
+  const c0bSum = c0b.lines.reduce((s, l) => s + cents(l[2]), 0n)
+  step('C0b. two reads and F8 in one task (first read not yet in the sale, second queued): Rust prepared the cart with all 3 units, total = sum of lines, no read refused',
+    c0b.state === 'READY_FOR_PAYMENT' && c0b.lines.reduce((s, l) => s + l[1], 0) === 3 && Boolean(c0b.total) && c0bSum === cents(c0b.total) && !/CART_NOT_EDITABLE|editable|no se puede/i.test(c0b.msg), JSON.stringify(c0b))
+  if (c0b.cartId) await cartCmd('cancel', { cartId: c0b.cartId })
+  // Acceptance 2026-12-19: the harder form. Two reads back to back and F8 with no pause, so the last read is still QUEUED
+  // in the Scan Engine behind the one in flight when F8 arrives (a reader firing twice, then the cashier's key).
+  await page.evaluate(() => window.runlyPos.clear()); await scan(SK3)
+  await page.focus('#scan'); await page.fill('#scan', '')
+  for (const code of [SK3, SK4]) { await page.keyboard.type(code, { delay: 0 }); await page.keyboard.press('Enter') }
+  await page.keyboard.press('F8')
   let racedOk = true
   try { await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }) } catch { racedOk = false }
-  step('C0. F8 pressed immediately after the scan Enter (add still in flight) waits for the add and opens the charge panel with every line', racedOk && (await page.evaluate(() => (window.runlyPos.current?.lines ?? []).reduce((a, l) => a + Number(l.qty), 0))) === 3, `opened=${racedOk} lines=${JSON.stringify(await page.evaluate(() => (window.runlyPos.current?.lines ?? []).map((l) => [l.sku, l.qty])))}`)
+  await sleep(300) // a late add would land (and be refused) here
+  const raced = await page.evaluate(() => { const c = window.runlyPos.current; return { state: c?.state, lines: (c?.lines ?? []).map((l) => [l.sku, Number(l.qty), l.totalAmount]), total: c?.totals?.totalAmount, msg: document.getElementById('posmsg').textContent } })
+  const lineSum = raced.lines.reduce((a, l) => a + cents(l[2]), 0n)
+  step('C0. two reads and F8 with no pause (last read still queued): the charge panel opens on the prepared cart with all 3 units, its total is the sum of the lines, no read was refused',
+    racedOk && raced.state === 'READY_FOR_PAYMENT' && raced.lines.reduce((a, l) => a + l[1], 0) === 3 && Boolean(raced.total) && lineSum === cents(raced.total) && !/CART_NOT_EDITABLE|no se puede|editable/i.test(raced.msg), JSON.stringify({ opened: racedOk, ...raced }))
   const due = (await page.evaluate(() => window.runlyPos.current.totals.totalAmount))
   await shot('charge-panel')
   await page.type('#chargebox input.cash', '1', { delay: 60 }); await page.keyboard.press('Enter'); await sleep(400)

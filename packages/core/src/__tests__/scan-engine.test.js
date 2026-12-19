@@ -146,3 +146,27 @@ test('F04-D: one gap a little over maxGapMs never yields a truncated read; the p
   await new Promise((r) => setTimeout(r, 5))
   assert.deepEqual(got, ['ABC12345', 'Z99887766'])
 })
+
+test('idle() settles only after every read submitted so far was handled, queued ones included (a sale F8 waits on it)', async () => {
+  const e = mk(); const got = []; let release
+  const gate = new Promise((r) => { release = r })
+  e.acquire(ctx('pos.sale', async (ev) => { if (ev.value === 'AAAA') await gate; got.push(ev.value) }))
+  e.submit({ raw: 'AAAA', origin: 'MANUAL', transport: 'KEYBOARD' }); e.submit({ raw: 'BBBB', origin: 'MANUAL', transport: 'KEYBOARD' })
+  let settled = false; const idle = e.idle().then(() => { settled = true })
+  await new Promise((r) => setTimeout(r, 10)); assert.equal(settled, false, 'the first read is still in its consumer')
+  release(); await idle
+  assert.deepEqual(got, ['AAAA', 'BBBB'], 'both reads, in order, before idle() settled')
+})
+
+test('a suffix-less read waiting for its idle timer is finished by the next non-character key (F8), before that key reaches the app', () => {
+  const e = mk(); const sent = []; let timer = null; let t = 0
+  e.submit = (input) => { sent.push(input.raw); return Promise.resolve({ status: 'ADDED' }) }
+  const target = new EventTarget()
+  attachKeyboard({ target, engine: e, profile: () => ({ ...DEFAULT_PROFILE, suffix: 'NONE' }), now: () => t, setTimer: (f) => { timer = f; return 1 }, clearTimer: () => { timer = null } })
+  const key = (k) => { const ev = new Event('keydown'); ev.key = k; target.dispatchEvent(ev) }
+  for (const ch of '7501055302') { t += 5; key(ch) }
+  assert.ok(timer, 'the read waits for its idle timer')
+  key('F8')
+  assert.deepEqual(sent, ['7501055302'], 'submitted before F8 went on')
+  assert.equal(timer, null)
+})

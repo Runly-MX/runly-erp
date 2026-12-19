@@ -114,20 +114,24 @@
   const focusScan = () => { const a = document.activeElement; if (!a || a === document.body || a.id === 'scan' || a.classList?.contains('pick') || a.tagName === 'BUTTON') $('scan').focus() }
 
   // F03-A: the add in flight. F8 pressed right after a scan used to be ignored while the add was still rendering.
+  // Acceptance 2026-12-19: every add (tile, pick, read) runs in ONE chain, so two adds never race to create two carts.
   let adding = Promise.resolve()
+  let preparing = false // a read arriving while the sale is being prepared is refused (like during the charge), never put in a new cart
   function addCode(code, itemId) {
-    const job = (async () => {
+    const job = adding.then(async () => {
       const c = await ensureCart(); if (!c) return
       const r = await run('add', { cartId: c.cartId, ...(itemId ? { itemId } : { code }) }, null, itemId)
       if (r) { render(r); $('scan').value = ''; $('found').textContent = ''; say(`Agregado: ${r.lines.at(-1)?.name ?? ''}`.trim(), 'ok') }
       return r
-    })()
+    })
     adding = job.catch(() => null)
     return job
   }
-  /** F8: waits for a scan still being added, then prepares; never fails silently. */
+  /** Every read submitted before this moment (even one still queued in the Scan Engine) and every add has reached the cart. */
+  const settled = async () => { await window.runlyScan?.engine?.idle?.(); await adding }
+  /** F8: waits for the reads and adds before it, then prepares; never fails silently. */
   async function prepareKey() {
-    await adding
+    await settled()
     if (!$('prepare').disabled) return $('prepare').click()
     const c = current
     say(!c || !c.lines?.length ? 'Agrega al menos un producto antes de cobrar (F8).' : c.review?.length ? 'Acepta los cambios pendientes antes de cobrar.' : 'Esta venta no se puede cobrar en su estado actual.', 'bad')
@@ -201,7 +205,7 @@
    *  same line. A read never touches stock, money or folios: only the cart; the sale still needs its commercial authority. */
   async function onScan(ev) {
     clearTimeout(pending); seq++; $('found').textContent = ''
-    const job = (async () => {
+    const job = adding.then(async () => {
       const before = new Map((current?.lines ?? []).map((l) => [l.lineId, l.qty]))
       const c = await ensureCart(); if (!c) return { status: 'REJECTED', message: 'No se pudo abrir la venta' }
       let r
@@ -220,7 +224,7 @@
         say(message, 'bad'); return { status: 'UNKNOWN', message, silent: true }
       }
       const message = explain(r); say(message, 'bad'); return { status: 'REJECTED', message, silent: true }
-    })()
+    })
     adding = job.catch(() => null)
     return job
   }
@@ -230,8 +234,13 @@
   $('cancelCart').onclick = async () => { const r = await run('cancel', { cartId: current.cartId }, 'Venta cancelada: reservas liberadas'); if (r) { render(null); current = null } focusScan() }
   $('accept').onclick = async () => { const r = await run('accept', { cartId: current.cartId }, 'Cambios aceptados'); if (r) render(r); focusScan() }
   $('prepare').onclick = async () => {
-    const r = await run('prepare', { cartId: current.cartId, expectedTotal: $('total').textContent }, 'Venta lista para cobro')
-    if (r) { render(r); window.runlyTill?.charge(r) } else await reload()
+    await settled() // the mouse "Cobrar" and F9 wait for the reads like F8
+    if (preparing || !current || current.state !== 'DRAFT' || !current.lines?.length) return
+    preparing = true
+    try {
+      const r = await run('prepare', { cartId: current.cartId, expectedTotal: $('total').textContent }, 'Venta lista para cobro')
+      if (r) { render(r); await window.runlyTill?.charge(r) } else await reload() // awaited: no gap between preparing and charging
+    } finally { preparing = false }
   }
   addEventListener('keydown', (e) => {
     if (window.runlyTill?.busy()) return // the charge panel owns the keyboard while open
@@ -253,5 +262,5 @@
     if (!s.operator) { current = null; render(null) }
   })
   render(null)
-  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, ensureCart, pick: (it) => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan), get current() { return current }, clear() { current = null; render(null) } }
+  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, ensureCart, pick: (it) => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan), get current() { return current }, get preparing() { return preparing }, clear() { current = null; render(null) } }
 })()

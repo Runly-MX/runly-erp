@@ -66,7 +66,11 @@ export function attachKeyboard({ target, engine, profile, now = () => performanc
       }
       return
     }
-    if (e.key !== 'Shift' && e.key !== 'CapsLock') { burst = null; lastChar = null }
+    if (e.key !== 'Shift' && e.key !== 'CapsLock') {
+      // A suffix-less read still waiting for its idle timer is finished now, before this key (F8) reaches the app.
+      if (idle && p.suffix === 'NONE') { clearTimer(idle); finishIdle() }
+      burst = null; lastChar = null
+    }
   }
   const reset = () => { burst = null; lastChar = null }
   target.addEventListener('keydown', handle, true)

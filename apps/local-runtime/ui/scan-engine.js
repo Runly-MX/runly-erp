@@ -138,6 +138,8 @@ function createScanEngine({ terminalId = null, appId = null, clock = () => Date.
     isBlocked: () => { const c = top(); return !c || isBlocked(c) },
     contexts: () => stack.map((s) => s.ctx.id),
     stats: () => ({ ...stats }),
+    /** Settles once every read submitted so far has been handled by its consumer (a sale's F8 waits on it). */
+    idle: () => queue,
   }
 }
 
@@ -209,7 +211,11 @@ function attachKeyboard({ target, engine, profile, now = () => performance.now()
       }
       return
     }
-    if (e.key !== 'Shift' && e.key !== 'CapsLock') { burst = null; lastChar = null }
+    if (e.key !== 'Shift' && e.key !== 'CapsLock') {
+      // A suffix-less read still waiting for its idle timer is finished now, before this key (F8) reaches the app.
+      if (idle && p.suffix === 'NONE') { clearTimer(idle); finishIdle() }
+      burst = null; lastChar = null
+    }
   }
   const reset = () => { burst = null; lastChar = null }
   target.addEventListener('keydown', handle, true)
