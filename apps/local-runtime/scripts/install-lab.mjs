@@ -8,7 +8,7 @@
 //   node apps/local-runtime/scripts/install-lab.mjs
 import { spawn, execFileSync, spawnSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
@@ -40,13 +40,10 @@ const install = (v) => {
   if (r.status !== 0) { const m = `INSTALL_FAILED ${v} exit=${r.status} signal=${r.signal} exe=${existsSync(EXE)} reg=${regVersion()} procs=[${execFileSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'utf8' }).split('\n').filter((l) => /runly|Au_|un_|uninstall/i.test(l)).map((l) => l.split(',').slice(0, 2).join(':')).join(' ')}] files=[${existsSync(INSTALL) ? readdirSync(INSTALL).join(',') : '-'}]`; console.log(m); throw new Error(m) }
 }
 // The NSIS uninstaller re-launches itself from %TEMP% and returns at once: wait until the program is gone.
-// Finding F02-F: after the app was FORCE-killed (crash, Task Manager) the first silent uninstall can abort quietly in
-// the Tauri Restart Manager check (program and entry stay; data is never touched); a second run succeeds. After a
-// normal close (WM_CLOSE, what kill() does first) one run suffices. So: wait until the file is writable, and retry.
-const unlocked = async () => { try { closeSync(openSync(EXE, 'r+')); return true } catch { return false } }
+// rc.4 A-2: the lab no longer waits for the executable to be released before running the uninstaller: the installer
+// hooks do (installer-hooks.nsh). The return value is the attempt that worked; a pass needs the first one.
 async function uninstall() {
   for (let i = 0; i < 3; i++) {
-    await until(unlocked, 30000, 300)
     execFileSync(join(INSTALL, 'uninstall.exe'), ['/S'], { stdio: 'ignore' })
     if (await until(async () => !existsSync(EXE) && regVersion() === null, 45000, 500)) return i + 1
   }
@@ -111,11 +108,11 @@ try {
   const env = { RUNLY_LR_LAB_CA_PEM: pki.ca }
   const codes = (await B.db.catalogProduct.findMany({ where: { id: { in: B.ids.simple.slice(3, 20) } }, select: { sku: true } })).map((p) => p.sku)
   const hashes = Object.fromEntries(Object.values(RC).map((v) => [v, JSON.parse(readFileSync(join(DIST, `lab-${v}`, 'artifacts.json'), 'utf8')).artifacts.find((x) => x.kind === 'installer').sha256 === sha(installer(v))]))
-  step('I0. lab installers rc.1 and rc.2 match the SHA-256 in their artifacts.json; unsigned lab candidates', Object.values(hashes).every(Boolean), JSON.stringify(hashes))
+  step(`I0. lab installers ${RC.rc1} and ${RC.rc2} match the SHA-256 in their artifacts.json; unsigned lab candidates`, Object.values(hashes).every(Boolean), JSON.stringify(hashes))
 
   // ---- 1. Install rc.1, per user, silent ----
   install(RC.rc1)
-  step('I1. silent per-user install of rc.1: program, uninstaller, HKCU uninstall entry 0.9.0-rc.1, Start Menu shortcut', existsSync(EXE) && existsSync(join(INSTALL, 'uninstall.exe')) && regVersion() === RC.rc1 && existsSync(SHORTCUT), `${regVersion()} shortcut=${existsSync(SHORTCUT)}`)
+  step(`I1. silent per-user install of ${RC.rc1}: program, uninstaller, HKCU uninstall entry, Start Menu shortcut`, existsSync(EXE) && existsSync(join(INSTALL, 'uninstall.exe')) && regVersion() === RC.rc1 && existsSync(SHORTCUT), `${regVersion()} shortcut=${existsSync(SHORTCUT)}`)
   await launch(env)
   const info1 = (await inv('app_info')).v
   const wizard = await ev(() => !document.getElementById('setup').hidden)
@@ -131,10 +128,8 @@ try {
   const pend1 = await salesPending()
   step('I3. till open and 5 cash sales confirmed offline, 5 pending', opened.ok && s1.every((r) => r.ok) && pend1 === 5, `${why(opened)} ${s1.map(why).join('|')} pending=${pend1}`)
   await kill()
-  // Acceptance 2026-12-19: a silent upgrade started within ~2 s of the register closing aborts (exit 2) in the old
-  // uninstaller; >= 5 s later it passes. RUNLY_LAB_UPGRADE_SETTLE_MS lets the rest of the lab (I5-I8) be measured; a run
-  // that sets it does NOT count as an I4 pass (reported in the I4 line).
-  const settle = Number(process.env.RUNLY_LAB_UPGRADE_SETTLE_MS ?? 0); if (settle) { console.log(`NOTE upgrade settle ${settle} ms (I4 not a clean pass)`); await sleep(settle) }
+  // rc.4 A-2: the update starts right after the register closes (rc.3 aborted with exit 2 here: an antivirus service
+  // still had the released executable open and the installer took it for the running app). No settle time.
 
   // ---- 3. Update rc.1 -> rc.2, first interrupted ----
   const broken = spawn(installer(RC.rc2), ['/S', `/D=${INSTALL}`], { stdio: 'ignore' })
@@ -149,7 +144,7 @@ try {
   const till = await T('current')
   const pend2 = await salesPending()
   const st = (await inv('identity_status')).v
-  step(`I4${settle ? ` (with ${settle} ms settle, not a clean pass)` : ''}. an interrupted update leaves the store intact; the completed update to rc.2 keeps identity, the open till and the 5 pending sales`, info2?.version === RC.rc2 && regVersion() === RC.rc2 && afterBreak.store && st?.provisioned && st?.storage?.ok && till.ok && till.v?.state !== 'NONE' && !!till.v?.sessionId && pend2 === 5, `${JSON.stringify(afterBreak)} ${info2?.version} till=${JSON.stringify(till.v)?.slice(0, 80)} pending=${pend2}`)
+  step(`I4. right after closing the register, an interrupted update leaves the store intact; the completed update to rc.2 keeps identity, the open till and the 5 pending sales`, info2?.version === RC.rc2 && regVersion() === RC.rc2 && afterBreak.store && st?.provisioned && st?.storage?.ok && till.ok && till.v?.state !== 'NONE' && !!till.v?.sessionId && pend2 === 5, `${JSON.stringify(afterBreak)} ${info2?.version} till=${JSON.stringify(till.v)?.slice(0, 80)} pending=${pend2}`)
   B.faults.offline = false
   await inv('sync_run', { baseUrl: GOOD, real: true })
   const orders1 = await B.db.posOrder.count({ where: { companyId: A } })
@@ -163,7 +158,7 @@ try {
   const before = procs()
   const gone = await uninstall()
   if (!gone) console.log(`  diag: before=[${before}] after=[${procs()}]`)
-  step(`I6. silent uninstall removes the program and its entry, and keeps the local store with 2 pending sales (attempts: ${gone}, app closed: ${lastKill})`, !!gone && existsSync(STORE) && s2.every((r) => r.ok), `exe=${existsSync(EXE)} reg=${regVersion()} store=${existsSync(STORE)}`)
+  step(`I6. a single silent uninstall right after closing removes the program and its entry, and keeps the local store with 2 pending sales (attempts: ${gone}, app closed: ${lastKill})`, gone === 1 && existsSync(STORE) && s2.every((r) => r.ok), `exe=${existsSync(EXE)} reg=${regVersion()} store=${existsSync(STORE)}`)
   install(RC.rc2)
   await launch(env)
   await login()
@@ -172,6 +167,25 @@ try {
   await inv('sync_run', { baseUrl: GOOD, real: true })
   const orders2 = await B.db.posOrder.count({ where: { companyId: A } })
   step('I7. reinstall: same identity, the 2 pending sales survive and consolidate (7 orders, none twice)', pend3 === 2 && orders2 === 7 && (await salesPending()) === 0, `pending=${pend3} orders=${orders2}`)
+  // ---- 4b. rc.4 A-2: two installers at once, right after the register closes. The setup lock serializes them: both end
+  // well, the program is whole and the store keeps its identity and data. ----
+  await kill()
+  const runAsync = (exe, args) => new Promise((r) => { const p = spawn(exe, args, { stdio: 'ignore' }); p.on('exit', (code) => r(code)) })
+  const tc = Date.now()
+  const both = await Promise.all([runAsync(installer(RC.rc2), ['/S', `/D=${INSTALL}`]), runAsync(installer(RC.rc2), ['/S', `/D=${INSTALL}`])])
+  const tcMs = Date.now() - tc
+  await launch(env); await login()
+  const st9 = (await inv('identity_status')).v, info9 = (await inv('app_info')).v
+  const orders9 = await B.db.posOrder.count({ where: { companyId: A } })
+  step('I9. two silent installs started together right after closing: both exit 0, the program and its entry are whole, the register opens with the same identity and data', both.every((c) => c === 0) && regVersion() === RC.rc2 && info9?.version === RC.rc2 && st9?.provisioned && st9?.storage?.ok && orders9 === 7 && (await salesPending()) === 0, `exit=${both} in ${tcMs} ms reg=${regVersion()} version=${info9?.version} orders=${orders9}`)
+  // Forced close, then an immediate silent update (install over it), no wait.
+  spawnSync('taskkill', ['/F', '/T', '/PID', String(app.pid)], { stdio: 'ignore' }); lastKill = 'forced'
+  try { await browser?.close() } catch { /* the page died with the process */ }
+  const tf = Date.now(); let forcedUpd = 0; try { install(RC.rc2) } catch { forcedUpd = 2 }
+  const tfMs = Date.now() - tf
+  await launch(env); await login()
+  const st10 = (await inv('identity_status')).v
+  step('I10. forced close, then an immediate silent update: it completes at once (no abort), the register reopens with its identity', forcedUpd === 0 && st10?.provisioned && st10?.storage?.ok && regVersion() === RC.rc2, `exit=${forcedUpd} in ${tfMs} ms`)
   await kill()
 
   // ---- 5. F03-A: forced close, then ONE silent uninstall right away (no unlock wait, no retry), three times ----

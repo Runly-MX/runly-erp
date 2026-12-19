@@ -182,7 +182,13 @@ pub fn shell_update_apply(window: WebviewWindow, app: tauri::AppHandle, rt: Rt, 
     guard(&window)?;
     let r = lock(&rt)?;
     let m = authorize_update(&app, &*r, &path, &manifest, &signature)?;
-    #[cfg(windows)] { std::process::Command::new(&path).spawn().map_err(|_| "UPDATE_LAUNCH_FAILED".to_string())?; }
+    #[cfg(windows)] {
+        std::process::Command::new(&path).spawn().map_err(|_| "UPDATE_LAUNCH_FAILED".to_string())?;
+        // rc.4 A-2 handoff: the register leaves so the installer finds the executable released (its hook waits for that)
+        // instead of having to shut a running register down. The pause only lets this answer reach the screen.
+        let h = app.clone();
+        std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(400)); h.exit(0) });
+    }
     #[cfg(not(windows))] { return Err("UPDATE_UNSUPPORTED_PLATFORM".into()); }
     #[allow(unreachable_code)] Ok(json!({ "ok": true, "version": m["version"], "launched": true }))
 }
