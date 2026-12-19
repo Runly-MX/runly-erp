@@ -118,8 +118,8 @@ try {
   const diagFile = join(EVIDENCE, 'diagnostico-equipo.json'); await dl.saveAs(diagFile)
   const diag = readFileSync(diagFile, 'utf8'), dbPassword = createKeyStore(join(DATA, 'edge'), 'dpapi').read('secrets/db.password').toString('utf8')
   const leaks = [dbPassword, ADMIN[1], readFileSync(join(DATA, 'admin.token'), 'utf8').trim(), 'PRIVATE KEY', 'MC4CAQAw', token].filter((v) => diag.includes(v)).length
-  step('A3. Sistema: installed version, PostgreSQL, schema (332 of 332, compatible) and network addresses on screen; "Exportar diagnóstico del equipo" downloads a report with schema and logs and NO secret',
-    /0\.1\.0-rc\.1/.test(sys) && /PostgreSQL\) 18/.test(sys) && /332 de 332 migraciones, compatible/.test(sys) && JSON.parse(diag).schema?.compatible === true && leaks === 0,
+  step('A3. Sistema: installed version, PostgreSQL, schema (N of N migrations, compatible) and network addresses on screen; "Exportar diagnóstico del equipo" downloads a report with schema and logs and NO secret',
+    /0\.1\.0-rc\.1/.test(sys) && /PostgreSQL\) 18/.test(sys) && /(\d+) de \1 migraciones, compatible/.test(sys) && JSON.parse(diag).schema?.compatible === true && leaks === 0,
     `${sys.replace(/\s+/g, ' ').slice(0, 260)} leaks=${leaks}`)
 
   // ---- A4. contingency: granted from the admin center, operated on the Windows register by clicking ----
