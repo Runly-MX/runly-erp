@@ -27,6 +27,7 @@ pub mod runtime;
 pub mod scale;
 pub mod shell_cmd;
 pub mod tender_cmd;
+pub mod quote_cmd;
 pub mod store;
 pub mod transport;
 pub mod update_sig;
@@ -96,6 +97,7 @@ pub fn run() {
             shell_cmd::shell_status,
             shell_cmd::shell_prefs,
             tender_cmd::tender_online,
+            quote_cmd::quote_online,
             shell_cmd::shell_set_kiosk,
             shell_cmd::shell_set_autostart,
             shell_cmd::shell_update_check,

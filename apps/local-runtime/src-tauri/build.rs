@@ -51,6 +51,7 @@ fn main() {
         "shell_status",
         "shell_prefs",
         "tender_online",
+        "quote_online",
         "shell_set_kiosk",
         "shell_set_autostart",
         "shell_update_check",

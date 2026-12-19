@@ -385,7 +385,8 @@ impl Store {
             let source = weight.clone().unwrap_or_else(|| json!({ "kind": "MANUAL" }));
             let add = parse_milli(text).ok_or("INVALID_QTY")?;
             let lines = body["lines"].as_array_mut().ok_or("CART_CORRUPT")?;
-            let existing = lines.iter().position(|l| l["itemId"] == item["id"]);
+            // A line pinned by a quote keeps its quantity and price: the same product scanned again is a new line at today's price.
+            let existing = lines.iter().position(|l| l["itemId"] == item["id"] && l["quote"].is_null());
             let total = match existing { Some(i) => line_milli(&lines[i])?.checked_add(add).ok_or("INVALID_QTY")?, None => add };
             if total > MAX_LINE_MILLI {
                 return Err("INVALID_QTY".into());
@@ -419,6 +420,7 @@ impl Store {
         self.cart_edit(who, cart_id, op_id, now, move |_, _, body| {
             let lines = body["lines"].as_array_mut().ok_or("CART_CORRUPT")?;
             let i = lines.iter().position(|l| l["lineId"] == json!(line_id)).ok_or("LINE_NOT_FOUND")?;
+            if lines[i]["quote"].is_object() { return Err("QUOTE_LINE_LOCKED".into()); }
             if qty == "0" {
                 lines.remove(i);
                 return Ok(());
@@ -447,6 +449,7 @@ impl Store {
         self.cart_edit(who, cart_id, op_id, now, move |_, _, body| {
             let lines = body["lines"].as_array_mut().ok_or("CART_CORRUPT")?;
             let l = lines.iter_mut().find(|l| l["lineId"] == json!(line_id)).ok_or("LINE_NOT_FOUND")?;
+            if l["quote"].is_object() { return Err("QUOTE_LINE_LOCKED".into()); }
             if kind == "NONE" {
                 l["discount"] = json!({ "type": null, "value": null });
                 return Ok(());
@@ -511,7 +514,7 @@ impl Store {
                 None => out.push(json!({ "lineId": l["lineId"], "reason": "REMOVED" })),
                 Some(c) if c["active"] != json!(true) => out.push(json!({ "lineId": l["lineId"], "reason": "INACTIVE" })),
                 Some(c) => {
-                    if c["price"] != l["unitPrice"] {
+                    if c["price"] != l["unitPrice"] && l["quote"].is_null() {
                         out.push(json!({ "lineId": l["lineId"], "reason": "PRICE_CHANGED", "from": l["unitPrice"], "to": c["price"] }));
                     }
                     if c["taxRate"] != l["taxRate"] || c["taxIncluded"] != l["taxIncluded"] {
@@ -549,6 +552,7 @@ impl Store {
                 if c["active"] == json!(true) && ["price", "taxRate", "taxIncluded", "currency"].iter().all(|k| !c[*k].is_null()) {
                     let mut n = l.clone();
                     for (k, ck) in [("unitPrice", "price"), ("priceVersion", "priceVersion"), ("taxRate", "taxRate"), ("taxIncluded", "taxIncluded"), ("currency", "currency"), ("trackStock", "trackStock"), ("name", "name")] {
+                        if k == "unitPrice" && l["quote"].is_object() { continue; } // the quoted price holds
                         n[k] = c[ck].clone();
                     }
                     keep.push(n);
@@ -706,6 +710,7 @@ impl Store {
         if body["lines"].as_array().map_or(true, |l| l.is_empty()) {
             return Err("CART_EMPTY".into());
         }
+        if body["quote"]["validUntilMs"].as_i64().is_some_and(|v| v < now) { return Err("QUOTE_EXPIRED".into()); }
         Self::reprice(&tx, who.company, who.outlet, &mut body, now)?;
         Self::recalc(&mut body)?; // stored amounts are never trusted
         if body["totals"]["totalAmount"].as_str() != Some(expected_total) {
@@ -718,7 +723,7 @@ impl Store {
             r.collect::<Result<_, _>>().map_err(db_err)?
         };
         let prepared = json!({ "contract": "runly.prepared-sale/v1", "cartId": cart_id, "cartVersion": version + 1, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "operatorId": owner,
-            "currency": body["currency"], "lines": body["lines"], "totals": body["totals"], "snapshotRef": body["snapshotRef"], "reservations": reservations, "authorizations": body["authorizations"], "customer": body["customer"], "preparedAt": now });
+            "currency": body["currency"], "lines": body["lines"], "totals": body["totals"], "snapshotRef": body["snapshotRef"], "reservations": reservations, "authorizations": body["authorizations"], "customer": body["customer"], "quote": body["quote"], "preparedAt": now });
         body["preparedHash"] = json!(sha_hex(&prepared));
         body["prepared"] = prepared;
         body["reservationReleased"] = json!(false);

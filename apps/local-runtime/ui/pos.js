@@ -64,9 +64,10 @@
       const main = h('button.line-main', { type: 'button', attrs: { 'aria-expanded': String(sel) }, onclick: () => { selLine = sel ? null : l.lineId; render(current) } },
         monogram(l.name, l.categoryName), h('span.line-name', {}, `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`, h('small', {}, l.sku)),
         h('span.line-qty', {}, qtyText), h('span.line-unit', {}, `$${l.unitPrice}`), h('span.line-net', {}, `$${l.totalAmount}`),
-        saved ? h('span.line-note', {}, icon('badge-percent', 15), saved) : null)
+        l.quote ? h('span.line-note', {}, icon('file-text', 15), `Cotización ${l.quote.number}: precio fijo${nonZero(l.quote.discountAmount) ? `, ahorra ${l.quote.discountAmount}` : ''}`) : saved ? h('span.line-note', {}, icon('badge-percent', 15), saved) : null)
       const li = h('li.line', { dataset: { line: l.lineId, ...(sel ? { sel: '' } : {}) } }, main)
-      if (sel) {
+      if (sel && l.quote) li.append(h('div.line-acts', {}, h('span.sub', {}, 'Línea de cotización: cantidad y precio no se modifican. Para cambiarla, cancela la venta y actualiza la cotización.')))
+      else if (sel) {
         const setQty = async (q) => { const r = await run('setQty', { cartId: c.cartId, lineId: l.lineId, qty: q }); if (r) render(r); else await reload(); focusScan() }
         const qty = h('input.qty', { type: measured ? 'text' : 'number', value: l.qtyText ?? l.qty, attrs: { 'aria-label': `Cantidad de ${l.name}${measured ? ` en ${unit.name}s` : ''}` } })
         if (measured) qty.inputMode = 'decimal'; else { qty.min = '0'; qty.step = '1' }

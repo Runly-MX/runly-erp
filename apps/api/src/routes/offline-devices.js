@@ -11,6 +11,7 @@ import { createPosCommerceImportService } from './pos/pos-commerce-import-servic
 import { createPosCommerceRecoveryService } from './pos/pos-commerce-recovery-service.js'
 import { createPosCustomerService } from './pos/pos-customer-service.js'
 import { createPosPaymentReviewService } from './pos/pos-payment-review-service.js'
+import { createPosQuoteService } from './pos/pos-quote-service.js'
 import { resolveCompanyPermissions, hasCompanyPermission } from '../lib/company-scoped-permissions.js'
 
 // F01-C device provisioning. Every route needs a signed-in user and a resolved company; the service checks
@@ -233,6 +234,33 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
     await tenderGate(device, b.operatorId, 'TRANSFER')
     return { transfer: await reviews.requestTransfer({ companyId: device.companyId, deviceId: device.id, operatorId: b.operatorId, attemptId: b.attemptId, amount: b.amount, reference: b.reference, bank: b.bank }) }
   })
+  // AirFlow closure D: quotes from the register. The central prices them (historic snapshot) and keeps them; the register
+  // lists, refreshes and charges them online. Charging pins the quoted lines; the import verifies them against the quote.
+  const quotes = createPosQuoteService({ prisma, recovery: null })
+  const quoteGate = async (device, operatorId) => {
+    if (!/^[0-9a-f-]{36}$/i.test(operatorId ?? '')) throw new OfflineDeviceError('Operador inválido.', 400, 'VALIDATION_ERROR')
+    const perms = await resolveCompanyPermissions({ prisma, profileId: operatorId, companyId: device.companyId })
+    if (!['pos.orders.create', 'pos.caja.operate'].some((k) => hasCompanyPermission(perms, k))) throw new OfflineDeviceError('El operador no puede cotizar.', 403, 'CAPABILITY_DENIED')
+  }
+  const wire = (v) => ({ ...v, validUntilMs: new Date(v.validUntil).getTime() }) // the register compares integers, never parses dates
+  const ownQuote = async (device, id) => {
+    const q = /^[0-9a-f-]{36}$/i.test(id ?? '') ? await prisma.posQuote.findFirst({ where: { id, companyId: device.companyId, outletId: device.branchId } }) : null
+    if (!q) throw new OfflineDeviceError('Cotización no encontrada en esta sucursal.', 404, 'NOT_FOUND')
+    return q
+  }
+  signedRoute('/offline-devices/sync/quote-create', async (device, b) => {
+    await quoteGate(device, b.operatorId)
+    return { quote: wire(await quotes.create(device.companyId, b.operatorId, { outletId: device.branchId, contactId: b.contactId ?? null, lines: b.lines, validDays: b.validDays, note: b.note ?? null })) }
+  })
+  signedRoute('/offline-devices/sync/quotes', async (device, b) => {
+    await quoteGate(device, b.operatorId)
+    const n = Number.parseInt(b.number, 10)
+    const rows = await prisma.posQuote.findMany({ where: { companyId: device.companyId, outletId: device.branchId, ...(Number.isInteger(n) && n > 0 ? { number: n } : {}) }, orderBy: { number: 'desc' }, take: 30 })
+    return { quotes: rows.map((q) => wire(quotes.view(q))) }
+  })
+  signedRoute('/offline-devices/sync/quote-get', async (device, b) => { await quoteGate(device, b.operatorId); return { quote: wire(quotes.view(await ownQuote(device, b.quoteId))) } })
+  signedRoute('/offline-devices/sync/quote-refresh', async (device, b) => { await quoteGate(device, b.operatorId); await ownQuote(device, b.quoteId); return { quote: wire(await quotes.refresh(device.companyId, b.operatorId, b.quoteId, { validDays: b.validDays })) } })
+  signedRoute('/offline-devices/sync/quote-cancel', async (device, b) => { await quoteGate(device, b.operatorId); await ownQuote(device, b.quoteId); return { quote: wire(await quotes.setStatus(device.companyId, b.operatorId, b.quoteId, 'CANCELLED')) } })
   signedRoute('/offline-devices/sync/transfer-status', async (device, b) => ({ transfer: await reviews.transferStatus({ companyId: device.companyId, deviceId: device.id, attemptId: b.attemptId }) }))
   // F02-D: receipt profile + outlet/terminal names for offline receipts (signed read, no user session).
   app.get('/offline-devices/sync/receipt-profile', async (c) => {

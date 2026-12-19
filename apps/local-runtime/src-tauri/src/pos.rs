@@ -85,6 +85,9 @@ impl Runtime {
             "folio" => st.folio_status(&company).map(|mut v| { v["ok"] = json!(true); v }),
             "quotas" => st.quota_status(&company, now).map(|mut v| { v["ok"] = json!(true); v }),
             "customers" => if customers_on { st.customers_search(&company, a["query"].as_str().unwrap_or(""), 20).map(|mut v| { v["enabled"] = json!(true); v }) } else { Ok(json!({ "ok": true, "enabled": false, "customers": [] })) },
+            // AirFlow closure D: quotes live at the central (quote_online); these two only read a cart and build one from a quote.
+            "quoteContext" => if a["cartId"].is_string() { st.cart_quote_context(&who, s(a, "cartId")?).map(|mut v| { v["operator"] = json!(user); v }) } else { Ok(json!({ "ok": true, "operator": user })) },
+            "fromQuote" => st.cart_from_quote(&who, op(a)?, &a["quote"], customers_on, now),
             "setCustomer" => if customers_on { st.cart_set_customer(&who, s(a, "cartId")?, op(a)?, a["customerId"].as_str(), now) } else { Err("CUSTOMERS_NOT_ENABLED".into()) },
             _ => Err("UNKNOWN_ACTION".into()),
         }?;

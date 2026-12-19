@@ -255,3 +255,31 @@ fn unused_holds_are_released_by_sync_and_a_hold_alone_needs_no_supervisor() {
     s.hold_released("co", &id(100), "CREDIT", 30).unwrap();
     assert_eq!(s.holds_to_release("co").unwrap(), vec![(id(101), "POINTS".to_string())], "released once");
 }
+
+#[test]
+fn a_quote_charges_its_quoted_price_and_its_lines_cannot_be_edited() {
+    let d = dir("quote"); let mut s = setup(&d); let w = who("u1", false);
+    let q = |status: &str, valid: i64, lines: Value| json!({ "id": id(800), "number": 7, "status": status, "validUntilMs": valid, "totalAmount": "170.00", "contactId": null, "lines": lines });
+    let line = json!({ "productId": "p-E", "quantity": "2.000", "unitPrice": "90.00", "discountAmount": "10.00" });
+    assert_eq!(s.cart_from_quote(&w, &id(1), &q("EXPIRED", 99, json!([line])), false, 10).unwrap_err(), "QUOTE_EXPIRED");
+    assert_eq!(s.cart_from_quote(&w, &id(1), &q("DRAFT", 9, json!([line])), false, 10).unwrap_err(), "QUOTE_EXPIRED", "validity checked on the register clock too");
+    assert_eq!(s.cart_from_quote(&w, &id(1), &q("CONVERTED", 99, json!([line])), false, 10).unwrap_err(), "QUOTE_NOT_CHARGEABLE");
+    assert_eq!(s.cart_from_quote(&w, &id(1), &q("DRAFT", 99, json!([line, line])), false, 10).unwrap_err(), "QUOTE_DUPLICATE_PRODUCT");
+    let c = s.cart_from_quote(&w, &id(2), &q("DRAFT", 99, json!([line])), false, 10).unwrap();
+    assert_eq!(s.cart_from_quote(&w, &id(2), &q("DRAFT", 99, json!([line])), false, 11).unwrap()["cartId"], c["cartId"], "a retry is the same cart");
+    let cart = c["cartId"].as_str().unwrap().to_string();
+    assert_eq!(c["totals"]["totalAmount"], "170.00", "2 x 90.00 - 10.00, not today's 185.50");
+    let pinned = c["lines"][0]["lineId"].as_str().unwrap().to_string();
+    assert_eq!(s.cart_set_qty_text(&w, &cart, &id(3), &pinned, "3", 12).unwrap_err(), "QUOTE_LINE_LOCKED");
+    assert_eq!(s.cart_set_qty_text(&w, &cart, &id(4), &pinned, "0", 12).unwrap_err(), "QUOTE_LINE_LOCKED");
+    assert_eq!(s.cart_discount(&w, &cart, &id(5), &pinned, "AMOUNT", "5.00", None, 12).unwrap_err(), "QUOTE_LINE_LOCKED");
+    let more = s.cart_add(&w, &cart, &id(6), Some("SKU-E"), None, 1, 12).unwrap();
+    assert_eq!((more["lines"].as_array().unwrap().len(), more["totals"]["totalAmount"].clone()), (2, json!("355.50")), "the same product scanned again is a new line at today's price");
+    let v = s.cart_prepare(&w, &cart, &id(7), "355.50", 13).unwrap();
+    s.charge_begin(&w, &id(100), &cart, v["preparedHash"].as_str().unwrap(), 20).unwrap();
+    let r = confirm(&mut s, &w, 100, json!([{ "method": "CASH", "tendered": "400.00" }])).unwrap();
+    let lines = r["receipt"]["lines"].as_array().unwrap();
+    assert_eq!(r["receipt"]["quote"]["number"], 7);
+    assert_eq!((lines[0]["snapshot"]["unitPrice"].clone(), lines[0]["ruleDiscount"].clone(), lines[0]["pricing"]["pinned"].clone(), lines[0]["pricing"]["quoteId"].clone()), (json!("90.00"), json!("10.00"), json!("quote"), json!(id(800))));
+    assert!(lines[1]["pricing"]["pinned"].is_null());
+}

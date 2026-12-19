@@ -76,6 +76,10 @@ export function checkIntegrity(type, p, attachments) {
     // AirFlow D2: a sale may name its customer by id and the price group the register priced with; nothing else travels.
     if (p.customer != null && (typeof p.customer !== 'object' || !UUID.test(p.customer.id ?? '') || Object.keys(p.customer).some((k) => !['id', 'priceGroup'].includes(k))
       || !(p.customer.priceGroup == null || (typeof p.customer.priceGroup === 'string' && p.customer.priceGroup.length >= 1 && p.customer.priceGroup.length <= 60)))) bad('CUSTOMER_INVALID', 'Cliente de la venta inválido.');
+    // AirFlow closure D: a sale charged from a central quote names it; its pinned lines carry the quoted price and say so.
+    const pinned = p.lines.filter((l) => l.pricing?.pinned === 'quote');
+    if (p.quote != null && (typeof p.quote !== 'object' || !UUID.test(p.quote.id ?? '') || Object.keys(p.quote).length !== 1 || !pinned.length)) bad('QUOTE_INVALID', 'Cotización de la venta inválida.');
+    if (pinned.some((l) => p.quote?.id == null || l.pricing.quoteId !== p.quote.id)) bad('QUOTE_INVALID', 'Una partida fijada no corresponde a la cotización de la venta.');
     const perItem = new Map();
     for (const l of p.lines) perItem.set(l.snapshot.itemId, decimal(perItem.get(l.snapshot.itemId) ?? 0).plus(l.quantity));
     for (const c of p.consumption ?? []) {
@@ -346,13 +350,30 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     return customer.priceGroup ?? undefined;
   }
 
+  // The quote a register charged: of this company, valid when sold, used once, and every quoted line pinned exactly once
+  // at its quoted price and discount (the rest of the sale is priced normally and verified by the rules above).
+  async function quoteOf(tx, companyId, p, reviewed) {
+    await commands.lock(tx, `pos-quote-use:${p.quote.id}`);
+    const q = await tx.posQuote.findFirst({ where: { id: p.quote.id, companyId } });
+    if (!q) reconcile('QUOTE_UNKNOWN', 'La cotización de la venta no existe en la empresa.', 'GRAVE');
+    if (q.status === 'CANCELLED') reconcile('QUOTE_CANCELLED', 'La cotización se canceló antes de importar la venta.', 'GRAVE');
+    if (q.status === 'CONVERTED' && q.convertedOrderId !== p.saleId) reconcile('QUOTE_ALREADY_USED', 'La cotización ya se cobró en otra venta.', 'GRAVE');
+    if (!reviewed && q.validUntil.getTime() < p.localAt) reconcile('QUOTE_EXPIRED', 'La cotización estaba vencida al vender.', 'REVIEW');
+    const key = (productId, quantity, unitPrice, discount) => `${productId}|${decimal(quantity).toFixed(3)}|${decimal(unitPrice).toFixed(2)}|${decimal(discount).toFixed(2)}`;
+    const want = q.lines.map((l) => key(l.productId, l.quantity, l.unitPrice, l.discountAmount)).sort();
+    const got = p.lines.filter((l) => l.pricing?.pinned === 'quote').map((l) => key(l.snapshot.productId, l.quantity, l.snapshot.unitPrice, l.ruleDiscount ?? '0')).sort();
+    if (want.join() !== got.join() || p.lines.some((l) => l.pricing?.pinned === 'quote' && decimal(l.discountAmount ?? '0').gt(decimal(l.ruleDiscount ?? '0')))) reconcile('QUOTE_MISMATCH', 'Las partidas fijadas no coinciden con la cotización.', 'GRAVE');
+    return q;
+  }
+
   async function applySale(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;
     if (sharedStock) await authorizeEdgeSale(device, p);
     // F05-C: rule discounts are verified against the rule-set version the register held, never re-priced with today's rules.
     // AirFlow D2: the customer must be a known, enabled customer of the company whose price group is the one the register used.
     const group = p.customer ? await customerGroupOf(tx, companyId, p.customer, reviewed) : undefined;
-    const ruleProblem = await createCatalogPriceRules({ prisma: tx }).verifySale(tx, companyId, p.outletId, p.lines, group);
+    const ruleProblem = await createCatalogPriceRules({ prisma: tx }).verifySale(tx, companyId, p.outletId, p.lines.filter((l) => l.pricing?.pinned !== 'quote'), group);
+    const quote = p.quote ? await quoteOf(tx, companyId, p, reviewed) : null;
     if (ruleProblem) reconcile('PRICE_RULE_MISMATCH', ruleProblem, 'REVIEW');
     // F05-C0: a sale of a measured item (kg, L, m) is applied only when the terminal declared the exact-quantity contract in the SIGNED
     // operation, the instance is not under a shared (Edge) ledger or contingency (CP3), and every quantity honors the product's rule.
@@ -406,6 +427,10 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
         quantity: l.quantity, quantityUnit: units.get(s.productId)?.quantityUnit ?? 'PIECE', unitPrice: s.unitPrice, baseUnitPrice: s.unitPrice, discountAmount: l.discountAmount ?? '0', taxRate: s.tax.rate, taxIncluded: s.tax.included, priceVersion: s.priceVersion,
         taxAmount: l.taxAmount, totalAmount: l.totalAmount, kitchenStatus: 'DELIVERED', sourceLineId: typeof l.lineId === 'string' ? l.lineId : null,
         ...(l.pricing ? { pricing: { ...l.pricing, ruleDiscount: l.ruleDiscount ?? '0.00' } } : {}) } }));
+    }
+    if (quote) {
+      await tx.posQuote.updateMany({ where: { id: quote.id, status: { in: ['DRAFT', 'SENT'] } }, data: { status: 'CONVERTED', convertedOrderId: order.id } });
+      await tx.auditLog.create({ data: { companyId, actorId: p.operatorId, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: quote.id, action: 'pos.quote.convert', metadata: { orderId: order.id, deviceId: device.id } } });
     }
     const methodOf = new Map([['CASH', cash], ['CARD', card]]);
     for (const kind of new Set(p.payments.map((x) => x.method).filter((m) => ONLINE_TENDERS.includes(m)))) {

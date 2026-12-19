@@ -29,12 +29,13 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
     },
     /** lines: [{ product, variantId?, quantity:'1', unitPrice:'100.00', taxRate:'16', included:false, tracked:true }] */
     /** card: { amount, authCode, last4? } registers an externally approved card for part or all of the total (AirFlow D2). */
-    sale(lines, { at = Date.now(), tendered = null, folioNumber = null, exact = false, card = null } = {}) {
+    sale(lines, { at = Date.now(), tendered = null, folioNumber = null, exact = false, card = null, quote = null } = {}) {
       const saleId = randomUUID(), opId = randomUUID(), number = folioNumber ?? ++folio;
       const text = `${series.code}-${String(number).padStart(8, '0')}`;
-      const built = computeTotals(lines.map((l) => ({ lineId: randomUUID(), quantity: l.quantity, discountAmount: l.discount ?? '0.00',
+      // AirFlow closure D: a line pinned by a quote carries { pricing: { pinned: 'quote', quoteId }, ruleDiscount }.
+      const built = computeTotals(lines.map((l) => ({ lineId: randomUUID(), quantity: l.quantity, discountAmount: l.discount ?? '0.00', ...(l.pricing ? { pricing: l.pricing, ruleDiscount: l.ruleDiscount ?? '0.00' } : {}),
         snapshot: { itemId: l.variantId ?? l.productId, productId: l.productId, variantId: l.variantId ?? null, sku: l.sku ?? 'SKU-1', name: l.name ?? 'Artículo', variantLabel: null, currency, unitPrice: l.unitPrice, priceVersion: 1, tax: { rate: l.taxRate ?? '16', included: Boolean(l.included) } } })));
-      const outLines = built.lines.map(({ lineId, quantity, discountAmount, snapshot, netBase, taxAmount, totalAmount }) => ({ lineId, quantity, discountAmount, snapshot, netBase, taxAmount, totalAmount }));
+      const outLines = built.lines.map(({ lineId, quantity, discountAmount, snapshot, netBase, taxAmount, totalAmount, pricing, ruleDiscount }) => ({ lineId, quantity, discountAmount, snapshot, netBase, taxAmount, totalAmount, ...(pricing ? { pricing, ruleDiscount } : {}) }));
       const totals = { netBase: built.netBase, taxAmount: built.taxAmount, totalAmount: built.totalAmount };
       const cashDue = minor(totals.totalAmount) - (card ? minor(card.amount) : 0);
       const give = tendered ?? fmt(cashDue);
@@ -51,7 +52,7 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
       const env = seal({ contractVersion: 2, kind: 'SALE', opId, saleId, deviceId: device.id, companyId, outletId, terminalId, operatorId, seriesId: series.seriesId, leaseId: lease.leaseId, seq: seq + 1,
         grantSerial: device.grantSerial, policyVersion: 1, restoreEpoch: 0, ...(exact ? { quantityContract: 'exact-v1' } : {}), folio: { series: series.code, number, text }, seriesGeneration: 1, localAt: at, clockHighWater: at, dependsOn: [session.id], sessionId: session.id,
         cartId: randomUUID(), attemptId: randomUUID(), snapshotRef: { projectionVersion: 1, outletId, manifestDigest: 'a'.repeat(64), completedAt: at }, lines: outLines, totals, payments, consumption,
-        receiptHash: receipt.integrity.payloadHash });
+        receiptHash: receipt.integrity.payloadHash, ...(quote ? { quote: { id: quote } } : {}) });
       session.sales += Math.max(cashDue, 0); session.count += 1;
       const op = push('commerce.sale.commit', env, { receipt }, opId);
       return op;

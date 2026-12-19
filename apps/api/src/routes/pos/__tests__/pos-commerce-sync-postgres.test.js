@@ -15,6 +15,7 @@ import { createPosCommerceReconciliationService } from '../pos-commerce-reconcil
 import { createPosCommerceRecoveryService } from '../pos-commerce-recovery-service.js';
 import { encodeSigned, canonicalJson } from '@runly/local-identity';
 import { createTerminal } from '../__fixtures__/offline-terminal.js';
+import { createPosQuoteService } from '../pos-quote-service.js';
 
 const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
 if (url && (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname) || new URL(url).pathname !== '/commerce_test')) throw new Error('Usa commerce_test local desechable.');
@@ -105,6 +106,31 @@ describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () =>
     assert.equal(await db.posReceipt.count({ where: { companyId: f.company.id } }), 2);
     assert.equal((await quotaOf(f)).consumed.toNumber(), 3); assert.equal(await outlet(f), before - 3);
     assert.equal(await db.catalogStockMovement.count({ where: { companyId: f.company.id, sourceType: 'POS_SALE' } }), 2, 'one ledger movement per tracked line');
+  });
+
+  it('a register sale charged from a quote keeps the quoted price, converts the quote once and refuses another use or a changed line', async () => {
+    const f = await tenant({ quota: 10 });
+    const { importer } = services();
+    const quotes = createPosQuoteService({ prisma: db, recovery: null });
+    const q = await quotes.create(f.company.id, f.actor.id, { outletId: f.outlet.id, lines: [{ productId: f.product.id, quantity: 2 }] });
+    await db.catalogProduct.update({ where: { id: f.product.id }, data: { price: 120 } }); // the price rises after the quote
+    const pinned = (quote, unitPrice = quote.lines[0].unitPrice) => ({ ...f.line('2'), unitPrice, pricing: { pinned: 'quote', quoteId: quote.id }, ruleDiscount: quote.lines[0].discountAmount, discount: quote.lines[0].discountAmount });
+    f.term.open('500.00');
+    const sold = f.term.sale([pinned(q), f.service('1')], { quote: q.id });
+    f.term.sale([pinned(q)], { quote: q.id });
+    const q2 = await quotes.create(f.company.id, f.actor.id, { outletId: f.outlet.id, lines: [{ productId: f.product.id, quantity: 2 }] });
+    f.term.sale([pinned(q2, '99.00')], { quote: q2.id });
+    const acks = await importer.ingest(f.device, f.term.ops);
+    assert.deepEqual(acks.map((a) => [a.state, a.reasonCode ?? null]), [['APPLIED', null], ['APPLIED', null], ['RECONCILE', 'QUOTE_ALREADY_USED'], ['RECONCILE', 'QUOTE_MISMATCH']]);
+    const order = await db.posOrder.findUnique({ where: { id: sold.payload.saleId }, include: { lines: true } });
+    assert.equal(order.lines.find((l) => l.productId === f.product.id).unitPrice.toFixed(2), '100.00', 'quoted price, not today\'s 120.00');
+    const after1 = await db.posQuote.findUnique({ where: { id: q.id } });
+    assert.equal(after1.status, 'CONVERTED'); assert.equal(after1.convertedOrderId, order.id);
+    assert.equal((await db.posQuote.findUnique({ where: { id: q2.id } })).status, 'DRAFT', 'a mismatching sale never converts the quote');
+    const again = await services().importer.ingest(f.device, f.term.ops);
+    assert.deepEqual(again.map((a) => a.state), acks.map((a) => a.state), 'repeated consolidation');
+    assert.equal(await db.posOrder.count({ where: { companyId: f.company.id } }), 1);
+    assert.equal((await db.posQuote.findUnique({ where: { id: q.id } })).convertedOrderId, order.id);
   });
 
   it('out-of-order arrival waits for its dependency and applies when it arrives; the close waits for its sales', async () => {

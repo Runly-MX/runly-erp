@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-quote-online"
+description = "Enables the quote_online command without any pre-configured scope."
+commands.allow = ["quote_online"]
+
+[[permission]]
+identifier = "deny-quote-online"
+description = "Denies the quote_online command without any pre-configured scope."
+commands.deny = ["quote_online"]

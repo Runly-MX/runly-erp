@@ -66,7 +66,8 @@ async function sheet(sku, qty, customer) {
 }
 const pick = async (m) => { await page.click(`#chargebox [data-m=${m}]`); await page.waitForSelector('#chargebox .online-form:not([hidden])', { timeout: 8000 }) }
 const finish = async () => { await page.click('#chargebox .btn-pay'); await page.waitForSelector('#chargebox .done-page', { timeout: 10000 }); const folio = await page.locator('#chargebox .done-page h1').textContent(); await page.keyboard.press('Enter'); return folio }
-const abandon = async () => { await page.keyboard.press('Escape'); await sleep(400) }
+// Esc must close the attempt: an attempt left open would come back as an interrupted charge (asserted, never hidden).
+const abandon = async () => { await page.keyboard.press('Escape'); const closed = await until(async () => (await T('attempts')).v?.attempts?.length === 0, 8000); if (!closed) step('abandon closes the attempt', false, JSON.stringify((await T('attempts')).v?.attempts ?? null).slice(0, 300)) }
 const syncNow = async () => { await tap(page, '#commerceSync'); await sleep(1500); await page.click('#nav button[data-go="sale"]').catch(() => {}) }
 const review = (where) => B.db.posPaymentReview.findFirst({ where: { companyId: A, ...where }, orderBy: { createdAt: 'desc' } })
 
@@ -199,23 +200,67 @@ try {
   const supervisor10 = await page.locator('input[aria-label="ID de supervisor"]').count()
   step('U10. cancelling a sale that holds only a credit authorization asks no supervisor and releases the hold at the central (REJECTED)', Boolean(hold10) && closed10 && supervisor10 === 0 && (await review({ id: hold10?.id }))?.state === 'REJECTED', `${(await review({ id: hold10?.id }))?.state}`)
 
-  // ---- U11. Lost answer + restart: the central kept a hold the register never heard of; the next sync releases it ----
+  // ---- U11. Lost answer, then the register restarts mid-charge: the central kept a hold the register never heard of.
+  // The cashier resolves the interrupted charge ("No se cobró", reason in the notice) and the next sync releases it ----
   B.faults.dropTenderReply = 1
   await sheet(P3.sku, 1, ana.id)
   await pick('credit'); await page.click('#onlineGo')
   const why11 = await until(async () => { const t = await help(); return t }, 20000)
   const lost11 = await review({ kind: 'CREDIT', state: 'CONFIRMED' })
-  await abandon()
+  const att11 = (await T('attempts')).v?.attempts?.at(-1)?.cartId?.slice(-6)
   await kill(); await launch(); await login()
+  await page.click(`#tillalert .row:has-text("${att11}") button:has-text("No se cobro")`)
+  await page.fill('#tillalert input[aria-label="Motivo (obligatorio)"]', 'El cliente se fue; la caja se reinicio')
+  await page.press('#tillalert input[aria-label="Motivo (obligatorio)"]', 'Enter')
+  await until(async () => !(await T('attempts')).v?.attempts?.some((a) => a.interrupted), 10000)
   await syncNow()
   const after11 = await until(async () => { const r = await review({ id: lost11?.id }); return r?.state === 'REJECTED' && r }, 20000)
-  step('U11. the authorization answer is lost (central holds, register shows a reason), the sale is dropped and the register restarted: the next sync releases the orphan hold', Boolean(why11) && Boolean(lost11) && Boolean(after11), `${why11} | ${lost11?.state} -> ${after11?.state}`)
+  step('U11. the authorization answer is lost (central holds, register shows a reason), the register restarts mid-charge, the cashier marks it "No se cobró" in the notice: the next sync releases the orphan hold', Boolean(why11) && Boolean(lost11) && Boolean(after11), `${why11} | ${lost11?.state} -> ${after11?.state}`)
 
   // ---- U12. Repeated consolidation: more sync rounds change nothing (one charge, nothing more to release) ----
   const again12 = [await inv('sync_run', { baseUrl: '', real: true }), await inv('sync_run', { baseUrl: '', real: true })]
   const charges12 = await B.db.posCreditEntry.count({ where: { companyId: A, contactId: ana.id, kind: 'CHARGE' } })
   const consumed12 = await B.db.posPaymentReview.count({ where: { companyId: A, kind: 'CREDIT', state: 'CONSUMED' } })
   step('U12. two more sync rounds: still one CHARGE on Ana\'s account, one consumed hold, and nothing left to release', again12.every((x) => x.ok) && charges12 === 1 && consumed12 === 1 && again12[1].v?.summary?.holds?.released === 0 && again12[1].v?.summary?.holds?.left === 0, `charges=${charges12} consumed=${consumed12} holds=${JSON.stringify(again12[1].v?.summary?.holds)}`)
+
+  // ---- U13. Quote from the register: the central prices and keeps it (the register only asks) ----
+  const c13 = (await cartCmd('create')).v
+  await cartCmd('add', { cartId: c13.cartId, code: P3.sku, qty: 2 })
+  const g13 = (await cartCmd('get', { cartId: c13.cartId })).v
+  await page.evaluate((x) => window.runlyPos.render(x), g13)
+  await page.evaluate(() => window.runlyAirflow.openSheet())
+  await page.click('#tillQuotes')
+  await page.click('#tillout button:has-text("Cotizar esta venta")')
+  const q13 = await until(() => B.db.posQuote.findFirst({ where: { companyId: A }, orderBy: { number: 'desc' } }), 15000)
+  await shot('quote-list')
+  step('U13. "Cotizar esta venta" creates the quote at the central with today\'s price (DRAFT, the cart total)', q13?.status === 'DRAFT' && Number(q13.totalAmount).toFixed(2) === g13.totals.totalAmount, `${q13?.status} ${q13?.totalAmount} vs ${g13.totals.totalAmount}`)
+  await cartCmd('cancel', { cartId: c13.cartId, reason: 'cotizada' }); await page.evaluate(() => window.runlyPos.clear())
+
+  // ---- U14. The price rises; charging the quote keeps the quoted price and uses the quote once ----
+  await B.db.catalogProduct.update({ where: { id: P3.id }, data: { price: Number(P3.price) + 50 } })
+  await page.click('#tillQuotes')
+  await page.click(`#tillout li:has-text("Cotización ${q13?.number} ") button:has-text("Cobrar")`)
+  const pinned14 = await until(async () => { const c = await page.evaluate(() => window.runlyPos.current); return c?.lines?.[0]?.quote && c }, 10000)
+  const locked14 = await cartCmd('setQty', { cartId: pinned14?.cartId, lineId: pinned14?.lines?.[0]?.lineId, qty: 3 })
+  await shot('quote-cart')
+  const p14 = (await cartCmd('prepare', { cartId: pinned14?.cartId, expectedTotal: pinned14?.totals?.totalAmount })).v
+  await page.evaluate((x) => { window.runlyPos.render(x); window.runlyTill.charge(x) }, p14)
+  await page.waitForSelector('#chargebox input.cash', { timeout: 8000 })
+  await page.fill('#chargebox input.cash', p14?.totals?.totalAmount ?? '')
+  await finish()
+  await syncNow()
+  const q14 = await until(async () => { const q = await B.db.posQuote.findUnique({ where: { id: q13?.id } }); return q?.status === 'CONVERTED' && q }, 20000)
+  const order14 = await B.db.posOrderLine.findFirst({ where: { productId: P3.id, order: { companyId: A } }, orderBy: { id: 'desc' } })
+  step('U14. the quoted line is locked on the register (QUOTE_LINE_LOCKED); after the price rose the sale keeps the quoted price and the import marks the quote CONVERTED', /QUOTE_LINE_LOCKED/.test(locked14.e ?? '') && pinned14?.totals?.totalAmount === g13.totals.totalAmount && Boolean(q14) && Number(order14?.unitPrice).toFixed(2) === Number(P3.price).toFixed(2), `${locked14.e} | total ${pinned14?.totals?.totalAmount} | quote ${q14?.status} | line ${order14?.unitPrice} vs quoted ${P3.price}`)
+
+  // ---- U15. A charged quote cannot be charged again (the central says so, the list offers no "Cobrar") ----
+  await page.evaluate(() => window.runlyAirflow.openSheet())
+  await page.click('#tillQuotes')
+  await page.waitForSelector(`#tillout li:has-text("Cotización ${q13?.number} ")`, { timeout: 10000 })
+  const row15 = page.locator(`#tillout li:has-text("Cotización ${q13?.number} ")`)
+  const again15 = await inv('quote_online', { action: 'get', args: { quoteId: q13?.id } })
+  const reuse15 = await cartCmd('fromQuote', { quote: again15.v?.quote })
+  step('U15. the charged quote shows "Cobrada" without "Cobrar", and building a cart from it is refused (QUOTE_NOT_CHARGEABLE)', /Cobrada/.test(await row15.textContent()) && (await row15.locator('button:has-text("Cobrar")').count()) === 0 && /QUOTE_NOT_CHARGEABLE/.test(reuse15.e ?? ''), `${await row15.textContent()} | ${reuse15.e}`)
 } catch (e) {
   failed = true
   console.log(`LAB ERROR ${e?.stack ?? e}`)

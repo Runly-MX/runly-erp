@@ -156,5 +156,5 @@ export function createPosQuoteService({ prisma, recovery }) {
   async function settleLayaway(tx, companyId, orderId) {
     await tx.posLayaway.updateMany({ where: { orderId, companyId, status: 'ACTIVE' }, data: { status: 'SETTLED' } });
   }
-  return { create, list, setStatus, convert, refresh, createLayaway, listLayaways, cancelLayaway, settleLayaway, extendLayaway };
+  return { view, create, list, setStatus, convert, refresh, createLayaway, listLayaways, cancelLayaway, settleLayaway, extendLayaway };
 }

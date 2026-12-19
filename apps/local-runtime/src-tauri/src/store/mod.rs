@@ -26,6 +26,7 @@ pub mod tender;
 pub mod images;
 pub mod customers;
 pub mod till;
+pub mod quote;
 
 use rusqlite::{Connection, ErrorCode};
 use std::path::{Path, PathBuf};

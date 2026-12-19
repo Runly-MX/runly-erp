@@ -9,8 +9,8 @@ const QUANTITY_CONTRACT: &str = "exact-v1";
 
 /// One sync round: send due operations (same op ids on every retry), then download catalog changes by cursor.
 /// The runtime lock is never held across a network call.
-#[tauri::command]
 /// `approver` (a supervisor's id and PIN) moves the register to another address of its own instance; see `change_instance_url`.
+#[tauri::command]
 pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real: Option<bool>, approver: Option<Value>) -> Result<Value, String> {
     guard(&window)?;
     if let Some(ap) = approver { change_instance_url(&rt, &base_url, ap).await?; }
