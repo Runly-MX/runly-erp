@@ -102,8 +102,11 @@ try {
   B.faults.offline = true
   await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter')
   await until(async () => (await T('current')).v?.state === 'OPEN', 8000)
-  await page.fill('#scan', P3.sku); await page.press('#scan', 'Enter')
-  await until(async () => (await page.evaluate(() => window.runlyPos.current?.lines?.length)) === 1, 8000)
+  // Typed like a scanner once the sale view owns the field (a fill before the opening card hands over was lost twice).
+  await page.waitForSelector('#scan:visible:not([disabled])', { timeout: 8000 })
+  await page.focus('#scan'); await page.keyboard.type(P3.sku, { delay: 0 }); await page.keyboard.press('Enter')
+  const added = await until(async () => (await page.evaluate(() => window.runlyPos.current?.lines?.length)) === 1, 8000)
+  if (!added) throw new Error(`I3 scan added no line: ${await page.locator('#msg').textContent().catch(() => '')}`)
   const c = await page.evaluate(() => window.runlyPos.current)
   const p = (await cartCmd('prepare', { cartId: c.cartId, expectedTotal: c.totals.totalAmount })).v
   const att = randomUUID()
@@ -128,8 +131,11 @@ try {
   const pill = await page.locator('#statusBtn').innerText()
   await tap(page, '#statusBtn')
   const field4 = await page.evaluate(() => ({ value: document.getElementById('instanceUrl').value, readOnly: document.getElementById('instanceUrl').readOnly }))
+  // No silent intervention: the link wizard never opened and no second device was enrolled (same company, same device).
+  const wizard4 = await page.evaluate(() => !document.getElementById('setup')?.hidden)
+  const devices4 = await B.db.offlineDevice.findMany({ where: { companyId: A }, select: { id: true, status: true } })
   await shot('after-wipe')
-  step('I4. WebView2 storage deleted: theme, controls and mode come back from the runtime; Conexión shows the kept address; the status never says "Sin destino"', wiped && afterWipe.theme === 'dark' && afterWipe.density === 'touch' && afterWipe.mode === 'counter' && st4?.instanceUrl === B.apiUrl && field4.value === B.apiUrl && field4.readOnly && !/Sin destino/.test(pill), JSON.stringify({ wiped, keysAtStart: fresh, afterWipe, field4, pill }))
+  step('I4. WebView2 storage deleted: theme, controls and mode come back from the runtime; Conexión shows the kept address; the status never says "Sin destino"; no link wizard, same single device of the same company', wiped && afterWipe.theme === 'dark' && afterWipe.density === 'touch' && afterWipe.mode === 'counter' && st4?.instanceUrl === B.apiUrl && field4.value === B.apiUrl && field4.readOnly && !/Sin destino/.test(pill) && !wizard4 && devices4.length === 1 && devices4[0].status !== 'REVOKED', JSON.stringify({ wiped, keysAtStart: fresh, afterWipe, field4, pill, wizard4, devices4 }))
 
   // ---- I5. Back online: the product's own Sincronizar button delivers the pending sale; nothing is duplicated ----
   B.faults.offline = false
@@ -137,7 +143,7 @@ try {
   const order = await until(() => B.db.posOrder.findUnique({ where: { id: sale.v.saleId } }), 30000)
   const pend5 = (await until(async () => (await pendingSales()) === 0, 30000)) ? 0 : await pendingSales()
   const orders = await B.db.posOrder.count({ where: { companyId: A } })
-  step('I5. online again: "Sincronizar" on the Conexión screen delivers the sale made before the kill; one order, nothing pending', Boolean(order) && pend5 === 0 && orders === 1, JSON.stringify({ order: order?.id, pending: await pendingSales(), orders }))
+  step('I5. online again: "Sincronizar" on the Conexión screen delivers the sale made before the kill to the same company; one order, nothing pending', Boolean(order) && order.companyId === A && pend5 === 0 && orders === 1, JSON.stringify({ order: order?.id, pending: await pendingSales(), orders }))
 
   // ---- I6. No silent change of instance ----
   const other = await inv('sync_run', { baseUrl: 'https://otra-instancia.example', real: true })

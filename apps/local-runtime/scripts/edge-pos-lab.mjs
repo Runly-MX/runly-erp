@@ -725,7 +725,9 @@ try {
   step('CP4-C4. the last 0.150 kg is refunded through the UI: the three refunds add up to exactly $76.42, the order is REFUNDED, stock 25.000, three distinct refund folios, one cash out and one restock each',
     u3.confirmed && refs3.length === 3 && refs3.reduce((a, r) => a + Math.round(Number(r.amount) * 100), 0) === 7642 && ord3.status === 'REFUNDED' && Math.abs((await kgStock()) - 25) < 1e-9 && new Set(refs3.map((r) => r.folioText)).size === 3 && outs === 3
       && (await B.db.catalogStockMovement.count({ where: { productId: KG2.id, sourceType: 'POS_REFUND' } })) === 3, `${u3.text} refunds=${refs3.map((r) => r.amount)} ${ord3.status} stock=${await kgStock()} outs=${outs}`)
-  await kgWinner.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  // C0 needs this register free of unresolved refunds: the handover is recorded for sure (a missed best-effort click left
+  // the 0.150 kg refund unhanded on register 2 and C0 then failed with UNRESOLVED_REFUND, a lab preparation fault).
+  if (u3.confirmed) await kgWinner.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click()
 
   // ---- C0 (F03-C checkpoint 0): refund with the Edge stopped; revocation during a pending refund ----
   const refundArgs=async(saleId)=>{const s=await T2.inv('edge_read',{kind:'sale',arg:saleId});const q=await T2.inv('edge_refund',{action:'quote',args:{saleId,lines:[{lineId:s.v.edge.sale.lines[0].lineId,qty:1}]}})
@@ -736,6 +738,7 @@ try {
   // Edge administrator sessions live in the Edge process: a restart requires logging in again (API and browser).
   const edgeUp=async()=>{edge=await startEdgeProcess({dataDir,databaseUrl:B.databaseUrl,port,env:transport.env});token=await adminLogin(URL_,ca,...EDGE_ADMIN)
     await adminPage.goto(`${URL_}/edge/admin`);await adminPage.locator('#id').fill(EDGE_ADMIN[0]);await adminPage.locator('#pw').fill(EDGE_ADMIN[1]);await adminPage.locator('#lf button').click();await adminPage.locator('#areas button[data-area=commerce]').click();await adminPage.locator('#workspace').waitFor({state:'visible'})}
+  const pre0=await till(T2,'refundPending');info('C0 precondition (register 2 pending refunds)',JSON.stringify(pre0.v??pre0))
   const bulk0=await stockOf(BULK)
   // C0-1a: the sale was read and quoted, then the Edge stops: confirmation cannot seal anything nor pay.
   const downA=await refundArgs(perfSales[5]),cashA=await cashT2()
@@ -747,7 +750,7 @@ try {
   const upA=await T2.inv('edge_refund',{action:'confirm',args:downA})
   step('C0-1a. Edge stopped after the quote: confirm seals no intent and pays nothing; after restart the same attempt confirms exactly once',
     noSeal&&upA.v?.state==='CONFIRMED_EDGE'&&await refundsOf(perfSales[5])===1&&Math.round((cashA-await cashT2())*100)===Math.round(Number(upA.v.total)*100),
-    `down=${why(downTry)} recover=${why(downRecover)} up=${upA.v?.state} ${JSON.stringify(upA).slice(0,300)}`)
+    `up=${upA.v?.state} pushError=${JSON.stringify(upA.v?.error)} down=${why(downTry)} recover=${why(downRecover)} ${JSON.stringify(upA).slice(0,200)}`)
   await till(T2,'refundHandover',{refundId:upA.v.refundId,outcome:'DELIVERED',approver:{userId:B.users.supervisor,pin:PIN.supervisor},note:'C0-1a entrega unica'})
   // C0-1b: the push never reaches the Edge, which then stops. The sealed intent stays unverified (no cash) until the Edge answers.
   const downB=await refundArgs(perfSales[6]),cashB=await cashT2()

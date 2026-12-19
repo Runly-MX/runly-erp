@@ -89,8 +89,9 @@
       alert.append(el('div', { className: 'row' }, `Cobro interrumpido (venta ${a.cartId.slice(-6)}): el resultado no se registro.${cards ? ` Ya se registro ${cards}.` : ''}${holds ? ` Autorizacion de ${holds}: si no se cobra, se libera en la siguiente sincronizacion.` : ''} Si recibiste el pago, registralo; si no, indicalo.`,
         btn('Registrar cobro', async () => { const r = await P.run('get', { cartId: a.cartId }); if (r) { P.render(r); openCharge(r, a.attemptId) } }),
         btn('No se cobro', async () => {
-          const why = await ask('Motivo (obligatorio)'); if (!why) return
-          const approver = cards ? await supervisor() : undefined // a recorded card is dropped only by a supervisor
+          // Asked inside the notice itself: the Caja sheet that holds #tillform is closed while selling.
+          const why = await ask('Motivo (obligatorio)', { into: alert }); if (!why) return
+          const approver = cards ? await supervisor(alert) : undefined // a recorded card is dropped only by a supervisor
           if (cards && !approver) return
           if (await t('chargeAbandon', { attemptId: a.attemptId, reason: why, approver }, 'Registrado como incidencia')) window.runly.refresh()
         }, true)))
