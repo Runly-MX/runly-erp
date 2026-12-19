@@ -11,6 +11,13 @@ Estado: preparado, **nada publicado ni desplegado**. Produccion y piloto: **NO A
 | Windows (lab) | build `lab` (id `mx.runly.pos.lab`) | solo para laboratorios, nunca se distribuye | |
 | Android | APK debug x86_64 (emulador) y aarch64 | `node apps/local-runtime/scripts/build-android.mjs --target <x86_64|aarch64>` | debug firmado con la llave de depuracion; no apto para Play |
 
+**Candidato vigente: 0.11.0-rc.5** (commit `559b171cf`, arbol limpio), con AirFlow congelado. Los artefactos, los SHA-256 y las
+pruebas corridas sobre ellos estan en `docs/RUNLY_POS_RC5_CERTIFICATION.md`. Se conservan para certificar la actualizacion:
+`dist/product-0.11.0-rc.4`, `dist/lab-0.11.0-rc.4`, `dist/android-0.11.0-rc.4` (sin modificar ni renombrar) y `dist/lab-0.10.0-rc.1`.
+**versionCode de Android**: se deriva de la version base (0.11.0 = 11000) e ignora el sufijo `-rc.N`, de modo que rc.4 y rc.5
+tienen el mismo versionCode. Instalado a mano (APK de depuracion) se actualiza igual, porque Android solo rechaza un versionCode menor;
+Google Play exige uno estrictamente mayor por cada AAB, asi que antes de publicar hay que derivarlo tambien del numero de candidato (F08).
+
 ## 2. Firma
 - **Authenticode (Windows)**: certificado de firma de codigo (OV/EV) del propietario. Firmar el `.exe` y el instalador con
   `signtool sign /fd SHA256 /tr <timestamp> /td SHA256 /a <archivo>` y verificar con `signtool verify /pa`. No se compra ni usa ninguno aqui.
@@ -33,7 +40,8 @@ Orden: respaldo, migrar, desplegar API/web (`pnpm docker:release` + `./update-lo
 
 ## 5. Actualizacion, recuperacion y rollback
 `docs/RUNLY_POS_WINDOWS_UPGRADE_RUNBOOK.md`: la actualizacion conserva `identity`, la cola y la configuracion local (probado en
-`install-lab.mjs` I0-I7). Rollback de cliente: reinstalar la version anterior sobre la actual (datos intactos mientras el esquema
+`install-lab.mjs` I0-I10). Ruta certificada en Windows: 0.11.0-rc.4 -> 0.11.0-rc.5 y 0.10.0-rc.1 -> 0.11.0-rc.5, I8 3/3 en ambas.
+Rollback de cliente: reinstalar la version anterior sobre la actual (datos intactos mientras el esquema
 local no cambie; si cambia, el candidato lo declara y el rollback exige restaurar el respaldo local). Rollback del servidor:
 imagen anterior de la API; las migraciones son hacia adelante, no se revierten.
 
@@ -43,7 +51,7 @@ la pista **interna**, luego cerrada, luego produccion. No se ha publicado nada.
 
 ## 7. Piloto
 `docs/RUNLY_POS_WINDOWS_PILOT_GUIDE.md`: una sola sucursal, una caja con respaldo central y reimpresion supervisada, sin operar
-offline hasta cerrar F08. Condiciones de entrada: B3-19/S8 cerrado, I8 cerrado, instalador firmado, certificacion fisica de los
+offline hasta cerrar F08. Condiciones de entrada: B3-19/S8 cerrado, I8 cerrado (cerrado desde rc.4: coordinacion del instalador, 3/3 en rc.5), instalador firmado, certificacion fisica de los
 modelos de impresora usados, 72 h reales sin red.
 
 ## 8. Identidad visual

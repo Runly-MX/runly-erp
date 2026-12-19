@@ -1,6 +1,6 @@
 # Runly POS AirFlow: function inventory and parity matrix (Delivery 3)
 
-Status: living document, updated with each AirFlow delivery. Date: 2026-12-18 (sections 5-6 added by the closure audit).
+Status: frozen at 0.11.0-rc.5 (section 7). Date: 2026-12-19 (sections 5-6 added by the closure audit on 2026-12-18).
 
 Rule: AirFlow only arranges what the engine already runs. A function appears in the interface only if an engine
 command executes it on this device with the current grant; otherwise it is hidden or shown disabled with the reason.
@@ -108,3 +108,16 @@ no ERP or web surface uses it. Full audit: `docs/RUNLY_POS_AIRFLOW_CLOSURE_AUDIT
 | Prices, promotions, wholesale | yes (pricing v1, JS) | yes (same vectors in Rust); customer price groups | |
 | Refunds by method | yes | yes (cash, card reversal registered) | |
 | Analytics | yes | yes (local, cost unavailable on devices) | |
+
+## 7. Frozen at 0.11.0-rc.5 (2026-12-19)
+
+AirFlow design and implementation are closed; no further redesign. rc.5 adds no function and changes no engine command:
+it carries the owner's visual review of rc.4 (`docs/RUNLY_POS_AIRFLOW_RC4.md` section 9) plus two closing adjustments.
+
+| Surface | Change in rc.5 | Parity effect |
+|---|---|---|
+| ERP POS, Analítica | the chat bubble folds to an edge tab, as in Commerce Pro and Ticket Designer; it still opens the chat and covers no KPI | none |
+| Native register (Windows and Android), sale header | the header shows the customer or "Público en general"; on a short landscape screen a long name is cut, and a tap on the header shows it whole (another tap folds it); ticket lines and Cobrar keep their space | none |
+
+Matrix above unchanged: layaways and restaurant stay in the ERP/web POS; credit and points stay online-only.
+Verification on the final rc.5 artifacts: `docs/RUNLY_POS_RC5_CERTIFICATION.md`.

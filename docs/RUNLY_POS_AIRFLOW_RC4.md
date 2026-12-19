@@ -189,3 +189,5 @@ Verification (browser and emulator, not a release artifact):
 
 The rc.4 artifacts are unchanged and do not contain these corrections. They must be verified again on the final
 artifacts of the next consolidated build. B3-19, F08, signing and physical certification remain open.
+
+Done: verified on 0.11.0-rc.5, see `docs/RUNLY_POS_RC5_CERTIFICATION.md`.
