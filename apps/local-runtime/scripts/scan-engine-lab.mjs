@@ -39,7 +39,7 @@ function peek(fn) {
 
 if (!existsSync(EXE) || !existsSync(DEBUG_EXE)) throw new Error('Build the POS binary first (see header)')
 mkdirSync(SHOTS, { recursive: true })
-const B = await startRealBackend({ products: 200 })
+const B = await startRealBackend({ products: Number(process.env.LAB_PRODUCTS ?? 200) }) // LAB_PRODUCTS: representative catalog size for the measurements
 let app, browser, page
 async function launch() {
   app = spawn(exe, [], { env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, 'wv2'), RUNLY_LR_DATA_DIR: DATA, RUNLY_LR_FAULT: '', RUNLY_LR_PRINT_FAULT: '', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
@@ -302,8 +302,8 @@ try {
   for (let i = 0; i < burst; i++) await read(SK4)
   await waitQty(burst, 30000)
   const burstMs = Date.now() - tr
-  metrics.scanEndToCartLineMs = { n: lat.length, p50: Math.round(pct(lat, 0.5)), p95: Math.round(pct(lat, 0.95)) }
-  metrics.exactCodeAddMs = { n: lat2.length, p50: Math.round(pct(lat2, 0.5)), p95: Math.round(pct(lat2, 0.95)) }
+  metrics.scanEndToCartLineMs = { n: lat.length, p50: Math.round(pct(lat, 0.5)), p95: Math.round(pct(lat, 0.95)), max: Math.round(Math.max(...lat)) }
+  metrics.exactCodeAddMs = { n: lat2.length, p50: Math.round(pct(lat2, 0.5)), p95: Math.round(pct(lat2, 0.95)), max: Math.round(Math.max(...lat2)) }
   metrics.burstSameProduct = { reads: burst, ms: burstMs, readsPerSecond: Math.round(burst / (burstMs / 1000)) }
   try {
     const ps = execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process -Id ${app.pid} | Select-Object CPU,WorkingSet64 | ConvertTo-Json`], { encoding: 'utf8' })
