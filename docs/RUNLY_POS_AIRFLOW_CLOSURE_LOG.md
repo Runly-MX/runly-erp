@@ -33,7 +33,7 @@ offline authority; B3-19 stays a certification blocker; provisional logo.
 | D10 | D1 confirmed: WebView2 storage deleted + restart keeps the linked address, preferences and sync, with no wizard, one device and the same company | instance-lab 10/0 (I4/I5 assert no wizard, one device, order of the same company) |
 | D11 | edge-pos C0 intermittent: lab preparation, not a product race. The CP4 handover click on register 2 was best effort; a missed click left a pending refund handover, and C0's first confirm then met UNRESOLVED_REFUND. The click is now asserted and C0 logs its precondition and push error | edge-pos 59/1 (only B3-19) with the precondition clean |
 | D (rest) | Restaurant on the native register | by decision: the native register is a retail register; restaurant runs in the ERP/web POS, now in AirFlow |
-| E | Validation and new Windows + Android candidate | not started |
+| E | Validation and new Windows + Android candidate | 2026-12-19: candidate `0.11.0-rc.3` from `d5d85be5f` (clean): Windows product installer (lab-override scan passed) and Android x86_64 APK; full 27-lab batch green except B3-19; Android lab 12/0 on an emulator (own AVD, headless, closed after); details and hashes in `docs/RUNLY_POS_AIRFLOW_CANDIDATE.md`. Unsigned, not production |
 
 ## Known local gaps found while working
 
@@ -47,4 +47,4 @@ offline authority; B3-19 stays a certification blocker; provisional logo.
 
 ## Next exact step
 
-Block E: product Windows candidate (`build-pos.mjs product`) and the Android APK (`build-android.mjs`, `android-lab.mjs` on an own AVD) from the same commit, with manifests, hashes and the owner guide. B3-19 stays open.
+Owner: install `0.11.0-rc.3` on a test instance (guide in `docs/RUNLY_POS_AIRFLOW_CANDIDATE.md`), physical checks (touchscreen, scanner, printer, arm64 phone). Open: B3-19 (needs an owner decision on the per-user firewall rule), signing and F08 items, layaways on the register (D8b) if ever wanted.
