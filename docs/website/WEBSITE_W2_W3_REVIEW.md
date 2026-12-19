@@ -23,11 +23,12 @@ La instalación aislada utilizó pnpm 10.14.0 y Node 22.23.3; el workspace usa p
 | ERP contratos dirigidos | 166 aprobados, sin omisiones |
 | PostgreSQL desechable | 90 aprobados, sin omisiones; contenedor y red retirados |
 | Matriz pública final | Chromium 183, WebKit 182; sin fallos ni 5xx |
+| Geometría de acciones esenciales | 364 capturas geométricas reales; sin solapamientos entre acciones y titulares; negativo con CTA solapado detectado |
 | Mismo borrador entre cuatro superficies | Nueve comparaciones, sin diferencias mayores de 1 px |
 | Estado / accesibilidad dirigida | Tres casos reales de estado y seis de contraste, foco y movimiento reducido |
 | Hub normal | 861 aprobados, cinco omisiones; lint y build aprobados |
 | Hub candidato aislado | Tres pruebas aprobadas, incluidos catálogos canónico/ERP y muestra 0.11.1 |
-| Privacidad | Cero hallazgos en los 58 archivos propios del índice; chequeo global con un hallazgo ajeno en POS |
+| Privacidad | Cero hallazgos en los 59 archivos propios del índice; chequeo global con un hallazgo ajeno en POS |
 
 Las cinco omisiones del Hub normal son los tres casos del perfil candidato, un caso histórico de otro candidato responsive y una prueba de permisos POSIX que no aplica en Windows. El perfil candidato actual se ejecutó por separado. Las omisiones no se suman como pruebas aprobadas.
 
@@ -82,6 +83,7 @@ Los scripts consumen exclusivamente el laboratorio propio descrito en `.git/agen
 3. ERP: `node scripts/test-website-postgres.mjs --skip-browser` usa un PostgreSQL desechable propio. Los contratos dirigidos incluyen `website-w2-regressions.test.js`, `website-candidate.test.js`, `website-template-conform.test.js` y los de `studio-interchange`.
 4. Laboratorio: establecer `RUNLY_ATLAS_EDITOR_ROOT` al paquete instalado; `node scripts/website-w3-lab.mjs`, `node scripts/website-w3-public-proxy.mjs`, `node scripts/seed-website-w3-demos.mjs`. Requiere imágenes locales Supabase ya disponibles y OpenSSL; no construye imágenes Docker.
 5. ERP: `node scripts/test-website-w3-ui.mjs`, `node scripts/test-website-w3-surfaces.mjs`, `node scripts/test-website-w3-state.mjs`, `node scripts/test-website-w3-accessibility.mjs`, `node scripts/test-website-w3-demos.mjs`. Repetir demos con `WEBSITE_TEST_BROWSER=webkit`. El script de estado restaura precios y modo y borra su pedido sintético.
+   `node scripts/verify-website-w3-geometry.mjs` revisa las acciones estáticas contra los rectángulos capturados y exige que un negativo solapado falle. Los controles internos dinámicos del catálogo y carrito se verifican mediante su recorrido real, sin afirmar cobertura geométrica exhaustiva de ellos.
 6. Hub: preparar el candidato con `scripts/prepare-website-editor-candidate.mjs` y el consumidor con `scripts/prepare-website-validator-consumer.mjs`; ejecutar `tests/website-w2-interoperability.test.js` con `WEBSITE_EDITOR_CANDIDATE=true` y `RUNLY_W3_VALIDATOR_ROOT`. Ejecutar `pnpm test` y `pnpm build` SIN ese perfil para verificar la distribución normal.
 7. Limpieza: detener los proxies y API propios, solicitar el cierre mediante `lab.json.stop` y comprobar contenedores, volúmenes y red del proyecto registrado. No usar purgas globales ni detener Docker/WSL.
 
