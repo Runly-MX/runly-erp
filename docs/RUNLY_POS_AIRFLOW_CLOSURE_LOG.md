@@ -48,3 +48,9 @@ offline authority; B3-19 stays a certification blocker; provisional logo.
 ## Next exact step
 
 Owner: install `0.11.0-rc.3` on a test instance (guide in `docs/RUNLY_POS_AIRFLOW_CANDIDATE.md`), physical checks (touchscreen, scanner, printer, arm64 phone). Open: B3-19 (needs an owner decision on the per-user firewall rule), signing and F08 items, layaways on the register (D8b) if ever wanted.
+
+## Acceptance of 0.11.0-rc.3 (2026-12-18)
+
+Verdict NOT READY TO CERTIFY; details, gallery, demo and findings in `docs/RUNLY_POS_AIRFLOW_ACCEPTANCE.md`. Fixed after
+rc.3 (need rc.4): C0 scan-then-charge line loss (`433d1a488`), ERP Ticket Designer editor (`f8349ca07`). Open: A-1
+native catalog sync with two products without SKU, A-2 upgrade right after closing / I8 1/3, B3-19, ARM64 on hardware.
