@@ -131,6 +131,20 @@ try {
   const small = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, over: document.documentElement.scrollWidth > innerWidth + 1 }))
   step('A9. the phone layout does not overflow horizontally', !small.over, JSON.stringify(small))
   shot('till')
+  // rc.4: safe areas. The WebView must sit inside the system bars (its viewport is smaller than the display by at least the
+  // status bar), the search field keeps room to type next to the camera icon, in portrait and in landscape.
+  const phys = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number)
+  const geo = () => page.evaluate(() => { const r = (id) => { const b = document.getElementById(id)?.getBoundingClientRect(); return b ? { l: Math.round(b.left), t: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), b: Math.round(b.bottom) } : null }
+    return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, over: document.documentElement.scrollWidth > innerWidth + 1, scan: r('scan'), cam: r('scanCamera') } })
+  const insetOk = (g, [pw, ph]) => { const [W, H] = g.w > g.h ? [Math.max(pw, ph), Math.min(pw, ph)] : [Math.min(pw, ph), Math.max(pw, ph)]; return Math.round(g.w * g.dpr) < W - 20 || Math.round(g.h * g.dpr) < H - 20 }
+  const portrait = await geo()
+  step('A12. portrait: the content sits inside the system bars (viewport smaller than the display), the search field is in view with room to type, the camera is a compact icon',
+    insetOk(portrait, phys) && portrait.scan?.t >= 0 && portrait.scan.w >= 120 && (portrait.cam?.w ?? 0) <= 60 && !portrait.over, JSON.stringify({ phys, ...portrait }))
+  adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); adb('shell', 'settings', 'put', 'system', 'user_rotation', '1')
+  await until(() => page.evaluate(() => innerWidth > innerHeight), 10000); await sleep(800)
+  const land = await geo(); shot('landscape')
+  step('A13. landscape: content inside the system bars, no horizontal overflow, the search field in view with room to type', land.w > land.h && insetOk(land, phys) && land.scan?.t >= 0 && land.scan.b <= land.h && land.scan.w >= 120 && !land.over, JSON.stringify(land))
+  adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
 } catch (e) { failed = true; console.log('FAIL lab error', String(e?.stack ?? e).slice(0, 500)) } finally {
   try { ws?.close() } catch { /* closed */ }
   try { adb('shell', 'am', 'force-stop', PKG); adb('forward', '--remove', `tcp:${PORT_CDP}`); adb('reverse', '--remove', `tcp:${apiPort}`) } catch { /* emulator may be gone */ }

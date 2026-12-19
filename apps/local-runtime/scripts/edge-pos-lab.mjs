@@ -107,6 +107,9 @@ try {
   const KG2 = await track({ n: 31 }, '25.000'); await B.db.catalogProduct.update({ where: { id: KG2.id }, data: { quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.010', price: '89.90' } }) // CP4-C: created before the registers download the catalog
   const stockOf = async (p) => Number((await B.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity)
   const other = await B.db.company.create({ data: { id: await B.uuid(), name: 'Otra empresa', slug: `otra-${Date.now()}` } })
+  // rc.4 A-1: two products without SKU (menu style) in the catalog the Edge serves.
+  const NOSKU = await B.db.catalogProduct.findMany({ where: { id: { in: [B.ids.simple[40], B.ids.simple[41]] } }, select: { id: true, name: true } })
+  await B.db.catalogProduct.updateMany({ where: { id: { in: NOSKU.map((p) => p.id) } }, data: { sku: null } })
   // From here on the central instance answers nothing: everything the terminals do goes through the Edge.
   B.faults.offline = true
 
@@ -245,6 +248,17 @@ try {
   const cur = (await till(loserT, 'current')).v
   const loserHist = (await till(loserT, 'sale', { saleId: loserSale })).v
   step('P7. the refused sale does not count in the loser drawer (its sales count and expected exclude it) and its local copy says VOIDED with the Edge reason', loserHist?.state === 'VOIDED' && loserHist.voided?.code === 'INSUFFICIENT_STOCK' && cur?.salesCount === (loserT === T1 ? 1 : 0), `${loserHist?.state} salesCount=${cur?.salesCount}`)
+  // ---- A-1 (rc.4): products without SKU are sold through the Edge by product identity (no invented code) ----
+  const nos = []; for (const p of NOSKU) nos.push(((await T1.inv('local_catalog_search', { query: p.name, limit: 10 })).v?.items ?? []).find((i) => i.productId === p.id))
+  const cN = (await cart(T1, 'create')).v
+  for (const [it, q] of [[nos[0], 1], [nos[1], 2]]) await cart(T1, 'add', { cartId: cN.cartId, itemId: it?.id, qty: q })
+  const gN = (await cart(T1, 'get', { cartId: cN.cartId })).v
+  const pN = await cart(T1, 'prepare', { cartId: cN.cartId, expectedTotal: gN?.totals?.totalAmount })
+  const chN = await charge(T1, pN), cmN = await T1.inv('edge_sale_commit', { saleId: chN.v?.saleId })
+  const oN = await B.db.posOrder.findFirst({ where: { id: chN.v?.saleId ?? '00000000-0000-7000-8000-000000000000' }, include: { lines: true } })
+  step('A1e. two products without SKU sync to the register through the Edge (sku null) and sell there: CONFIRMED_EDGE, one paid order with both products (2 lines)',
+    nos.every((i) => i && i.sku === null) && cmN.v?.state === 'CONFIRMED_EDGE' && oN?.status === 'PAID' && oN.lines.length === 2 && NOSKU.every((p) => oN.lines.some((l) => l.productId === p.id)),
+    `items=${JSON.stringify(nos.map((i) => i && [i.name, i.sku]))} state=${cmN.v?.state ?? why(cmN)} order=${oN?.status} lines=${oN?.lines?.length}`)
 
   // ---- P8: price changed on the Edge while a cart is open ----
   const pc = await prep(T2, [[PRICED.sku, 1]])
