@@ -34,7 +34,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 async function until(fn, ms = 30000, every = 200) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
 const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex')
 const regVersion = () => { const r = spawnSync('reg', ['query', UNINSTALL_KEY, '/v', 'DisplayVersion'], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.match(/DisplayVersion\s+REG_SZ\s+(\S+)/)?.[1] : null }
-const install = (v) => execFileSync(installer(v), ['/S', `/D=${INSTALL}`], { stdio: 'ignore', timeout: 180000 })
+// A failing installer reports its exit code and what was still running (diagnosis of the 0.10 -> 0.11 upgrade, 2026-12-19).
+const install = (v) => {
+  const r = spawnSync(installer(v), ['/S', `/D=${INSTALL}`], { stdio: 'ignore', timeout: 180000 })
+  if (r.status !== 0) { const m = `INSTALL_FAILED ${v} exit=${r.status} signal=${r.signal} exe=${existsSync(EXE)} reg=${regVersion()} procs=[${execFileSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'utf8' }).split('\n').filter((l) => /runly|Au_|un_|uninstall/i.test(l)).map((l) => l.split(',').slice(0, 2).join(':')).join(' ')}] files=[${existsSync(INSTALL) ? readdirSync(INSTALL).join(',') : '-'}]`; console.log(m); throw new Error(m) }
+}
 // The NSIS uninstaller re-launches itself from %TEMP% and returns at once: wait until the program is gone.
 // Finding F02-F: after the app was FORCE-killed (crash, Task Manager) the first silent uninstall can abort quietly in
 // the Tauri Restart Manager check (program and entry stay; data is never touched); a second run succeeds. After a
@@ -127,6 +131,10 @@ try {
   const pend1 = await salesPending()
   step('I3. till open and 5 cash sales confirmed offline, 5 pending', opened.ok && s1.every((r) => r.ok) && pend1 === 5, `${why(opened)} ${s1.map(why).join('|')} pending=${pend1}`)
   await kill()
+  // Acceptance 2026-12-19: a silent upgrade started within ~2 s of the register closing aborts (exit 2) in the old
+  // uninstaller; >= 5 s later it passes. RUNLY_LAB_UPGRADE_SETTLE_MS lets the rest of the lab (I5-I8) be measured; a run
+  // that sets it does NOT count as an I4 pass (reported in the I4 line).
+  const settle = Number(process.env.RUNLY_LAB_UPGRADE_SETTLE_MS ?? 0); if (settle) { console.log(`NOTE upgrade settle ${settle} ms (I4 not a clean pass)`); await sleep(settle) }
 
   // ---- 3. Update rc.1 -> rc.2, first interrupted ----
   const broken = spawn(installer(RC.rc2), ['/S', `/D=${INSTALL}`], { stdio: 'ignore' })
@@ -141,7 +149,7 @@ try {
   const till = await T('current')
   const pend2 = await salesPending()
   const st = (await inv('identity_status')).v
-  step('I4. an interrupted update leaves the store intact; the completed update to rc.2 keeps identity, the open till and the 5 pending sales', info2?.version === RC.rc2 && regVersion() === RC.rc2 && afterBreak.store && st?.provisioned && st?.storage?.ok && till.ok && till.v?.state !== 'NONE' && !!till.v?.sessionId && pend2 === 5, `${JSON.stringify(afterBreak)} ${info2?.version} till=${JSON.stringify(till.v)?.slice(0, 80)} pending=${pend2}`)
+  step(`I4${settle ? ` (with ${settle} ms settle, not a clean pass)` : ''}. an interrupted update leaves the store intact; the completed update to rc.2 keeps identity, the open till and the 5 pending sales`, info2?.version === RC.rc2 && regVersion() === RC.rc2 && afterBreak.store && st?.provisioned && st?.storage?.ok && till.ok && till.v?.state !== 'NONE' && !!till.v?.sessionId && pend2 === 5, `${JSON.stringify(afterBreak)} ${info2?.version} till=${JSON.stringify(till.v)?.slice(0, 80)} pending=${pend2}`)
   B.faults.offline = false
   await inv('sync_run', { baseUrl: GOOD, real: true })
   const orders1 = await B.db.posOrder.count({ where: { companyId: A } })
