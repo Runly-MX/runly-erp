@@ -9,10 +9,12 @@ import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { runly } from '../../../lib/runly.js'
 import { fmtDate, fmtMoney } from '../analytics/analytics-format'
+import { useTuckFloatingChat } from '../../../stores/shellLayout.js'
 
 const attempt = () => `abono-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 
 export default function PosCustomersScreen() {
+  useTuckFloatingChat()
   const { session, userProfile } = useAuth()
   const token = session?.access_token
   const has = (k) => Boolean(userProfile?.isAdmin || (userProfile?.permissions ?? []).includes(k))

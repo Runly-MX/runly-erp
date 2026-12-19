@@ -8,6 +8,7 @@ import { Percent, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { runly } from '../../../lib/runly.js'
 import { useCatalogAccess, useCatalogCategories } from '../lib/catalogData.js'
+import { useTuckFloatingChat } from '../../../stores/shellLayout.js'
 
 const KINDS = [
   { value: 'PRICE', label: 'Lista de precios / mayoreo' }, { value: 'PERCENT', label: 'Descuento porcentual' }, { value: 'AMOUNT', label: 'Descuento fijo por unidad' },
@@ -55,6 +56,7 @@ function toBody(f) {
 }
 
 export default function CatalogPricingScreen() {
+  useTuckFloatingChat()
   const { token, canUpdate } = useCatalogAccess()
   const qc = useQueryClient()
   const categories = useCatalogCategories(token)
@@ -96,17 +98,21 @@ export default function CatalogPricingScreen() {
       ) : (
         <div className="flex flex-col gap-2">
           {list.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{r.name}</p>
-                <p className="text-xs text-[hsl(var(--muted-foreground))]">{kindLabel(r.kind)} · {summary(r)}{r.validFrom || r.validTo ? ` · ${day(r.validFrom) ?? 'siempre'} a ${day(r.validTo) ?? 'sin fin'}` : ''}</p>
+            <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 md:flex md:items-center">
+              {/* Phone: name and state on top, the whole rule below, priority and actions on their own row. */}
+              <div className="min-w-0 md:flex-1">
+                <p className="text-sm font-medium [overflow-wrap:anywhere] md:truncate">{r.name}</p>
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">{kindLabel(r.kind)}</p>
               </div>
-              <Badge variant={r.active ? 'default' : 'outline'}>{r.active ? 'Activa' : 'Inactiva'}</Badge>
-              <span className="text-xs text-[hsl(var(--muted-foreground))]">Prioridad {r.priority}</span>
-              {canUpdate && <>
-                <Button type="button" size="sm" variant="outline" aria-label={`Editar ${r.name}`} onClick={() => open(r)}><Pencil size={13} /></Button>
-                <Button type="button" size="sm" variant="outline" aria-label={`Eliminar ${r.name}`} onClick={() => setDel(r)}><Trash2 size={13} /></Button>
-              </>}
+              <Badge variant={r.active ? 'default' : 'outline'} className="justify-self-end md:order-2">{r.active ? 'Activa' : 'Inactiva'}</Badge>
+              <p className="col-span-2 text-sm md:order-1 md:max-w-[45%] md:text-xs md:text-[hsl(var(--muted-foreground))]">{summary(r)}{r.validFrom || r.validTo ? ` · ${day(r.validFrom) ?? 'siempre'} a ${day(r.validTo) ?? 'sin fin'}` : ''}</p>
+              <div className="col-span-2 flex items-center justify-between gap-2 md:contents">
+                <span className="text-xs text-[hsl(var(--muted-foreground))] md:order-3">Prioridad {r.priority}</span>
+                {canUpdate && <span className="flex gap-2 md:order-4">
+                  <Button type="button" size="sm" variant="outline" aria-label={`Editar ${r.name}`} onClick={() => open(r)}><Pencil size={13} /></Button>
+                  <Button type="button" size="sm" variant="outline" aria-label={`Eliminar ${r.name}`} onClick={() => setDel(r)}><Trash2 size={13} /></Button>
+                </span>}
+              </div>
             </div>
           ))}
         </div>

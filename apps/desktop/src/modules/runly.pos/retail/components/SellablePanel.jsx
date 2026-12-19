@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Button, EmptyState, ErrorState, Input, Skeleton, StatusPill, cn } from '@runly/ui'
-import { Barcode, Layers, PackageSearch, Plus, Search, X, Zap } from 'lucide-react'
+import { Barcode, Layers, PackageSearch, Search, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { runly } from '../../../../lib/runly.js'
 import { classifyPosError } from '../lib/retailErrors.js'
-import { formatMoney, formatQuantity, grossPrice, productInitials } from '../lib/retailRules.js'
+import { MONOGRAM, formatMoney, formatQuantity, grossPrice, monogramHue, productInitials } from '../lib/retailRules.js'
 import ScanMatchesDialog from './ScanMatchesDialog.jsx'
 
 const PAGE_SIZE = 30
@@ -133,7 +133,7 @@ export default function SellablePanel({ token, outletId, currency, inCart = {}, 
       <div className="min-h-0 flex-1 overflow-y-auto pb-24 lg:pb-2" aria-busy={list.isFetching}>
         {list.isPending ? (
           <div className={GRID} aria-label="Cargando productos">
-            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-56 rounded-lg" />)}
+            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-56 rounded-[20px]" />)}
           </div>
         ) : list.isError ? (
           <ErrorState title="No se pudieron cargar los productos" description={classifyPosError(list.error).message} onRetry={list.refetch} />
@@ -179,25 +179,17 @@ export default function SellablePanel({ token, outletId, currency, inCart = {}, 
   )
 }
 
-// Product cards: image-led, separated by a gutter; columns grow with the width.
+// Product cards (AirFlow tile): an inset rounded picture or pastel monogram, name, price; the whole card adds.
 const GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(176px,1fr))]'
 const CELL = 'min-w-0'
-const CARD = 'group relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-left shadow-[0_1px_2px_rgba(11,21,48,0.06)] transition-[box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 disabled:cursor-not-allowed'
-
-// Deep, quiet tones for products without a photo: one per category, so a
-// shelf reads by colour; white initials keep AA on every one of them.
-const TILE_TONES = ['#1E3A5F', '#1F4E4A', '#3D3B6B', '#5B2C3B', '#2E4A2E', '#33415C', '#4A3B2F', '#264653']
-function tileTone(key) {
-  let h = 0
-  for (const ch of String(key ?? '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return TILE_TONES[h % TILE_TONES.length]
-}
+const CARD = 'group relative flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-[hsl(var(--card))] p-1.5 pb-2.5 text-left shadow-[0_1px_2px_rgba(11,21,48,0.06),0_6px_16px_-10px_rgba(11,21,48,0.18)] transition-[box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 disabled:cursor-not-allowed'
+const ART = 'relative block aspect-[1.12] w-full overflow-hidden rounded-[15px]'
 
 function QuickSaleTile({ disabled, onClick }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={cn(CARD, 'hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(11,21,48,0.25)]')}>
-      <span className="flex aspect-[4/3] w-full items-center justify-center bg-(--brand-primary) text-(--brand-primary-foreground)"><Zap className="h-10 w-10" aria-hidden="true" /></span>
-      <span className="flex flex-1 flex-col gap-0.5 p-3">
+    <button type="button" onClick={onClick} disabled={disabled} className={cn(CARD, 'hover:-translate-y-0.5')}>
+      <span className={cn(ART, 'flex items-center justify-center bg-(--brand-primary) text-(--brand-primary-foreground)')}><Zap className="h-10 w-10" aria-hidden="true" /></span>
+      <span className="flex flex-1 flex-col gap-0.5 px-1.5 pt-2">
         <span className="text-sm font-bold text-[hsl(var(--foreground))]">Venta rápida</span>
         <span className="text-sm text-[hsl(var(--muted-foreground))]">Cobra un monto libre</span>
       </span>
@@ -217,30 +209,29 @@ function SellableCard({ item, currency, quantity, disabled, onPick }) {
       aria-label={`${item.name}, ${item.requiresVariant ? `desde ${formatMoney(price, item.currency ?? currency)}, elegir opción` : formatMoney(price, item.currency ?? currency)}${quantity ? `, ${formatQuantity(quantity)} en la venta` : ''}${off ? `, no disponible: ${item.unavailableMessage ?? ''}` : ''}`}
       className={cn(
         CARD,
-        off ? 'opacity-55' : 'hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(11,21,48,0.25)] active:translate-y-0',
-        quantity > 0 && 'border-(--brand-primary) shadow-[0_0_0_1px_var(--brand-primary)]',
+        off ? 'opacity-55' : 'hover:-translate-y-0.5 active:translate-y-0 active:scale-[.98]',
+        quantity > 0 && 'shadow-[0_0_0_2px_var(--brand-primary)]',
       )}
     >
-      <span className="relative block aspect-[4/3] w-full overflow-hidden">
+      <span className={ART}>
         {item.imageUrl ? (
           <img src={item.imageUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" loading="lazy" />
         ) : (
-          <span aria-hidden="true" style={{ backgroundColor: tileTone(item.categoryId ?? item.name) }} className="flex h-full w-full items-center justify-center text-3xl font-bold tracking-tight text-white/90">{productInitials(item.name)}</span>
+          <span aria-hidden="true" style={{ '--h': monogramHue(item.categoryId ?? item.name) }} className={cn(MONOGRAM, 'flex h-full w-full items-center justify-center text-4xl font-bold tracking-tight')}>{productInitials(item.name)}</span>
         )}
-        {item.requiresVariant && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-sm bg-[hsl(var(--card))] px-1.5 py-0.5 text-xs font-semibold text-[hsl(var(--foreground))] shadow-sm"><Layers className="h-3.5 w-3.5" aria-hidden="true" />Opciones</span>}
-        {quantity > 0 && <span className="absolute right-2 top-2 inline-flex h-7 min-w-7 items-center justify-center rounded-sm bg-(--brand-primary) px-1.5 text-sm font-bold text-(--brand-primary-foreground) shadow-sm" aria-hidden="true">{formatQuantity(quantity)}</span>}
+        {item.requiresVariant && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-[hsl(var(--card))] px-2 py-0.5 text-xs font-semibold text-[hsl(var(--foreground))] shadow-sm"><Layers className="h-3.5 w-3.5" aria-hidden="true" />Opciones</span>}
+        {quantity > 0 && <span className="absolute bottom-1.5 right-1.5 inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-(--brand-primary) px-2.5 text-sm font-bold text-(--brand-primary-foreground) shadow-[0_0_0_3px_hsl(var(--card))]" aria-hidden="true">{formatQuantity(quantity)}</span>}
         {off && <span className="absolute inset-x-2 bottom-2"><StatusPill size="sm" tone={item.unavailableReason === 'OUT_OF_STOCK_AT_OUTLET' ? 'danger' : 'neutral'} className="bg-[hsl(var(--card))]">{item.unavailableReason === 'OUT_OF_STOCK_AT_OUTLET' ? 'Agotado' : 'No disponible'}</StatusPill></span>}
       </span>
-      <span className="flex flex-1 flex-col gap-2 p-3">
+      <span className="flex flex-1 flex-col gap-1.5 px-1.5 pt-2">
         <span className="line-clamp-2 text-sm font-semibold leading-snug text-[hsl(var(--foreground))]">{item.name}</span>
         <span className="mt-auto flex items-end justify-between gap-2">
-          <span className="text-lg font-bold leading-none text-[hsl(var(--foreground))]">
+          {low ? <span className="text-xs font-semibold text-amber-900 dark:text-amber-300">Quedan {item.stock}</span> : <span />}
+          <span className="text-base font-bold leading-none text-[hsl(var(--foreground))]">
             {item.requiresVariant && item.price ? <span className="mr-1 text-xs font-medium text-[hsl(var(--muted-foreground))]">Desde</span> : null}
             {item.price ? formatMoney(price, item.currency ?? currency) : '—'}
           </span>
-          {!off && <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-(--brand-primary) text-(--brand-primary-foreground)" aria-hidden="true"><Plus className="h-5 w-5" /></span>}
         </span>
-        {low && <span className="text-xs font-semibold text-amber-900 dark:text-amber-300">Quedan {item.stock}</span>}
       </span>
     </button>
   )

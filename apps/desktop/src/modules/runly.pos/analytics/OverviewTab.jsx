@@ -37,7 +37,8 @@ export default function OverviewTab({ data, loading, onOpenReport, onFilter, can
   const trend = (k) => deltaPct(c[k], p[k])
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Two per row on phones (smaller figures there): the four priority figures fit the first screen. */}
+      <div className="grid grid-cols-2 gap-3 max-sm:[&_.text-3xl]:text-xl sm:gap-4 xl:grid-cols-4">
         <Kpi label="Ventas netas" value={fmtMoney(c.netTotal)} icon={Banknote} trend={trend('netTotal')} onOpen={() => onOpenReport('ventas')} />
         <Kpi label="Ventas brutas" value={fmtMoney(c.salesTotal)} icon={TrendingUp} trend={trend('salesTotal')} onOpen={() => onOpenReport('ventas')} />
         <Kpi label="Transacciones" value={fmtInt(c.transactions)} icon={Receipt} trend={deltaPct(c.transactions, p.transactions)} onOpen={() => onOpenReport('transacciones')} />

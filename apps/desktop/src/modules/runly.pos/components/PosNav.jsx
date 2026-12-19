@@ -4,6 +4,7 @@ import { cn } from '@runly/ui'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { usePosNavModes } from '../hooks/usePosNavModes.js'
+import { getPosHost } from '../../../shell/pos/posHost.js'
 
 const BASE = '/app/m/runly.pos/pos'
 const ITEMS = [
@@ -28,7 +29,8 @@ export default function PosNav({ className, exit = false }) {
   const restaurant = !nav.modes?.length || nav.modes.some((m) => ['RESTAURANT', 'HYBRID'].includes(m))
   const allowed = (keys) => Boolean(userProfile?.isAdmin) || keys.some((k) => userProfile?.permissions?.includes(k))
   const items = ITEMS.filter((i) => allowed(i.any) && (!i.restaurant || restaurant) && (!i.appointments || nav.appointments))
-  if (items.length < 2 && !exit) return null
+  // The independent POS shell already carries this navigation in its own header; a second row only duplicates it.
+  if (getPosHost() || (items.length < 2 && !exit)) return null
   return (
     <nav aria-label="Punto de venta" className={cn('-mb-px flex min-w-0 items-stretch overflow-x-auto [mask-image:linear-gradient(to_right,black_88%,transparent)] lg:[mask-image:none]', className)}>
       {items.map((item) => (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { BarChart3, Download, Printer, RotateCcw, X, CloudOff, Info } from 'lucide-react'
+import { BarChart3, ChevronDown, Download, Printer, RotateCcw, SlidersHorizontal, X, CloudOff, Info } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Badge, Button, DateRangeFilter, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ErrorState, PageHeader, SegmentedControl, SelectField,
@@ -37,6 +37,8 @@ export default function PosAnalyticsScreen() {
   const can = (k) => Boolean(userProfile?.isAdmin) || userProfile?.permissions?.includes(k)
   const [filters, setFilters] = useState(initial)
   const [tab, setTab] = useState('resumen')
+  // Advanced filters start folded on phones and tablets so the KPIs lead; open on wide screens.
+  const [advanced, setAdvanced] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches)
   const patch = (p) => setFilters((f) => ({ ...f, ...p }))
   const outlets = usePosOutlets().data ?? [], terminals = usePosTerminals().data ?? [], methods = usePosPaymentMethods().data ?? []
   const overview = useAnalytics('overview', filters)
@@ -79,8 +81,12 @@ export default function PosAnalyticsScreen() {
               onChange={(k) => { const p = PRESETS.find((x) => x.key === k); if (p) { const [from, to] = p.range(); patch({ from, to }) } }}
               options={[...PRESETS.map((p) => ({ value: p.key, label: p.label })), { value: 'custom', label: 'Personalizado' }]} />
             <DateRangeFilter filter={{ key: 'range', label: 'Fechas', fromKey: 'from', toKey: 'to' }} value={{ from: filters.from, to: filters.to }} onChange={(v) => patch({ from: v.from || filters.from, to: v.to || v.from || filters.to })} />
+            <Button type="button" variant="ghost" size="sm" className="ml-auto" aria-expanded={advanced} aria-controls="pos-analytics-advanced" onClick={() => setAdvanced((o) => !o)}>
+              <SlidersHorizontal className="mr-1.5 h-4 w-4" aria-hidden="true" />Filtros avanzados{active.length ? ` (${active.length})` : ''}
+              <ChevronDown className={`ml-1 h-4 w-4 transition-transform ${advanced ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </Button>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div id="pos-analytics-advanced" hidden={!advanced} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <SelectField label="Sucursal" options={options(outlets)} value={filters.outletId || ALL} onValueChange={pick('outletId')} />
             <SelectField label="Terminal" options={options(terminals.filter((t) => !filters.outletId || t.outletId === filters.outletId))} value={filters.terminalId || ALL} onValueChange={pick('terminalId')} />
             {can('pos.analytics.all') ? <SelectField label="Operador" options={options(operators.data?.rows ?? [], (x) => x.label)} value={filters.operatorId || ALL} onValueChange={pick('operatorId')} /> : null}

@@ -35,6 +35,13 @@ export function productInitials(name) {
   return String(name ?? '').split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '#'
 }
 
+// AirFlow monogram: a stable hue from the category (same formula as the native kit, packages/pos-ui/src/kit.js),
+// pastel tile with deep initials; MONOGRAM reads the hue from --h.
+export function monogramHue(key) {
+  return [...String(key ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)
+}
+export const MONOGRAM = 'bg-[oklch(.94_.045_calc(var(--h)*1deg))] text-[oklch(.42_.1_calc(var(--h)*1deg))] dark:bg-[oklch(.33_.05_calc(var(--h)*1deg))] dark:text-[oklch(.88_.07_calc(var(--h)*1deg))]'
+
 // Units of each product already in the sale (all its variants together), for
 // the counter on the product cards.
 export function quantitiesByProduct(order) {

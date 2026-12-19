@@ -458,6 +458,7 @@ function FloatingChatHubInner() {
   const keyboard = useKeyboardViewport();
   const bottomReserve = useShellLayoutStore((s) => s.bottomReserve);
   const suspended = useShellLayoutStore((s) => s.floatingSuspended);
+  const tuckedScreen = useShellLayoutStore((s) => s.floatingTucked);
   useEffect(() => { useShellLayoutStore.getState().setFloatingEdge(edge); }, [edge]);
   const { top: viewportTop, bottom: viewportBottom, y: effectiveY } = floatingChatBounds({ height: window.innerHeight, safeArea, keyboard, y: yPx, reserve: bottomReserve });
   const isMobile = window.innerWidth < 640;
@@ -547,9 +548,11 @@ function FloatingChatHubInner() {
   const Z_WIN    = 45;
   const Z_PANEL  = 45;
 
+  // Tucked (dense screens, shellLayout floatingTucked): flush with the edge, mostly off-screen; hover/focus slides it out.
+  const tucked = tuckedScreen && !isOpen && !dragPos;
   const bubbleStyle = dragPos
     ? { position: "fixed", left: dragPos.x - BS / 2, top: dragPos.y - BS / 2, zIndex: Z_BUBBLE }
-    : { position: "fixed", [edge]: `calc(${BM}px + var(--sa${edge === 'right' ? 'r' : 'l'}, 0px))`, top: effectiveY, zIndex: Z_BUBBLE,
+    : { position: "fixed", [edge]: `calc(${tucked ? 0 : BM}px + var(--sa${edge === 'right' ? 'r' : 'l'}, 0px))`, top: effectiveY, zIndex: Z_BUBBLE,
         // A full-screen screen surface (Home composer results on a phone) has the floor: step aside, come back when it closes.
         transition: "top 220ms cubic-bezier(0.22,1,0.36,1), opacity 150ms ease-out, transform 150ms ease-out",
         ...(suspended && !isOpen ? { opacity: 0, transform: "scale(0.9)", pointerEvents: "none" } : null) };
@@ -630,6 +633,7 @@ function FloatingChatHubInner() {
             "h-14 w-14 rounded-full shadow-xl flex items-center justify-center relative",
             "cursor-grab select-none",
             dragPos ? "scale-110 shadow-2xl" : "transition-transform active:scale-95",
+            tucked ? (edge === "right" ? "translate-x-[72%] hover:translate-x-[30%] focus-visible:translate-x-0" : "-translate-x-[72%] hover:-translate-x-[30%] focus-visible:translate-x-0") + " opacity-90 hover:opacity-100" : "",
             userProfile?.avatarUrl ? "bg-[hsl(var(--muted))]" : "bg-(--brand-primary) text-white",
             isOpen ? "ring-2 ring-white/30" : "",
           ].join(" ")}
@@ -638,7 +642,7 @@ function FloatingChatHubInner() {
             <BubbleAvatar avatarUrl={userProfile?.avatarUrl} name={userProfile?.displayName} />
           </div>
           {totalUnread > 0 && (
-            <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 h-5 min-w-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center px-1 shadow-md pointer-events-none ring-2 ring-[hsl(var(--background))]">
+            <span aria-hidden="true" className={`absolute -top-1.5 ${tucked && edge === "right" ? "-left-1.5" : "-right-1.5"} h-5 min-w-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center px-1 shadow-md pointer-events-none ring-2 ring-[hsl(var(--background))]`}>
               {totalUnread > 99 ? "99+" : totalUnread}
             </span>
           )}

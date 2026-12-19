@@ -6,7 +6,7 @@ import { BadgePercent, Loader2, ShoppingCart, Trash2, Zap } from 'lucide-react'
 import CustomerPicker from './CustomerPicker.jsx'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
 import FormDialog from '../../../runly.catalog/components/FormDialog.jsx'
-import { activeLines, formatMoney, formatQuantity, itemCount, grossPrice, productInitials, toMoneyString } from '../lib/retailRules.js'
+import { activeLines, formatMoney, formatQuantity, itemCount, grossPrice, productInitials, toMoneyString, MONOGRAM, monogramHue } from '../lib/retailRules.js'
 
 // Current sale as the server returned it: lines, quantities and totals come
 // from the last OrderDTO. While a command runs the totals read "Actualizando"
@@ -159,10 +159,10 @@ function useSellableImages(lineCount) {
 }
 
 function LineThumb({ line, src }) {
-  const box = 'flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md'
+  const box = 'flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl'
   if (line.customItem) return <span className={`${box} bg-(--brand-primary)/10 text-(--brand-primary)`}><Zap className="h-6 w-6" aria-hidden="true" /></span>
   if (src) return <img src={src} alt="" className={`${box} object-cover`} loading="lazy" />
-  return <span aria-hidden="true" className={`${box} bg-[hsl(var(--muted))] text-sm font-bold text-[hsl(var(--muted-foreground))]`}>{productInitials(line.productName)}</span>
+  return <span aria-hidden="true" style={{ '--h': monogramHue(line.categoryId ?? line.productName) }} className={`${box} ${MONOGRAM} text-sm font-bold`}>{productInitials(line.productName)}</span>
 }
 
 function DiscountDialog({ line, currency, onClose, onApply }) {
