@@ -21,7 +21,8 @@ import { useAirflow } from "../../../../shell/pos/useAirflow.js";
 // publish an immutable version. Amounts, folios, taxes and payments are never editable: they come from each sale.
 export default function ReceiptDesignerScreen() {
   useAirflow();
-  const { id } = useParams();
+  // Mounted by ModuleOutlet under the "*" route (/identity/receipt-designs/<id>): there is no :id param.
+  const id = String(useParams()["*"] ?? "").split("/").filter(Boolean)[2];
   const { session } = useAuth();
   const token = session?.access_token;
   const { activeCompanyId } = useActiveCompany();
