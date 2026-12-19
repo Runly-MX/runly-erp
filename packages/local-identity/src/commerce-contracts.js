@@ -48,7 +48,9 @@ export function validateSnapshotRef(s) {
 }
 export function validateLineSnapshot(l) {
   const e = []
-  for (const k of ['itemId', 'productId', 'sku', 'name', 'currency']) if (typeof l?.[k] !== 'string' || !l[k]) e.push(k)
+  for (const k of ['itemId', 'productId', 'name', 'currency']) if (typeof l?.[k] !== 'string' || !l[k]) e.push(k)
+  // SKU is optional in the catalog contract (a cafe menu has none): absent or null, or a non-empty string; never ''.
+  if (l?.sku != null && (typeof l.sku !== 'string' || !l.sku.trim())) e.push('sku')
   if (!/^\d+(\.\d{1,4})?$/.test(l?.unitPrice ?? '')) e.push('unitPrice')
   if (!Number.isInteger(l?.priceVersion)) e.push('priceVersion')
   if (!/^\d+(\.\d{1,4})?$/.test(l?.tax?.rate ?? '') || typeof l?.tax?.included !== 'boolean') e.push('tax')

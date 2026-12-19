@@ -8,7 +8,7 @@
     NO_VALID_QUOTA: 'Sin cupo vigente para este articulo en esta caja', QUOTA_EXCEEDED: 'No hay mas unidades en el cupo de esta caja', STOCK_UNKNOWN: 'Existencias desconocidas: no se puede vender sin conexion',
     ITEM_NOT_FOUND: 'Articulo no encontrado', ITEM_INACTIVE: 'Articulo inactivo', ITEM_NOT_COMMERCIAL: 'Articulo sin datos comerciales', INVALID_QTY: 'Cantidad invalida (usa hasta tres decimales)',
     REVIEW_REQUIRED: 'El catalogo cambio: revisa y acepta los cambios', PROJECTION_INCOMPLETE: 'Catalogo no utilizable: sincroniza primero', CART_NOT_EDITABLE: 'La venta ya esta preparada o suspendida',
-    CART_OWNED_BY_OTHER: 'Esta venta pertenece a otro operador', DISCOUNT_NOT_AUTHORIZED: 'No tienes permiso para dar descuentos', SUPERVISOR_REQUIRED: 'Descuento mayor al limite: requiere supervisor',
+    CHARGE_IN_PROGRESS: 'Hay un cobro en curso sobre esta venta', CART_OWNED_BY_OTHER: 'Esta venta pertenece a otro operador', DISCOUNT_NOT_AUTHORIZED: 'No tienes permiso para dar descuentos', SUPERVISOR_REQUIRED: 'Descuento mayor al limite: requiere supervisor',
     SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona', DISCOUNT_EXCEEDS_LINE: 'El descuento excede la linea', INVALID_DISCOUNT: 'Descuento invalido', CART_EMPTY: 'La venta esta vacia',
     TOTAL_MISMATCH: 'El total cambio: vuelve a revisar', PREPARATION_ONLY: 'No disponible en esta entrega', CAPABILITY_DENIED: 'Sin permiso', NO_OPERATOR: 'Inicia sesion con tu PIN',
     CART_PAID: 'La venta ya esta cobrada', EXPIRED: 'Autorizacion vencida: renueva conectandote', REVOKED: 'Dispositivo revocado',
@@ -211,13 +211,14 @@
       let r
       try { r = await cart('add', { cartId: c.cartId, code: ev.value }) } catch (e) { r = { ok: false, reason: String(e?.reason ?? e).replace(/^Error: /, '') } }
       if (r?.ok !== false) {
-        render(r); $('scan').value = ''
+        // keyboard.js already cleared the field at Enter; clearing it now would erase the NEXT read being typed (acceptance C7).
+        render(r); if ($('scan').value === ev.value) $('scan').value = ''
         const l = r.lines.find((x) => (before.get(x.lineId) ?? 0) < x.qty) ?? r.lines.at(-1)
         say(`Agregado: ${l?.name ?? ''}${l?.qty > 1 ? ` (cantidad ${l.qty})` : ''}`, 'ok')
         return { status: 'ADDED' }
       }
       const code = String(r.reason).split(':')[0]
-      if (code === 'QUANTITY_REQUIRED' && window.runlyPosQty) { say(ERR.QUANTITY_REQUIRED, 'warn'); const item = await window.runlyPosQty.byCode(ev.value); if (item) { await window.runlyPosQty.capture(item); $('scan').value = '' } return { status: 'ADDED', silent: true } }
+      if (code === 'QUANTITY_REQUIRED' && window.runlyPosQty) { say(ERR.QUANTITY_REQUIRED, 'warn'); const item = await window.runlyPosQty.byCode(ev.value); if (item) { await window.runlyPosQty.capture(item); if ($('scan').value === ev.value) $('scan').value = '' } return { status: 'ADDED', silent: true } }
       if (code === 'ITEM_NOT_FOUND' || code === 'CODE_AMBIGUOUS') {
         $('scan').value = ev.value; await search(ev.value)
         const message = code === 'CODE_AMBIGUOUS' ? ERR.CODE_AMBIGUOUS : ev.origin === 'MANUAL' ? 'Sin coincidencia exacta: elige de la lista' : `Codigo desconocido: ${ev.value}`
@@ -237,10 +238,13 @@
     await settled() // the mouse "Cobrar" and F9 wait for the reads like F8
     if (preparing || !current || current.state !== 'DRAFT' || !current.lines?.length) return
     preparing = true
+    const blocked0 = window.runlyScan?.engine?.stats?.().blocked ?? 0
     try {
       const r = await run('prepare', { cartId: current.cartId, expectedTotal: $('total').textContent }, 'Venta lista para cobro')
       if (r) { render(r); await window.runlyTill?.charge(r) } else await reload() // awaited: no gap between preparing and charging
     } finally { preparing = false }
+    // A read refused while preparing must stay visible: the success message would hide the scanner's refusal.
+    if ((window.runlyScan?.engine?.stats?.().blocked ?? 0) > blocked0) say('Lectura rechazada: llegó mientras se preparaba el cobro. Vuelve a escanearla al terminar', 'bad')
   }
   addEventListener('keydown', (e) => {
     if (window.runlyTill?.busy()) return // the charge panel owns the keyboard while open

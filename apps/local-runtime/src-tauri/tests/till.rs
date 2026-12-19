@@ -446,3 +446,28 @@ fn day(n: u32, name: &str) {
     let size = std::fs::metadata(d.join("store.db")).map(|m| m.len()).unwrap_or(0) + std::fs::metadata(d.join("store.db-wal")).map(|m| m.len()).unwrap_or(0);
     println!("DAY n={n} confirm p50={:.2}ms p95={:.2}ms max={:.2}ms db+wal={} KiB journal={}", p(0.5), p(0.95), p(1.0), size / 1024, count(&s, "journal"));
 }
+
+#[test]
+fn a_cancelled_charge_reopens_the_same_sale_and_a_live_attempt_blocks_it() {
+    // rc.4 acceptance C10: Esc on the charge used to leave the sale prepared, so the next read silently opened another.
+    let d = dir("reopen");
+    let mut s = setup(&d, 10, 5);
+    let w = who("u1");
+    open_till(&mut s, &w, "500.00");
+    let (c, h, _) = ready(&mut s, &w, 1, &[("SKU-E", 1)]);
+    s.charge_begin(&w, &id(500), &c, &h, 20).unwrap();
+    assert_eq!(s.cart_reopen(&w, &c, &id(501), 21).unwrap_err(), "CHARGE_IN_PROGRESS", "never while a payment may be in progress");
+    s.charge_abandon(&w, &id(500), None, 22).unwrap();
+    let v = s.cart_reopen(&w, &c, &id(502), 23).unwrap();
+    assert_eq!(v["state"], "DRAFT");
+    assert_eq!(s.cart_reopen(&w, &c, &id(502), 24).unwrap()["state"], "DRAFT", "same op id replays");
+    s.cart_add(&w, &c, &id(503), Some("SKU-E"), None, 1, 25).unwrap();
+    let g = s.cart_get(&w, &c, 26).unwrap();
+    assert_eq!(g["lines"].as_array().unwrap().len(), 1, "the new read joined the SAME sale");
+    let total = g["totals"]["totalAmount"].as_str().unwrap().to_string();
+    let p = s.cart_prepare(&w, &c, &id(504), &total, 27).unwrap();
+    let r = charge(&mut s, &w, 505, &c, p["preparedHash"].as_str().unwrap(), "500.00").unwrap();
+    assert_eq!(r["receipt"]["totals"]["totalAmount"].as_str(), Some(total.as_str()));
+    assert_eq!(count(&s, "sale"), 1, "one sale, the abandoned attempt kept as a record");
+    assert_eq!(count(&s, "charge_attempt"), 2);
+}

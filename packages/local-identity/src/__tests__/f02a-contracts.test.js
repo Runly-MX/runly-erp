@@ -114,3 +114,14 @@ test('trust recovery: rotation extends; retirement needs the independent recover
   assert.equal((await applyTrustUpdate({ ...s0, recoveryKey: undefined }, await upd({}, root), verifyB64)).code, 'NO_RECOVERY_AUTHORITY', 'legacy devices fall back to re-provisioning')
   assert.equal(s0.keys.length, 1, 'input state is never mutated')
 })
+
+test('rc.4 A-1: a line snapshot without SKU is valid (catalog contract), an empty or blank SKU is not', async () => {
+  const { validateLineSnapshot } = await import('../commerce-contracts.js')
+  const base = { itemId: 'i', productId: 'p', name: 'Chilaquiles', currency: 'MXN', unitPrice: '129.00', priceVersion: 1, tax: { rate: '0.1600', included: true } }
+  assert.deepEqual(validateLineSnapshot({ ...base, sku: null }), [])
+  assert.deepEqual(validateLineSnapshot(base), [])
+  assert.deepEqual(validateLineSnapshot({ ...base, sku: 'CAFE-1' }), [])
+  assert.deepEqual(validateLineSnapshot({ ...base, sku: '' }), ['sku'])
+  assert.deepEqual(validateLineSnapshot({ ...base, sku: '  ' }), ['sku'])
+  assert.deepEqual(validateLineSnapshot({ ...base, sku: 7 }), ['sku'])
+})

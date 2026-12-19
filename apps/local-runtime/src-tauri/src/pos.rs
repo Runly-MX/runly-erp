@@ -76,6 +76,7 @@ impl Runtime {
             "discount" => st.cart_discount(&who, s(a, "cartId")?, op(a)?, s(a, "lineId")?, s(a, "kind")?, a["value"].as_str().unwrap_or(""), approver.as_deref(), now),
             "suspend" => st.cart_suspend(&who, s(a, "cartId")?, op(a)?, now),
             "resume" => st.cart_resume(&who, s(a, "cartId")?, op(a)?, now),
+            "reopen" => st.cart_reopen(&who, s(a, "cartId")?, op(a)?, now),
             "cancel" => st.cart_cancel(&who, s(a, "cartId")?, op(a)?, now),
             "accept" => st.cart_accept_changes(&who, s(a, "cartId")?, op(a)?, now),
             "prepare" => st.cart_prepare(&who, s(a, "cartId")?, op(a)?, s(a, "expectedTotal")?, now),
@@ -91,7 +92,7 @@ impl Runtime {
             "setCustomer" => if customers_on { st.cart_set_customer(&who, s(a, "cartId")?, op(a)?, a["customerId"].as_str(), now) } else { Err("CUSTOMERS_NOT_ENABLED".into()) },
             _ => Err("UNKNOWN_ACTION".into()),
         }?;
-        if matches!(action, "prepare" | "cancel" | "suspend") { self.audit(now, &format!("cart-{action}"), Some(&user))?; }
+        if matches!(action, "prepare" | "cancel" | "suspend" | "reopen") { self.audit(now, &format!("cart-{action}"), Some(&user))?; }
         Ok(r)
     }
 

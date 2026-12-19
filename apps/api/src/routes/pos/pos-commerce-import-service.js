@@ -168,10 +168,10 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     const rows = new Map(projected.products.flatMap((x) => x.rows).map((r) => [r.id, r]));
     for (const l of p.lines) {
       const s = l.snapshot, row = rows.get(s.itemId);
-      if (row?.unavailableReason === 'UNIT_NOT_SUPPORTED_OFFLINE') reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${s.sku} se vende por peso, volumen o longitud y esta caja aún no lo admite.`, 'GRAVE');
-      if (!row || (!row.available && row.unavailableReason !== 'OUT_OF_STOCK_AT_OUTLET')) reconcile('ITEM_UNAVAILABLE', `El artículo ${s.sku} ya no está disponible en esta sucursal.`, 'REVIEW');
-      if (!decimal(row.price).eq(decimal(s.unitPrice)) || row.currency !== s.currency) reconcile('PRICE_CHANGED', `El precio de ${s.sku} cambió en el Edge: revisa el carrito.`, 'REVIEW');
-      if (!decimal(row.tax.rate).eq(decimal(s.tax.rate)) || Boolean(row.tax.included) !== Boolean(s.tax.included)) reconcile('TAX_CHANGED', `El impuesto de ${s.sku} cambió en el Edge: revisa el carrito.`, 'REVIEW');
+      if (row?.unavailableReason === 'UNIT_NOT_SUPPORTED_OFFLINE') reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${s.sku ?? s.name} se vende por peso, volumen o longitud y esta caja aún no lo admite.`, 'GRAVE');
+      if (!row || (!row.available && row.unavailableReason !== 'OUT_OF_STOCK_AT_OUTLET')) reconcile('ITEM_UNAVAILABLE', `El artículo ${s.sku ?? s.name} ya no está disponible en esta sucursal.`, 'REVIEW');
+      if (!decimal(row.price).eq(decimal(s.unitPrice)) || row.currency !== s.currency) reconcile('PRICE_CHANGED', `El precio de ${s.sku ?? s.name} cambió en el Edge: revisa el carrito.`, 'REVIEW');
+      if (!decimal(row.tax.rate).eq(decimal(s.tax.rate)) || Boolean(row.tax.included) !== Boolean(s.tax.included)) reconcile('TAX_CHANGED', `El impuesto de ${s.sku ?? s.name} cambió en el Edge: revisa el carrito.`, 'REVIEW');
     }
   }
 
@@ -236,7 +236,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     for (const c of items) {
       const snap = p.lines.find((l) => l.snapshot.itemId === c.itemId).snapshot;
       const product = await tx.catalogProduct.findFirst({ where: { id: snap.productId, companyId } });
-      if (!product) reconcile('ITEM_UNKNOWN', `El artículo ${snap.sku} ya no existe en el catálogo.`);
+      if (!product) reconcile('ITEM_UNKNOWN', `El artículo ${snap.sku ?? snap.name} ya no existe en el catálogo.`);
       if (!product.trackStock) continue;
       const variantId = snap.variantId ?? null, qty = decimal(c.qty);
       await commands.lock(tx, `catalog:item:${companyId}:${snap.productId}:${variantId ?? 'base'}`);
@@ -251,7 +251,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
             await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: decimal(line.quantity).neg(),
               operationKey: `sale:${order.id}:${line.id}`, sourceType: 'POS_SALE', sourceId: order.id, sourceLineId: line.id, reason: `Venta en Edge ${p.folio.text}` });
           } catch (err) {
-            if (err instanceof CommerceError) reconcile(err.code === 'INSUFFICIENT_STOCK' ? 'INSUFFICIENT_STOCK' : 'STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
+            if (err instanceof CommerceError) reconcile(err.code === 'INSUFFICIENT_STOCK' ? 'INSUFFICIENT_STOCK' : 'STOCK_LEDGER', `Inventario de ${snap.sku ?? snap.name}: ${err.message}`);
             throw err;
           }
         }
@@ -261,11 +261,11 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
         AND product_id = ${snap.productId}::uuid AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId}::uuid, ${NIL}::uuid) AND status = 'ACTIVE' FOR UPDATE`;
       if (!quota) {
         const closed = await tx.posTerminalStockQuota.findFirst({ where: { companyId, terminalId: device.terminalId, productId: snap.productId, variantId, status: 'CLOSED' } });
-        reconcile(closed ? 'QUOTA_CLOSED' : 'QUOTA_MISSING', closed ? `El cupo de ${snap.sku} se cerró (baja): requiere ajuste de inventario.` : `La terminal no tenía cupo de ${snap.sku}.`);
+        reconcile(closed ? 'QUOTA_CLOSED' : 'QUOTA_MISSING', closed ? `El cupo de ${snap.sku ?? snap.name} se cerró (baja): requiere ajuste de inventario.` : `La terminal no tenía cupo de ${snap.sku ?? snap.name}.`);
       }
-      if (!reviewed && quota.expires_at && p.localAt > new Date(quota.expires_at).getTime()) reconcile('QUOTA_EXPIRED', `El cupo de ${snap.sku} había vencido al vender.`);
+      if (!reviewed && quota.expires_at && p.localAt > new Date(quota.expires_at).getTime()) reconcile('QUOTA_EXPIRED', `El cupo de ${snap.sku ?? snap.name} había vencido al vender.`);
       const left = decimal(quota.assigned).minus(decimal(quota.consumed));
-      if (qty.gt(left) && !reviewed) reconcile('QUOTA_EXCEEDED', `La terminal vendió ${qty} de ${snap.sku} con ${left} de cupo pendiente.`);
+      if (qty.gt(left) && !reviewed) reconcile('QUOTA_EXCEEDED', `La terminal vendió ${qty} de ${snap.sku ?? snap.name} con ${left} de cupo pendiente.`);
       const take = qty.lt(left) ? qty : left; // reviewed excess comes from the outlet's free stock (the ledger refuses if there is none)
       const requestId = uuidFrom(`offline-sale:${order.id}:${c.itemId}`);
       if (take.gt(0)) {
@@ -282,9 +282,9 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
           // is forced and nothing is lost: the sale stays reviewable (QUOTA_EXCEEDED, not an unacceptable ledger reason) so the reviewer can
           // release stock and accept again, or reject it, with the cause spelled out.
           if (err instanceof CommerceError && reviewed && qty.gt(left) && err.code === 'INSUFFICIENT_STOCK') {
-            reconcile('QUOTA_EXCEEDED', `La terminal vendió ${qty} de ${snap.sku} con ${left} de cupo pendiente y las existencias libres de la sucursal no alcanzan para el excedente: están apartadas o asignadas a otra caja o Edge. Libera existencias (cancela o acorta el apartado, devuelve cupo o ajusta el inventario) y acepta de nuevo.`);
+            reconcile('QUOTA_EXCEEDED', `La terminal vendió ${qty} de ${snap.sku ?? snap.name} con ${left} de cupo pendiente y las existencias libres de la sucursal no alcanzan para el excedente: están apartadas o asignadas a otra caja o Edge. Libera existencias (cancela o acorta el apartado, devuelve cupo o ajusta el inventario) y acepta de nuevo.`);
           }
-          if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
+          if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${snap.sku ?? snap.name}: ${err.message}`);
           throw err;
         }
       }
@@ -299,9 +299,9 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     const companyId = device.companyId, variantId = snap.variantId ?? null, qty = decimal(c.qty);
     const [d] = await tx.$queryRaw`SELECT id::text AS id, assigned, consumed, returned, released FROM edge_stock_delegation WHERE edge_id = ${device.edgeOrigin.edgeId}::uuid
       AND product_id = ${snap.productId}::uuid AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId}::uuid, ${NIL}::uuid) FOR UPDATE`;
-    if (!d) reconcile('QUOTA_MISSING', `El Edge no tenía existencias delegadas de ${snap.sku}.`);
+    if (!d) reconcile('QUOTA_MISSING', `El Edge no tenía existencias delegadas de ${snap.sku ?? snap.name}.`);
     const held = decimal(d.assigned).minus(d.released).minus(d.consumed).plus(d.returned);
-    if (qty.gt(held) && !reviewed) reconcile('QUOTA_EXCEEDED', `El Edge vendió ${qty} de ${snap.sku} con ${held} delegadas pendientes.`);
+    if (qty.gt(held) && !reviewed) reconcile('QUOTA_EXCEEDED', `El Edge vendió ${qty} de ${snap.sku ?? snap.name} con ${held} delegadas pendientes.`);
     const take = qty.lt(held) ? qty : held;
     if (take.gt(0)) {
       await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId: d.id, requestId: uuidFrom(`edge-sale:${order.id}:${c.itemId}`), kind: 'CONSUMED', delta: take } });
@@ -312,7 +312,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
         await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: decimal(line.quantity).neg(),
           operationKey: `sale:${order.id}:${line.id}`, sourceType: 'POS_SALE', sourceId: order.id, sourceLineId: line.id, reason: `Venta en Edge ${p.folio.text}` });
       } catch (err) {
-        if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
+        if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${snap.sku ?? snap.name}: ${err.message}`);
         throw err;
       }
     }

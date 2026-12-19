@@ -122,6 +122,11 @@ try {
   const X = B.ids.simple[10]
   await B.db.catalogProduct.update({ where: { id: X }, data: { trackStock: true, stock: 10 } })
   await B.db.catalogStockBalance.create({ data: { companyId: B.company.id, productId: X, outletId: B.outletA, scope: 'OUTLET', quantity: 10 } })
+  // rc.4: a cafe menu without SKU or barcode (acceptance A-1) and a product sold by weight (C0 family).
+  const cat0 = await B.db.catalogCategory.findFirst({ where: { companyId: B.company.id } })
+  const mkP = async (name, sku, price, extra = {}) => { const id = await B.uuid(); await B.db.catalogProduct.create({ data: { id, companyId: B.company.id, categoryId: cat0.id, productType: 'SIMPLE', name, slug: `m-${id.slice(-12)}`, sku, barcode: null, price, currency: 'MXN', stock: 0, trackStock: false, attributes: [], ...extra } }); return id }
+  const MENU = [await mkP('Chilaquiles verdes', null, 129), await mkP('Molletes con pico de gallo', null, 98), await mkP('Enfrijoladas', null, 105)]
+  const KGP = { id: await mkP('Frijol a granel', 'KG-001', 89.9, { barcode: '9900000000017', quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.005' }), sku: 'KG-001' }
   const s1 = await admin('POST', '/pos/commercial/series', { outletId: B.outletA, terminalId: T1, code: 'LAB-C01', issuer: 'DEVICE' })
   const qx = await admin('POST', '/pos/commercial/quotas', { outletId: B.outletA, terminalId: T1, productId: X, quantity: 5, requestId: await B.uuid() })
   step('S0. lab setup: device-issued series LAB-C01 and a 5-unit quota for terminal 1', s1.status === 200 && qx.status === 200, `${s1.status} ${qx.status}`)
@@ -340,6 +345,71 @@ try {
     } finally { await kill().catch(() => {}); REL.cleanup() }
     await launch(); await login(B.users.cashier, PIN.cashier)
   } else console.log('SKIP P1. release binary not built (see header)')
+
+  const menuLocal = (await inv('local_catalog_search', { query: 'Chilaquiles', limit: 5 })).v?.items ?? [], kgLocal = (await inv('local_catalog_search', { query: KGP.sku, limit: 5 })).v?.items ?? []
+  step('N1b. a catalog with three products without SKU syncs (A-1): they are searchable, with no SKU and no invented code; the weighed product keeps unit KG', menuLocal.some((i) => i.id === MENU[0] && i.sku === null) && kgLocal.some((i) => i.id === KGP.id && i.quantityUnit === 'KG'), JSON.stringify([menuLocal.map((i) => [i.name, i.sku]), kgLocal.map((i) => i.quantityUnit)]))
+  // ---- 12b. rc.4 acceptance (after the count-dependent steps; Y1 then proves these sales consolidate centrally): scan/charge race family, weight, cancel and recover, products without SKU ----
+  const cur = () => page.evaluate(() => { const c = window.runlyPos.current; return { id: c?.cartId, state: c?.state, lines: (c?.lines ?? []).map((l) => ({ item: l.itemId, sku: l.sku ?? null, qty: String(l.qtyText ?? l.qty), total: l.totalAmount, tax: l.taxAmount })), total: c?.totals?.totalAmount, tax: c?.totals?.taxAmount } })
+  const sumOf = (ls, k) => ls.reduce((a, l) => a + cents(l[k] ?? '0'), 0n)
+  const drafts = async () => ((await cartCmd('list', { states: ['DRAFT'] })).v?.carts ?? []).length
+  const confirmExact = async () => { await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter'); return until(async () => /Venta confirmada/.test(await box()) && box(), 10000, 50) }
+  const lastReceipt = async () => { const s0 = (await T('sales', { limit: 1 })).v.sales[0]; return (await T('sale', { saleId: s0.saleId })).v.receipt }
+  // C7: consecutive and repeated reads with no pause aggregate on the same lines of the same sale.
+  await page.evaluate(() => window.runlyPos.clear()); await page.focus('#scan'); await page.fill('#scan', '')
+  for (const code of [SK3, SK3, SK3, SK3, SK4, SK4]) { await page.keyboard.type(code, { delay: 0 }); await page.keyboard.press('Enter') }
+  await page.keyboard.press('F8')
+  await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }).catch(() => null); await sleep(300)
+  const c7 = await cur(), q7 = Object.fromEntries(c7.lines.map((l) => [l.sku, l.qty]))
+  step('C7. six reads with repeated codes and F8 with no pause: one prepared sale, SK3 x4 and SK4 x2, total = sum of lines', c7.state === 'READY_FOR_PAYMENT' && Number(q7[SK3]) === 4 && Number(q7[SK4]) === 2 && c7.lines.length === 2 && sumOf(c7.lines, 'total') === cents(c7.total), JSON.stringify(c7))
+  // C10 (cancel and recover): Escape cancels the charge, the SAME cart is editable again, a new read joins it, and the
+  // confirmed sale matches what was on screen line by line (quantities, taxes, total).
+  await page.keyboard.press('Escape')
+  const back = await until(async () => { const c = await cur(); return c.state === 'DRAFT' && c }, 6000)
+  await scan(SK5)
+  const c10 = await cur()
+  await page.keyboard.press('F8'); await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
+  const shown = await cur(), done10 = await confirmExact(), r10 = await lastReceipt()
+  const recv = Object.fromEntries(r10.lines.map((l) => [l.snapshot.itemId ?? l.snapshot.sku, l.quantity]))
+  const same = shown.lines.every((l) => Number(recv[l.item] ?? recv[l.sku]) === Number(l.qty)) && r10.lines.length === shown.lines.length
+  step('C10. Esc cancels the charge and the same cart returns to editing; a new read joins it; the confirmed sale has exactly the lines, quantities, taxes and total that were on screen',
+    Boolean(back) && back.id === c7.id && c10.id === c7.id && c10.lines.length === 3 && Boolean(done10) && same && r10.totals.totalAmount === shown.total && sumOf(r10.lines, 'totalAmount') === cents(r10.totals.totalAmount) && sumOf(r10.lines, 'taxAmount') === cents(r10.totals.taxAmount ?? '0'),
+    JSON.stringify({ back: back?.id === c7.id, shown: shown.total, receipt: r10.totals, lines: r10.lines.length }))
+  await page.click('#chargebox button:has-text("Nueva venta")')
+  // C8: a read that arrives while the sale is being prepared or charged is refused in sight, never put in a new sale.
+  await page.evaluate(() => window.runlyPos.clear()); await scan(SK3)
+  const d0 = await drafts() /* includes this cart until it is prepared */, b0 = await page.evaluate(() => window.runlyScan.engine.stats().blocked)
+  const c8 = await page.evaluate(async (code) => {
+    const fire = (key) => document.getElementById('scan').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }))
+    fire('F8')
+    for (let i = 0; i < 2000 && !(window.runlyPos.preparing || window.runlyTill.busy()); i++) await new Promise((r) => setTimeout(r, 0))
+    const during = window.runlyPos.preparing ? 'preparing' : window.runlyTill.busy() ? 'charging' : 'none'
+    document.getElementById('scan').focus(); for (const ch of code) fire(ch); fire('Enter')
+    await new Promise((r) => setTimeout(r, 1200))
+    return { during, blocked: window.runlyScan.engine.stats().blocked, field: document.getElementById('scan').value, msg: document.getElementById('posmsg').textContent }
+  }, SK4)
+  const after8 = await cur()
+  step('C8. a read arriving during preparation/charge is refused with a visible message to scan it again; the prepared sale keeps its single line and no other sale receives it',
+    c8.during !== 'none' && c8.blocked === b0 + 1 && /rechazada.*vuelve a escanearla/i.test(c8.msg) && after8.state === 'READY_FOR_PAYMENT' && after8.lines.length === 1 && after8.lines[0].sku === SK3 && (await drafts()) === d0 - 1, JSON.stringify({ ...c8, b0, lines: after8.lines.map((l) => l.sku), drafts: [d0, await drafts()] }))
+  await page.keyboard.press('Escape'); await until(async () => (await cur()).state === 'DRAFT', 6000); await cartCmd('cancel', { cartId: after8.id }); await page.evaluate(() => window.runlyPos.clear())
+  // C9: weight. F8 right after reading a weighed product never prepares a sale without its weight; with the weight it does.
+  await scan(KGP.sku); await page.keyboard.press('F8'); await sleep(600)
+  const c9a = await cur(), capOpen = await page.locator('[data-scan-sensitive] input[aria-label^="Cantidad de"]').isVisible().catch(() => false)
+  if (capOpen) { await page.fill('[data-scan-sensitive] input[aria-label^="Cantidad de"]', '0.845'); await page.press('[data-scan-sensitive] input[aria-label^="Cantidad de"]', 'Enter') }
+  await until(async () => (await cur()).lines.length === 1, 5000)
+  await page.keyboard.press('F8'); await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }).catch(() => null)
+  const c9 = await cur(), done9 = await confirmExact(), r9 = await lastReceipt()
+  step('C9. weight: F8 right after reading a weighed product waits for its weight (no sale prepared without it); 0.845 kg x 89.90 charges 75.97, receipt = screen',
+    capOpen && c9a.state !== 'READY_FOR_PAYMENT' && c9.lines.length === 1 && c9.lines[0].qty.startsWith('0.845') && c9.total === '75.97' && Boolean(done9) && r9.totals.totalAmount === '75.97', JSON.stringify({ capOpen, before: c9a.state ?? null, line: c9.lines[0], total: c9.total, receipt: r9.totals.totalAmount }))
+  await page.click('#chargebox button:has-text("Nueva venta")')
+  // A-1 on the register: a menu without SKU sold by tile (the same call the tile makes), charged and kept on the receipt.
+  await page.evaluate(() => window.runlyPos.clear())
+  for (const id of [MENU[0], MENU[1], MENU[1], MENU[2]]) { const it = (await inv('local_catalog_search', { query: id === MENU[0] ? 'Chilaquiles' : id === MENU[1] ? 'Molletes' : 'Enfrijoladas', limit: 5 })).v.items.find((i) => i.id === id); await page.evaluate((x) => window.runlyPos.pick(x), it); await sleep(250) }
+  const cm = await cur()
+  await page.keyboard.press('F8'); await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }).catch(() => null)
+  const doneM = await confirmExact(), rm = await lastReceipt()
+  step('A1. three products without SKU sell on the register: three lines (Molletes x2), no line borrows another product, receipt total 430.00 with no SKU printed',
+    cm.lines.length === 3 && cm.lines.every((l) => l.sku === null) && Number(cm.lines.find((l) => l.item === MENU[1])?.qty) === 2 && Boolean(doneM) && rm.totals.totalAmount === '430.00' && rm.lines.every((l) => !l.snapshot.sku), JSON.stringify({ lines: cm.lines.map((l) => [l.item.slice(-4), l.qty]), total: rm.totals.totalAmount }))
+  await page.click('#chargebox button:has-text("Nueva venta")')
 
   // ---- 13. Count and close through the UI (shortage of 10.00 needs a reason, no supervisor below 50.00) ----
   const exp = (await T('current')).v.summary.expected

@@ -360,7 +360,12 @@
     }
     // A refused abandon keeps the sheet open with its reason: closing it would leave the attempt open, shown later as interrupted.
     if (!await t('chargeAbandon', { attemptId: charging.attemptId, approver, reason: approver ? 'Tarjeta revertida en la terminal bancaria' : undefined })) return
-    charging = null; $('chargebox').hidden = true; $('chargebox').textContent = ''; P.focusScan(); $('scan').focus()
+    // rc.4 (acceptance C10): the SAME sale goes back to editing, so the next read joins it instead of starting another.
+    const cartId = charging.cartId
+    charging = null; $('chargebox').hidden = true; $('chargebox').textContent = ''
+    const back = await P.run('reopen', { cartId }, 'Cobro cancelado: la venta sigue abierta')
+    if (back) P.render(back)
+    P.focusScan(); $('scan').focus()
   }
 
   // ---- till actions ---------------------------------------------------------------------------------------------

@@ -593,6 +593,32 @@ impl Store {
         Ok(Self::view("SUSPENDED", version + 1, &owner, cart_id, &body))
     }
 
+    /// rc.4 (acceptance C10): a cancelled charge returns the SAME sale to editing, so the next read joins it instead of
+    /// silently starting another. Refused while a charge attempt on this cart is still STARTED (a payment may be in
+    /// progress); the abandoned attempt keeps its record and the next charge is a new attempt on a new preparation.
+    pub fn cart_reopen(&mut self, who: &Who, cart_id: &str, op_id: &str, now: i64) -> Result<Value, String> {
+        let tx = self.begin()?;
+        let (state, version, owner, mut body) = self.cart_row(&tx, who, cart_id)?;
+        if Self::op_seen(&tx, op_id, cart_id)? {
+            return Ok(Self::view(&state, version, &owner, cart_id, &body));
+        }
+        if state != "READY_FOR_PAYMENT" {
+            return Err("INVALID_TRANSITION".into());
+        }
+        if owner != who.user {
+            return Err("CART_OWNED_BY_OTHER".into());
+        }
+        let live: i64 = tx.query_row("SELECT COUNT(*) FROM charge_attempt WHERE company_id=?1 AND cart_id=?2 AND state='STARTED'", rusqlite::params![who.company, cart_id], |r| r.get(0)).map_err(db_err)?;
+        if live > 0 {
+            return Err("CHARGE_IN_PROGRESS".into());
+        }
+        clear_prepared(&mut body);
+        self.cart_save(&tx, who, cart_id, "DRAFT", &owner, version + 1, &body, now)?;
+        Self::mark_op(&tx, op_id, cart_id, now)?;
+        tx.commit().map_err(db_err)?;
+        Ok(Self::view("DRAFT", version + 1, &owner, cart_id, &body))
+    }
+
     /// Resume by any operator of this terminal (shift change); ownership moves and the move is recorded.
     pub fn cart_resume(&mut self, who: &Who, cart_id: &str, op_id: &str, now: i64) -> Result<Value, String> {
         let tx = self.begin()?;
