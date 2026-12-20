@@ -139,6 +139,27 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
   // Private site images (file:<id>: Marketplace templates, Studio → Website) are shown from
   // authorized bytes while editing and stored again as file:<id>.
   const siteType = draftType(site.data)
+  const catalogAllowed = siteType === 'ecommerce' && Boolean(caps.sections?.catalog?.allowed)
+  // Editor-only data for dynamic blocks: real authorized records of THIS site (W5 preview). The server checks every read.
+  const editorResources = useMemo(() => ({
+    ...(catalogAllowed && {
+      // Only products marked visible on the web (published) can render publicly.
+      products: async ({ categoryId, limit }) => {
+        try {
+          const response = await api.listCatalogProducts(siteId, { published: 'true', limit: limit ?? 20, ...(categoryId && { categoryId }) })
+          return (response.data ?? []).filter(product => product.includedInSite)
+        } catch { return [] }
+      },
+      catalogPreview: {
+        list: (options = {}) => api.catalogPreview(siteId, Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined && v !== ''))),
+        product: (slug) => api.catalogPreviewProduct(siteId, slug),
+      },
+    }),
+    blogPreview: {
+      list: (options = {}) => api.blogPreview(siteId, Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined && v !== ''))),
+      post: (slug) => api.blogPreviewPost(siteId, slug),
+    },
+  }), [api, siteId, catalogAllowed])
   const privateBlocks = useMemo(() => [
     ...baseBlocks, ComponentRefBlock, ...buildRunlyBlocks(siteType),
     // Old content remains visible and removable after switching types.
@@ -405,15 +426,7 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
             seo={seoContext}
             onSaveDraft={handleSave}
             onLinkClick={handleLinkClick}
-            resources={siteType === 'ecommerce' && caps.sections?.catalog?.allowed ? {
-              // Only products marked visible on the web (published) can render publicly.
-              products: async ({ categoryId, limit }) => {
-                try {
-                  const response = await api.listCatalogProducts(siteId, { published: 'true', limit: limit ?? 20, ...(categoryId && { categoryId }) })
-                  return (response.data ?? []).filter(product => product.includedInSite)
-                } catch { return [] }
-              },
-            } : undefined}
+            resources={editorResources}
           />
         </div>
       </>

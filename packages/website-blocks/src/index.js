@@ -4,6 +4,8 @@ import { BlogIndexBlock }    from './blogIndexBlock.jsx'
 import { ProductsGridBlock } from './productsGridBlock.jsx'
 import { ProductCardBlock }  from './productCardBlock.jsx'
 import { ProductCollectionBlock } from './productCollectionBlock.jsx'
+import { productDetailBlocks } from './productDetailBlocks.jsx'
+import { postBlocks } from './postBlocks.jsx'
 import { CartBlock }         from './cartBlock.jsx'
 import { BookingFormBlock }  from './bookingFormBlock.jsx'
 import { BookingPortalBlock } from './bookingPortalBlock.jsx'
@@ -83,6 +85,7 @@ export const universalRunlyBlocks = [
   TicketingEventBlock,
   AccountPortalBlock,
   BlogIndexBlock,
+  ...postBlocks,
   ServicesGridBlock,
   TestimonialsBlock,
   StatsBlock,
@@ -126,6 +129,7 @@ export const universalRunlyBlocks = [
 export const ecommerceRunlyBlocks = [
   ProductsGridBlock,
   ...(ProductCollectionBlock ? [ProductCollectionBlock] : []),
+  ...productDetailBlocks,
   ProductDetailBlock,
   CartPageBlock,
   StoreNavbarBlock,

@@ -66,6 +66,10 @@ export function createWebsiteApi(token) {
   return {
     listCatalogProducts:(siteId,options={},o)=>call(`${site(siteId)}/catalog/products?${new URLSearchParams(options)}`,o),
     setCatalogProduct:(siteId,productId,body,key)=>call(`${site(siteId)}/catalog/products/${s(productId)}`,{method:'PUT',body,idempotencyKey:key}),
+    catalogPreview:(siteId,options={},o)=>call(`${site(siteId)}/catalog/preview?${new URLSearchParams(options)}`,o),
+    catalogPreviewProduct:(siteId,slug,o)=>call(`${site(siteId)}/catalog/preview/${s(slug)}`,o),
+    blogPreview:(siteId,options={},o)=>call(`${site(siteId)}/blog/preview?${new URLSearchParams(options)}`,o),
+    blogPreviewPost:(siteId,slug,o)=>call(`${site(siteId)}/blog/preview/${s(slug)}`,o),
     catalogUsedBy:(siteId,productId,options={},o)=>call(`${site(siteId)}/catalog/products/${s(productId)}/used-by?${new URLSearchParams(options)}`,o),
     applyTemplate:(siteId,templateId,body,key)=>call(`${site(siteId)}/templates/${s(templateId)}/apply`,{method:'POST',body,idempotencyKey:key}),
     getState:(id,o)=>call(site(id)+'/state',o),

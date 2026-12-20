@@ -16,6 +16,8 @@ function check(spec, value, path, errors) {
       if (typeof value !== 'string' || value.length > 20 || !pattern.test(value)) bad('formato no permitido')
       return
     }
+    // Free short text (binding fallbacks): bounded length, no control characters except tab and newlines.
+    case 'text': if (typeof value !== 'string' || !(value.length <= spec.maxLength) || [...value].some((ch) => { const code = ch.charCodeAt(0); return code < 32 && code !== 9 && code !== 10 && code !== 13 })) bad(`texto de hasta ${spec.maxLength} caracteres`); return
     case 'number':
       if (typeof value !== 'number' || !Number.isFinite(value) || value < spec.min || value > spec.max || (spec.integer && !Number.isInteger(value))) bad(`número entre ${spec.min} y ${spec.max}`)
       return
