@@ -3,8 +3,8 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {chromium} from 'playwright'
 
-const lab=JSON.parse(readFileSync('.git/agent-sessions/website-w3-private/lab.json','utf8'))
-const output=resolve('.artifacts/website-w3-review'),shots=resolve(output,'shots/ui')
+const lab=JSON.parse(readFileSync((process.env.RUNLY_WEBSITE_PRIVATE_DIR??'.git/agent-sessions/website-w3-private')+'/lab.json','utf8'))
+const output=resolve((process.env.RUNLY_WEBSITE_REVIEW_DIR??'.artifacts/website-w3-review')),shots=resolve(output,'shots/ui')
 mkdirSync(shots,{recursive:true})
 const results=[],failures=[],callsToNew=[],serverErrors=[]
 const browser=await chromium.launch({args:['--host-resolver-rules=MAP *.preview.website-lab.test 127.0.0.1']})
@@ -144,7 +144,7 @@ try{
   await shot('06-published')
   const site=await call('GET',`/website/sites/${siteId}`)
   const release=await call('GET',`/website/sites/${siteId}/releases/${site.activeReleaseId}`)
-  assert.equal(release.manifest.runtime.rendererVersion,'0.12.1')
+  assert.equal(release.manifest.runtime.rendererVersion,process.env.RUNLY_WEBSITE_CANDIDATE_VERSION??'0.12.1')
   const anonymous=await browser.newContext({viewport:{width:390,height:844}}),visitor=await anonymous.newPage()
   await visitor.goto(`http://${slug}.sites.localhost:${new URL(lab.urls.api).port}/public/site/`)
   await visitor.getByText('Un sitio de prueba, de principio a fin',{exact:true}).first().waitFor()

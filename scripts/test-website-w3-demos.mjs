@@ -3,13 +3,13 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {chromium,webkit} from 'playwright'
 
-const engine=process.env.WEBSITE_TEST_BROWSER??'chromium',lab=JSON.parse(readFileSync('.git/agent-sessions/website-w3-private/lab.json'))
-const demos=JSON.parse(readFileSync('.artifacts/website-w3-review/results/demos.json')).results
+const engine=process.env.WEBSITE_TEST_BROWSER??'chromium',lab=JSON.parse(readFileSync((process.env.RUNLY_WEBSITE_PRIVATE_DIR??'.git/agent-sessions/website-w3-private')+'/lab.json'))
+const demos=JSON.parse(readFileSync((process.env.RUNLY_WEBSITE_REVIEW_DIR??'.artifacts/website-w3-review')+'/results/demos.json')).results
 const keys=process.env.WEBSITE_DEMO_KEYS?.split(',').filter(Boolean)
 const selectedDemos=keys?demos.filter(row=>keys.includes(row.key)):demos
 const suffix=keys?`-${keys.join('-')}`:''
-const publicPort=JSON.parse(readFileSync('.git/agent-sessions/website-w3-private/public.json')).port
-const output=resolve('.artifacts/website-w3-review'),shots=resolve(output,'shots',engine),results=[],failures=[],serverErrors=[],browserErrors=[]
+const publicPort=JSON.parse(readFileSync((process.env.RUNLY_WEBSITE_PRIVATE_DIR??'.git/agent-sessions/website-w3-private')+'/public.json')).port
+const output=resolve((process.env.RUNLY_WEBSITE_REVIEW_DIR??'.artifacts/website-w3-review')),shots=resolve(output,'shots',engine),results=[],failures=[],serverErrors=[],browserErrors=[]
 mkdirSync(shots,{recursive:true})
 const browser=await ({chromium,webkit}[engine]).launch()
 async function context(options={}){
@@ -62,6 +62,8 @@ try{
         await page.setViewportSize({width,height:1000});const response=await page.goto(base(row)+routePath)
         assert.equal(response.status(),200)
         await page.locator('[data-atlas-page]').waitFor()
+        // Dynamic regions (catalog collections) announce loading with aria-busy; measure after they settle.
+        if(javaScriptEnabled)await page.waitForFunction(()=>!document.querySelector('[aria-busy="true"]'))
         if(javaScriptEnabled&&row.key==='aurum-shop'&&route.path==='/productos')await page.getByText('Anillo Forma',{exact:true}).first().waitFor()
         if(javaScriptEnabled&&row.key==='blog'&&route.path==='/')await page.getByText('Una primera nota',{exact:true}).first().waitFor()
         await settle(page);const measured=await page.evaluate(metrics)

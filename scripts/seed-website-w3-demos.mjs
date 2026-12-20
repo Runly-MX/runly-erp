@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {randomBytes} from 'node:crypto'
 import {aurum,nimbus,vertice,blogHome,blogPost,themes} from './fixtures/website-w3/demos.mjs'
 
-const lab=JSON.parse(readFileSync('.git/agent-sessions/website-w3-private/lab.json','utf8'))
+const lab=JSON.parse(readFileSync((process.env.RUNLY_WEBSITE_PRIVATE_DIR??'.git/agent-sessions/website-w3-private')+'/lab.json','utf8'))
 const login=await fetch(`${lab.urls.api}/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:lab.admin.email,password:lab.admin.password})}).then(r=>r.json())
 const token=login.data.access_token,results=[]
 const key=()=>`website-w3-${randomBytes(16).toString('hex')}`
@@ -77,4 +77,4 @@ try{
   const blogRelease=await publish(blog.id,blogPages,[post])
   results.push({key:'blog',siteId:blog.id,hostname:blog.hostname,pages:blogPages,postId:post.id,releaseId:blogRelease.id,rendererVersion:blogRelease.manifest.runtime.rendererVersion})
   console.log(`${results.length} demo sites created and activated with the exact candidate runtime`)
-}finally{writeFileSync('.artifacts/website-w3-review/results/demos.json',JSON.stringify({results,image:{synthetic:true,source:'scripts/fixtures/website-w3/aurum-synthetic.png'},commercialPayments:false},null,2))}
+}finally{writeFileSync((process.env.RUNLY_WEBSITE_REVIEW_DIR??'.artifacts/website-w3-review')+'/results/demos.json',JSON.stringify({results,image:{synthetic:true,source:'scripts/fixtures/website-w3/aurum-synthetic.png'},commercialPayments:false},null,2))}

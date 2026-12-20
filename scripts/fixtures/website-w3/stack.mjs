@@ -69,6 +69,8 @@ export default defineConfig({ schema: "schema.prisma", migrations: { path: "migr
 
     const require = createRequire(resolve('apps/desktop/package.json'))
     for (const key of Object.keys(process.env)) if (key.startsWith('VITE_')) delete process.env[key]
+    // The web config proxies /pwa/ and /mcp to VITE_RUNLY_API_URL (default port 4010): point it at this stack's own API.
+    process.env.VITE_RUNLY_API_URL = stack.urls.api
     const { build, preview } = await import(pathToFileURL(require.resolve('vite')).href)
     const config = { base: '/', root: resolve('apps/desktop'), configFile: resolve('apps/desktop/vite.config.js'), envDir: stack.directory, logLevel: 'error',
       define: { 'import.meta.env.VITE_RUNLY_API_URL': JSON.stringify(stack.urls.api), 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(stack.urls.kong), 'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(stack.secret.SUPABASE_ANON_KEY) },
