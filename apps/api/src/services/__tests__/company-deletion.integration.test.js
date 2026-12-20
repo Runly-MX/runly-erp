@@ -45,6 +45,7 @@ describe('company deletion on isolated PostgreSQL', { skip: !url }, () => {
       CREATE TABLE custom_lifecycle_child(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), item_id uuid NOT NULL REFERENCES custom_lifecycle_item(id) ON DELETE RESTRICT);
       CREATE TABLE custom_lifecycle_other(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid, item_id uuid REFERENCES custom_lifecycle_item(id));`)
     await pool.query(readFileSync(new URL('../../../../../prisma/migrations/20261014180000_company_deletion/migration.sql', import.meta.url), 'utf8'))
+    await pool.query(readFileSync(new URL('../../../../../prisma/migrations/20270310000000_company_lifecycle_indexed_owners/migration.sql', import.meta.url), 'utf8'))
     // Realtime revision as in 20260920010000_realtime_revocation: company writes rotate it.
     await pool.query(`CREATE TABLE realtime_authorization_revision(id boolean PRIMARY KEY DEFAULT true CHECK (id), revision bigint NOT NULL DEFAULT 1);
       INSERT INTO realtime_authorization_revision DEFAULT VALUES;
@@ -96,6 +97,9 @@ describe('company deletion on isolated PostgreSQL', { skip: !url }, () => {
     assert.equal(await prisma.fileAsset.count({ where: { entityId:a.id } }), 1)
     await assert.rejects(pool.query('DELETE FROM custom_lifecycle_item WHERE company_id=$1', [a.id]), /COMPANY_PENDING_DELETION/)
     await assert.rejects(pool.query("INSERT INTO chat_attachments(conversation_id,bucket,object_key) SELECT id,'test','new' FROM chat_conversations WHERE company_id=$1", [a.id]), /COMPANY_PENDING_DELETION/)
+    // Rows without company_id are owned through their FK parents (indexed lookups since 20270310000000).
+    await assert.rejects(pool.query('INSERT INTO custom_lifecycle_child(item_id) SELECT id FROM custom_lifecycle_item WHERE company_id=$1 LIMIT 1', [a.id]), /COMPANY_PENDING_DELETION/)
+    await assert.rejects(pool.query("INSERT INTO file_asset_version(id,file_id,revision,bucket,object_key,original_name,mime_type,size_bytes) VALUES(gen_random_uuid(),$1,9,'test-files','a/v9','v9','text/plain',1)", [file.id]), /COMPANY_PENDING_DELETION/)
     const app = new Hono(); app.use('*', createPublicCompanyFence({ prisma })); app.get('/public/files/:token', c => c.json({ok:true}))
     assert.equal((await app.request(`/public/files/${file.id}`)).status, 410)
     const policy = createCompanyAccessPolicy({ prisma })
