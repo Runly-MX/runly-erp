@@ -28,6 +28,7 @@ import PosDomainsTab from '../components/PosDomainsTab.jsx'
 import { useCan } from '../../../auth/useCan.js'
 import PosBookingsLinkPanel from '../components/PosBookingsLinkPanel.jsx'
 import PrintPolicyTab from '../components/PrintPolicyTab.jsx'
+import TerminalFolioSeries from '../components/TerminalFolioSeries.jsx'
 
 // The operating screens' default AirFlow blue (@runly/pos-ui erp.css) first, then common brand colors (the POS orange among them).
 const POS_DEFAULT_ACCENT = '#2563EB'
@@ -430,6 +431,7 @@ function OutletsTab({ section = 'both' }) {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
+                      <TerminalFolioSeries terminal={t} />
                       <StatusPill active={t.enabled} />
                       <Button
                         size="icon"
