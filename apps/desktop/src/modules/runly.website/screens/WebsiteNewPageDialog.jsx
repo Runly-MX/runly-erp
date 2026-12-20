@@ -11,7 +11,7 @@ import { Home } from 'lucide-react'
 import { toast } from 'sonner'
 
 const PAGE_TYPES = [
-  { value: 'page',    label: 'Pagina estandar' },
+  { value: 'page',    label: 'Página estándar' },
   { value: 'landing', label: 'Landing page' },
   { value: 'system',  label: 'Sistema' },
 ]
@@ -114,11 +114,11 @@ export default function WebsiteNewPageDialog({ siteId, open, onOpenChange, onCre
       return res.json()
     },
     onSuccess: (page) => {
-      toast.success('Pagina creada')
+      toast.success('Página creada')
       onCreated(page)
       onOpenChange(false)
     },
-    onError: (err) => toast.error(err.message || 'Error al crear la pagina'),
+    onError: (err) => toast.error(err.message || 'Error al crear la página'),
   })
 
   function handleSubmit(e) {
@@ -142,7 +142,7 @@ export default function WebsiteNewPageDialog({ siteId, open, onOpenChange, onCre
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Nueva pagina</DialogTitle>
+          <DialogTitle>Nueva página</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
 
@@ -163,11 +163,11 @@ export default function WebsiteNewPageDialog({ siteId, open, onOpenChange, onCre
             />
             <Home size={15} className="text-[hsl(var(--muted-foreground))] shrink-0" />
             <div>
-              <p className="text-sm font-medium text-[hsl(var(--foreground))]">Pagina de inicio</p>
+              <p className="text-sm font-medium text-[hsl(var(--foreground))]">Página de inicio</p>
               <p className="text-xs text-[hsl(var(--muted-foreground))]">
                 {homepageExists
-                  ? 'Ya existe una pagina de inicio para este sitio.'
-                  : 'Esta pagina se mostrara en la URL raiz de tu sitio (example.com)'}
+                  ? 'Ya existe una página de inicio para este sitio.'
+                  : 'Esta página se mostrará en la URL raíz de tu sitio (example.com)'}
               </p>
             </div>
             {homepageExists && (
@@ -178,10 +178,10 @@ export default function WebsiteNewPageDialog({ siteId, open, onOpenChange, onCre
           </label>
 
           <TextField
-            label="Titulo"
+            label="Título"
             value={form.title}
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            placeholder={isHomepage ? 'Inicio' : 'Mi pagina'}
+            placeholder={isHomepage ? 'Inicio' : 'Mi página'}
             required
             autoFocus
           />
@@ -208,7 +208,7 @@ export default function WebsiteNewPageDialog({ siteId, open, onOpenChange, onCre
             <div className="rounded-lg bg-[hsl(var(--muted)/0.5)] px-3 py-2.5">
               <p className="text-xs text-[hsl(var(--muted-foreground))]">
                 URL: <span className="font-mono text-[hsl(var(--foreground))]">/</span>
-                <span className="ml-2 opacity-60">(pagina principal del sitio)</span>
+                <span className="ml-2 opacity-60">(página principal del sitio)</span>
               </p>
             </div>
           )}
@@ -233,7 +233,7 @@ export default function WebsiteNewPageDialog({ siteId, open, onOpenChange, onCre
               Cancelar
             </Button>
             <Button type="submit" disabled={createMutation.isPending || !canSubmit}>
-              {createMutation.isPending ? 'Creando...' : 'Crear pagina'}
+              {createMutation.isPending ? 'Creando…' : 'Crear página'}
             </Button>
           </DialogFooter>
         </form>

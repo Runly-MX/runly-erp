@@ -83,7 +83,7 @@ export default function WebsiteNewBlogPostDialog({ siteId, open, onOpenChange, o
   }
 
   const categoryOptions = [
-    { value: '', label: '— Sin categoria —' },
+    { value: '', label: '— Sin categoría —' },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ]
 
@@ -95,7 +95,7 @@ export default function WebsiteNewBlogPostDialog({ siteId, open, onOpenChange, o
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           <TextField
-            label="Titulo"
+            label="Título"
             value={form.title}
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
             placeholder="Mi primera entrada"
@@ -116,7 +116,7 @@ export default function WebsiteNewBlogPostDialog({ siteId, open, onOpenChange, o
 
           {categories.length > 0 && (
             <SelectField
-              label="Categoria (opcional)"
+              label="Categoría (opcional)"
               value={form.categoryId}
               onChange={(v) => setForm((f) => ({ ...f, categoryId: v }))}
               options={categoryOptions}
@@ -134,7 +134,7 @@ export default function WebsiteNewBlogPostDialog({ siteId, open, onOpenChange, o
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
             <Button type="submit" disabled={createMutation.isPending || !form.title.trim() || !form.slug.trim()}>
-              {createMutation.isPending ? 'Creando...' : 'Crear entrada'}
+              {createMutation.isPending ? 'Creando…' : 'Crear entrada'}
             </Button>
           </DialogFooter>
         </form>
