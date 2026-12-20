@@ -175,7 +175,8 @@ export function createPagesRouter({ websiteSvc, requirePermission }) {
   })
 
   app.get('/sites/:siteId/pages', requirePermission('website.pages.read'), async c => {
-    const result = await websiteSvc.listPages({ access: websiteAccessFromRequest(c), companyId: c.get('companyId'), siteId: c.req.param('siteId') })
+    // The editor, preview and publish sheet need every page of the site (metadata only); a release holds at most 1000.
+    const result = await websiteSvc.listPages({ access: websiteAccessFromRequest(c), companyId: c.get('companyId'), siteId: c.req.param('siteId'), pageSize: 1000 })
     return c.json(result)
   })
   app.post('/sites/:siteId/pages', requirePermission('website.pages.create'), zValidator('json', createPageSchema.omit({ siteId: true })), async c => {

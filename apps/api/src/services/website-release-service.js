@@ -53,7 +53,8 @@ async function ticketingBinding(prisma,companyId,props) {
 }
 const known=new Set(BLOCK_CATALOG.blocks.map(b=>b.type))
 const definitions=new Map(BLOCK_CATALOG.blocks.map(b=>[b.type,b]))
-const changesSchema=z.object({publishPageIds:z.array(z.string().uuid()).max(100),publishPostIds:z.array(z.string().uuid()).max(100).default([]),unpublishPageIds:z.array(z.string().uuid()).max(100).default([]),unpublishPostIds:z.array(z.string().uuid()).max(100).default([]),includeThemeAndMenus:z.boolean().default(true)}).strict()
+// Aligned with the snapshot limit (1000 pages): the publish sheet sends every saved page by default.
+const changesSchema=z.object({publishPageIds:z.array(z.string().uuid()).max(1000),publishPostIds:z.array(z.string().uuid()).max(1000).default([]),unpublishPageIds:z.array(z.string().uuid()).max(1000).default([]),unpublishPostIds:z.array(z.string().uuid()).max(1000).default([]),includeThemeAndMenus:z.boolean().default(true)}).strict()
 const revision=value=>{
   if(typeof value==='string'&&!/^\d+$/.test(value))throw failure('validation_failed',422)
   if(!['string','number'].includes(typeof value)||!Number.isSafeInteger(Number(value))||Number(value)<0)throw failure('validation_failed',422)
@@ -131,7 +132,7 @@ export function createWebsiteReleaseService({prisma,storage,runtime,readFile,aft
     if(a.changes.publishPostIds.some(id=>a.changes.unpublishPostIds?.includes(id)))throw failure('scope_conflict',422)
     if(a.changes.publishPageIds.some(id=>a.changes.unpublishPageIds.includes(id)))throw failure('scope_conflict',422)
     if(a.kind && a.kind!=='builder')throw failure('isolation_required')
-    if(!Array.isArray(a.changes?.publishPageIds)||(!a.changes.publishPageIds.length&&!a.changes.publishPostIds?.length&&!a.changes.unpublishPageIds?.length&&!a.changes.unpublishPostIds?.length)||a.changes.publishPageIds.length>100)throw failure('validation_failed',422)
+    if(!Array.isArray(a.changes?.publishPageIds)||(!a.changes.publishPageIds.length&&!a.changes.publishPostIds?.length&&!a.changes.unpublishPageIds?.length&&!a.changes.unpublishPostIds?.length)||a.changes.publishPageIds.length>1000)throw failure('validation_failed',422)
     // Capture with MVCC rather than locks: old SQL writers use page -> site.
     // Activation verifies the captured aggregate revision and manifest base.
     const captured=await prisma.$transaction(async tx=>{
@@ -393,12 +394,25 @@ export function createWebsiteReleaseService({prisma,storage,runtime,readFile,aft
         // No storage/network calls after this point. The transaction commits pointer,
         // event, outbox, audit and idempotent receipt together.
         const updated=await tx.websiteSite.update({where:{id:a.siteId,companyId:a.companyId,publicationRevision:current.publicationRevision},data:{activeReleaseId:target?.id??null,lastPublishedReleaseId:target?.id??current.lastPublishedReleaseId,publicationRevision:{increment:1},lifecycle:target?'published':'unpublished',status:target?'published':'draft',releaseManaged:true,...(target&&{sourceType:target.manifest.kind}),...(target?.manifest.kind==='dist'&&{distUploadedAt:target.createdAt,distFileCount:target.manifest.files.length,distHasPrerender:target.manifest.files.some(f=>f.mime==='text/html'&&f.path!=='index.html')})}})
-        // Keep historical status projections consistent without erasing their
-        // published payloads or touching the editable document/revision.
-        for(const model of ['websitePage','websiteBlogPost'])await tx[model].updateMany({where:{companyId:a.companyId,siteId:a.siteId,status:'published'},data:{status:'draft'}})
+        // Keep historical status projections consistent without erasing their published payloads or touching the
+        // editable document/revision. Only rows whose projection changes are written: every row write pays the
+        // per-row company lifecycle guard, so rewriting a whole site on each publish exceeded the transaction limit.
+        // Payloads and page versions are written only for routes that differ from the live release, and an article
+        // keeps its first publication date.
+        const live=current.activeReleaseId?await tx.websiteRelease.findFirst({where:{id:current.activeReleaseId,companyId:a.companyId,siteId:a.siteId},select:{manifest:true}}):null
+        const before=new Map((live?.manifest?.routes??[]).map(r=>[`${r.sourceKind}:${r.sourceId}`,JSON.stringify([r.document,r.seo??null])]))
+        for(const [kind,model] of [['page','websitePage'],['blog','websiteBlogPost']]) {
+          const ids=(target?.manifest.routes??[]).filter(r=>r.sourceKind===kind).map(r=>r.sourceId),scope={companyId:a.companyId,siteId:a.siteId}
+          await tx[model].updateMany({where:{...scope,status:'published',id:{notIn:ids}},data:{status:'draft'}})
+          const changed=new Set((target?.manifest.routes??[]).filter(r=>r.sourceKind===kind&&before.get(`${kind}:${r.sourceId}`)!==JSON.stringify([r.document,r.seo??null])).map(r=>r.sourceId))
+          const unchanged=ids.filter(id=>!changed.has(id))
+          if(unchanged.length)await tx[model].updateMany({where:{...scope,id:{in:unchanged},status:{not:'published'}},data:{status:'published'}})
+          if(ids.length&&kind==='blog')await tx[model].updateMany({where:{...scope,id:{in:ids},publishedAt:null},data:{publishedAt:new Date()}})
+        }
         if(target)for(const route of target.manifest.routes) {
+          if(before.get(`${route.sourceKind}:${route.sourceId}`)===JSON.stringify([route.document,route.seo??null]))continue
           const model=route.sourceKind==='page'?'websitePage':'websiteBlogPost'
-          await tx[model].updateMany({where:{id:route.sourceId,companyId:a.companyId,siteId:a.siteId},data:{publishedBuilderData:route.document,status:'published',publishedAt:new Date()}})
+          await tx[model].updateMany({where:{id:route.sourceId,companyId:a.companyId,siteId:a.siteId},data:{publishedBuilderData:route.document,status:'published',...(route.sourceKind==='page'&&{publishedAt:new Date()})}})
           if(route.sourceKind==='page') {
             const version=await tx.websitePageVersion.aggregate({where:{companyId:a.companyId,pageId:route.sourceId},_max:{versionNumber:true}})
             await tx.websitePageVersion.create({data:{companyId:a.companyId,pageId:route.sourceId,versionNumber:(version._max.versionNumber??0)+1,builderData:route.document,seo:route.seo,status:'published',createdById:a.actorId}})
@@ -411,7 +425,8 @@ export function createWebsiteReleaseService({prisma,storage,runtime,readFile,aft
       })
       const latest=await site(tx,a)
       return {...result,current:{activeReleaseId:latest.activeReleaseId,publicationRevision:latest.publicationRevision,lifecycle:latest.lifecycle}}
-    })
+    // Sized for the row writes of one publication (each pays the per-row lifecycle guard); still bounded.
+    },{maxWait:10000,timeout:30000})
   }
   async function publishLegacy(input,kind='page') {
     assertWebsiteAccess(input?.access,input?.companyId,'website.pages.publish')

@@ -108,6 +108,14 @@ test('W5 blog: release seals card data, public index filters by category, articl
   assert.equal(article.data.document.blocks.a.props.title,'Colección otoño')
   const missing=await app.request(`http://${f.host.hostname}/public/website/blog/borrador`,{headers:{host:f.host.hostname}});assert.equal(missing.status,404,'drafts are never public')
 
+  // Republishing without changes keeps article dates and adds no page version.
+  const dates=async()=>(await db.websiteBlogPost.findMany({where:{siteId:f.site.id,status:'published'},orderBy:{slug:'asc'},select:{publishedAt:true}})).map(p=>p.publishedAt.toISOString())
+  const versions=()=>db.websitePageVersion.count({where:{companyId:company}})
+  const [beforeDates,beforeVersions]=[await dates(),await versions()]
+  await f.publish('w5-blog-republish-key')
+  assert.deepEqual(await dates(),beforeDates);assert.equal(await versions(),beforeVersions)
+  assert.deepEqual(beforeDates,['2026-11-01T12:00:00.000Z','2026-10-01T12:00:00.000Z'])
+
   const preview=createWebsiteBlogPreviewService({prisma:db})
   const own=await preview.list({...f.args,limit:'10'})
   assert.equal(own.total,3,'the editor previews drafts too');assert.equal((await preview.post({...f.args,slug:'borrador'})).data.document.blocks.a.props.title,'Borrador')
