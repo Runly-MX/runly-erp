@@ -2466,11 +2466,14 @@ app.get("/public", (c) => {
       { method: "DELETE", path: "/public/storefront/files/:id",         auth: "storefront", description: "Delete an owned file" },
       // Catalog
       { method: "GET",  path: "/public/catalog/categories",             auth: "none",       description: "Published product categories" },
-      { method: "GET",  path: "/public/catalog/products",               auth: "none",       description: "Published products list (supports ?search, ?categorySlug, ?limit, ?offset)" },
+      { method: "GET",  path: "/public/catalog/products",               auth: "none",       description: "Published products list (?search, ?categorySlug, ?brand, ?inStock=true, ?sort=newest|price-asc|price-desc|name, ?limit, ?offset)" },
+      { method: "GET",  path: "/public/catalog/brands",                 auth: "none",       description: "Brands of the published products with counts" },
+      { method: "GET",  path: "/public/catalog/products/:slug/related", auth: "none",       description: "Products of the same category (?limit, max 12)" },
       { method: "GET",  path: "/public/catalog/products/:slug",         auth: "none",       description: "Single product detail, by slug or by id" },
       // Website / CMS
       { method: "GET",  path: "/public/website/resolve",                auth: "none",       description: "Resolve a website by domain or slug" },
-      { method: "GET",  path: "/public/website/blog",                   auth: "none",       description: "Published blog posts" },
+      { method: "GET",  path: "/public/website/blog",                   auth: "none",       description: "Published blog posts of the active release (?category, ?limit, ?offset; card data and categories)" },
+      { method: "GET",  path: "/public/website/blog/:slug",             auth: "none",       description: "One published article: card data and its sealed document" },
       { method: "POST", path: "/public/website/forms/:formId/submit",   auth: "none",       description: "Submit a website form" },
       { method: "POST", path: "/public/website/bookings",               auth: "none",       description: "Create a booking" },
       { method: "POST", path: "/public/website/checkout",               auth: "none",       description: "Initiate a checkout (Stripe)" },

@@ -4,16 +4,21 @@ import {zValidator} from '@hono/zod-validator'
 import {websiteAccessFromRequest,websiteErrorHandler} from '../../services/website-authorization-service.js'
 import {createWebsiteCatalogService} from '../../services/website-catalog-service.js'
 import {createWebsiteTemplateService} from '../../services/website-template-service.js'
+import {createWebsiteBlogPreviewService} from '../../services/website-blog-preview-service.js'
 import {notFound} from './service-helpers.js'
 
 export function createWebsiteDependencyRoutes({prisma,requirePermission,supabaseAdmin}) {
- const app=new Hono(),catalog=createWebsiteCatalogService({prisma,supabaseAdmin}),templates=createWebsiteTemplateService({prisma})
+ const app=new Hono(),catalog=createWebsiteCatalogService({prisma,supabaseAdmin}),templates=createWebsiteTemplateService({prisma}),blog=createWebsiteBlogPreviewService({prisma,supabaseAdmin})
  app.onError(websiteErrorHandler)
  const args=c=>{
    for(const key of ['siteId','productId']){const id=c.req.param(key);if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw notFound('Recurso')}
    return {companyId:c.get('companyId'),siteId:c.req.param('siteId'),access:websiteAccessFromRequest(c),idempotencyKey:c.req.header('Idempotency-Key')}
  }
  app.get('/sites/:siteId/catalog/products',requirePermission('website.site.read'),async c=>c.json(await catalog.list({...args(c),...Object.fromEntries(['limit','offset','published','categoryId','search'].map(key=>[key,c.req.query(key)]).filter(([,value])=>value!==undefined))})))
+ app.get('/sites/:siteId/catalog/preview',requirePermission('website.site.read'),async c=>c.json(await catalog.preview({...args(c),...Object.fromEntries(['limit','categorySlug','brand','sort','search','inStock','offset','relatedTo'].map(key=>[key,c.req.query(key)]).filter(([,value])=>value!==undefined))})))
+ app.get('/sites/:siteId/catalog/preview/:slug',requirePermission('website.site.read'),async c=>c.json(await catalog.preview({...args(c),slug:c.req.param('slug')})))
+ app.get('/sites/:siteId/blog/preview',requirePermission('website.site.read'),async c=>c.json(await blog.list({...args(c),limit:c.req.query('limit'),offset:c.req.query('offset'),category:c.req.query('category')})))
+ app.get('/sites/:siteId/blog/preview/:slug',requirePermission('website.site.read'),async c=>c.json(await blog.post({...args(c),slug:c.req.param('slug')})))
  app.put('/sites/:siteId/catalog/products/:productId',requirePermission('website.site.update'),zValidator('json',z.object({included:z.boolean(),expectedRevision:z.number().int().nonnegative()}).strict()),async c=>c.json({data:await catalog.select({...args(c),productId:c.req.param('productId'),...c.req.valid('json')})}))
  app.put('/sites/:siteId/catalog/selection',requirePermission('website.site.update'),zValidator('json',z.object({productIds:z.array(z.string().uuid()).max(1000),expectedRevision:z.number().int().nonnegative()}).strict()),async c=>c.json({data:await catalog.replaceSelection({...args(c),...c.req.valid('json')})}))
  app.get('/sites/:siteId/catalog/products/:productId/used-by',requirePermission('website.site.read'),async c=>c.json(await catalog.usedBy({...args(c),productId:c.req.param('productId'),cursor:c.req.query('cursor'),limit:c.req.query('limit')})))

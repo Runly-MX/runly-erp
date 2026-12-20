@@ -143,7 +143,7 @@ export function createWebsiteReleaseService({prisma,storage,runtime,readFile,aft
         const base=current.activeReleaseId?await release(tx,a,current.activeReleaseId):null
         if(base)verify(base)
         const pages=await tx.websitePage.findMany({where:{companyId:a.companyId,siteId:a.siteId,enabled:true}})
-        const posts=await tx.websiteBlogPost.findMany({where:{companyId:a.companyId,siteId:a.siteId,enabled:true}})
+        const posts=await tx.websiteBlogPost.findMany({where:{companyId:a.companyId,siteId:a.siteId,enabled:true},include:{category:{select:{name:true,slug:true,enabled:true}}}})
         // siteType gates store blocks and checkout; an identity written without it inherits the column.
         const identity={siteType:current.siteType,...(current.draftIdentity??current),analyticsMode:current.analyticsMode,turnstileSiteKey:current.turnstileSiteKey}
         const theme=identity.themeId?await tx.websiteTheme.findFirst({where:{id:identity.themeId,companyId:a.companyId,siteId:a.siteId,enabled:true}}):null
@@ -177,7 +177,9 @@ export function createWebsiteReleaseService({prisma,storage,runtime,readFile,aft
       for(const p of captured.posts.filter(p=>!removedPosts.has(p.id)&&((a.changes.publishPostIds??[]).includes(p.id)||(!captured.base&&p.status==='published')))) {
         routes=routes.filter(r=>r.sourceId!==p.id)
         const chosen=(a.changes.publishPostIds??[]).includes(p.id)
-        routes.push({path:`/blog/${p.slug}`,sourceKind:'blog',sourceId:p.id,document:chosen?p.draftBuilderData:p.publishedBuilderData,seo:chosen?(p.draftSeo??p.seo??{}):(p.seo??{}),title:p.title,slug:p.slug,visibility:'public'})
+        // W5: shopper-facing card data is sealed with the release (blog index and article template read it from here).
+        const meta={excerpt:p.excerpt?String(p.excerpt).slice(0,500):null,category:p.category?.enabled?{name:p.category.name,slug:p.category.slug}:null,publishedAt:new Date(p.publishedAt??Date.now()).toISOString(),...(typeof p.featuredImage==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(p.featuredImage)?{imageFileId:p.featuredImage}:{})}
+        routes.push({path:`/blog/${p.slug}`,sourceKind:'blog',sourceId:p.id,document:chosen?p.draftBuilderData:p.publishedBuilderData,seo:chosen?(p.draftSeo??p.seo??{}):(p.seo??{}),title:p.title,slug:p.slug,visibility:'public',meta})
       }
       if((a.changes.publishPostIds??[]).some(id=>!captured.posts.some(p=>p.id===id)))throw notFound('Recurso')
       // A source switch must not relabel executable ZIP assets as trusted builder
@@ -226,6 +228,8 @@ export function createWebsiteReleaseService({prisma,storage,runtime,readFile,aft
         if((/image|src|poster|avatar|logo|background.*url/i.test(field)&&/^(?:https?:|\/|data:)/i.test(value))||/@import|url\s*\(|<(?:img|script|iframe|video|audio|source|link)\b/i.test(value))throw failure('asset_requires_pinning',422)
         return value
       }
+      // Featured images are pinned like document images; one that cannot be published is left out instead of blocking the release.
+      for(const r of routes)if(r.sourceKind==='blog'&&r.meta?.imageFileId){const id=r.meta.imageFileId;delete r.meta.imageFileId;try{r.meta.image=await visit('file:'+id,'image')}catch{r.meta.image=null}}
       for(const r of routes) {
         location={pageId:r.sourceId,blockId:null,blockType:null}
         try {

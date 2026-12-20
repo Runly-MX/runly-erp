@@ -2,10 +2,11 @@ import {assertWebsiteAccess} from './website-authorization-service.js'
 import {createWebsiteDraftService,normalizeWebsiteDocument} from './website-draft-service.js'
 import {WebsiteServiceError,notFound} from '../routes/website/service-helpers.js'
 import {createCatalogProductService} from '../routes/catalog/catalog-product-service.js'
+import {createCatalogPublicService} from '../routes/catalog/catalog-public-service.js'
 
 export function createWebsiteCatalogService({prisma,supabaseAdmin}) {
   const drafts=createWebsiteDraftService({prisma})
-  const images=createCatalogProductService({prisma,supabaseAdmin})
+  const images=createCatalogProductService({prisma,supabaseAdmin}),shopper=createCatalogPublicService({prisma,supabaseAdmin})
   const invalid=()=>new WebsiteServiceError('Datos inválidos.',422,'validation_failed')
   async function owner(a,db=prisma,write=false) {
     assertWebsiteAccess(a.access,a.companyId,'website.site.read')
@@ -106,5 +107,21 @@ export function createWebsiteCatalogService({prisma,supabaseAdmin}) {
       })
     })
   }
-  return {list,select,usedBy,replaceSelection}
+  // Editor preview (W5): the exact public shopper contract for this site's included, published products.
+  async function preview(a) {
+    await owner(a)
+    const limit=Math.min(Math.max(Number.parseInt(String(a.limit??8),10)||8,1),48)
+    if(a.slug!==undefined){
+      if(typeof a.slug!=='string'||a.slug.length>200)throw invalid()
+      const product=await shopper.getPublicProductBySlug({companyId:a.companyId,siteId:a.siteId,slug:a.slug,preview:true})
+      if(!product)throw notFound('Recurso');return {data:product}
+    }
+    if(a.relatedTo!==undefined){
+      if(typeof a.relatedTo!=='string'||a.relatedTo.length>200)throw invalid()
+      const data=await shopper.listRelatedPublicProducts({companyId:a.companyId,siteId:a.siteId,slug:a.relatedTo,limit:Math.min(limit,12),preview:true})
+      if(!data)throw notFound('Recurso');return {data,total:data.length}
+    }
+    return shopper.listPublicProducts({companyId:a.companyId,siteId:a.siteId,preview:true,limit,categorySlug:a.categorySlug||undefined,brand:a.brand||undefined,sort:a.sort||undefined,search:a.search||undefined,inStock:a.inStock==='true'})
+  }
+  return {list,select,usedBy,replaceSelection,preview}
 }

@@ -10,6 +10,9 @@ import { posShellGateDecision } from './pos/pos-app-domain-routes.js'
 
 const ERP_PREFIXES = ['runly.', 'atlas.', 'website.', 'contacts.', 'hr.', 'finance.', 'fleet.']
 
+// Public card of a sealed blog route (W5). Only shopper-facing fields; never the post id's internal state.
+const blogCard=(r)=>({id:r.sourceId,title:r.title,slug:r.slug,path:r.path,seo:r.seo,excerpt:r.meta?.excerpt??null,image:r.meta?.image??null,category:r.meta?.category??null,publishedAt:r.meta?.publishedAt??null})
+
 export function createPublicWebsiteRouter({ prisma, supabaseAdmin, publicationContext }) {
   const app = new Hono()
   const publication=publicationContext??createWebsitePublicationContext({prisma,supabaseAdmin})
@@ -157,7 +160,16 @@ export function createPublicWebsiteRouter({ prisma, supabaseAdmin, publicationCo
       const { siteId, limit = '10', offset = '0' } = c.req.query()
       const snapshot=await publication.gateway.resolve(c)
       if(siteId&&siteId!==snapshot.site.id)return c.json({error:'Recurso no encontrado.'},404)
-      if(snapshot.release) { c.header('Cache-Control','no-store');return c.json({data:snapshot.release.manifest.routes.filter(r=>r.sourceKind==='blog').map(r=>({id:r.sourceId,title:r.title,slug:r.slug,seo:r.seo}))}) }
+      if(snapshot.release) {
+        // W5: release-sealed card data, newest first; optional category filter and pagination (old releases lack meta: those fields are null).
+        const {category}=c.req.query()
+        const all=snapshot.release.manifest.routes.filter(r=>r.sourceKind==='blog'&&(!category||r.meta?.category?.slug===category))
+          .sort((x,y)=>String(y.meta?.publishedAt??'').localeCompare(String(x.meta?.publishedAt??'')))
+        const size=Math.min(Math.max(parseInt(limit)||10,1),50),from=Math.min(Math.max(parseInt(offset)||0,0),10000)
+        const categories=[...new Map(snapshot.release.manifest.routes.filter(r=>r.sourceKind==='blog'&&r.meta?.category).map(r=>[r.meta.category.slug,r.meta.category])).values()]
+        c.header('Cache-Control','no-store')
+        return c.json({data:all.slice(from,from+size).map(blogCard),total:all.length,categories})
+      }
       if (!siteId) return c.json({ data: [] })
       const limitNum  = Math.min(parseInt(limit)  || 10, 50)
       const offsetNum = Math.max(parseInt(offset) || 0, 0)
@@ -181,6 +193,20 @@ export function createPublicWebsiteRouter({ prisma, supabaseAdmin, publicationCo
       if(err.status)return websiteErrorHandler(err,c)
       if (err?.message?.includes('does not exist') || err?.code === '42P01') return c.json({ data: [] })
       return c.json({ data: [] }, 500)
+    }
+  })
+
+  // One article of the active release: card data plus its sealed document (W5 article template).
+  app.get('/blog/:slug', async (c) => {
+    try {
+      const snapshot=await publication.gateway.resolve(c)
+      const route=snapshot.release?.manifest.routes.find(r=>r.sourceKind==='blog'&&r.slug===c.req.param('slug'))
+      if(!route)return c.json({error:'Recurso no encontrado.'},404)
+      c.header('Cache-Control','no-store')
+      return c.json({data:{...blogCard(route),document:route.document}})
+    } catch (err) {
+      if(err.status)return websiteErrorHandler(err,c)
+      return c.json({error:'Servicio temporalmente no disponible.',code:'dependency_unavailable'},503)
     }
   })
 
@@ -272,11 +298,14 @@ export function createPublicCatalogRouter({ prisma, supabaseAdmin = null }) {
     try {
       const {companyId,siteId} = await scope(c)
       if (!companyId) return c.json({ data: [], total: 0 })
-      const { categorySlug, search, limit, offset } = c.req.query()
+      const { categorySlug, search, limit, offset, sort, brand, inStock } = c.req.query()
       const result = await publicSvc.listPublicProducts({
         companyId,siteId,
         categorySlug: categorySlug || undefined,
         search:       search       || undefined,
+        brand:        brand        || undefined,
+        inStock:      inStock === 'true',
+        sort:         sort         || undefined,
         limit:        limit  ? Number(limit)  : 20,
         offset:       offset ? Number(offset) : 0,
       })
@@ -284,6 +313,28 @@ export function createPublicCatalogRouter({ prisma, supabaseAdmin = null }) {
     } catch (err) {
       // Fail closed.
       return c.json({ data: [], total: 0 }, err.message==='invalid_scope'||err.status===404?404:500)
+    }
+  })
+
+  app.get('/brands', async (c) => {
+    try {
+      const {companyId,siteId} = await scope(c)
+      if (!companyId) return c.json({ data: [] })
+      return c.json({ data: await publicSvc.listPublicBrands({ companyId,siteId }) })
+    } catch (err) {
+      return c.json({ data: [] }, err.message==='invalid_scope'||err.status===404?404:500)
+    }
+  })
+
+  app.get('/products/:slug/related', async (c) => {
+    try {
+      const {companyId,siteId} = await scope(c)
+      if (!companyId) return c.json({ error: 'Not found' }, 404)
+      const data = await publicSvc.listRelatedPublicProducts({ companyId,siteId, slug: c.req.param('slug'), limit: c.req.query('limit') })
+      if (!data) return c.json({ error: 'Not found' }, 404)
+      return c.json({ data })
+    } catch (err) {
+      return c.json({ data: [] }, err.message==='invalid_scope'||err.status===404?404:500)
     }
   })
 
