@@ -164,7 +164,7 @@ export function createWebsiteCheckoutService({ prisma, quotes = createWebsiteCom
         let reservationState = order.reservationState
         const notes = []
         if (order.reservationState === 'released') {
-          try { await stock.reserve(tx, order, order.lines); reservationState = 'consumed'; notes.push('re_reserved') }
+          try { await stock.reserve(tx, order, order.lines, { late: true }); reservationState = 'consumed'; notes.push('re_reserved') }
           catch (error) { if (error?.code !== 'out_of_stock') throw error; notes.push('stock_conflict') }
         } else if (order.reservationState === 'held') reservationState = 'consumed'
         const mismatch = amount !== expectedCents
