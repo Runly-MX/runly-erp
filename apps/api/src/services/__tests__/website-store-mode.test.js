@@ -25,6 +25,17 @@ for (const path of ['/public/website/checkout/confirm', '/public/website/orders/
   })
 }
 
+test('W6 store, portal and services routes answer on their own host only', async () => {
+  for (const [path, method] of [['/public/website/cart/quote', 'POST'], ['/public/website/orders/receipt', 'GET'], ['/public/website/orders/mine/12', 'GET'], ['/public/website/customer/cart/merge', 'POST'],
+    ['/public/website/customer/requests/3/messages', 'POST'], ['/public/website/customer/favorites/01a294ab-42f7-7f36-b31b-de465eb3e13c', 'DELETE'], ['/public/website/services/corte/reservations', 'POST'], ['/public/website/services/booking/cancel', 'POST']]) {
+    assert.equal(await request(path, method), 200, path)
+    assert.equal(await request(path, method, 'other'), 404, path + ' with another site id')
+    assert.equal(await request(path, method, ''), 404, path + ' without site id')
+  }
+  assert.equal(await request('/public/website/cart/quote', 'GET'), 404)
+  assert.equal(await request('/public/website/payments/stripe/shop', 'POST'), 404)
+})
+
 test('admin and other order routes remain private on website hosts', async () => {
   assert.equal(await request('/website/sites/shop/orders'), 404)
   assert.equal(await request('/public/website/orders'), 404)

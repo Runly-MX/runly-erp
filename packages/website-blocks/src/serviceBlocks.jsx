@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { defineBlock } from '@raulbellosom/atlas-web-builder'
 import { readAtlasConfig } from './catalogPublicClient.js'
 import { newKey, services } from './commercePublicClient.js'
-import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, Styles, button } from './storeUi.jsx'
+import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, Styles, button, useHydrated } from './storeUi.jsx'
 
 const live = () => Boolean(readAtlasConfig()?.apiUrl)
 const box = { padding: 20, borderRadius: 18, background: '#fff', border: `1px solid ${LINE}`, display: 'grid', gap: 12 }
@@ -45,10 +45,12 @@ function ServicesCollection({ title, detailHref, ctaLabel, columns }) {
 
 const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
 function ServiceBooking({ pageSlug, title, manageHref }) {
-  const params = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)
+  const hydrated = useHydrated()
+  const params = hydrated ? new URLSearchParams(window.location.search) : new URLSearchParams()
   const slug = live() ? (params.get('s') || pageSlug || '') : 'estetica'
   const [page, setPage] = useState(live() ? null : SAMPLE_PAGES[0])
-  const [serviceId, setServiceId] = useState(params.get('servicio') || (live() ? '' : 's1'))
+  const [serviceId, setServiceId] = useState(live() ? '' : 's1')
+  useEffect(() => { const chosen = new URLSearchParams(window.location.search).get('servicio'); if (chosen) setServiceId(chosen) }, [])
   const [day, setDay] = useState(() => dayStart(new Date()))
   const [slots, setSlots] = useState(null)
   const [slot, setSlot] = useState(null)
@@ -119,7 +121,8 @@ function ServiceBooking({ pageSlug, title, manageHref }) {
 
 const STATUS = { PENDING: 'Por confirmar', HELD: 'Apartada', CONFIRMED: 'Confirmada', CANCELLED: 'Cancelada', COMPLETED: 'Atendida', NO_SHOW: 'No asististe' }
 function BookingManage({ title, servicesHref }) {
-  const token = typeof window === 'undefined' ? '' : new URLSearchParams(window.location.hash.slice(1)).get('t') ?? ''
+  const hydrated = useHydrated()
+  const token = hydrated ? new URLSearchParams(window.location.hash.slice(1)).get('t') ?? '' : ''
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [mode, setMode] = useState('view')
@@ -128,13 +131,14 @@ function BookingManage({ title, servicesHref }) {
   const [busy, setBusy] = useState(false)
   const cancelKey = useMemo(() => newKey('bc'), [])
   const load = () => services.booking(token).then(setData).catch((e) => setError(e.status === 404 ? 'El enlace no es válido o ya venció.' : e.message))
-  useEffect(() => { if (live() && token) load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (live() && token) load() }, [token]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (mode !== 'reschedule') return
     setSlots(null)
     services.manageAvailability(token, { from: day.toISOString(), to: new Date(day.getTime() + 86400000).toISOString() }).then((a) => setSlots(a.kind === 'session' ? a.sessions : a.slots)).catch((e) => { setSlots([]); setError(e.message) })
   }, [mode, day]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!live()) return <Section title={title}><div style={box}><p style={{ ...text, color: INK }}><strong>Corte de cabello</strong> · sábado 28 de diciembre, 11:00</p><p style={text}>Confirmada · referencia RB-1024</p></div></Section>
+  if (!hydrated) return <Section title={title}><p style={text}>Cargando…</p></Section>
   if (!token) return <Section title={title}><p style={text}>Abre el enlace del correo de tu reserva para verla o cambiarla.</p><a className="rs-btn" href={safeHref(servicesHref, '/servicios')} style={button(false)}>Ver servicios</a></Section>
   if (error && !data) return <Section title={title}><Alert>{error}</Alert></Section>
   if (!data) return <Section title={title}><div aria-busy="true" style={{ minHeight: 160, borderRadius: 18, background: '#EFE7DB' }} /></Section>

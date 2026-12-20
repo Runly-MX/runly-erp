@@ -7,7 +7,7 @@ import { defineBlock } from '@raulbellosom/atlas-web-builder'
 import { readAtlasConfig } from './catalogPublicClient.js'
 import { acceptPrices, clearCart, readCart, removeLine, replaceCart, setQty, useCartLines } from './storeCart.js'
 import { confirmSession, customer, fetchReceipt, fulfillmentText, money, orderStatusText, pendingOrder, quoteCart, settlePending, startCheckout } from './commercePublicClient.js'
-import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, Styles, button } from './storeUi.jsx'
+import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, Styles, button, useHydrated } from './storeUi.jsx'
 
 const box = { padding: 24, borderRadius: 20, background: '#fff', border: `1px solid ${LINE}`, display: 'grid', gap: 14 }
 const h2 = { margin: 0, fontFamily: SERIF, fontWeight: 500, fontSize: 24, color: INK }
@@ -73,9 +73,10 @@ function Issues({ issues }) {
 
 // ---- blocks
 function CartLines({ shopHref, emptyTitle }) {
-  const { quote, s, preview } = useQuote()
+  const { quote, s, preview, lines } = useQuote()
+  const hydrated = useHydrated()
   const items = quote?.lines ?? []
-  if (!preview && !readCart().length) {
+  if (!preview && hydrated && !lines.length) {
     return <div style={{ textAlign: 'center', padding: '48px 0' }}>
       <h2 style={{ ...h2, fontSize: 34 }}>{emptyTitle || 'Tu carrito está vacío'}</h2>
       <p style={text}>Agrega algo que te guste y vuelve aquí para pagar.</p>

@@ -1,4 +1,9 @@
 // Shared look of the store blocks (theme tokens with safe fallbacks).
+import { useSyncExternalStore } from 'react'
+
+const noopSubscribe = () => () => {}
+/** false on the server and during hydration, true after: browser-only state (cart, URL) renders only then, so SSR and the first client render match. */
+export const useHydrated = () => useSyncExternalStore(noopSubscribe, () => true, () => false)
 export const SERIF = "var(--runly-font-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif)"
 export const SANS = 'var(--runly-font-sans, Inter, system-ui, sans-serif)'
 export const INK = 'var(--runly-color-fg, #1F1A17)'
