@@ -1,5 +1,7 @@
 # MI02-A1 final closure (2026-12-13)
 
+Actualización del 19 de diciembre de 2026. La validación SQL pendiente se completó y el catálogo se volvió a medir. El [cierre vigente](46-MI02A1-REPORT.md) sustituye el veredicto histórico que sigue.
+
 Supersedes the verdict of `36-MI02A1-CLOSURE-REPORT.md`. Local, unpushed. MI01 candidate untouched.
 
 **MI02-A1: PARTIAL.** Everything that does not need PostgreSQL is done. SQL certification is a pending gate (lab PREPARED, NOT EXECUTED, see 37).

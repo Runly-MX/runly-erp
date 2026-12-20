@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { parsePlan, PERIODS } from './plan.js';
 import { matchTerms } from './inventory-terms.js';
 import { countOf, filterSchema, groupOf, listOf, loadRows, memoryResult, whereOf } from './sources/executor.js';
-import { createHomeSources, sourceKey, sourceTool } from './sources/index.js';
+import { createHomeSources, sourceKey, sourceTool, supportsPersistentResultSet } from './sources/index.js';
 import { SourceInputError } from './sources/inventory.js';
 import { SEARCH_PROVIDERS } from '../search-providers.js';
 import { analyticsWhere, listItems, groupItems } from '../capabilities/inventory-analytics.js';
@@ -192,7 +192,7 @@ export function createHomeQueryService({ prisma, registry, sources = createHomeS
     if(p.needsInput)throw new ResultSetError('Aclara los filtros antes de conservar el resultado.',400);
     const {source,ctx,plan}=p;
     const inventory=source.module==='runly.inventory'&&source.entity==='item';
-    if(!inventory&&source.module!=='runly.purchases')throw new ResultSetError('Esta fuente todavía no admite conjuntos persistentes.',400,'unsupported_result_source');
+    if(!supportsPersistentResultSet(source))throw new ResultSetError('Esta fuente todavía no admite conjuntos persistentes.',400,'unsupported_result_source');
     const where=inventory?analyticsWhere(ctx.companyId,p.filters,p.scope):await whereOf(source,ctx,p.filters,plan.period);
     const model=inventory?'invItem':source.model;
     const restricted=ids=>ids==null?where:{AND:[where,{id:{in:ids}}]};

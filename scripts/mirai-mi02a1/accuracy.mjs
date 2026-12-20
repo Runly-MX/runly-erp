@@ -14,5 +14,6 @@ for (const q of qs) {
   if (i < 0) misses.push({ q: q.q, issue: 'miss', expected: q.module, got: r.items.map(x => x.moduleKey).slice(0, 3) });
 }
 const out = { positives: pos, top1: +(k[1] / pos).toFixed(2), top3: +(k[3] / pos).toFixed(2), top5: +(k[5] / pos).toFixed(2), negatives: neg, negativeRejected: negOk, ambiguous: amb, ambiguitySurfaced: ambOk, misses };
-writeFileSync(new URL('../../docs/mirai-3/evidence/mi02a1-accuracy.json', import.meta.url), JSON.stringify(out, null, 1));
+const suffix = process.argv.includes('--current') ? '-current' : '';
+writeFileSync(new URL(`../../docs/mirai-3/evidence/mi02a1-accuracy${suffix}.json`, import.meta.url), JSON.stringify(out, null, 1) + '\n');
 console.log(JSON.stringify(out, null, 1));

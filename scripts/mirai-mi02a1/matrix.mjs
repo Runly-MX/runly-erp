@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import * as core from '../../apps/api/src/manifests/official/core-modules.js';
 import * as feat from '../../apps/api/src/manifests/official/feature-modules.js';
 import { load, ctxFor } from './lib.mjs';
+import { createMiraiModuleCapabilities } from '../../apps/api/src/routes/chat/mirai-actions-wiring.js';
 
 const { tools, universal } = load();
 const exec = new Map();
@@ -30,8 +31,14 @@ const entities = universal.entityRegistry(ctxFor('internal', { administrator: tr
 summary.entities = entities.length; summary.modulesWithCapabilities = Object.keys(byModule).length;
 summary.officialModules = official.size; summary.officialWithoutCapabilities = [...official].filter(k => !byModule[k]);
 summary.surfaces = { mcp: rows.filter(r => r.supportedSurfaces.includes('mcp')).length, mirai: rows.filter(r => r.supportedSurfaces.includes('mirai')).length, home: rows.filter(r => r.supportedSurfaces.includes('home')).length };
+summary.protocolBindings = tools.reduce((count, tool) => count + Math.max(1, tool.operations.length), 0);
+summary.batchSupport = rows.filter(row => row.batchSupport.supported).length;
+summary.persistentHomeSources = rows.filter(row => row.supportedSurfaces.includes('home') && row.resultSetSupport.generates).map(row => row.capabilityId);
+const miraiModules = createMiraiModuleCapabilities({ prisma: {} });
+summary.legacyMirai = { modules: miraiModules.length, tools: miraiModules.reduce((count, module) => count + module.tools.length, 0), actions: miraiModules.reduce((count, module) => count + module.actions.length, 0) };
 summary.byModule = byModule;
-writeFileSync(new URL('../../docs/mirai-3/evidence/mi02a1-parity-matrix.csv', import.meta.url), lines.join('\n') + '\n');
-writeFileSync(new URL('../../docs/mirai-3/evidence/mi02a1-entity-coverage.json', import.meta.url), JSON.stringify({ summary, entities }, null, 1));
+const suffix = process.argv.includes('--current') ? '-current' : '';
+writeFileSync(new URL(`../../docs/mirai-3/evidence/mi02a1-parity-matrix${suffix}.csv`, import.meta.url), lines.join('\n') + '\n');
+writeFileSync(new URL(`../../docs/mirai-3/evidence/mi02a1-entity-coverage${suffix}.json`, import.meta.url), JSON.stringify({ summary, entities }, null, 1) + '\n');
 console.log(JSON.stringify({ ...summary, byModule: undefined, entityList: entities.length }));
 for (const [k, v] of Object.entries(byModule)) console.log(k.padEnd(18), JSON.stringify(v));

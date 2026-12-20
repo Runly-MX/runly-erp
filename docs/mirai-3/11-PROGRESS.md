@@ -1,5 +1,9 @@
 # Progreso y traspaso
 
+## MI02-A1 — 2026-12-19
+
+El descubrimiento común tiene 336 capacidades y una matriz por superficie. Contratos Home y compatibilidad con ResultSets corregidos. PostgreSQL 18.6 verificó roles diferenciados, aislamiento, revocación y resolución concurrente. La regresión dirigida de API y SDK pasó. [Cierre, resultados, recursos y condiciones](46-MI02A1-REPORT.md).
+
 ## MI01-E — integración y preparación local, 2026-12-13
 
 Las decisiones vigentes están en [certificación](26-MI01E-CERTIFICATION.md) e [informe ejecutivo](33-MI01E-EXECUTIVE-REPORT.md), con matriz, rendimiento, seguridad, hallazgos, candidato y checklist de piloto en 27–32. Se corrigieron el identificador de conversación al retener consultas Home, la frescura de credenciales entre procesos, la limpieza de la conversación al cambiar de empresa y la navegación/jerarquía local de administración IA. Las evidencias JSON `mi01e-*` distinguen regresión, SQL, producto, navegadores, build, políticas y retirada de recursos.

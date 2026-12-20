@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { z } from 'zod';
 import { createCapabilityRegistry } from '../registry.js';
 import { createUniversalRegistry } from '../../services/intelligence/capability-registry.js';
 
@@ -20,10 +21,28 @@ test('discovery denies by permission, module and surface and never grants execut
   assert.equal(noModules.items.length, 0);
   const home = real.search(open({ surface: 'home' }), { limit: 10 });
   assert.equal(home.items.length, 8);
-  assert.ok(home.items.every(i => i.supportedSurfaces.includes('home') && i.resultSetSupport.generates));
+  assert.ok(home.items.every(i => i.supportedSurfaces.includes('home')));
+  assert.deepEqual(home.items.filter(i => i.resultSetSupport.generates).map(i => i.capabilityId).sort(),
+    ['runly.inventory:home_item', 'runly.purchases:home_invoice', 'runly.purchases:home_order']);
   const found = real.search(open(), { query: 'inventario', limit: 10 });
   assert.ok(found.items.every(i => i.moduleKey === 'runly.inventory') && found.items.length > 0 && found.items.length <= 10);
   assert.ok(found.items.every(i => i.description.length <= 160 && !('implementationReference' in i)));
+});
+
+test('Home discovery describes an executable plan and only advertises supported retention', () => {
+  const ctx = open({ surface: 'home' });
+  const inventory = z.fromJSONSchema(real.schema(ctx, 'runly.inventory:home_item').inputSchema);
+  const plan = { v: 1, module: 'runly.inventory', entity: 'item', op: 'count', filters: { missingSerial: true } };
+  assert.equal(inventory.safeParse(plan).success, true);
+  assert.equal(inventory.safeParse({ ...plan, companyId: 'other' }).success, false);
+  assert.equal(inventory.safeParse({ ...plan, filters: { arbitraryField: 'x' } }).success, false);
+  assert.equal(inventory.safeParse({ ...plan, op: 'group' }).success, false);
+  assert.equal(inventory.safeParse({ ...plan, op: 'group', groupBy: 'brand' }).success, true);
+  const fleet = real.describe(ctx, 'runly.fleet:home_vehicle');
+  assert.ok(fleet.supportedFilters.includes('status'));
+  assert.equal(fleet.pagination.maximum, 50);
+  const actions = real.resultSetActions(ctx, { sourceModule: 'runly.fleet', entityType: 'vehicle', status: 'active', completeness: 'complete' });
+  assert.equal(actions.compatible.length, 0);
 });
 
 test('schemas are returned for one authorized capability and hide context fields', () => {

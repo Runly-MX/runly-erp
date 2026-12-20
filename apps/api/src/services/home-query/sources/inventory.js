@@ -148,6 +148,6 @@ export function createInventorySource({ prisma, access = createInventoryAccess({
       { key: 'model', label: 'Modelo' }, { key: 'location', label: 'Ubicación' }, { key: 'area', label: 'Área' }, { key: 'status', label: 'Estado' },
       { key: 'adminStatus', label: 'Estado administrativo' },
     ],
-    custom: { prepare, execute, scopeOf },
+    custom: { prepare, execute, scopeOf, filterSchema: analyticsFiltersSchema },
   };
 }

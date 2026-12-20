@@ -1,0 +1,900 @@
+{
+ "summary": {
+  "total": 336,
+  "byExecution": {
+   "read-run": 210,
+   "proposal-after-human-approval": 99,
+   "home-query-only": 8,
+   "intelligence-runtime": 19
+  },
+  "byKind": {
+   "read": 237,
+   "modification": 99
+  },
+  "byEntityStatus": {
+   "declared": 187,
+   "pending": 8,
+   "by-design": 13,
+   "multi": 42,
+   "transversal": 86
+  },
+  "mcpTools": 74,
+  "entities": 62,
+  "modulesWithCapabilities": 22,
+  "officialModules": 29,
+  "officialWithoutCapabilities": [
+   "runly.automations",
+   "runly.company",
+   "runly.growth",
+   "runly.notifications",
+   "runly.pos",
+   "runly.bookings",
+   "runly.ticketing"
+  ],
+  "surfaces": {
+   "mcp": 328,
+   "mirai": 237,
+   "home": 8
+  },
+  "protocolBindings": 441,
+  "batchSupport": 0,
+  "persistentHomeSources": [
+   "runly.inventory:home_item",
+   "runly.purchases:home_invoice",
+   "runly.purchases:home_order"
+  ],
+  "legacyMirai": {
+   "modules": 17,
+   "tools": 75,
+   "actions": 43
+  },
+  "byModule": {
+   "runly.activity": {
+    "total": 1,
+    "declared": 1,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 0
+   },
+   "runly.attendance": {
+    "total": 5,
+    "declared": 0,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 5
+   },
+   "runly.calendar": {
+    "total": 9,
+    "declared": 7,
+    "multi": 1,
+    "transversal": 0,
+    "by-design": 1,
+    "pending": 0
+   },
+   "runly.canvas": {
+    "total": 6,
+    "declared": 5,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 1,
+    "pending": 0
+   },
+   "runly.catalog": {
+    "total": 6,
+    "declared": 6,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 0
+   },
+   "runly.chat": {
+    "total": 6,
+    "declared": 6,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 0
+   },
+   "runly.contacts": {
+    "total": 5,
+    "declared": 5,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 0
+   },
+   "runly.core": {
+    "total": 32,
+    "declared": 0,
+    "multi": 9,
+    "transversal": 22,
+    "by-design": 1,
+    "pending": 0
+   },
+   "runly.documents": {
+    "total": 5,
+    "declared": 3,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 2,
+    "pending": 0
+   },
+   "runly.files": {
+    "total": 25,
+    "declared": 9,
+    "multi": 0,
+    "transversal": 14,
+    "by-design": 2,
+    "pending": 0
+   },
+   "runly.fleet": {
+    "total": 37,
+    "declared": 12,
+    "multi": 6,
+    "transversal": 18,
+    "by-design": 1,
+    "pending": 0
+   },
+   "runly.hr": {
+    "total": 9,
+    "declared": 8,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 1
+   },
+   "runly.identity": {
+    "total": 1,
+    "declared": 0,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 1
+   },
+   "runly.inventory": {
+    "total": 31,
+    "declared": 10,
+    "multi": 6,
+    "transversal": 13,
+    "by-design": 2,
+    "pending": 0
+   },
+   "runly.ledger": {
+    "total": 8,
+    "declared": 7,
+    "multi": 1,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 0
+   },
+   "runly.lms": {
+    "total": 50,
+    "declared": 50,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 0
+   },
+   "runly.notes": {
+    "total": 8,
+    "declared": 8,
+    "multi": 0,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 0
+   },
+   "runly.pfm": {
+    "total": 12,
+    "declared": 10,
+    "multi": 1,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 1
+   },
+   "runly.projects": {
+    "total": 14,
+    "declared": 12,
+    "multi": 2,
+    "transversal": 0,
+    "by-design": 0,
+    "pending": 0
+   },
+   "runly.purchases": {
+    "total": 41,
+    "declared": 7,
+    "multi": 14,
+    "transversal": 19,
+    "by-design": 1,
+    "pending": 0
+   },
+   "runly.studio": {
+    "total": 15,
+    "declared": 13,
+    "multi": 1,
+    "transversal": 0,
+    "by-design": 1,
+    "pending": 0
+   },
+   "runly.website": {
+    "total": 10,
+    "declared": 8,
+    "multi": 1,
+    "transversal": 0,
+    "by-design": 1,
+    "pending": 0
+   }
+  }
+ },
+ "entities": [
+  {
+   "moduleKey": "runly.activity",
+   "entityKey": "activity",
+   "singular": "actividad",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.calendar",
+   "entityKey": "calendar",
+   "singular": "calendario",
+   "plural": "calendarios",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 2,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.calendar",
+   "entityKey": "event",
+   "singular": "evento",
+   "plural": "eventos",
+   "aliases": [
+    "cita",
+    "agenda"
+   ],
+   "idType": "uuid",
+   "capabilities": 7,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.canvas",
+   "entityKey": "board",
+   "singular": "tablero",
+   "plural": "plano",
+   "aliases": [
+    "planos"
+   ],
+   "idType": "uuid",
+   "capabilities": 3,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.canvas",
+   "entityKey": "hotspot",
+   "singular": "punto",
+   "plural": "hotspot",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 2,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.catalog",
+   "entityKey": "category",
+   "singular": "categoria",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 2,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.catalog",
+   "entityKey": "product",
+   "singular": "producto",
+   "plural": "productos",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 4,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.chat",
+   "entityKey": "conversation",
+   "singular": "conversacion",
+   "plural": "mensajes",
+   "aliases": [
+    "chat"
+   ],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.chat",
+   "entityKey": "recording",
+   "singular": "grabacion",
+   "plural": "grabaciones",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.chat",
+   "entityKey": "transcript",
+   "singular": "transcripcion",
+   "plural": "transcripciones",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 4,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.contacts",
+   "entityKey": "contact",
+   "singular": "contacto",
+   "plural": "contactos",
+   "aliases": [
+    "proveedor",
+    "proveedores",
+    "cliente",
+    "clientes"
+   ],
+   "idType": "uuid",
+   "capabilities": 5,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.documents",
+   "entityKey": "document",
+   "singular": "documento",
+   "plural": "documentos",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 3,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.files",
+   "entityKey": "file",
+   "singular": "archivo",
+   "plural": "archivos",
+   "aliases": [
+    "fotografia",
+    "fotografias",
+    "foto",
+    "evidencia",
+    "evidencias",
+    "documentacion"
+   ],
+   "idType": "uuid",
+   "capabilities": 6,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.files",
+   "entityKey": "folder",
+   "singular": "carpeta",
+   "plural": "carpetas",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 3,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.fleet",
+   "entityKey": "driver",
+   "singular": "conductor",
+   "plural": "conductores",
+   "aliases": [
+    "chofer"
+   ],
+   "idType": "uuid",
+   "capabilities": 19,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.fleet",
+   "entityKey": "insurance_policy",
+   "singular": "poliza",
+   "plural": "polizas",
+   "aliases": [
+    "seguro"
+   ],
+   "idType": "uuid",
+   "capabilities": 20,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.fleet",
+   "entityKey": "service",
+   "singular": "mantenimiento",
+   "plural": "mantenimientos",
+   "aliases": [
+    "servicio",
+    "reporte"
+   ],
+   "idType": "uuid",
+   "capabilities": 20,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.fleet",
+   "entityKey": "vehicle",
+   "singular": "vehiculo",
+   "plural": "vehiculos",
+   "aliases": [
+    "camioneta",
+    "camionetas",
+    "unidad"
+   ],
+   "idType": "uuid",
+   "capabilities": 25,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.hr",
+   "entityKey": "department",
+   "singular": "departamento",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.hr",
+   "entityKey": "employee",
+   "singular": "empleado",
+   "plural": "empleados",
+   "aliases": [
+    "personal"
+   ],
+   "idType": "uuid",
+   "capabilities": 6,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.hr",
+   "entityKey": "position",
+   "singular": "puesto",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.inventory",
+   "entityKey": "file",
+   "singular": "archivo",
+   "plural": "archivos",
+   "aliases": [
+    "fotografia",
+    "fotografias",
+    "foto",
+    "evidencia",
+    "evidencias",
+    "documentacion"
+   ],
+   "idType": "uuid",
+   "capabilities": 5,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.inventory",
+   "entityKey": "item",
+   "singular": "equipo",
+   "plural": "equipos",
+   "aliases": [
+    "activo",
+    "computadora",
+    "switch",
+    "serie"
+   ],
+   "idType": "uuid",
+   "capabilities": 29,
+   "producesResultSets": true
+  },
+  {
+   "moduleKey": "runly.inventory",
+   "entityKey": "order",
+   "singular": "orden de compra",
+   "plural": "ordenes de compra",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 2,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.ledger",
+   "entityKey": "account",
+   "singular": "cuenta",
+   "plural": "cuentas",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 2,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.ledger",
+   "entityKey": "category",
+   "singular": "categoria",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.ledger",
+   "entityKey": "group",
+   "singular": "group",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.ledger",
+   "entityKey": "transaction",
+   "singular": "transaccion",
+   "plural": "movimientos",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 5,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "assessment",
+   "singular": "evaluacion",
+   "plural": "evaluaciones",
+   "aliases": [
+    "examen"
+   ],
+   "idType": "uuid",
+   "capabilities": 12,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "assessment_activity",
+   "singular": "assessment_activity",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 5,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "assessment_grader",
+   "singular": "assessment_grader",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 3,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "assessment_participant",
+   "singular": "assessment_participant",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "assessment_question",
+   "singular": "assessment_question",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 5,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "assessment_result",
+   "singular": "assessment_result",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 2,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "certificate_template",
+   "singular": "certificate_template",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 2,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "course",
+   "singular": "curso",
+   "plural": "cursos",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 5,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "enrollment",
+   "singular": "enrollment",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "lesson",
+   "singular": "leccion",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 4,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "quiz_question",
+   "singular": "quiz_question",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 5,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.lms",
+   "entityKey": "section",
+   "singular": "section",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 5,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.notes",
+   "entityKey": "note",
+   "singular": "nota",
+   "plural": "notas",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 6,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.notes",
+   "entityKey": "note_folder",
+   "singular": "note_folder",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.notes",
+   "entityKey": "note_tag",
+   "singular": "note_tag",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.pfm",
+   "entityKey": "budget",
+   "singular": "presupuesto",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 4,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.pfm",
+   "entityKey": "category",
+   "singular": "categoria",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.pfm",
+   "entityKey": "movement",
+   "singular": "movimiento",
+   "plural": "gasto",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 6,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.pfm",
+   "entityKey": "wallet",
+   "singular": "cartera",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 2,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.projects",
+   "entityKey": "project",
+   "singular": "proyecto",
+   "plural": "proyectos",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 7,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.projects",
+   "entityKey": "task",
+   "singular": "tarea",
+   "plural": "tareas",
+   "aliases": [
+    "pendientes"
+   ],
+   "idType": "uuid",
+   "capabilities": 8,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.projects",
+   "entityKey": "time_entry",
+   "singular": "horas",
+   "plural": "tiempo",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.purchases",
+   "entityKey": "invoice",
+   "singular": "factura",
+   "plural": "facturas",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 27,
+   "producesResultSets": true
+  },
+  {
+   "moduleKey": "runly.purchases",
+   "entityKey": "order",
+   "singular": "orden de compra",
+   "plural": "ordenes de compra",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 32,
+   "producesResultSets": true
+  },
+  {
+   "moduleKey": "runly.purchases",
+   "entityKey": "quote",
+   "singular": "cotizacion",
+   "plural": "cotizaciones",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 26,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.purchases",
+   "entityKey": "receipt",
+   "singular": "recepcion",
+   "plural": "recepciones",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 27,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.purchases",
+   "entityKey": "request",
+   "singular": "solicitud de compra",
+   "plural": "solicitudes de compra",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 27,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.studio",
+   "entityKey": "asset",
+   "singular": "asset",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 2,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.studio",
+   "entityKey": "design",
+   "singular": "diseno",
+   "plural": "disenos",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 7,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.studio",
+   "entityKey": "template",
+   "singular": "plantilla",
+   "plural": "plantillas",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 6,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.website",
+   "entityKey": "media_asset",
+   "singular": "media_asset",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.website",
+   "entityKey": "page",
+   "singular": "pagina",
+   "plural": "paginas",
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 4,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.website",
+   "entityKey": "release",
+   "singular": "publicacion",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 4,
+   "producesResultSets": false
+  },
+  {
+   "moduleKey": "runly.website",
+   "entityKey": "site",
+   "singular": "sitio",
+   "plural": null,
+   "aliases": [],
+   "idType": "uuid",
+   "capabilities": 1,
+   "producesResultSets": false
+  }
+ ]
+}

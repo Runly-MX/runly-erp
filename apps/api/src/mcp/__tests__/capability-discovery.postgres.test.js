@@ -5,7 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { buildDiscoveryContext } from '../../services/intelligence/capability-context.js';
 import { createCapabilityRegistry } from '../registry.js';
 
-// MI02-A1 authorization lab. STATUS: PREPARED, NOT EXECUTED (Docker/PostgreSQL unavailable when written).
+// MI02-A1 authorization lab. Run only against a disposable migrated database.
 // Needs a disposable PostgreSQL with the Prisma migrations applied (see docs/mirai-3/37-MI02A1-PG-LAB.md).
 // Skipped unless RUNLY_MI02A1_LAB_URL points at 127.0.0.1/localhost and a database named runly_mi02a1_lab*.
 const url = process.env.RUNLY_MI02A1_LAB_URL;
@@ -36,7 +36,6 @@ test('discovery follows real memberships, grants, company modules and revocation
   made.companies.push(A.id, B.id);
   const mkUser = async name => { const id = await uuid(); const p = await db.userProfile.create({ data: { authUserId: id, email: `${id}@example.test`, displayName: name } }); made.profiles.push(p.id); return p; };
   const [alice, bob] = [await mkUser('alice'), await mkUser('bob')];
-  const perm = async key => { const p = await db.permission.create({ data: { key: `${key}.${tag}`, name: key } }); made.permissions.push(p.id); return p; };
   const mod = async (key, acl) => { const m = await db.runlyModule.upsert({ where: { key }, update: { manifest: { acl: { module: acl } } }, create: { key, name: key, version: '0.0.0', manifest: { acl: { module: acl } } } }); made.modules.push(m.id); return m; };
   const invMod = await mod('runly.inventory', 'inventory.item.read'), purMod = await mod('runly.purchases', 'purchases.access');
   const readInv = await db.permission.upsert({ where: { key: 'inventory.item.read' }, update: {}, create: { key: 'inventory.item.read', name: 'inv read' } });
@@ -59,10 +58,20 @@ test('discovery follows real memberships, grants, company modules and revocation
   queries.length = 0; const cache = new Map();
   await found(A.id, alice, 'inventario', cache); const first = queries.length; await found(A.id, alice, 'inventario', cache);
   assert.equal(queries.length, first, 'a second discovery in the same request issues no SQL');
-  console.log(JSON.stringify({ sqlPerRequest: first }));
+  assert.ok(queries.every(q => /^\s*SELECT\b/i.test(q)), 'discovery performs only reads');
+  queries.length = 0;
+  const simultaneous = await Promise.all([
+    found(A.id, alice, 'inventario'), found(B.id, alice, 'facturas'),
+    found(A.id, alice, 'facturas'), found(B.id, alice, 'inventario'),
+  ]);
+  assert.deepEqual(simultaneous.map(items => [...new Set(items)]), [['runly.inventory'], ['runly.purchases'], [], []]);
+  const concurrentQueries = queries.length;
   // Revocation and module disablement take effect on the next request.
   await db.rolePermission.deleteMany({ where: { roleId: roleA.id } });
   assert.ok(!(await found(A.id, alice, 'inventario')).includes('runly.inventory'));
   await db.companyModule.updateMany({ where: { companyId: B.id, moduleId: purMod.id }, data: { enabled: false } });
   assert.ok(!(await found(B.id, alice, 'facturas')).includes('runly.purchases'));
+  await db.membership.updateMany({ where: { companyId: B.id, userId: alice.id }, data: { enabled: false } });
+  await assert.rejects(found(B.id, alice, 'facturas'), /membres|empresa|acceso/i);
+  console.log(JSON.stringify({ sqlPerRequest: first, concurrentRequests: simultaneous.length, concurrentQueries }));
 });

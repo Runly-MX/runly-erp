@@ -1,6 +1,11 @@
 // Derives discovery metadata for every existing MCP binding. Nothing here executes or enables a tool:
 // it only classifies what the transport registry already declares (MirAI tools are reused by MCP adapters).
 import { classifyEntity, ENTITY_LABELS, SELECTION_OP } from './capability-entities.js';
+import { z } from 'zod';
+import { queryPlanSchema } from '../home-query/plan.js';
+import { filterSchema } from '../home-query/sources/executor.js';
+import { supportsPersistentResultSet } from '../home-query/sources/index.js';
+import { DUPLICATE_FIELDS } from '../capabilities/inventory-analytics.js';
 
 const PURPOSE = [[/count|total|cuant/i, 'count'], [/search|find|buscar|deep/i, 'search'], [/list|lista|_all|recent/i, 'list']];
 const purposeOf = name => PURPOSE.find(([re]) => re.test(name))?.[1] ?? 'get';
@@ -69,16 +74,39 @@ export function annotateTransportCatalog(universal, tools, { titles = {} } = {})
 // 'home' surface that generate and refine ResultSets. No executor is added: Home keeps running them.
 export function declareHomeCapabilities(universal, sources) {
   for (const s of sources) {
+    const persistent = supportsPersistentResultSet(s);
+    const filters = s.custom?.filterSchema ?? filterSchema(s);
+    const dimensions = Object.keys(s.dimensions ?? {});
+    const measures = Object.keys(s.measures ?? {});
+    const plans = s.ops.map(op => {
+      const duplicates = op === 'duplicates';
+      const shape = { ...queryPlanSchema.shape, module: z.literal(s.module), entity: z.literal(s.entity), op: z.literal(op),
+        filters: (duplicates ? filters.pick({ adminStatus: true }) : filters).default({}) };
+      delete shape.groupBy;
+      delete shape.measure;
+      delete shape.field;
+      if (op === 'group') shape.groupBy = z.enum(dimensions);
+      if (!duplicates && measures.length) shape.measure = z.enum(measures).optional();
+      if (duplicates) shape.field = z.enum(Object.keys(DUPLICATE_FIELDS)).optional();
+      if (duplicates || !s.period && s.module !== 'runly.inventory') delete shape.period;
+      if (duplicates || s.module !== 'runly.inventory') delete shape.terms;
+      return z.strictObject(shape);
+    });
+    const inputSchema = z.toJSONSchema(plans.length === 1 ? plans[0] : z.union(plans), { io: 'input' });
     universal.declareEntity(s.module, s.entity);
     universal.register({
       id: `home:${s.module}:${s.entity}`, moduleKey: s.module, operation: `home_${s.entity}`, permission: s.permission,
       scope: 'home:read', mode: 'query', approvalPolicy: 'none', guarantee: 'read-only',
-      inputSchema: { type: 'object', properties: { query: { type: 'string' } } }, outputSchema: { type: 'object' },
+      inputSchema, outputSchema: { type: 'object', properties: {
+        status: { enum: ['ok', 'needs_input'] }, result: { type: 'object', properties: { kind: { type: 'string' }, total: { type: 'integer' } } },
+      }, required: ['status'] },
     }, {
       capabilityId: `${s.module}:home_${s.entity}`, entityKey: s.entity, entityStatus: 'declared', entities: [s.entity], entityEvidence: 'home-source',
-      purpose: 'list', operationKind: 'read', title: s.label, description: `Consulta Home de ${s.noun ?? s.label}: lista, cuenta y agrupa; conserva resultados.`,
+      purpose: 'list', operationKind: 'read', title: s.label, description: `Consulta Home de ${s.noun?.[1] ?? s.label}. Operaciones: ${s.ops.join(', ')}.`,
       supportedSurfaces: ['home', 'mirai'], implementationReference: { bindingId: `home:${s.module}:${s.entity}`, runtime: 'home-query' }, aliases: [s.entity, s.noun, ...labelsOf([s.entity])].filter(Boolean), weakAliases: vocabulary(s.module),
-      resultSetSupport: { generates: true, consumes: true, entityTypes: [s.entity], selections: ['dynamic', 'stable', 'page'], aggregations: true, requiresCompleteCoverage: false, revalidate: true },
+      supportedFilters: Object.keys(filters.shape), supportedAggregations: dimensions,
+      pagination: s.ops.includes('list') ? { mode: 'page', maximum: queryPlanSchema.shape.limit.unwrap().maxValue } : null,
+      resultSetSupport: persistent ? { generates: true, consumes: true, entityTypes: [s.entity], selections: ['dynamic', 'stable', 'page'], aggregations: true, requiresCompleteCoverage: false, revalidate: true } : { generates: false, consumes: false },
     });
   }
 }

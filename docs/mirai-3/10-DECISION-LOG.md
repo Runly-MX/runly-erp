@@ -1,5 +1,11 @@
 # Registro de decisiones
 
+## MI02-A1 — 2026-12-19
+
+- Los descriptores Home se derivan del plan y de las fuentes que ejecuta Home Query. Inventario, órdenes y facturas de Compras son las fuentes que anuncian persistencia de ResultSets.
+- La prueba PostgreSQL actual confirma que la autorización se agrupa por solicitud. Permisos revocados dejan de aparecer en la siguiente solicitud.
+- Los recuentos de capacidad se regeneran desde código. Conservamos la matriz, las cifras y los veredictos anteriores como evidencia histórica. [Informe actual](46-MI02A1-REPORT.md).
+
 ## MI01-E — 2026-12-13
 
 - Certificar con frontend de producción, API nativa, GoTrue y SQL reales; separar los proveedores HTTP simulados y fixtures unitarios de esa evidencia.

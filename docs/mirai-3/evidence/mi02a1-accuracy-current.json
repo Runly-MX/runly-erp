@@ -1,0 +1,11 @@
+{
+ "positives": 31,
+ "top1": 0.9,
+ "top3": 1,
+ "top5": 1,
+ "negatives": 4,
+ "negativeRejected": 4,
+ "ambiguous": 2,
+ "ambiguitySurfaced": 2,
+ "misses": []
+}

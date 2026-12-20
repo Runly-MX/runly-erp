@@ -173,7 +173,7 @@ export function builderSource(mod, entry, model, columns, prisma) {
     dimensions, measures, quick: [...(entry.dimensions ?? []).slice(0, 3), 'month'].slice(0, 3),
     period: { label: periodField.label, field: periodField.name, date: periodField.type === 'date' }, periodLabel: '',
     columns: listColumns,
-    custom: { prepare, execute },
+    custom: { prepare, execute, filterSchema: schema },
   };
 }
 

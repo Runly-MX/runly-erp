@@ -1,0 +1,528 @@
+{
+ "synthetic": [
+  {
+   "capabilities": 10,
+   "legacy": {
+    "firstCallMs": 2.07,
+    "p50": 14.165,
+    "p95": 14.165,
+    "p99": 14.165,
+    "heapKB": 269,
+    "authChecksPerSearch": 10,
+    "examinedPerSearch": 10,
+    "tokensDiscoveryReply": 677,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 1
+   },
+   "indexed": {
+    "firstCallMs": 1.82,
+    "p50": 0.691,
+    "p95": 0.691,
+    "p99": 0.691,
+    "heapKB": 167,
+    "authChecksPerSearch": 6,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 719,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 1
+   }
+  },
+  {
+   "capabilities": 50,
+   "legacy": {
+    "firstCallMs": 0.43,
+    "p50": 0.459,
+    "p95": 0.726,
+    "p99": 0.726,
+    "heapKB": 475,
+    "authChecksPerSearch": 50,
+    "examinedPerSearch": 50,
+    "tokensDiscoveryReply": 681,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 3
+   },
+   "indexed": {
+    "firstCallMs": 0.76,
+    "p50": 0.275,
+    "p95": 0.357,
+    "p99": 0.357,
+    "heapKB": 227,
+    "authChecksPerSearch": 4,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 722,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 3
+   }
+  },
+  {
+   "capabilities": 100,
+   "legacy": {
+    "firstCallMs": 0.73,
+    "p50": 0.681,
+    "p95": 1.532,
+    "p99": 1.532,
+    "heapKB": 742,
+    "authChecksPerSearch": 100,
+    "examinedPerSearch": 100,
+    "tokensDiscoveryReply": 681,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 6
+   },
+   "indexed": {
+    "firstCallMs": 1.79,
+    "p50": 0.217,
+    "p95": 0.449,
+    "p99": 0.449,
+    "heapKB": 408,
+    "authChecksPerSearch": 3,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 722,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 6
+   }
+  },
+  {
+   "capabilities": 250,
+   "legacy": {
+    "firstCallMs": 2.64,
+    "p50": 2.933,
+    "p95": 6.086,
+    "p99": 6.086,
+    "heapKB": 1976,
+    "authChecksPerSearch": 250,
+    "examinedPerSearch": 250,
+    "tokensDiscoveryReply": 683,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 15
+   },
+   "indexed": {
+    "firstCallMs": 4.04,
+    "p50": 0.174,
+    "p95": 0.354,
+    "p99": 0.354,
+    "heapKB": 814,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 724,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 15
+   }
+  },
+  {
+   "capabilities": 500,
+   "legacy": {
+    "firstCallMs": 4.96,
+    "p50": 3.178,
+    "p95": 5.121,
+    "p99": 5.337,
+    "heapKB": 3363,
+    "authChecksPerSearch": 500,
+    "examinedPerSearch": 500,
+    "tokensDiscoveryReply": 683,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 30
+   },
+   "indexed": {
+    "firstCallMs": 6.84,
+    "p50": 0.236,
+    "p95": 0.979,
+    "p99": 2.421,
+    "heapKB": 1518,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 724,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 30
+   }
+  },
+  {
+   "capabilities": 1000,
+   "legacy": {
+    "firstCallMs": 11.03,
+    "p50": 5.99,
+    "p95": 10.026,
+    "p99": 10.727,
+    "heapKB": 6741,
+    "authChecksPerSearch": 1000,
+    "examinedPerSearch": 1000,
+    "tokensDiscoveryReply": 683,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 59
+   },
+   "indexed": {
+    "firstCallMs": 10.94,
+    "p50": 0.261,
+    "p95": 1.228,
+    "p99": 2.558,
+    "heapKB": 2951,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 724,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 59
+   }
+  },
+  {
+   "capabilities": 2500,
+   "legacy": {
+    "firstCallMs": 14.85,
+    "p50": 15.036,
+    "p95": 23.724,
+    "p99": 24.614,
+    "heapKB": 17960,
+    "authChecksPerSearch": 2500,
+    "examinedPerSearch": 2500,
+    "tokensDiscoveryReply": 687,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 148
+   },
+   "indexed": {
+    "firstCallMs": 31.14,
+    "p50": 0.507,
+    "p95": 1.521,
+    "p99": 3.196,
+    "heapKB": 7518,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 728,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 148
+   }
+  },
+  {
+   "capabilities": 5000,
+   "legacy": {
+    "firstCallMs": 27.4,
+    "p50": 38.939,
+    "p95": 51.125,
+    "p99": 57.661,
+    "heapKB": 7696,
+    "authChecksPerSearch": 5000,
+    "examinedPerSearch": 5000,
+    "tokensDiscoveryReply": 687,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 295
+   },
+   "indexed": {
+    "firstCallMs": 53.9,
+    "p50": 1.466,
+    "p95": 2.589,
+    "p99": 3.266,
+    "heapKB": 14865,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 728,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 295
+   }
+  }
+ ],
+ "restricted": [
+  {
+   "capabilities": 10,
+   "tokensA_allSchemas": 981,
+   "tokensB_summary": 121,
+   "tokensC_progressive": 1096,
+   "tokensD_knownDomain": 355,
+   "tokensE_resultSet": 3823,
+   "bytesA_allSchemas": 2941,
+   "bytesB_summary": 361,
+   "bytesC_progressive": 3288,
+   "bytesD_knownDomain": 1064,
+   "bytesE_resultSet": 11467,
+   "initialTools": 3,
+   "initialToolTokens": 451,
+   "finalSchemas": 1,
+   "progressiveSteps": 3,
+   "knownDomainSteps": 2,
+   "resultSetSteps": 2,
+   "resultSetFixture": "real Inventory Home contract, synthetic authorized header; no SQL in benchmark"
+  },
+  {
+   "capabilities": 50,
+   "tokensA_allSchemas": 4922,
+   "tokensB_summary": 612,
+   "tokensC_progressive": 1105,
+   "tokensD_knownDomain": 491,
+   "tokensE_resultSet": 3823,
+   "bytesA_allSchemas": 14765,
+   "bytesB_summary": 1835,
+   "bytesC_progressive": 3313,
+   "bytesD_knownDomain": 1472,
+   "bytesE_resultSet": 11467,
+   "initialTools": 3,
+   "initialToolTokens": 451,
+   "finalSchemas": 1,
+   "progressiveSteps": 3,
+   "knownDomainSteps": 2,
+   "resultSetSteps": 2,
+   "resultSetFixture": "real Inventory Home contract, synthetic authorized header; no SQL in benchmark"
+  },
+  {
+   "capabilities": 100,
+   "tokensA_allSchemas": 9847,
+   "tokensB_summary": 1224,
+   "tokensC_progressive": 1104,
+   "tokensD_knownDomain": 627,
+   "tokensE_resultSet": 3823,
+   "bytesA_allSchemas": 29541,
+   "bytesB_summary": 3671,
+   "bytesC_progressive": 3312,
+   "bytesD_knownDomain": 1880,
+   "bytesE_resultSet": 11467,
+   "initialTools": 3,
+   "initialToolTokens": 451,
+   "finalSchemas": 1,
+   "progressiveSteps": 3,
+   "knownDomainSteps": 2,
+   "resultSetSteps": 2,
+   "resultSetFixture": "real Inventory Home contract, synthetic authorized header; no SQL in benchmark"
+  },
+  {
+   "capabilities": 250,
+   "tokensA_allSchemas": 24695,
+   "tokensB_summary": 3135,
+   "tokensC_progressive": 1107,
+   "tokensD_knownDomain": 627,
+   "tokensE_resultSet": 3823,
+   "bytesA_allSchemas": 74085,
+   "bytesB_summary": 9405,
+   "bytesC_progressive": 3319,
+   "bytesD_knownDomain": 1881,
+   "bytesE_resultSet": 11467,
+   "initialTools": 3,
+   "initialToolTokens": 451,
+   "finalSchemas": 1,
+   "progressiveSteps": 3,
+   "knownDomainSteps": 2,
+   "resultSetSteps": 2,
+   "resultSetFixture": "real Inventory Home contract, synthetic authorized header; no SQL in benchmark"
+  },
+  {
+   "capabilities": 500,
+   "tokensA_allSchemas": 49494,
+   "tokensB_summary": 6371,
+   "tokensC_progressive": 1110,
+   "tokensD_knownDomain": 627,
+   "tokensE_resultSet": 3823,
+   "bytesA_allSchemas": 148481,
+   "bytesB_summary": 19111,
+   "bytesC_progressive": 3329,
+   "bytesD_knownDomain": 1881,
+   "bytesE_resultSet": 11467,
+   "initialTools": 3,
+   "initialToolTokens": 451,
+   "finalSchemas": 1,
+   "progressiveSteps": 3,
+   "knownDomainSteps": 2,
+   "resultSetSteps": 2,
+   "resultSetFixture": "real Inventory Home contract, synthetic authorized header; no SQL in benchmark"
+  },
+  {
+   "capabilities": 1000,
+   "tokensA_allSchemas": 99097,
+   "tokensB_summary": 12847,
+   "tokensC_progressive": 1110,
+   "tokensD_knownDomain": 627,
+   "tokensE_resultSet": 3823,
+   "bytesA_allSchemas": 297291,
+   "bytesB_summary": 38541,
+   "bytesC_progressive": 3329,
+   "bytesD_knownDomain": 1881,
+   "bytesE_resultSet": 11467,
+   "initialTools": 3,
+   "initialToolTokens": 451,
+   "finalSchemas": 1,
+   "progressiveSteps": 3,
+   "knownDomainSteps": 2,
+   "resultSetSteps": 2,
+   "resultSetFixture": "real Inventory Home contract, synthetic authorized header; no SQL in benchmark"
+  },
+  {
+   "capabilities": 5000,
+   "tokensA_allSchemas": 498231,
+   "tokensB_summary": 66981,
+   "tokensC_progressive": 1117,
+   "tokensD_knownDomain": 630,
+   "tokensE_resultSet": 3823,
+   "bytesA_allSchemas": 1494691,
+   "bytesB_summary": 200941,
+   "bytesC_progressive": 3351,
+   "bytesD_knownDomain": 1889,
+   "bytesE_resultSet": 11467,
+   "initialTools": 3,
+   "initialToolTokens": 451,
+   "finalSchemas": 1,
+   "progressiveSteps": 3,
+   "knownDomainSteps": 2,
+   "resultSetSteps": 2,
+   "resultSetFixture": "real Inventory Home contract, synthetic authorized header; no SQL in benchmark"
+  },
+  {
+   "capabilities": 1000,
+   "impl": "legacy",
+   "scenario": "restricted-2-of-40-modules",
+   "p50": 1.992,
+   "p95": 1.992,
+   "authChecksPerSearch": 50,
+   "examinedPerSearch": 1000,
+   "recallOfAuthorizedTarget": 1
+  },
+  {
+   "capabilities": 1000,
+   "impl": "indexed",
+   "scenario": "restricted-2-of-40-modules",
+   "p50": 0.925,
+   "p95": 0.925,
+   "authChecksPerSearch": 2,
+   "examinedPerSearch": 6,
+   "recallOfAuthorizedTarget": 1
+  },
+  {
+   "capabilities": 5000,
+   "impl": "legacy",
+   "scenario": "restricted-2-of-40-modules",
+   "p50": 2.883,
+   "p95": 4.647,
+   "authChecksPerSearch": 250,
+   "examinedPerSearch": 5000,
+   "recallOfAuthorizedTarget": 1
+  },
+  {
+   "capabilities": 5000,
+   "impl": "indexed",
+   "scenario": "restricted-2-of-40-modules",
+   "p50": 2.329,
+   "p95": 4.483,
+   "authChecksPerSearch": 2,
+   "examinedPerSearch": 6,
+   "recallOfAuthorizedTarget": 1
+  }
+ ],
+ "concurrency": [
+  {
+   "capabilities": 1000,
+   "impl": "legacy",
+   "concurrent": 1,
+   "totalMs": 94.4,
+   "perSearchP95": 13.021
+  },
+  {
+   "capabilities": 1000,
+   "impl": "legacy",
+   "concurrent": 10,
+   "totalMs": 935.3,
+   "perSearchP95": 12.063
+  },
+  {
+   "capabilities": 1000,
+   "impl": "legacy",
+   "concurrent": 50,
+   "totalMs": 4665.6,
+   "perSearchP95": 11.848
+  },
+  {
+   "capabilities": 1000,
+   "impl": "indexed",
+   "concurrent": 1,
+   "totalMs": 7.2,
+   "perSearchP95": 1.041
+  },
+  {
+   "capabilities": 1000,
+   "impl": "indexed",
+   "concurrent": 10,
+   "totalMs": 41.7,
+   "perSearchP95": 0.69
+  },
+  {
+   "capabilities": 1000,
+   "impl": "indexed",
+   "concurrent": 50,
+   "totalMs": 166.4,
+   "perSearchP95": 0.42
+  },
+  {
+   "capabilities": 5000,
+   "impl": "legacy",
+   "concurrent": 1,
+   "totalMs": 440.6,
+   "perSearchP95": 52.158
+  },
+  {
+   "capabilities": 5000,
+   "impl": "legacy",
+   "concurrent": 10,
+   "totalMs": 4755,
+   "perSearchP95": 55.742
+  },
+  {
+   "capabilities": 5000,
+   "impl": "legacy",
+   "concurrent": 50,
+   "totalMs": 25163.2,
+   "perSearchP95": 58.76
+  },
+  {
+   "capabilities": 5000,
+   "impl": "indexed",
+   "concurrent": 1,
+   "totalMs": 30,
+   "perSearchP95": 5.009
+  },
+  {
+   "capabilities": 5000,
+   "impl": "indexed",
+   "concurrent": 10,
+   "totalMs": 157.1,
+   "perSearchP95": 3.124
+  },
+  {
+   "capabilities": 5000,
+   "impl": "indexed",
+   "concurrent": 50,
+   "totalMs": 730.5,
+   "perSearchP95": 2.652
+  }
+ ],
+ "real": {
+  "mcpTools": 74,
+  "searches": 8,
+  "p50": 0.047,
+  "p95": 3.807,
+  "authChecksPerSearch": 4,
+  "examinedPerSearch": 6.6
+ }
+}

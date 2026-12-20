@@ -10,6 +10,7 @@ import { loadBuilderSources } from './builder.js';
 
 export const sourceKey = (s) => `${s.module}:${s.entity}`;
 export const sourceTool = (s) => `home.${s.module}.${s.entity}`;
+export const supportsPersistentResultSet = (s) => (s.module === 'runly.inventory' && s.entity === 'item') || s.module === 'runly.purchases';
 
 export function createHomeSources({ prisma, extra = [] }) {
   return [

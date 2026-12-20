@@ -1,0 +1,22 @@
+{
+  "sourceBase": "84599280ddc28f878d8d07c450c0da7d0a6786b6",
+  "image": "postgres:18-alpine",
+  "version": "18.6",
+  "bytes": 35722943,
+  "migrations": 355,
+  "checks": 1,
+  "queriesPerRequest": 11,
+  "queriesForSecondDiscoveryInRequest": 0,
+  "concurrentRequests": 4,
+  "concurrentQueries": 41,
+  "isolation": [
+    "distinct company roles",
+    "outsider denied",
+    "role permission revoked",
+    "company module disabled",
+    "membership revoked"
+  ],
+  "imagesBuilt": 0,
+  "volumesCreated": 0,
+  "cleanupVerified": true
+}
