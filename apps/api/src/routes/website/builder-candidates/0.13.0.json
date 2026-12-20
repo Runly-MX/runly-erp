@@ -24622,64 +24622,6 @@
       }
     },
     {
-      "type": "ProductCollectionBlock",
-      "label": "Colección de productos personalizable",
-      "category": "atlas-ecommerce",
-      "group": "ecommerce",
-      "slots": [
-        "card"
-      ],
-      "defaultProps": {
-        "categorySlug": "",
-        "limit": 8,
-        "columns": 4,
-        "tabletColumns": 2,
-        "mobileColumns": 1,
-        "gap": 24,
-        "detailHref": "/producto"
-      },
-      "fields": {
-        "categorySlug": {
-          "type": "text",
-          "label": "Slug de categoría (opcional)"
-        },
-        "limit": {
-          "type": "number",
-          "label": "Máximo de productos",
-          "min": 1,
-          "max": 48
-        },
-        "columns": {
-          "type": "number",
-          "label": "Columnas en escritorio",
-          "min": 1,
-          "max": 6
-        },
-        "tabletColumns": {
-          "type": "number",
-          "label": "Columnas en tableta",
-          "min": 1,
-          "max": 4
-        },
-        "mobileColumns": {
-          "type": "number",
-          "label": "Columnas en teléfono",
-          "min": 1,
-          "max": 2
-        },
-        "gap": {
-          "type": "number",
-          "label": "Separación (px)",
-          "min": 0,
-          "max": 96
-        },
-        "detailHref": {
-          "type": "link",
-          "label": "Página de detalle del producto"
-        }
-      }
-    },
-    {
       "type": "ProductDetailBlock",
       "label": "Detalle de producto",
       "category": "atlas-ecommerce",

@@ -13,8 +13,9 @@ const effects = `import{isValidEffect}from'./apps/api/src/services/website-block
 
 test('W4 candidate catalogs add the new elements, the collection and the binding contract', () => {
   const { canonical, erp } = websiteCandidateCatalogs({ NODE_ENV: 'test', RUNLY_WEBSITE_CANDIDATE_VERSION: '0.13.0' })
-  assert.equal(erp.blocks.length, canonical.blocks.length + 1)
-  for (const type of ['VideoElementBlock', 'ShapeElementBlock', 'DividerElementBlock', 'ProductCollectionBlock']) assert.ok(erp.blocks.some((block) => block.type === type), type)
+  // Ticketing and the product collection read ERP data, so only the ERP variant lists them; canonical equals the Hub's byte for byte.
+  assert.deepEqual(erp.blocks.filter((block) => !canonical.blocks.some((other) => other.type === block.type)).map((block) => block.type), ['TicketingEventBlock', 'ProductCollectionBlock'])
+  for (const type of ['VideoElementBlock', 'ShapeElementBlock', 'DividerElementBlock']) assert.ok(canonical.blocks.some((block) => block.type === type), type)
   assert.deepEqual(erp.blocks.find((block) => block.type === 'ProductCollectionBlock').slots, ['card'])
   assert.deepEqual(erp.capabilities, { motion: 2, responsive: 1, binding: 1 })
   assert.ok(erp.universalProps._bind && erp.universalProps._scrollProgress)
