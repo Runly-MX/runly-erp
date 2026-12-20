@@ -41,7 +41,7 @@ No npm publication, push or deploy. No AI dependencies.
 
 ### 3.1 Sources and fields
 
-`BIND_SOURCES` (exported, copied into the catalog as `bindingSources`):
+`BIND_SOURCES` (exported; the catalog carries it implicitly through the `universalProps` grammar of `_bind`, no separate catalog key):
 
 | Source | Fields (kind) |
 |---|---|
