@@ -16,14 +16,16 @@ export const REQUIREMENT_LABELS = Object.freeze({
 })
 
 
-const COMMERCE = new Set(['CartBlock', 'CartPageBlock', 'ProductCollectionBlock', 'ProductDetailTemplateBlock', 'RelatedProductsBlock'])
+const COMMERCE = new Set(['CartBlock', 'CartPageBlock', 'ProductCollectionBlock', 'ProductDetailTemplateBlock', 'RelatedProductsBlock', 'CartLinesBlock', 'CartCouponBlock', 'CartShippingBlock', 'CheckoutDetailsBlock', 'CartSummaryBlock', 'OrderReceiptBlock'])
+// W6 portal sections read the signed-in customer of the site.
+const ACCOUNTS = new Set(['AccountPortalBlock', 'CustomerOrdersBlock', 'CustomerAddressesBlock', 'CustomerFavoritesBlock', 'CustomerRequestsBlock', 'CustomerBookingsBlock', 'FavoriteToggleBlock'])
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 function scan(node, found, depth = 0) {
   if (!isObject(node) || depth > 12 || found.size === Object.keys(REQUIREMENT_LABELS).length) return
   if (node.type === 'ComponentRefBlock') found.add('components')
   if (COMMERCE.has(node.type)) found.add('commerce')
-  if (node.type === 'AccountPortalBlock') found.add('accounts')
+  if (ACCOUNTS.has(node.type)) found.add('accounts')
   for (const [key, value] of Object.entries(isObject(node.props) ? node.props : {})) {
     if (MOTION.has(key)) found.add('motion')
     else if (key === 'fluidType' && value === true) found.add('fluid-type')

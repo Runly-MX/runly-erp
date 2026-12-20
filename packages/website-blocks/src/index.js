@@ -5,6 +5,12 @@ import { ProductsGridBlock } from './productsGridBlock.jsx'
 import { ProductCardBlock }  from './productCardBlock.jsx'
 import { ProductCollectionBlock } from './productCollectionBlock.jsx'
 import { productDetailBlocks } from './productDetailBlocks.jsx'
+import * as atlasBuilder from '@raulbellosom/atlas-web-builder'
+import { checkoutBlocks } from './checkoutBlocks.jsx'
+import { portalBlocks } from './portalBlocks.jsx'
+import { serviceBlocks } from './serviceBlocks.jsx'
+// W6 store, portal and services blocks ship with the 0.14 candidate (same gate as the W5 dynamic blocks); the 0.11.1 pin keeps its catalog.
+const w6 = Boolean(atlasBuilder.DataScopeContext && atlasBuilder.useScopePreview)
 import { postBlocks } from './postBlocks.jsx'
 import { CartBlock }         from './cartBlock.jsx'
 import { BookingFormBlock }  from './bookingFormBlock.jsx'
@@ -139,10 +145,12 @@ export const ecommerceRunlyBlocks = [
   ProductCardBlock,
   CartBlock,
   ...mercadoBlocks,
+  ...(w6 ? [...checkoutBlocks, ...portalBlocks] : []),
 ]
 
 export const bookingsRunlyBlocks = [
   BookingFormBlock,
+  ...(w6 ? serviceBlocks : []),
 ]
 
 export const restaurantRunlyBlocks = [

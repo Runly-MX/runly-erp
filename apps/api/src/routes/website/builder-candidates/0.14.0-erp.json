@@ -20033,7 +20033,6 @@
         "mobileColumns": 1,
         "gap": 24,
         "pagination": true,
-        "showSearch": false,
         "showCategoryFilter": false,
         "category": "",
         "detailHref": ""
@@ -20056,10 +20055,6 @@
         "pagination": {
           "type": "toggle",
           "label": "Paginación"
-        },
-        "showSearch": {
-          "type": "toggle",
-          "label": "Mostrar búsqueda"
         },
         "showCategoryFilter": {
           "type": "toggle",
@@ -25292,7 +25287,6 @@
         "mobileColumns": 1,
         "gap": 24,
         "pagination": false,
-        "showSearch": false,
         "detailHref": "/producto"
       },
       "fields": {
@@ -25309,10 +25303,6 @@
         "pagination": {
           "type": "toggle",
           "label": "Paginación"
-        },
-        "showSearch": {
-          "type": "toggle",
-          "label": "Mostrar búsqueda"
         },
         "columns": {
           "type": "number",
@@ -26070,6 +26060,248 @@
       }
     },
     {
+      "type": "CartLinesBlock",
+      "label": "Carrito: productos",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "shopHref": "/productos",
+        "emptyTitle": "Tu carrito está vacío"
+      },
+      "fields": {
+        "shopHref": {
+          "type": "link",
+          "label": "Enlace a la tienda"
+        },
+        "emptyTitle": {
+          "type": "text",
+          "label": "Título del carrito vacío"
+        }
+      }
+    },
+    {
+      "type": "CartCouponBlock",
+      "label": "Carrito: cupón",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "title": "Código de descuento",
+        "placeholder": "Escribe tu código"
+      },
+      "fields": {
+        "title": {
+          "type": "text",
+          "label": "Título"
+        },
+        "placeholder": {
+          "type": "text",
+          "label": "Texto de ayuda"
+        }
+      }
+    },
+    {
+      "type": "CartShippingBlock",
+      "label": "Carrito: envío o recogida",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "title": "Entrega"
+      },
+      "fields": {
+        "title": {
+          "type": "text",
+          "label": "Título"
+        }
+      }
+    },
+    {
+      "type": "CheckoutDetailsBlock",
+      "label": "Pago: datos y dirección",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "title": "Tus datos"
+      },
+      "fields": {
+        "title": {
+          "type": "text",
+          "label": "Título"
+        }
+      }
+    },
+    {
+      "type": "CartSummaryBlock",
+      "label": "Carrito: resumen y pago",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "checkoutLabel": "Pagar",
+        "note": "Pago seguro con tarjeta. Reservamos tus productos mientras completas el pago."
+      },
+      "fields": {
+        "checkoutLabel": {
+          "type": "text",
+          "label": "Texto del botón de pago"
+        },
+        "note": {
+          "type": "text",
+          "label": "Nota bajo el botón (vacío la oculta)"
+        }
+      }
+    },
+    {
+      "type": "OrderReceiptBlock",
+      "label": "Confirmación del pedido",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "shopHref": "/productos",
+        "accountHref": "/cuenta"
+      },
+      "fields": {
+        "shopHref": {
+          "type": "link",
+          "label": "Enlace a la tienda"
+        },
+        "accountHref": {
+          "type": "link",
+          "label": "Enlace a mi cuenta (vacío lo oculta)"
+        }
+      }
+    },
+    {
+      "type": "CustomerOrdersBlock",
+      "label": "Mi cuenta: pedidos",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "title": "Mis pedidos",
+        "accountHref": "/cuenta"
+      },
+      "fields": {
+        "accountHref": {
+          "type": "link",
+          "label": "Página de inicio de sesión"
+        },
+        "title": {
+          "type": "text",
+          "label": "Título"
+        }
+      }
+    },
+    {
+      "type": "CustomerAddressesBlock",
+      "label": "Mi cuenta: direcciones",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "title": "Mis direcciones",
+        "accountHref": "/cuenta"
+      },
+      "fields": {
+        "accountHref": {
+          "type": "link",
+          "label": "Página de inicio de sesión"
+        },
+        "title": {
+          "type": "text",
+          "label": "Título"
+        }
+      }
+    },
+    {
+      "type": "CustomerFavoritesBlock",
+      "label": "Mi cuenta: favoritos",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "title": "Mis favoritos",
+        "accountHref": "/cuenta",
+        "detailHref": "/producto"
+      },
+      "fields": {
+        "accountHref": {
+          "type": "link",
+          "label": "Página de inicio de sesión"
+        },
+        "title": {
+          "type": "text",
+          "label": "Título"
+        },
+        "detailHref": {
+          "type": "link",
+          "label": "Página de detalle del producto"
+        }
+      }
+    },
+    {
+      "type": "CustomerRequestsBlock",
+      "label": "Mi cuenta: solicitudes y soporte",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "title": "Mis solicitudes",
+        "accountHref": "/cuenta"
+      },
+      "fields": {
+        "accountHref": {
+          "type": "link",
+          "label": "Página de inicio de sesión"
+        },
+        "title": {
+          "type": "text",
+          "label": "Título"
+        }
+      }
+    },
+    {
+      "type": "CustomerBookingsBlock",
+      "label": "Mi cuenta: reservas",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "title": "Mis reservas",
+        "accountHref": "/cuenta"
+      },
+      "fields": {
+        "accountHref": {
+          "type": "link",
+          "label": "Página de inicio de sesión"
+        },
+        "title": {
+          "type": "text",
+          "label": "Título"
+        }
+      }
+    },
+    {
+      "type": "FavoriteToggleBlock",
+      "label": "Botón de favorito",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "accountHref": "/cuenta"
+      },
+      "fields": {
+        "accountHref": {
+          "type": "link",
+          "label": "Página de inicio de sesión"
+        }
+      }
+    },
+    {
       "type": "BookingFormBlock",
       "label": "Formulario de reservacion",
       "category": "atlas-bookings",
@@ -26097,6 +26329,86 @@
         "buttonLabel": {
           "type": "text",
           "label": "Texto del boton"
+        }
+      }
+    },
+    {
+      "type": "ServicesCollectionBlock",
+      "label": "Servicios reservables",
+      "category": "atlas-bookings",
+      "group": "bookings",
+      "slots": [],
+      "defaultProps": {
+        "title": "Nuestros servicios",
+        "detailHref": "/reservar",
+        "ctaLabel": "Reservar",
+        "columns": 3
+      },
+      "fields": {
+        "title": {
+          "type": "text",
+          "label": "Título"
+        },
+        "detailHref": {
+          "type": "link",
+          "label": "Página para reservar"
+        },
+        "ctaLabel": {
+          "type": "text",
+          "label": "Texto del botón"
+        },
+        "columns": {
+          "type": "number",
+          "label": "Columnas",
+          "min": 1,
+          "max": 4
+        }
+      }
+    },
+    {
+      "type": "ServiceBookingBlock",
+      "label": "Reservar un servicio",
+      "category": "atlas-bookings",
+      "group": "bookings",
+      "slots": [],
+      "defaultProps": {
+        "title": "",
+        "pageSlug": "",
+        "manageHref": "/mi-reserva"
+      },
+      "fields": {
+        "title": {
+          "type": "text",
+          "label": "Título (vacío usa el de la página de reservas)"
+        },
+        "pageSlug": {
+          "type": "text",
+          "label": "Página de reservas fija (vacío usa la del enlace)"
+        },
+        "manageHref": {
+          "type": "link",
+          "label": "Página para consultar la reserva"
+        }
+      }
+    },
+    {
+      "type": "BookingManageBlock",
+      "label": "Consultar mi reserva",
+      "category": "atlas-bookings",
+      "group": "bookings",
+      "slots": [],
+      "defaultProps": {
+        "title": "Mi reserva",
+        "servicesHref": "/servicios"
+      },
+      "fields": {
+        "title": {
+          "type": "text",
+          "label": "Título"
+        },
+        "servicesHref": {
+          "type": "link",
+          "label": "Página de servicios"
         }
       }
     },

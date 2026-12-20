@@ -4,8 +4,8 @@ import { defineBlock } from '@raulbellosom/atlas-web-builder'
 import { ImageLightbox, zoomTrigger } from './imageLightbox.jsx'
 import { fetchPublicCatalog, formatCatalogPrice, readAtlasConfig } from './catalogPublicClient.js'
 import { ImageSlot } from './ProductsGridRenderer.jsx'
-import { addToCart, clearCart, removeLine, setQty, startCheckout, useCartLines } from './storeCart.js'
-import { confirmCheckout, formatOrderTotal, sessionIdFromLocation } from './ordersPublicClient.js'
+import { addToCart } from './storeCart.js'
+import { CartPageW6 } from './checkoutBlocks.jsx'
 import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, Styles, button } from './storeUi.jsx'
 
 const SAMPLE_PRODUCT = { id: 'sample', name: 'Camisa de lino lavado', category_name: 'Ropa', price: 890, currency: 'MXN', description: 'Corte holgado, lino lavado a la piedra y botones de coco. Suave desde el primer uso.', sample: true }
@@ -119,85 +119,6 @@ export const ProductDetailBlock = defineBlock({
   render: (props) => <ProductDetail {...props} />,
 })
 
-const SAMPLE_LINES = [{ productId: 's1', name: 'Camisa de lino lavado', price: 890, currency: 'MXN', qty: 1, variantLabel: 'M' }, { productId: 's2', name: 'Vela de soya', price: 320, currency: 'MXN', qty: 2 }]
-
-function CartPage({ mode, checkoutLabel, shopHref, promoNote }) {
-  const live = useCartLines()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const preview = !readAtlasConfig()?.apiUrl
-  const lines = preview ? SAMPLE_LINES : live
-
-  // The thanks page asks the server (which asks Stripe) whether the session was really paid; the cart is emptied only then.
-  const [receipt, setReceipt] = useState(null)
-  useEffect(() => {
-    if (mode !== 'thanks' || preview) return undefined
-    const sessionId = sessionIdFromLocation()
-    if (!sessionId) { clearCart(); return undefined }
-    let alive = true
-    confirmCheckout(sessionId).then((order) => { if (alive) { setReceipt(order); if (order.status === 'paid') clearCart() } }).catch(() => { if (alive) setReceipt({ status: 'unconfirmed' }) })
-    return () => { alive = false }
-  }, [mode, preview])
-
-  if (mode === 'thanks') {
-    return (
-      <section style={section}><div style={{ ...wrap, maxWidth: 640, textAlign: 'center', padding: '48px 0' }}>
-        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m7.5 12.5 3 3 6-7" /></svg>
-        <h1 style={{ fontFamily: SERIF, fontWeight: 500, fontSize: 'clamp(34px, 5cqw, 56px)', color: INK, margin: '16px 0 0' }}>Gracias por tu compra</h1>
-        <p style={{ fontFamily: SANS, fontSize: 17, lineHeight: 1.7, color: MUTED }}>{receipt?.status === 'paid' ? `Tu pedido n.º ${receipt.number} está pagado (${formatOrderTotal(receipt.total, receipt.currency)}).` : receipt?.status === 'unconfirmed' ? 'Estamos confirmando tu pago con el banco. Si no ves el cambio en unos minutos, escríbenos.' : 'Recibimos tu pedido y te enviaremos la confirmación por correo.'}</p>
-        <a className="rs-btn" href={shopHref || '/productos'} style={{ ...button(true), marginTop: 12 }}>Seguir comprando</a>
-      </div></section>
-    )
-  }
-  const currency = lines[0]?.currency
-  const total = lines.reduce((sum, l) => sum + l.price * l.qty, 0)
-  const pay = async () => {
-    setBusy(true); setError('')
-    try { await startCheckout(lines) } catch (e) { setError(e.message === 'config-missing' ? 'La tienda aún no tiene el pago configurado.' : e.message || 'No se pudo iniciar el pago.'); setBusy(false) }
-  }
-  if (lines.length === 0) {
-    return (
-      <section style={section}><div style={{ ...wrap, textAlign: 'center', padding: '64px 0' }}>
-        <h1 style={{ fontFamily: SERIF, fontWeight: 500, fontSize: 40, color: INK, margin: 0 }}>Tu carrito está vacío</h1>
-        <p style={{ fontFamily: SANS, color: MUTED }}>Agrega algo que te guste y vuelve aquí para pagar.</p>
-        <a className="rs-btn" href={shopHref || '/productos'} style={button(true)}>Explorar la tienda</a>
-      </div></section>
-    )
-  }
-  return (
-    <section style={section}>
-      <Styles />
-      <div style={{ ...wrap, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 'clamp(28px, 5cqw, 64px)', alignItems: 'start' }}>
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, gridColumn: 'span 1' }}>
-          {lines.map((l) => (
-            <li key={`${l.productId}-${l.variantId}`} style={{ display: 'grid', gridTemplateColumns: '84px minmax(0,1fr) auto', gap: 16, alignItems: 'center', padding: '18px 0', borderBottom: `1px solid ${LINE}` }}>
-              <div style={{ position: 'relative', aspectRatio: '4 / 5', borderRadius: 12, overflow: 'hidden', background: 'linear-gradient(160deg, #EFE7DB, #E4D8C8)' }}><ImageSlot src="" alt="" /></div>
-              <div>
-                <p style={{ margin: 0, fontFamily: SERIF, fontSize: 19, color: INK }}>{l.name}</p>
-                {l.variantLabel && <p style={{ margin: '2px 0 0', fontFamily: SANS, fontSize: 13, color: MUTED }}>{l.variantLabel}</p>}
-                <div style={{ display: 'flex', flexWrap:'wrap',alignItems: 'center', gap: 4, marginTop: 8 }}>
-                  <button type="button" className="rs-chip" aria-label={`Menos ${l.name}`} onClick={() => setQty(l, l.qty - 1)} style={{ width: 44, height: 44, borderRadius: 999, border: `1.5px solid ${LINE}`, background: 'transparent', color: INK, cursor: 'pointer' }}>−</button>
-                  <span style={{ minWidth: 28, textAlign: 'center', fontFamily: SANS, fontWeight: 700, color: INK }}>{l.qty}</span>
-                  <button type="button" className="rs-chip" aria-label={`Más ${l.name}`} onClick={() => setQty(l, l.qty + 1)} style={{ width: 44, height: 44, borderRadius: 999, border: `1.5px solid ${LINE}`, background: 'transparent', color: INK, cursor: 'pointer' }}>+</button>
-                  <button type="button" className="rs-chip" onClick={() => removeLine(l)} style={{ minHeight: 44, padding: '0 12px', border: 0, background: 'transparent', fontFamily: SANS, fontSize: 14, color: MUTED, textDecoration: 'underline', cursor: 'pointer' }}>Quitar</button>
-                </div>
-              </div>
-              <p style={{ margin: 0, fontFamily: SANS, fontWeight: 700, color: INK, fontVariantNumeric: 'tabular-nums' }}>{formatCatalogPrice(l.price * l.qty, l.currency)}</p>
-            </li>
-          ))}
-        </ul>
-        <aside style={{ padding: 28, borderRadius: 24, background: '#fff', border: `1px solid ${LINE}` }}>
-          <h2 style={{ margin: 0, fontFamily: SERIF, fontWeight: 500, fontSize: 26, color: INK }}>Resumen</h2>
-          <p style={{ display: 'flex',flexWrap:'wrap',gap:8, justifyContent: 'space-between', margin: '18px 0 0', fontFamily: SANS, color: INK }}><span>Subtotal estimado</span><strong style={{ fontVariantNumeric: 'tabular-nums' }}>{formatCatalogPrice(total, currency)}</strong></p>
-          <p style={{ margin: '8px 0 20px', fontFamily: SANS, fontSize: 13, lineHeight: 1.5, color: MUTED }}>El total final y el envío se confirman en el pago seguro.{promoNote ? ` ${promoNote}` : ''}</p>
-          <button type="button" className="rs-btn" disabled={busy || preview} onClick={pay} style={{ ...button(true), width: '100%' }}>{busy ? 'Redirigiendo…' : checkoutLabel || 'Pagar'}</button>
-          <p role="alert" style={{ margin: '10px 0 0', minHeight: 20, fontFamily: SANS, fontSize: 14, color: ACCENT }}>{error}</p>
-        </aside>
-      </div>
-    </section>
-  )
-}
-
 export const CartPageBlock = defineBlock({
   type: 'CartPageBlock',
   label: 'Carrito y pago',
@@ -210,5 +131,5 @@ export const CartPageBlock = defineBlock({
     promoNote: { type: 'text', label: 'Nota de codigo de descuento (vacio la oculta)' },
   },
   groups: [{ label: 'Contenido', fields: ['mode', 'checkoutLabel', 'shopHref', 'promoNote'] }],
-  render: (props) => <CartPage {...props} />,
+  render: (props) => <CartPageW6 {...props} />,
 })

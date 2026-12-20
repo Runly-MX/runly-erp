@@ -1,6 +1,7 @@
 // Browser cart for the store blocks. Lines hold display data only; the checkout endpoint re-derives price/name server side.
 import { useEffect, useState } from 'react'
 import { readAtlasConfig } from './catalogPublicClient.js'
+import { startCheckout as startW6 } from './commercePublicClient.js'
 
 const EVENT = 'runly-cart-change'
 const keyFor = () => `runly-cart:${readAtlasConfig()?.siteId ?? 'site'}`
@@ -46,16 +47,16 @@ export function useCartLines() {
   return lines
 }
 
-export async function startCheckout(lines) {
-  const cfg = readAtlasConfig()
-  if (!cfg?.apiUrl || !cfg?.siteId) throw new Error('config-missing')
-  const res = await fetch(`${cfg.apiUrl}/public/website/checkout`, {
-    method: 'POST',
-    credentials: 'same-origin', // the signed-in customer (site cookie) is linked to the order
-    headers: { 'Content-Type': 'application/json', 'X-Site-Id': cfg.siteId },
-    body: JSON.stringify({ items: lines.map((l) => ({ productId: l.productId, ...(l.variantId ? { variantId: l.variantId } : {}), qty: l.qty })) }),
-  })
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok || !/^https:\/\//.test(json.url ?? '')) throw new Error(json.error || 'checkout-failed')
-  window.location.assign(json.url)
+/** Replaces the browser cart (after merging with the signed-in customer's saved cart). Keeps display data it already had. */
+export function replaceCart(next) {
+  const known = readCart()
+  writeCart(next.map((l) => ({ ...(known.find((k) => same(k, l)) ?? { name: '', slug: '', price: '', currency: '', variantLabel: '' }), productId: l.productId, variantId: l.variantId ?? '', qty: Math.max(1, Math.min(99, Number(l.qty) || 1)) })))
 }
+
+/** Stores the price the buyer has now seen, so the next quote does not flag it again. */
+export function acceptPrices(quoteLines) {
+  writeCart(readCart().map((l) => { const q = quoteLines.find((x) => same(x, l)); return q && q.unitPrice != null ? { ...l, price: q.unitPrice, name: q.name ?? l.name, currency: l.currency } : l }))
+}
+
+// Legacy entry (W4 cart): the W6 checkout revalidates on the server and keeps one idempotency key per attempt.
+export const startCheckout = (lines) => startW6({ lines })

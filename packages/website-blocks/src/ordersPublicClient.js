@@ -1,8 +1,10 @@
 // Client for the public orders endpoints of a published site (same origin; the session is the httpOnly account cookie).
 import { readAtlasConfig } from './catalogPublicClient.js'
 
-const STATUS_LABELS = { pending: 'Pendiente de pago', paid: 'Pagado', cancelled: 'Cancelado' }
-export const orderStatusLabel = (status) => STATUS_LABELS[status] ?? 'En proceso'
+import { orderStatusText } from './commercePublicClient.js'
+
+// W6 statuses (paid, refunded, review...) share one label table with the portal blocks.
+export const orderStatusLabel = orderStatusText
 
 export function formatOrderTotal(total, currency, locale = 'es-MX') {
   try { return new Intl.NumberFormat(locale, { style: 'currency', currency: String(currency).toUpperCase() }).format(total) } catch { return `${Number(total).toFixed(2)} ${String(currency ?? '').toUpperCase()}`.trim() }

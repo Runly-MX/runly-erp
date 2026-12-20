@@ -12,6 +12,8 @@ export function createPublicCustomerRouter({ prisma, identity, customers = creat
   const app = new Hono()
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store'); c.header('X-Content-Type-Options', 'nosniff')
+    // Same CSRF rule as the account API: a cross-site form cannot send application/json without a CORS preflight.
+    if (!['GET', 'HEAD'].includes(c.req.method) && !(c.req.header('content-type') ?? '').includes('application/json')) return c.json({ error: 'Solicitud no válida.', code: 'VALIDATION_ERROR' }, 415)
     const siteId = c.req.header('X-Site-Id')
     try {
       if (!UUID.test(siteId ?? '')) throw new WebsiteServiceError('Falta siteId', 400, 'validation_failed')

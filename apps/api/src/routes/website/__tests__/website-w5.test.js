@@ -13,7 +13,9 @@ const run = (source, version) => {
 test('W5 candidate catalogs: dynamic content blocks are ERP-only and binding v2 is declared', () => {
   const { canonical, erp } = websiteCandidateCatalogs({ NODE_ENV: 'test', RUNLY_WEBSITE_CANDIDATE_VERSION: '0.14.0' })
   const erpOnly = erp.blocks.filter((block) => !canonical.blocks.some((other) => other.type === block.type)).map((block) => block.type).sort()
-  assert.deepEqual(erpOnly, ['PostBodyBlock', 'PostCollectionBlock', 'PostDetailTemplateBlock', 'ProductCollectionBlock', 'ProductDetailTemplateBlock', 'ProductGalleryBlock', 'ProductInfoBlock', 'ProductQuantityBlock', 'ProductVariantPickerBlock', 'RelatedProductsBlock', 'TicketingEventBlock'])
+  // W5 dynamic blocks plus the W6 store, portal and services blocks (all read this ERP's data).
+  const w6 = ['BookingManageBlock', 'CartCouponBlock', 'CartLinesBlock', 'CartShippingBlock', 'CartSummaryBlock', 'CheckoutDetailsBlock', 'CustomerAddressesBlock', 'CustomerBookingsBlock', 'CustomerFavoritesBlock', 'CustomerOrdersBlock', 'CustomerRequestsBlock', 'FavoriteToggleBlock', 'OrderReceiptBlock', 'ServiceBookingBlock', 'ServicesCollectionBlock']
+  assert.deepEqual(erpOnly, [...['PostBodyBlock', 'PostCollectionBlock', 'PostDetailTemplateBlock', 'ProductCollectionBlock', 'ProductDetailTemplateBlock', 'ProductGalleryBlock', 'ProductInfoBlock', 'ProductQuantityBlock', 'ProductVariantPickerBlock', 'RelatedProductsBlock', 'TicketingEventBlock'], ...w6].sort())
   assert.deepEqual(erp.blocks.find((block) => block.type === 'ProductDetailTemplateBlock').slots, ['layout', 'missing'])
   assert.equal(erp.capabilities.binding, 2)
   assert.ok(erp.universalProps._showIf && erp.universalProps._bind.keys.fallback.type === 'text')

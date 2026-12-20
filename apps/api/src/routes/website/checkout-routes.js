@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 // Public commerce routes of a published site (W6): quote, idempotent checkout and the per-site Stripe webhook.
 // Prices, discounts, stock and totals are always recomputed on the server; the browser return is never the only confirmation.
 import { Hono } from 'hono'
@@ -37,7 +38,8 @@ export function createPublicCheckoutRouter({ prisma, checkout = createWebsiteChe
     try {
       const input = parseCartInput(body)
       const account = identity ? await accountOfRequest({ c, identity, siteId }) : null
-      const key = c.req.header('Idempotency-Key') ?? body.idempotencyKey
+      // Releases published before W6 pin a runtime that sends no key: each such call gets its own key (no retry dedupe, as before).
+      const key = c.req.header('Idempotency-Key') ?? body.idempotencyKey ?? `legacy-${randomBytes(16).toString('hex')}`
       const out = await checkout.checkout({ siteId, input, key, accountId: account?.id ?? null, origin: originOf(c),
         customer: { email: body.customer?.email ?? account?.email, name: body.customer?.name ?? account?.displayName, phone: body.customer?.phone ?? account?.phone },
         shippingAddress: body.shippingAddress, billingAddress: body.billingAddress })
