@@ -128,7 +128,7 @@
       "xmldom": "npm:@xmldom/xmldom@0.8.15",
       "body-parser@>=2.0.0 <2.4.0": "2.4.0",
       "valibot@>=1.0.0 <1.4.2": "1.4.2",
-      "@raulbellosom/atlas-web-builder": "0.11.1",
+      "@raulbellosom/atlas-web-builder": "0.14.0",
       "esbuild": "0.28.2",
       "websocket-driver@<0.8.3": "0.8.3",
       "react-router@>=7 <7.18.5": "7.18.5",

@@ -353,8 +353,17 @@ try {
     const body = await insertBlock('Texto libre')
     await category('Contenido'); await page.locator('.atlas-wb-props textarea').first().fill('Crecer con orden empieza por tres decisiones: a quién servir, qué dejar de hacer y cómo medir el avance cada mes.')
     assert.ok(body)
+    // A photo uploaded from the post editor's inspector is saved as file:<id> and published with the article.
+    const photo = await insertBlock('Imagen libre')
+    await category('Contenido'); await page.getByRole('button', { name: 'Abrir selector de medios' }).first().click()
+    await page.getByRole('tab', { name: 'Subir', exact: true }).click()
+    await page.locator('.atlas-wb-media-modal input[type="file"]').setInputFiles('scripts/fixtures/website-w3/aurum-synthetic.png')
+    await page.locator('.atlas-wb-media-modal').waitFor({ state: 'detached', timeout: 60000 })
     const savedPost = page.waitForResponse((r) => r.url().endsWith('/save-draft') && r.status() === 200, { timeout: 30000 })
-    await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click(); await savedPost
+    await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+    const savedBody = (await savedPost).request().postDataJSON()
+    assert.equal(savedBody.builderData.blocks[photo].type, 'ImageElementBlock')
+    assert.match(savedBody.builderData.blocks[photo].props.src, /^file:[0-9a-f-]{36}$/, 'the post photo is stored as file:<id>')
     await shot('corporate-blog-post-editor')
     // Article template page and an automatic blog index that opens it.
     await addPage(site, 'article', 'Artículo'); await insertBlock('Plantilla de artículo')
@@ -381,6 +390,10 @@ try {
     await reader.visit.getByRole('link', { name: 'Leer artículo' }).first().click()
     await reader.visit.getByText(/Crecer con orden empieza/).first().waitFor({ timeout: 30000 })
     await reader.visit.getByRole('heading', { name: postTitle }).first().waitFor()
+    // The uploaded post photo is pinned in the release and loads for an anonymous reader.
+    const postPhoto = reader.visit.locator('[data-atlas-page] img').first()
+    await postPhoto.scrollIntoViewIfNeeded(); await reader.visit.waitForFunction((img) => img.complete && img.naturalWidth > 0, await postPhoto.elementHandle(), { timeout: 30000 })
+    assert.ok(!/token=|X-Amz-Signature/i.test(await postPhoto.getAttribute('src')), 'the published photo is not a signed URL')
     await reader.visit.screenshot({ path: resolve(shots, 'corporate-public-article-1440.png'), fullPage: true }); await reader.ctx.close()
     return { siteId: site.siteId, releaseId: release.id, post: Boolean(post) }
   })

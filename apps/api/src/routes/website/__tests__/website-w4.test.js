@@ -24,8 +24,8 @@ test('W4 candidate catalogs add the new elements, the collection and the binding
 })
 
 test('publication accepts every effect of the active catalog table and keeps legacy acceptance', () => {
-  // Normal pin: Ken Burns, pressed and intensity (0.10+) publish; W4 keys do not exist for that renderer.
-  assert.deepEqual(run(effects), [true, true, true, true, false, false, false, false, false])
+  // Normal pin (adopted 0.14.0): the W4 keys publish too, with the same strictness as the 0.13.0 candidate.
+  assert.deepEqual(run(effects), [true, true, true, true, true, true, false, true, false])
   // 0.13.0 candidate: W4 keys validate strictly; unknown bind fields and runtime-only keys never pass.
   assert.deepEqual(run(effects, '0.13.0'), [true, true, true, true, true, true, false, true, false])
 })

@@ -10,6 +10,7 @@ const digest=value=>createHash('sha256').update(JSON.stringify(ordered(value))).
 // current editing catalog so installing a newer renderer never rewrites history.
 export const WEBSITE_BUILDER_CATALOGS=Object.freeze({
   ...(candidate && {[candidate.version]:candidate.canonical}),
+  '0.14.0':require('./builder-catalogs/0.14.0.json'),
   '0.11.1':require('./builder-catalogs/0.11.1.json'),
   '0.11.0':require('./builder-catalogs/0.11.0.json'),
   '0.10.0':require('./builder-catalogs/0.10.0.json'),
@@ -30,6 +31,10 @@ export const WEBSITE_BUILDER_CATALOGS=Object.freeze({
 
 export const WEBSITE_BUILDER_CATALOG_IDENTITIES=Object.freeze({
   ...(candidate && {[candidate.version]:Object.freeze({[digest(candidate.canonical)]:candidate.canonical,[digest(candidate.erp)]:candidate.erp})}),
+  '0.14.0': Object.freeze({
+    '54ba76096c5027ad9c8583020bfd9315ae36d9a7befd18e012ed6125b84592d6':require('./builder-catalogs/0.14.0.json'),
+    '1cdc0de742386e6f30c85546a735ccac3ffafa903e07384181e1cfead7c25af5':require('./builder-catalogs/0.14.0-erp.json'),
+  }),
   '0.11.1': Object.freeze({
     '5dc92e13716fc3a0decc8ad3ab28ce3db4a86ad283fab9644dc7486e24d80b4b':require('./builder-catalogs/0.11.1.json'),
     'e6ba38a1610df8be187880e6cb0a6c545845b178b78bbe176c92996da8ee1082':require('./builder-catalogs/0.11.1-erp.json'),

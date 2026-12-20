@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { validateEffectProp } from '../website-effects.js'
 
-const { universalProps } = createRequire(import.meta.url)('../../../../apps/api/src/routes/website/builder-candidates/0.14.0.json')
+const { universalProps } = createRequire(import.meta.url)('../../../../apps/api/src/routes/website/builder-catalogs/0.14.0.json')
 
 test('a binding fallback is plain text up to its limit', () => {
   assert.equal(universalProps._bind.keys.fallback.type, 'text')
