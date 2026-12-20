@@ -1,8 +1,9 @@
 // Disposable local equivalent of the existing nginx public-location rewrite.
 import http from 'node:http'
 import {readFileSync,existsSync,writeFileSync} from 'node:fs'
-const file='.git/agent-sessions/website-w3-private/public.json'
-const lab=JSON.parse(readFileSync('.git/agent-sessions/website-w3-private/lab.json','utf8')),target=new URL(lab.urls.api)
+import {join} from 'node:path'
+const directory=process.env.RUNLY_WEBSITE_PRIVATE_DIR??'.git/agent-sessions/website-w3-private',file=join(directory,'public.json')
+const lab=JSON.parse(readFileSync(join(directory,'lab.json'),'utf8')),target=new URL(lab.urls.api)
 const server=http.createServer((req,res)=>{
   const path=req.url.startsWith('/public/')?req.url:`/public/site${req.url}`
   const upstream=http.request({hostname:target.hostname,port:target.port,path,method:req.method,headers:req.headers},response=>{res.writeHead(response.statusCode,response.headers);response.pipe(res)})
