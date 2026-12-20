@@ -25,6 +25,8 @@ const MenusScreen = lazy(() => import('../WebsiteMenusScreen.jsx'))
 const TemplatesScreen = lazy(() => import('../WebsiteTemplatesScreen.jsx'))
 const PaymentsScreen = lazy(() => import('../WebsitePaymentsScreen.jsx'))
 const OrdersScreen = lazy(() => import('../WebsiteOrdersScreen.jsx'))
+const RequestsScreen = lazy(() => import('../WebsiteRequestsScreen.jsx'))
+const CommerceScreen = lazy(() => import('../WebsiteCommerceScreen.jsx'))
 const AdvancedSettingsScreen = lazy(() => import('../WebsiteSettingsScreen.jsx'))
 
 const Lazy = ({ children }) => <Suspense fallback={<LoadingState variant="page" />}>{children}</Suspense>
@@ -102,6 +104,8 @@ export default function SiteWorkspace({ siteId, section = 'overview' }) {
     advanced: <Lazy><AdvancedSettingsScreen siteId={siteId} /></Lazy>,
     payments: <Lazy><PaymentsScreen siteId={siteId} /></Lazy>,
     orders: <Lazy><OrdersScreen siteId={siteId} /></Lazy>,
+    requests: <Lazy><RequestsScreen siteId={siteId} /></Lazy>,
+    commerce: <Lazy><CommerceScreen siteId={siteId} /></Lazy>,
   }[current]
 
   return (

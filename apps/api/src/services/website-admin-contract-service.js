@@ -28,7 +28,7 @@ export function createWebsiteAdminContractService({prisma,isolation,namespaceRoo
     return site
   }
   function capabilities(a,site) {
-    const effectivePermissions=[...new Set(['website.site.read','website.pages.read','website.theme.read','website.theme.update','website.menus.read','website.menus.update',...Object.values(permissions),'website.forms.read','website.forms.create','website.forms.delete'].filter(p=>a.access.can(p)))].sort()
+    const effectivePermissions=[...new Set(['website.site.read','website.pages.read','website.theme.read','website.theme.update','website.menus.read','website.menus.update',...Object.values(permissions),'website.forms.read','website.forms.create','website.forms.delete','website.orders.read','website.orders.manage','website.orders.refund','website.commerce.manage'].filter(p=>a.access.can(p)))].sort()
     const result={}
     for(const [key,p]of Object.entries(permissions)) {
       let reason=!a.access.can(p)?{code:'permission_denied',requiredPermission:p}:null
@@ -42,7 +42,7 @@ export function createWebsiteAdminContractService({prisma,isolation,namespaceRoo
       result[key]=reason?{allowed:false,reason}:{allowed:true}
     }
     result['calendar.publish']={allowed:false,reason:{code:'dynamic_binding_unavailable'}}
-    const sections={overview:['website.site.read'],pages:['website.pages.read'],blog:['website.pages.read'],catalog:['catalog.products.read'],forms:['website.forms.read'],appearance:['website.theme.read'],publishing:['website.pages.read'],domains:['website.site.read'],import:['website.dist.upload'],settings:['website.site.update'],advanced:['website.site.update'],payments:['website.site.update'],orders:['website.orders.read']}
+    const sections={overview:['website.site.read'],pages:['website.pages.read'],blog:['website.pages.read'],catalog:['catalog.products.read'],forms:['website.forms.read'],appearance:['website.theme.read'],publishing:['website.pages.read'],domains:['website.site.read'],import:['website.dist.upload'],settings:['website.site.update'],advanced:['website.site.update'],payments:['website.site.update'],orders:['website.orders.read'],commerce:['website.orders.read'],requests:['website.orders.read']}
     const sectionCapabilities=Object.fromEntries(Object.entries(sections).map(([key,required])=>{
       const missing=required.find(p=>!a.access.can(p));return [key,missing?{allowed:false,reason:{code:'permission_denied',requiredPermission:missing}}:{allowed:true}]
     }))

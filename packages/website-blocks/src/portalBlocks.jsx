@@ -34,7 +34,14 @@ const Loading = () => <div aria-busy="true" style={{ minHeight: 120, borderRadiu
 
 // ---- orders
 const SAMPLE_ORDERS = [{ number: 1024, status: 'paid', fulfillmentStatus: 'shipped', total: 1565, currency: 'mxn', createdAt: '2026-12-01T10:00:00Z' }]
-const EVENT_TEXT = { 'order.paid': 'Pago confirmado', 'fulfillment.preparing': 'En preparación', 'fulfillment.ready_for_pickup': 'Listo para recoger', 'fulfillment.shipped': 'Enviado', 'fulfillment.delivered': 'Entregado', 'fulfillment.picked_up': 'Recogido', 'order.cancelled': 'Cancelado', 'refund.created': 'Reembolso emitido', 'request.return': 'Solicitaste una devolución', 'request.cancellation': 'Solicitaste una cancelación', 'request.status': 'Tu solicitud cambió de estado' }
+// Public order events (server: payment.*, order.*, fulfillment.changed, refund.*, request.*) as customer-facing text.
+function eventText(e, currency) {
+  if (e.kind === 'payment.paid') return 'Pago confirmado'
+  if (e.kind === 'fulfillment.changed') return fulfillmentText(e.data?.to) || null
+  if (e.kind === 'refund.issued' || e.kind === 'refund.synced') return e.data?.amount != null ? `Reembolso de ${money(e.data.amount, currency)}` : 'Reembolso emitido'
+  if (/^(order|payment)\.(cancelled|expired|failed)$/.test(e.kind)) return orderStatusText(e.kind.split('.')[1])
+  return { 'request.return': 'Solicitaste una devolución', 'request.cancellation': 'Solicitaste una cancelación', 'request.status': 'Tu solicitud cambió de estado' }[e.kind] ?? null
+}
 
 function RequestForm({ order, onDone }) {
   const returnable = ['shipped', 'delivered', 'picked_up'].includes(order.fulfillmentStatus)
@@ -80,7 +87,7 @@ function OrderDetail({ number, onBack }) {
       <li style={{ ...row, borderTop: `1px solid ${LINE}`, paddingTop: 8 }}><span>Total</span><strong>{money(order.total, order.currency)}</strong></li>
       {order.refunded > 0 && <li style={row}><span>Reembolsado</span><strong>{money(order.refunded, order.currency)}</strong></li>}
     </ul>
-    {order.events?.length > 0 && <ol aria-label="Seguimiento" style={{ margin: 0, paddingLeft: 18, fontFamily: SANS, fontSize: 14, color: MUTED }}>{order.events.filter((e) => EVENT_TEXT[e.kind]).map((e, i) => <li key={i}>{EVENT_TEXT[e.kind]} · {new Date(e.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</li>)}</ol>}
+    {order.events?.some((e) => eventText(e, order.currency)) && <ol aria-label="Seguimiento" style={{ margin: 0, paddingLeft: 18, fontFamily: SANS, fontSize: 14, color: MUTED }}>{order.events.filter((e) => eventText(e, order.currency)).map((e, i) => <li key={i}>{eventText(e, order.currency)} · {new Date(e.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</li>)}</ol>}
     {sent && <p role="status" style={text}>Recibimos tu solicitud. Te responderemos en la sección de solicitudes.</p>}
     {canAsk && !sent && (asking ? <RequestForm order={order} onDone={() => { setAsking(false); setSent(true); reload() }} /> : <button type="button" onClick={() => setAsking(true)} style={linkBtn}>¿Problema con este pedido? Solicitar devolución o cancelación</button>)}
   </div>

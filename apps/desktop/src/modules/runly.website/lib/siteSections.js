@@ -18,6 +18,8 @@ export const SECTIONS = [
   { id: 'advanced', label: 'Correo y analítica', icon: 'SlidersHorizontal' },
   { id: 'payments', label: 'Pagos', icon: 'CreditCard' },
   { id: 'orders', label: 'Pedidos', icon: 'ShoppingBag' },
+  { id: 'requests', label: 'Solicitudes', icon: 'LifeBuoy' },
+  { id: 'commerce', label: 'Tienda y servicios', icon: 'Store' },
 ]
 
 const SITE_PATH = new RegExp(`^${PUBLIC_ROUTE_ROOT}/sites/((?!new(?:/|$))[^/]+)`)
