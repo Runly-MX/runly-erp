@@ -1,4 +1,6 @@
 import { EFFECT_PRESETS, EFFECT_SHAPES } from '@raulbellosom/atlas-web-builder'
+import { validateEffectProp } from '@runly/studio-interchange/website-effects'
+import { BLOCK_CATALOG } from '../routes/website/page-document.js'
 
 // Per-block visual effects the builder stores as underscore props (_animation, _hover, ...). They are not catalog
 // fields, so they are validated here against the package's own whitelist: only known keys, enum values and bounded
@@ -30,5 +32,9 @@ const EFFECTS = {
   naturalHeight: (value) => Number.isInteger(value) && value >= 1 && value <= 20000,
 }
 
-export const isEffectProp = (name) => Object.hasOwn(EFFECTS, name)
-export const isValidEffect = (name, value) => isEffectProp(name) && EFFECTS[name](value)
+// The active catalog ships the package's own `universalProps` table (Atlas 0.10+): Ken Burns, pressed state, animation
+// intensity and the W4 keys are validated by that table, the same grammar the Hub and the template reader use. The legacy
+// whitelist above stays as an alternative so every value accepted before (for example `_zIndex: ''`) is still accepted.
+const universal = BLOCK_CATALOG.universalProps
+export const isEffectProp = (name) => Object.hasOwn(EFFECTS, name) || (typeof name === 'string' && name.startsWith('_') && Object.hasOwn(universal ?? {}, name))
+export const isValidEffect = (name, value) => (Object.hasOwn(EFFECTS, name) && EFFECTS[name](value)) || (Boolean(universal) && Object.hasOwn(universal, name) && validateEffectProp(name, value, universal).ok)

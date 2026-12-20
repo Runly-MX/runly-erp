@@ -3,6 +3,7 @@ import { ContactFormBlock }  from './contactFormBlock.jsx'
 import { BlogIndexBlock }    from './blogIndexBlock.jsx'
 import { ProductsGridBlock } from './productsGridBlock.jsx'
 import { ProductCardBlock }  from './productCardBlock.jsx'
+import { ProductCollectionBlock } from './productCollectionBlock.jsx'
 import { CartBlock }         from './cartBlock.jsx'
 import { BookingFormBlock }  from './bookingFormBlock.jsx'
 import { BookingPortalBlock } from './bookingPortalBlock.jsx'
@@ -124,6 +125,7 @@ export const universalRunlyBlocks = [
 
 export const ecommerceRunlyBlocks = [
   ProductsGridBlock,
+  ...(ProductCollectionBlock ? [ProductCollectionBlock] : []),
   ProductDetailBlock,
   CartPageBlock,
   StoreNavbarBlock,

@@ -1,7 +1,7 @@
 // What a Website template NEEDS from the Runly installation that opens it. Derived from the package itself (never declared by the author, so
 // it cannot lie): the reader reports it on success and attaches it to compatibility errors, so a host can say "this template uses SVG and
 // motion, update Runly" BEFORE installing instead of showing incomplete content. Pure and safe on hostile input.
-const MOTION = new Set(['_animation', '_scrollReveal', '_kenburns', '_pressed', '_stagger', '_parallax', '_hover', '_transform', '_filter'])
+const MOTION = new Set(['_animation', '_scrollReveal', '_kenburns', '_pressed', '_stagger', '_parallax', '_hover', '_transform', '_filter', '_scrollProgress'])
 const FOCAL = /^(?:tablet|mobile)?[Ff]ocal[XY]$/
 
 export const REQUIREMENT_LABELS = Object.freeze({
@@ -21,7 +21,7 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 function scan(node, found, depth = 0) {
   if (!isObject(node) || depth > 12 || found.size === Object.keys(REQUIREMENT_LABELS).length) return
   if (node.type === 'ComponentRefBlock') found.add('components')
-  if (node.type === 'CartBlock' || node.type === 'CartPageBlock') found.add('commerce')
+  if (node.type === 'CartBlock' || node.type === 'CartPageBlock' || node.type === 'ProductCollectionBlock') found.add('commerce')
   if (node.type === 'AccountPortalBlock') found.add('accounts')
   for (const [key, value] of Object.entries(isObject(node.props) ? node.props : {})) {
     if (MOTION.has(key)) found.add('motion')
