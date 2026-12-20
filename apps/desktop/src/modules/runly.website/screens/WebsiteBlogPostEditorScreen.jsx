@@ -1,5 +1,5 @@
 import { companyFetch } from '../../../lib/companyFetch.js'
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { LoadingState } from "@runly/ui";
@@ -158,17 +158,19 @@ export default function WebsiteBlogPostEditorScreen({ siteId: siteIdProp = null,
 
   const themeData = themeQuery.data?.data ?? null;
 
-  const resolvedTheme = themeData?.tokens
+  // Stable references: the editor reloads its document when these change identity, which wiped unsaved edits on any re-render.
+  const resolvedTheme = useMemo(() => themeData?.tokens
     ? defineTheme({
         ...defaultTheme,
         id: "atlas-site",
         name: "Site Theme",
         tokens: { ...defaultTheme.tokens, ...themeData.tokens },
       })
-    : defaultTheme;
+    : defaultTheme, [themeData]);
 
-  let initialPage = null;
   const storedDraft = postData?.draftBuilderData ?? postData?.draft_builder_data;
+  const initialPage = useMemo(() => {
+  let initialPage = null;
   if (storedDraft && Object.keys(storedDraft).length) {
     try {
       initialPage =
@@ -198,6 +200,8 @@ export default function WebsiteBlogPostEditorScreen({ siteId: siteIdProp = null,
       updatedAt: new Date().toISOString(),
     };
   }
+  return initialPage;
+  }, [postData?.id, storedDraft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (postQuery.isPending || !initialPage) {
     return <LoadingState variant="page" message="Cargando editor..." />;

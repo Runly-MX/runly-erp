@@ -249,7 +249,8 @@ export * from './cristalRegistry.js'
 export function buildRunlyBlocks(siteType) {
   const blocks = [...universalRunlyBlocks]
   if (siteType === 'ecommerce')  blocks.push(...ecommerceRunlyBlocks)
-  if (siteType === 'bookings')   blocks.push(...bookingsRunlyBlocks)
+  // Services are opted in per site (Tienda y servicios lists its booking pages), so every site type offers these blocks.
+  blocks.push(...bookingsRunlyBlocks)
   if (siteType === 'restaurant') blocks.push(...restaurantRunlyBlocks)
   return blocks
 }
