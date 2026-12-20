@@ -104,6 +104,8 @@ import { createPublicFormsRouter } from "./routes/website/forms-public-routes.js
 import { createPublicBookingsRouter } from "./routes/website/bookings-routes.js";
 import { createPublicCheckoutRouter } from "./routes/website/checkout-routes.js";
 import { createPublicCustomerRouter } from "./routes/website/customer-routes.js";
+import { createPublicWebsiteServicesRouter, createWebsiteCustomerBookings } from "./routes/website/services-routes.js";
+import { createBookingsPortalService } from "./routes/bookings/bookings-portal-service.js";
 import { createPublicOrdersRouter, createWebsiteOrdersAdminRouter } from "./routes/website/orders-routes.js";
 import { createWebsiteOrdersService } from "./services/website-orders-service.js";
 import { createWebsiteAccountsPublicRouter, createWebsiteIdentity } from "./routes/website/accounts-routes.js";
@@ -138,7 +140,7 @@ import { createStudioRouter } from './routes/studio/index.js';
 import { createAttendanceRouter, createAttendancePublicRouter } from "./routes/attendance/index.js";
 import { createAttendanceEvents } from "./routes/attendance/attendance-events.js";
 import { createLmsRouter, createLmsPublicRouter } from "./routes/lms/index.js";
-import { createBookingsRouter, createBookingsPortalRouter, createBookingsCalendarProjection, createBookingsRoomsRouter, createBookingsMeetings } from "./routes/bookings/index.js";
+import { createBookingsRouter, createBookingsCommandService, createBookingsPortalRouter, createBookingsCalendarProjection, createBookingsRoomsRouter, createBookingsMeetings } from "./routes/bookings/index.js";
 import { createTicketingRouter, createTicketingPublicRouter, createTicketingCalendarProjection } from "./routes/ticketing/index.js";
 import { createCertTemplateOfficeRescan } from "./routes/lms/lms-cert-templates.js";
 import { createCanvasDataSources } from "./routes/canvas/canvas-data-sources.js";
@@ -2327,7 +2329,7 @@ const websiteOrdersIdentity = createWebsiteIdentity({ prisma, supabaseAdmin });
 const publicCheckoutRouter = createPublicCheckoutRouter({ prisma, checkout: websiteOrders.checkout, identity: websiteOrdersIdentity });
 app.route("/public/website", publicCheckoutRouter);
 app.route("/public/website", createPublicOrdersRouter({ orders: websiteOrders, identity: websiteOrdersIdentity }));
-app.route("/public/website/customer", createPublicCustomerRouter({ prisma, identity: websiteOrdersIdentity }));
+app.route("/public/website/customer", createPublicCustomerRouter({ prisma, identity: websiteOrdersIdentity, bookings: createWebsiteCustomerBookings({ prisma }) }));
 
 // Customer accounts of published sites (External Identity realm per site); never Runly users.
 app.route("/public/website/account", createWebsiteAccountsPublicRouter({ prisma, gateway: websitePublication.gateway, identity: createWebsiteIdentity({ prisma, supabaseAdmin }), files: supabaseAdmin ? createExternalFiles({ prisma, storage: supabaseExternalStorage(supabaseAdmin) }) : null }));
@@ -2366,6 +2368,8 @@ const bookingsCalendar = createBookingsCalendarProjection({ prisma });
 const bookingsMeetings = createBookingsMeetings({ prisma });
 const bookingsProjections = (id) => Promise.all([bookingsCalendar.projectQuietly(id), bookingsMeetings.projectQuietly(id)]);
 app.route("/", createBookingsPortalRouter({ prisma, getBrand: (companyId) => companyBrandService.getBrandForCompany(companyId), onChanged: bookingsProjections, meetings: bookingsMeetings }));
+// Website W6: a published site shows the booking pages it lists, through the same portal service (no booking logic of its own).
+app.route("/public/website", createPublicWebsiteServicesRouter({ prisma, portal: createBookingsPortalService({ prisma, commands: createBookingsCommandService({ prisma, onChanged: bookingsProjections }), getBrand: (companyId) => companyBrandService.getBrandForCompany(companyId), meetings: bookingsMeetings }) }));
 // Boletos (F6E): public event portal, free tickets without an account, the buyer's link and resend, /public/ticketing/*.
 // Functions mirror onto Calendario after each change (the worker re-projects what this misses).
 const ticketingCalendar = createTicketingCalendarProjection({ prisma });
@@ -2478,7 +2482,16 @@ app.get("/public", (c) => {
       { method: "GET",  path: "/public/website/blog/:slug",             auth: "none",       description: "One published article: card data and its sealed document" },
       { method: "POST", path: "/public/website/forms/:formId/submit",   auth: "none",       description: "Submit a website form" },
       { method: "POST", path: "/public/website/bookings",               auth: "none",       description: "Create a booking" },
-      { method: "POST", path: "/public/website/checkout",               auth: "none",       description: "Initiate a checkout (Stripe)" },
+      { method: "POST", path: "/public/website/cart/quote", auth: "none", description: "Server quote of a cart: prices, rules, coupon, shipping, stock issues (W6)" },
+      { method: "POST", path: "/public/website/checkout", auth: "none", description: "Idempotent checkout (Idempotency-Key): revalidates, reserves Catalog stock, opens a Stripe session" },
+      { method: "POST", path: "/public/website/payments/stripe/:siteId", auth: "stripe-signature", description: "Signed Stripe webhook of a site; replays and out-of-order events converge" },
+      { method: "GET", path: "/public/website/checkout/confirm", auth: "none", description: "Return page check of a Stripe session (the webhook remains the authority)" },
+      { method: "GET", path: "/public/website/orders/receipt", auth: "order token", description: "Receipt of one order by number and access token" },
+      { method: "GET", path: "/public/website/orders/mine", auth: "site account", description: "Orders of the signed-in customer" },
+      { method: "GET", path: "/public/website/customer/*", auth: "site account", description: "Saved cart, addresses, favorites, requests, bookings of the signed-in customer" },
+      { method: "GET", path: "/public/website/services", auth: "none", description: "Booking pages the site lists; availability, reservations and manage-token actions under /services/*" },
+      { method: "GET", path: "/website/sites/:siteId/commerce/*", auth: "website.orders.read", description: "Store settings, coupons, shipping methods (writes need website.commerce.manage)" },
+      { method: "GET", path: "/website/sites/:siteId/requests", auth: "website.orders.read", description: "Customer requests inbox (returns, cancellations, support)" },
       { method: "POST", path: "/public/website/account/*",              auth: "site cookie", description: "Site customer accounts (External Identity)" },
       // Static site
       { method: "GET",  path: "/public/site/erp-badge-check",           auth: "optional",   description: "Check if the current session has ERP access (used by the injected beacon)" },

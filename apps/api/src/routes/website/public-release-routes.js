@@ -3,6 +3,7 @@ import {websiteErrorHandler} from '../../services/website-authorization-service.
 import {websiteReleasePath} from '../../services/website-release-service.js'
 import {websiteIsolatedHeaders} from '../../services/website-static-serving.js'
 import {requestOrigin,websiteSeoHead} from '../../services/website-seo-head.js'
+import {recordSeoFor,sitemapXml} from '../../services/website-record-seo.js'
 import {resolvePublicSupabaseUrl} from '../../lib/supabase-public-url.js'
 import {pageUrl as bookingPageUrl} from '../bookings/bookings-links.js'
 const bookingPortalOrigin=()=>{try{return new URL(bookingPageUrl('x')).origin}catch{return null}}
@@ -50,7 +51,7 @@ export function createPublicReleaseRoutes({gateway,runtime}) {
  })
  return app
 }
-export async function serveWebsiteRelease(c,gateway,path,runtime,ssr) {
+export async function serveWebsiteRelease(c,gateway,path,runtime,ssr,records=null) {
  const snapshot=await gateway.resolve(c)
  // Every other servable address of the site sends visitors (and search engines) to its primary one.
  const primary=gateway.primaryRedirect&&await gateway.primaryRedirect(snapshot)
@@ -71,6 +72,13 @@ export async function serveWebsiteRelease(c,gateway,path,runtime,ssr) {
  }
  websiteReleasePath(path)
  const data=gateway.response(snapshot,path)
+ // W6: builder releases answer their own sitemap (pages + the products the site shows) and robots.
+ if(path==='/sitemap.xml'||path==='/robots.txt'){
+   const origin=requestOrigin(c);c.header('Cache-Control','no-store');c.header('X-Content-Type-Options','nosniff')
+   if(path==='/robots.txt')return c.text(`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`)
+   c.header('Content-Type','application/xml; charset=utf-8')
+   return c.body(await sitemapXml({manifest:snapshot.release.manifest,origin,records,site:snapshot.site}))
+ }
  if(!data.page&&/\.[^/]+$/.test(path)&&! /\.html?$/i.test(path))return gateway.staticContent(c,snapshot,path)
  if(!data.page)return c.text('Página no encontrada.',404)
  const ref=snapshot.release.manifest.runtime.assets['entry.js'], css=snapshot.release.manifest.runtime.assets['style.css']
@@ -91,7 +99,9 @@ export async function serveWebsiteRelease(c,gateway,path,runtime,ssr) {
  // rendered, not location.pathname, which differs when the site is reached through the /public/site/ mount). The body is pre-rendered by React from the same release data the
  // runtime fetches (React escapes all tenant text; rich HTML is reduced to plain text on the server), then hydrated.
  const origin=requestOrigin(c), config={company:data.site.company,companySlug:data.site.company,siteId:data.site.id,apiUrl:origin,baseUrl:origin,analyticsMode:data.site.analyticsMode,turnstileSiteKey:data.site.turnstileSiteKey}
+ // W6: a product or article template page takes the record's SEO; an unknown or withdrawn record is a 404 (noindex).
+ const record=await recordSeoFor({page:data.page,manifest:snapshot.release.manifest,query:new URL(c.req.url).searchParams,origin,records,site:snapshot.site})
  const rendered=ssr?await ssr({releaseId:snapshot.release.id,path,entryHash:ref.hash,page:data.page,theme:data.theme,config}):null
  const body=rendered?`<div id="runly-public-root" data-ssr="${rendered.hydrate?'hydrate':'replace'}">${rendered.html}</div>`:'<div id="runly-public-root"></div>'
- return c.html(`<!doctype html><html lang="es" data-release="${snapshot.release.id}" data-page-id="${data.page.id}" data-route="${encodeURIComponent(data.page.routePath)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${websiteSeoHead({page:data.page,identity:snapshot.release.manifest.identity,origin:requestOrigin(c)})}${iconTag}${css?`<link rel="stylesheet" href="${url(css)}">`:''}<link rel="modulepreload" href="${url(ref)}"></head><body>${body}<script type="module" src="${url(ref)}"></script></body></html>`)
+ return c.html(`<!doctype html><html lang="es" data-release="${snapshot.release.id}" data-page-id="${data.page.id}" data-route="${encodeURIComponent(data.page.routePath)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${websiteSeoHead({page:record?.page??data.page,identity:snapshot.release.manifest.identity,origin})}${record?.extraHead??''}${iconTag}${css?`<link rel="stylesheet" href="${url(css)}">`:''}<link rel="modulepreload" href="${url(ref)}"></head><body>${body}${record?.noscript??''}<script type="module" src="${url(ref)}"></script></body></html>`,record?.status??200)
 }

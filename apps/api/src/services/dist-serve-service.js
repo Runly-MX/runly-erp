@@ -1,5 +1,6 @@
 import { createWebsitePublicationContext } from './website-publication-context.js'
 import { serveWebsiteRelease } from '../routes/website/public-release-routes.js'
+import { createCatalogPublicService } from '../routes/catalog/catalog-public-service.js'
 import { resolvePublicSupabaseUrl } from '../lib/supabase-public-url.js'
 
 const BUCKET = 'runly-website'
@@ -248,6 +249,9 @@ export function normalizeHost(input) {
 
 export function createDistServeService({ prisma, supabaseAdmin, publicationContext }) {
   const publication = publicationContext ?? createWebsitePublicationContext({prisma,supabaseAdmin})
+  // W6 record SEO: public product lookups for product template pages and the sitemap.
+  const catalogPublic = createCatalogPublicService({ prisma, supabaseAdmin })
+  const records = { product: (a) => catalogPublic.getPublicProductBySlug(a), productSlugs: (a) => catalogPublic.listPublicProductSlugs(a) }
   async function resolveSiteForRequest(c) {
     const snapshot=await publication.gateway.resolve(c), site=snapshot.site
     return {id:site.id,company_id:site.companyId,company_slug:snapshot.company.slug,source_type:site.sourceType,
@@ -258,7 +262,7 @@ export function createDistServeService({ prisma, supabaseAdmin, publicationConte
   async function serve(c, urlPath) {
     let site
     try {
-      const releaseResponse = await serveWebsiteRelease(c,publication.gateway,urlPath,publication.runtime,publication.ssr)
+      const releaseResponse = await serveWebsiteRelease(c,publication.gateway,urlPath,publication.runtime,publication.ssr,records)
       if(releaseResponse)return releaseResponse
       site = await resolveSiteForRequest(c)
     } catch (err) {

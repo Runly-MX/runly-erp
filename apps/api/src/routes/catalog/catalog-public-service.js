@@ -170,8 +170,15 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
     }))
   }
 
+  // Sitemap (W6): slugs and last change of the products a published site shows; same inclusion rule as the listing.
+  async function listPublicProductSlugs({ companyId, siteId, limit = 5000 }) {
+    if (!siteId || !await activeStore(companyId, siteId)) return []
+    return prisma.$queryRawUnsafe(`SELECT p.slug, p.updated_at FROM catalog_product p WHERE p.company_id = $1::uuid AND p.enabled = true AND p.published = true AND p.slug IS NOT NULL AND ${selection('$2')} ORDER BY p.updated_at DESC LIMIT ${Math.min(Math.max(1, Number(limit) || 1), 5000)}`, companyId, siteId)
+  }
+
   return {
     listPublicProducts,
+    listPublicProductSlugs,
     getPublicProductBySlug,
     listPublicCategories,
     listPublicBrands,
