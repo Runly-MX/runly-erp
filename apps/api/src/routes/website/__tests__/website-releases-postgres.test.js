@@ -279,7 +279,9 @@ test('a real loopback HTTP server resolves a Host header without public DNS and 
  try {
    const httpFetch=(url,options)=>new Promise((resolve,reject)=>{const req=request(url,options,res=>{let text='';res.setEncoding('utf8');res.on('data',v=>text+=v);res.on('end',()=>resolve({status:res.statusCode,text:async()=>text,json:async()=>JSON.parse(text)}))});req.on('error',reject);req.end()})
    const base=`http://127.0.0.1:${address.port}`,headers={Host:f.host.hostname,'X-Runly-Company':f.company.slug}
-   const html=await httpFetch(base+'/public/site/',{headers});assert.equal(html.status,200,await html.text());assert.match(await html.text(),/runly-public-root/)
+   const html=await httpFetch(base+'/public/site/',{headers});assert.equal(html.status,200,await html.text());const markup=await html.text();assert.match(markup,/runly-public-root/)
+   // Reached through the /public/site/ mount, the runtime must still resolve the route the server rendered.
+   assert.match(markup,/data-route="%2F"/)
    const data=await httpFetch(base+'/public/website/resolve?path=/',{headers});assert.equal((await data.json()).releaseId,r.id)
    const catalog=await httpFetch(base+'/public/catalog/products',{headers});assert.equal(catalog.status,200);assert.equal((await catalog.json()).data[0].id,product.id)
    assert.equal((await httpFetch(base+'/public/site/',{headers:{Host:'unknown.example.test'}})).status,404)

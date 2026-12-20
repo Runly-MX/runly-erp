@@ -87,10 +87,11 @@ export async function serveWebsiteRelease(c,gateway,path,runtime,ssr) {
  const bookingFrame=snapshot.release.manifest.dynamic?.some(d=>d.kind==='booking'||d.kind==='ticketing')?bookingPortalOrigin():null
  const frames=[turnstile?'https://challenges.cloudflare.com':null,bookingFrame].filter(Boolean).join(' ')||"'none'"
  c.header('Content-Security-Policy',`default-src 'self'; script-src 'self'${challenge}; frame-src ${frames}; style-src 'self' 'unsafe-inline'; img-src 'self' data:${storage}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
- // Attributes carry only UUIDs and hex digests. The body is pre-rendered by React from the same release data the
+ // Attributes carry only UUIDs, hex digests and the URI-encoded resolved route (the runtime must ask for the route the server
+ // rendered, not location.pathname, which differs when the site is reached through the /public/site/ mount). The body is pre-rendered by React from the same release data the
  // runtime fetches (React escapes all tenant text; rich HTML is reduced to plain text on the server), then hydrated.
  const origin=requestOrigin(c), config={company:data.site.company,companySlug:data.site.company,siteId:data.site.id,apiUrl:origin,baseUrl:origin,analyticsMode:data.site.analyticsMode,turnstileSiteKey:data.site.turnstileSiteKey}
  const rendered=ssr?await ssr({releaseId:snapshot.release.id,path,entryHash:ref.hash,page:data.page,theme:data.theme,config}):null
  const body=rendered?`<div id="runly-public-root" data-ssr="${rendered.hydrate?'hydrate':'replace'}">${rendered.html}</div>`:'<div id="runly-public-root"></div>'
- return c.html(`<!doctype html><html lang="es" data-release="${snapshot.release.id}" data-page-id="${data.page.id}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${websiteSeoHead({page:data.page,identity:snapshot.release.manifest.identity,origin:requestOrigin(c)})}${iconTag}${css?`<link rel="stylesheet" href="${url(css)}">`:''}<link rel="modulepreload" href="${url(ref)}"></head><body>${body}<script type="module" src="${url(ref)}"></script></body></html>`)
+ return c.html(`<!doctype html><html lang="es" data-release="${snapshot.release.id}" data-page-id="${data.page.id}" data-route="${encodeURIComponent(data.page.routePath)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${websiteSeoHead({page:data.page,identity:snapshot.release.manifest.identity,origin:requestOrigin(c)})}${iconTag}${css?`<link rel="stylesheet" href="${url(css)}">`:''}<link rel="modulepreload" href="${url(ref)}"></head><body>${body}<script type="module" src="${url(ref)}"></script></body></html>`)
 }
