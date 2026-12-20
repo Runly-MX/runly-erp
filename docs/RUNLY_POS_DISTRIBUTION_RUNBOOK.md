@@ -1,6 +1,7 @@
 # Runly POS: preparacion de distribucion comercial (sin publicar)
 
-Estado: preparado, **nada publicado ni desplegado**. Produccion y piloto: **NO APTO** (B3-19/S8 abierto, ver
+Estado: preparado. **Canal Preview publicado el 2026-12-19** (rc.6, solo pruebas de aceptacion: prerelease
+`pos-v0.11.0-rc.6` y runly.mx/runly-pos; ver `RUNLY_POS_PREVIEW_RC6_PUBLICATION.md`); nada desplegado por esta sesion. Produccion y piloto: **NO APTO** (B3-19/S8 abierto, ver
 `RUNLY_POS_RELEASE_CERTIFICATION_E5.md`). Los hashes de cada candidato estan en `apps/local-runtime/dist/<build>/artifacts.json`
 (se generan con `pnpm`/`node apps/local-runtime/scripts/build-pos.mjs`); no se copian aqui para que no queden obsoletos.
 
