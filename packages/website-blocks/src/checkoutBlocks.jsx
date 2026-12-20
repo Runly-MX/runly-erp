@@ -207,7 +207,7 @@ function CartSummary({ checkoutLabel, note }) {
 // Receipt: the server (which asks Stripe, and is also told by the webhook) says whether the order is paid. The cart is
 // emptied only when that paid order is the one this browser started; an old or shared receipt never touches the cart.
 function OrderReceipt({ shopHref, accountHref }) {
-  const [order, setOrder] = useState(live() ? null : { number: 1024, status: 'paid', fulfillmentStatus: 'unfulfilled', total: 1565, currency: 'mxn', lines: SAMPLE.lines.map((l) => ({ name: l.name, variantLabel: l.variantLabel, quantity: l.qty, lineTotal: l.lineTotal })) })
+  const [order, setOrder] = useState(live() ? null : { number: 1024, status: 'paid', fulfillmentStatus: 'unfulfilled', total: 1565, currency: 'mxn', discount: SAMPLE.discount, shipping: SAMPLE.shipping, lines: SAMPLE.lines.map((l) => ({ name: l.name, variantLabel: l.variantLabel, quantity: l.qty, unitPrice: l.unitPrice, lineTotal: l.lineTotal })) })
   const [state2, setState2] = useState(live() ? 'loading' : 'ready')
   useEffect(() => {
     if (!live()) return undefined
@@ -239,7 +239,10 @@ function OrderReceipt({ shopHref, accountHref }) {
     {order.status === 'pending' && <p role="status" style={text}>El banco aún no nos confirma el pago. No hace falta pagar de nuevo: te avisaremos por correo en cuanto se acredite.</p>}
     {['expired', 'failed', 'cancelled'].includes(order.status) && <p role="status" style={text}>No se hizo ningún cargo y tu carrito sigue disponible.</p>}
     <ul style={{ listStyle: 'none', margin: 0, padding: 0, ...box }}>
-      {(order.lines ?? []).map((l, i) => <li key={i} style={row}><span>{l.quantity} × {l.name}{l.variantLabel ? ` (${l.variantLabel})` : ''}</span><strong>{money(l.lineTotal, order.currency)}</strong></li>)}
+      {(order.lines ?? []).map((l, i) => <li key={i} style={row}><span>{l.quantity} × {l.name}{l.variantLabel ? ` (${l.variantLabel})` : ''}</span><strong>{money((l.unitPrice != null ? Math.round(l.unitPrice * l.quantity * 100) / 100 : l.lineTotal), order.currency)}</strong></li>)}
+      {/* Lines at list price, then the order's discounts and delivery, so the receipt adds up to the total. */}
+      {order.discount > 0 && <li style={row}><span>Descuentos</span><strong>−{money(order.discount, order.currency)}</strong></li>}
+      {order.shipping > 0 && <li style={row}><span>Envío</span><strong>{money(order.shipping, order.currency)}</strong></li>}
       <li style={{ ...row, borderTop: `1px solid ${LINE}`, paddingTop: 10, fontSize: 18 }}><span>Total</span><strong>{money(order.total, order.currency)}</strong></li>
     </ul>
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>

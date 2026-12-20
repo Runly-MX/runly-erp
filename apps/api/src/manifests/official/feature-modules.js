@@ -387,6 +387,8 @@ export const runlyWebsiteManifest = createModuleManifest({
     { path: '/sites/:siteId/advanced', permissions: ['website.site.read', 'website.site.update'] },
     { path: '/sites/:siteId/payments', permissions: ['website.site.read', 'website.site.update'] },
     { path: '/sites/:siteId/orders', permissions: ['website.site.read', 'website.orders.read'] },
+    { path: '/sites/:siteId/requests', permissions: ['website.site.read', 'website.orders.read'] },
+    { path: '/sites/:siteId/commerce', permissions: ['website.site.read', 'website.orders.read'] },
     { path: '/sites/:siteId/appearance', permissions: ['website.site.read', 'website.theme.read'] },
     { path: '/sites/:siteId/pages/:pageId/editor', permissions: ['website.site.read', 'website.pages.read'] },
   ],

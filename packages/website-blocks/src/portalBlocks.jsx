@@ -81,7 +81,7 @@ function OrderDetail({ number, onBack }) {
     {order.tracking?.url && /^https:\/\//.test(order.tracking.url) && <p style={text}>Guía {order.tracking.carrier ?? ''} {order.tracking.number ?? ''} · <a href={order.tracking.url} target="_blank" rel="noopener noreferrer" style={{ color: ACCENT }}>Rastrear envío</a></p>}
     {!order.tracking?.url && order.tracking?.number && <p style={text}>Guía {order.tracking.carrier ?? ''} {order.tracking.number}</p>}
     <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
-      {(order.lines ?? []).map((l) => <li key={l.id} style={row}><span>{l.quantity} × {l.name}{l.variantLabel ? ` (${l.variantLabel})` : ''}</span><strong>{money(l.lineTotal, order.currency)}</strong></li>)}
+      {(order.lines ?? []).map((l) => <li key={l.id} style={row}><span>{l.quantity} × {l.name}{l.variantLabel ? ` (${l.variantLabel})` : ''}</span><strong>{money((l.unitPrice != null ? Math.round(l.unitPrice * l.quantity * 100) / 100 : l.lineTotal), order.currency)}</strong></li>)}
       {order.discount > 0 && <li style={row}><span>Descuentos</span><strong>−{money(order.discount, order.currency)}</strong></li>}
       {order.shipping > 0 && <li style={row}><span>Envío</span><strong>{money(order.shipping, order.currency)}</strong></li>}
       <li style={{ ...row, borderTop: `1px solid ${LINE}`, paddingTop: 8 }}><span>Total</span><strong>{money(order.total, order.currency)}</strong></li>

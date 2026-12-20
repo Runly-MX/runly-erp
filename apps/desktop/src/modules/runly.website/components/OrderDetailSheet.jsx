@@ -88,7 +88,7 @@ export function OrderDetailSheet({ siteId, orderId, token, canManage, canRefund,
         <ul className="divide-y rounded-lg border">
           {order.lines.map((line) => <li key={line.id} className="flex justify-between gap-3 p-3">
             <span>{line.quantity} × {line.name}{line.variantLabel ? ` (${line.variantLabel})` : ''}{line.refundedQuantity ? <span className="block text-xs text-[hsl(var(--muted-foreground))]">{line.refundedQuantity} repuestas al inventario</span> : null}</span>
-            <span>{formatMoney(line.lineTotal, order.currency)}</span>
+            <span>{formatMoney(line.unitPrice != null ? Math.round(line.unitPrice * line.quantity * 100) / 100 : line.lineTotal, order.currency)}</span>
           </li>)}
         </ul>
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
@@ -108,10 +108,10 @@ export function OrderDetailSheet({ siteId, orderId, token, canManage, canRefund,
 
         {canManage && next.length > 0 && <section className="space-y-2 rounded-lg border p-3">
           <h3 className="flex items-center gap-2 font-semibold"><Truck className="h-4 w-4" aria-hidden="true" />Entrega</h3>
-          {next.includes('shipped') && <div className="grid gap-2 sm:grid-cols-3">
+          {next.includes('shipped') && <div className="grid gap-2 sm:grid-cols-2">
             <TextField label="Paquetería" value={tracking.carrier} onChange={(e) => setTracking({ ...tracking, carrier: e.target.value })} maxLength={80} />
             <TextField label="Número de guía" value={tracking.number} onChange={(e) => setTracking({ ...tracking, number: e.target.value })} maxLength={120} />
-            <TextField label="Enlace de rastreo (https)" value={tracking.url} onChange={(e) => setTracking({ ...tracking, url: e.target.value })} maxLength={500} />
+            <div className="sm:col-span-2"><TextField label="Enlace de rastreo (https)" value={tracking.url} onChange={(e) => setTracking({ ...tracking, url: e.target.value })} maxLength={500} /></div>
           </div>}
           <div className="flex flex-wrap gap-2">{next.map((to) => <Button key={to} type="button" variant={to === 'cancelled' ? 'outline' : 'default'} disabled={fulfill.isPending} onClick={() => fulfill.mutate(to)}>{to === 'cancelled' ? 'Cancelar entrega' : `Marcar: ${fulfillmentLabel(to)}`}</Button>)}</div>
           <p className="text-xs text-[hsl(var(--muted-foreground))]">El cliente ve cada cambio y la guía en Mis pedidos.</p>

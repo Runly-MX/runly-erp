@@ -1,4 +1,5 @@
-// W6 SEO for dynamic records on builder releases: a product (?p=slug on the page holding ProductDetailTemplateBlock) or an
+// W6 SEO for dynamic records on builder releases: a product (?p=slug on the page holding ProductDetailTemplateBlock or the
+// store's ProductDetailBlock) or an
 // article (?a=slug on the page holding PostDetailTemplateBlock) gets its own title, description, canonical, social image,
 // JSON-LD and a plain-text <noscript> summary; an unknown or withdrawn record answers 404 with noindex. Only public data
 // is used (published catalog products the site includes, articles sealed in the release); responses stay no-store.
@@ -14,7 +15,7 @@ function hasBlock(value, type, depth = 0) {
   return Object.values(value).some((child) => hasBlock(child, type, depth + 1))
 }
 export function detailKind(document) {
-  if (hasBlock(document, 'ProductDetailTemplateBlock')) return 'product'
+  if (hasBlock(document, 'ProductDetailTemplateBlock') || hasBlock(document, 'ProductDetailBlock')) return 'product'
   if (hasBlock(document, 'PostDetailTemplateBlock')) return 'article'
   return null
 }

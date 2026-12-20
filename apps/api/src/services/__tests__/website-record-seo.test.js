@@ -28,6 +28,8 @@ test('a product template URL carries the product SEO, safe JSON-LD and stock sta
   assert.deepEqual([ld['@type'], ld.offers.price, ld.offers.priceCurrency, ld.offers.availability], ['Product', '100.00', 'MXN', 'https://schema.org/OutOfStock'])
   assert.equal(r.noscript.includes('<script>'), false)
   assert.equal(r.status, undefined)
+  const storePage = { ...productPage, publishedBuilderData: { content: [{ type: 'ProductDetailBlock', props: {} }] } }
+  assert.equal((await recordSeoFor({ page: storePage, manifest, query: q('p=gorra'), origin, records, site })).page.title.startsWith('Gorra'), true, 'the store detail block is a product page too')
 })
 
 test('unknown or withdrawn records are 404 noindex; a template page without a query keeps its own SEO', async () => {

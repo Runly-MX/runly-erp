@@ -133,7 +133,7 @@ export function createWebsiteCommerceQuote({ prisma, priceRules = createCatalogP
         const free = await freeStock(db, { companyId: site.companyId, outletId: site.stockOutletId ?? null, productId: l.productId, variantId: l.variantId })
         l.available = Math.max(0, Math.floor(free))
         if (free <= 0) l.issues.push({ code: 'out_of_stock', message: 'Agotado.' })
-        else if (free < l.qty) l.issues.push({ code: 'insufficient_stock', message: `Solo quedan ${Math.floor(free)} piezas.`, available: Math.floor(free) })
+        else if (free < l.qty) l.issues.push({ code: 'insufficient_stock', message: Math.floor(free) === 1 ? 'Solo queda 1 pieza.' : `Solo quedan ${Math.floor(free)} piezas.`, available: Math.floor(free) })
       }
     }
 

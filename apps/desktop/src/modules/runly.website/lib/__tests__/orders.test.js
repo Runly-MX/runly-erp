@@ -28,4 +28,7 @@ test('the Pedidos tab is a site section and its screen is wired in the workspace
   const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
   for (const id of ['orders', 'requests', 'commerce']) assert.match(read('../siteSections.js'), new RegExp(`id: '${id}'`))
   assert.match(read('../../screens/sites/SiteWorkspace.jsx'), /orders: <Lazy><OrdersScreen siteId=\{siteId\} \/><\/Lazy>/)
+  // The shell refuses a site path the manifest does not authorize, even when the menu shows it.
+  const manifest = read('../../../../../../api/src/manifests/official/feature-modules.js')
+  for (const [, id] of read('../siteSections.js').matchAll(/id: '([a-z]+)'/g)) assert.ok(manifest.includes(`'/sites/:siteId/${id}'`), `${id} has an authorized route`)
 })

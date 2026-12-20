@@ -8,7 +8,7 @@ import { websiteErrorHandler } from '../../services/website-authorization-servic
 import { accountOfRequest } from './orders-routes.js'
 
 const noStore = (c) => { c.header('Cache-Control', 'no-store'); c.header('X-Content-Type-Options', 'nosniff') }
-const originOf = (c) => { const o = c.req.header('Origin') ?? ''; return /^https:\/\/[^/\s]+$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? o : '' }
+const originOf = (c) => { const o = c.req.header('Origin') ?? ''; return /^https:\/\/[^/\s]+$|^http:\/\/([a-z0-9.-]+\.)?(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o) ? o : '' }
 const failure = (error, c) => {
   if (error?.details) return c.json({ error: error.message, code: error.code, quote: error.details }, error.status)
   if (error?.name === 'WebsiteServiceError' || error?.status) return websiteErrorHandler(error, c)
@@ -35,6 +35,8 @@ export function createPublicCheckoutRouter({ prisma, checkout = createWebsiteChe
     const siteId = c.req.header('X-Site-Id')
     const body = await c.req.json().catch(() => ({}))
     if (!siteId) return c.json({ error: 'Faltan siteId o items' }, 400)
+    // Without a usable origin the provider would get relative return URLs and the buyer could never come back.
+    if (!originOf(c)) return c.json({ error: 'No se pudo identificar la tienda de origen.', code: 'origin_required' }, 400)
     try {
       const input = parseCartInput(body)
       const account = identity ? await accountOfRequest({ c, identity, siteId }) : null
