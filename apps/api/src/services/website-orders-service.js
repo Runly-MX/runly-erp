@@ -96,7 +96,7 @@ export function createWebsiteOrdersService({ prisma, payments = createWebsitePay
       const next = await tx.websiteOrder.update({ where: { id: order.id }, data: { fulfillmentStatus: to, tracking: track ?? undefined } })
       await checkout.event(tx, order, 'fulfillment.changed', { actorKind: 'staff', actorId, data: { from: order.fulfillmentStatus, to, ...(to === 'shipped' && track ? { tracking: track } : {}) }, isPublic: true })
       await audit(tx, order, actorId, 'website.order.fulfillment', { from: order.fulfillmentStatus, to })
-      return { id: next.id, status: next.status, refundedAmount: next.refundedAmount, refundId: provider.id, replayed: false }
+      return next
     })
   }
   function replayOf(event, cents) {
@@ -161,7 +161,7 @@ export function createWebsiteOrdersService({ prisma, payments = createWebsitePay
         ...(full && current.fulfillmentStatus === 'unfulfilled' ? { fulfillmentStatus: 'cancelled' } : {}) } })
       await checkout.event(tx, current, 'refund.issued', { actorKind: 'staff', actorId, data: { amount: cents / 100, refundId: provider.id, key, result: { status: next.status, refunded: Number(next.refundedAmount) }, restock, reason: reason ? String(reason).slice(0, 300) : null }, isPublic: true })
       await audit(tx, current, actorId, 'website.order.refund', { amount: cents / 100, full })
-      return next
+      return { id: next.id, status: next.status, refundedAmount: next.refundedAmount, refundId: provider.id, replayed: false }
     })
   }
 

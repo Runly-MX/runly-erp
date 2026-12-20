@@ -164,6 +164,7 @@ describe('website store on isolated PostgreSQL', { skip: !url }, () => {
     stripe.pay(order.stripeSessionId); await checkout.confirm({ siteId: siteA.id, sessionId: order.stripeSessionId })
     const scope = { companyId: A.id, siteId: siteA.id, orderId: order.id, actorId: null }
     const line = order.lines[0].id
+    assert.equal((await orders.fulfill({ ...scope, to: 'preparing' })).fulfillmentStatus, 'preparing', 'fulfillment answers the updated order')
     assert.equal((await orders.refund({ ...scope, amount: 100, restock: [{ lineId: line, quantity: 1 }], key: keyOf('refund-1') })).status, 'partially_refunded')
     assert.equal(await balance(product.id), 4)
     const replay = await orders.refund({ ...scope, amount: 100, restock: [{ lineId: line, quantity: 1 }], key: keyOf('refund-1') })
