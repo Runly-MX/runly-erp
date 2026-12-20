@@ -1,120 +1,160 @@
-// Website orders: the record of what a published site sold through its cart (spec 2026-11-24-website-commerce-accounts-design.md).
-// Website-owned tables only. Prices come from the server-side catalog (never the client); a payment counts only after Stripe confirms it
-// with the site's own key. Customer links are soft: the signed-in account when there is one, otherwise the contact matched by paid email.
-import Stripe from 'stripe'
-import { decryptPassword } from './smtp-service.js'
+// Website orders: admin and customer views and staff operations (spec 2026-11-24 commerce-accounts, extended by W6 2026-12-20).
+// Payment transitions live in website-checkout-service.js (`settle`); this module never marks an order paid on its own.
+import { createWebsiteCheckoutService } from './website-checkout-service.js'
+import { createWebsiteCommerceStock } from './website-commerce-stock.js'
+import { createWebsitePaymentsService } from './website-payments-service.js'
 import { WebsiteServiceError } from '../routes/website/service-helpers.js'
 
 const fail = (message, status, code) => new WebsiteServiceError(message, status, code)
 const money = (value) => Math.round(Number(value) * 100) / 100
-const SELECT = { id: true, orderNumber: true, status: true, currency: true, subtotalAmount: true, totalAmount: true, customerEmail: true, customerName: true, contactId: true, externalAccountId: true, paidAt: true, createdAt: true }
+export const ORDER_STATUSES = ['pending', 'paid', 'failed', 'expired', 'cancelled', 'review', 'refunded', 'partially_refunded']
+export const FULFILLMENT = ['unfulfilled', 'preparing', 'ready_for_pickup', 'shipped', 'delivered', 'picked_up', 'cancelled']
+// Allowed fulfillment moves; delivery and pickup paths meet at their terminal states.
+const MOVES = {
+  unfulfilled: ['preparing', 'shipped', 'ready_for_pickup', 'cancelled'],
+  preparing: ['shipped', 'ready_for_pickup', 'cancelled'],
+  shipped: ['delivered'],
+  ready_for_pickup: ['picked_up'],
+  delivered: [], picked_up: [], cancelled: [],
+}
+const FULFILLABLE = new Set(['paid', 'partially_refunded'])
 
-export const publicOrder = (order) => ({
-  id: order.id, number: order.orderNumber, status: order.status, currency: order.currency,
-  subtotal: Number(order.subtotalAmount), total: Number(order.totalAmount),
-  customer: { email: order.customerEmail ?? null, name: order.customerName ?? null, contactId: order.contactId ?? null, accountId: order.externalAccountId ?? null },
+const line = (l) => ({ id: l.id, productId: l.productId, variantId: l.variantId ?? null, name: l.name, variantLabel: l.variantLabel ?? null, unitPrice: Number(l.unitPrice), quantity: l.quantity,
+  discount: Number(l.discountAmount ?? 0), lineTotal: l.lineTotal != null ? Number(l.lineTotal) : money(Number(l.unitPrice) * l.quantity), currency: l.currency, refundedQuantity: l.refundedQuantity ?? 0 })
+
+export const publicOrder = (order, { customer = true } = {}) => ({
+  id: order.id, number: order.orderNumber, status: order.status, fulfillmentStatus: order.fulfillmentStatus ?? 'unfulfilled', currency: order.currency,
+  subtotal: Number(order.subtotalAmount), discount: Number(order.discountAmount ?? 0), shipping: Number(order.shippingAmount ?? 0), total: Number(order.totalAmount),
+  refunded: Number(order.refundedAmount ?? 0), couponCode: order.couponCode ?? null, shippingMethod: order.shippingMethod ?? null, tracking: order.tracking ?? null,
   paidAt: order.paidAt ?? null, createdAt: order.createdAt,
-  ...(order.lines ? { lines: order.lines.map((l) => ({ productId: l.productId, variantId: l.variantId ?? null, name: l.name, unitPrice: Number(l.unitPrice), quantity: l.quantity, currency: l.currency })) } : {}),
+  ...(customer ? { customer: { email: order.customerEmail ?? null, name: order.customerName ?? null, phone: order.customerPhone ?? null, contactId: order.contactId ?? null, accountId: order.externalAccountId ?? null } } : {}),
+  ...(order.shippingAddress !== undefined ? { shippingAddress: order.shippingAddress ?? null, billingAddress: order.billingAddress ?? null } : {}),
+  ...(order.lines ? { lines: order.lines.map(line) } : {}),
+  ...(order.events ? { events: order.events.map((e) => ({ kind: e.kind, actorKind: e.actorKind, data: e.public ? publicEventData(e) : e.data, at: e.createdAt })) } : {}),
 })
+// Customers see what happened, never staff notes or internal amounts.
+const publicEventData = (e) => (e.kind === 'note.added' ? {} : { ...(e.data?.tracking ? { tracking: e.data.tracking } : {}), ...(e.data?.to ? { to: e.data.to } : {}), ...(e.data?.amount != null && e.kind.startsWith('refund') ? { amount: e.data.amount } : {}) })
 
-export function createWebsiteOrdersService({ prisma, StripeImpl = Stripe, decryptPasswordImpl = decryptPassword }) {
-  async function place({ companyId, siteId, lines, accountId = null }) {
-    if (!lines?.length) throw fail('El carrito está vacío.', 400, 'validation_failed')
-    const currencies = new Set(lines.map((l) => l.currency))
-    if (currencies.size !== 1) throw fail('Todos los productos del carrito deben usar la misma moneda', 400, 'validation_failed')
-    const currency = [...currencies][0].toLowerCase()
-    const subtotal = money(lines.reduce((sum, l) => sum + l.price * l.qty, 0))
-    return prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${siteId}::text, 2))::text`
-      const last = await tx.websiteOrder.aggregate({ where: { siteId }, _max: { orderNumber: true } })
-      return tx.websiteOrder.create({
-        data: {
-          companyId, siteId, orderNumber: (last._max.orderNumber ?? 0) + 1, currency, subtotalAmount: subtotal, totalAmount: subtotal, externalAccountId: accountId,
-          lines: { create: lines.map((l) => ({ companyId, productId: l.productId, variantId: l.variantId ?? null, name: String(l.name).slice(0, 200), unitPrice: money(l.price), quantity: l.qty, currency: currency })) },
-        },
-        select: { ...SELECT, lines: true },
-      })
-    })
-  }
-  const attachSession = (orderId, stripeSessionId) => prisma.websiteOrder.update({ where: { id: orderId }, data: { stripeSessionId } })
-  const cancel = (orderId) => prisma.websiteOrder.updateMany({ where: { id: orderId, status: 'pending' }, data: { status: 'cancelled' } })
-
-  async function stripeFor(siteId) {
-    const site = await prisma.websiteSite.findFirst({ where: { id: siteId, enabled: true }, select: { companyId: true, stripeSecretKey: true } })
-    if (!site) throw fail('Recurso no encontrado.', 404, 'order_not_found')
-    if (!site.stripeSecretKey) throw fail('Stripe no configurado para este sitio', 400, 'stripe_not_configured')
-    return { companyId: site.companyId, stripe: new StripeImpl(decryptPasswordImpl(site.stripeSecretKey), { apiVersion: '2024-12-18.acacia' }) }
-  }
-
-  // The customer record of a paid order: a contact that already has that email is linked, never overwritten.
-  async function contactFor(tx, { companyId, accountId, email, name }) {
-    if (accountId) {
-      const account = await tx.externalAccount.findFirst({ where: { id: accountId, companyId }, select: { contactId: true } })
-      if (account?.contactId) return account.contactId
-    }
-    if (!email) return null
-    const found = await tx.contact.findFirst({ where: { companyId, enabled: true, email: { equals: email, mode: 'insensitive' } }, select: { id: true } })
-    if (found) return found.id
-    const created = await tx.contact.create({ data: { companyId, type: 'customer', name: name || email, email, tags: ['cliente-web'] }, select: { id: true } })
-    return created.id
-  }
-
-  // Asks Stripe, with the site key, whether the session was paid. Idempotent: a paid order is returned as is.
-  async function settle(order) {
-    if (order.status === 'paid') return order
-    if (order.status !== 'pending' || !order.stripeSessionId) throw fail('El pedido no admite confirmación.', 409, 'payment_unconfirmed')
-    const { stripe } = await stripeFor(order.siteId)
-    let session
-    try { session = await stripe.checkout.sessions.retrieve(order.stripeSessionId) } catch { throw fail('No se pudo consultar el pago. Inténtalo de nuevo.', 409, 'payment_unconfirmed') }
-    if (session?.payment_status !== 'paid') throw fail('El pago aún no está confirmado.', 409, 'payment_unconfirmed')
-    const email = session.customer_details?.email ?? session.customer_email ?? null, name = session.customer_details?.name ?? null
-    return prisma.$transaction(async (tx) => {
-      const claimed = await tx.websiteOrder.updateMany({ where: { id: order.id, status: 'pending' }, data: { status: 'paid', paidAt: new Date(), customerEmail: email, customerName: name } })
-      const current = await tx.websiteOrder.findFirst({ where: { id: order.id }, select: { ...SELECT, siteId: true, companyId: true, stripeSessionId: true, lines: true } })
-      if (claimed.count === 1) {
-        const contactId = await contactFor(tx, { companyId: current.companyId, accountId: current.externalAccountId, email, name })
-        if (contactId) await tx.websiteOrder.update({ where: { id: order.id }, data: { contactId } })
-        await tx.auditLog.create({ data: { actorId: null, companyId: current.companyId, moduleKey: 'runly.website', entityType: 'website.order', entityId: order.id, action: 'website.order.paid', metadata: { siteId: current.siteId, number: current.orderNumber, total: Number(current.totalAmount), currency: current.currency } } })
-        current.contactId = contactId ?? current.contactId
-      }
-      return current
-    })
-  }
-
-  async function confirm({ siteId, sessionId }) {
-    if (typeof sessionId !== 'string' || !/^cs_[A-Za-z0-9_]{8,200}$/.test(sessionId)) throw fail('Recurso no encontrado.', 404, 'order_not_found')
-    const order = await prisma.websiteOrder.findFirst({ where: { siteId, stripeSessionId: sessionId }, select: { ...SELECT, siteId: true, companyId: true, stripeSessionId: true, lines: true } })
+export function createWebsiteOrdersService({ prisma, payments = createWebsitePaymentsService(), checkout = createWebsiteCheckoutService({ prisma, payments }), stock = createWebsiteCommerceStock({ prisma }) }) {
+  const scoped = async ({ companyId, siteId, orderId }, include = { lines: true }) => {
+    const order = await prisma.websiteOrder.findFirst({ where: { id: orderId, companyId, siteId }, include })
     if (!order) throw fail('Recurso no encontrado.', 404, 'order_not_found')
-    return settle(order)
+    return order
+  }
+  const audit = (tx, order, actorId, action, metadata) => tx.auditLog.create({ data: { actorId, companyId: order.companyId, moduleKey: 'runly.website', entityType: 'website.order', entityId: order.id, action, metadata: { siteId: order.siteId, number: order.orderNumber, ...metadata } } })
+
+  async function list({ companyId, siteId, status, fulfillment, search, limit = 25, cursor }) {
+    const take = Math.min(Math.max(Number(limit) || 25, 1), 100)
+    if (status && !ORDER_STATUSES.includes(status)) throw fail('Estado no válido.', 422, 'validation_failed')
+    if (fulfillment && !FULFILLMENT.includes(fulfillment)) throw fail('Estado de entrega no válido.', 422, 'validation_failed')
+    const before = Number.isSafeInteger(Number(cursor)) && Number(cursor) > 0 ? { orderNumber: { lt: Number(cursor) } } : {}
+    const q = typeof search === 'string' ? search.trim().slice(0, 120) : ''
+    const searchWhere = q ? (/^\d+$/.test(q) ? { orderNumber: Number(q) } : { OR: [{ customerEmail: { contains: q, mode: 'insensitive' } }, { customerName: { contains: q, mode: 'insensitive' } }] }) : {}
+    const rows = await prisma.websiteOrder.findMany({ where: { companyId, siteId, ...(status ? { status } : {}), ...(fulfillment ? { fulfillmentStatus: fulfillment } : {}), ...searchWhere, ...before }, orderBy: [{ orderNumber: 'desc' }], take: take + 1 })
+    const items = rows.slice(0, take)
+    return { items: items.map((o) => publicOrder(o)), next: rows.length > take ? items.at(-1).orderNumber : null }
+  }
+
+  async function get(scope) {
+    const order = await scoped(scope, { lines: true, events: { orderBy: { createdAt: 'asc' } } })
+    const requests = await prisma.websiteCustomerRequest.findMany({ where: { companyId: scope.companyId, siteId: scope.siteId, orderId: order.id }, orderBy: { createdAt: 'desc' }, select: { id: true, requestNumber: true, kind: true, status: true, subject: true, createdAt: true } })
+    return { ...publicOrder(order), events: order.events.map((e) => ({ kind: e.kind, actorKind: e.actorKind, actorId: e.actorId, data: e.data, public: e.public, at: e.createdAt })),
+      requests, payment: { provider: 'stripe', sessionId: order.stripeSessionId ?? null, paymentIntentId: order.stripePaymentIntentId ?? null, paidAmount: order.paidAmount != null ? Number(order.paidAmount) : null }, reservation: { state: order.reservationState, until: order.reservedUntil } }
+  }
+
+  async function mine({ siteId, accountId, limit = 50 }) {
+    const rows = await prisma.websiteOrder.findMany({ where: { siteId, externalAccountId: accountId, status: { notIn: ['cancelled', 'expired', 'failed'] } }, orderBy: [{ orderNumber: 'desc' }], take: Math.min(Math.max(Number(limit) || 50, 1), 100), include: { lines: true } })
+    return rows.map((row) => publicOrder(row, { customer: false }))
+  }
+
+  async function mineDetail({ siteId, accountId, number }) {
+    const order = await prisma.websiteOrder.findFirst({ where: { siteId, externalAccountId: accountId, orderNumber: Number(number) || -1 }, include: { lines: true, events: { where: { public: true }, orderBy: { createdAt: 'asc' } } } })
+    if (!order) throw fail('Recurso no encontrado.', 404, 'order_not_found')
+    return publicOrder(order, { customer: false })
   }
 
   async function verify({ companyId, siteId, orderId, actorId = null }) {
-    const order = await prisma.websiteOrder.findFirst({ where: { id: orderId, companyId, siteId }, select: { ...SELECT, siteId: true, companyId: true, stripeSessionId: true, lines: true } })
-    if (!order) throw fail('Recurso no encontrado.', 404, 'order_not_found')
-    const settled = await settle(order)
+    const order = await scoped({ companyId, siteId, orderId })
+    const settled = order.stripeSessionId ? await checkout.settleFromProvider(order, { source: 'admin', actorId }) : order
     await prisma.auditLog.create({ data: { actorId, companyId, moduleKey: 'runly.website', entityType: 'website.order', entityId: orderId, action: 'website.order.verify', metadata: { siteId, status: settled.status } } })
     return settled
   }
 
-  async function list({ companyId, siteId, status, limit = 25, cursor }) {
-    const take = Math.min(Math.max(Number(limit) || 25, 1), 100)
-    if (status && !['pending', 'paid', 'cancelled'].includes(status)) throw fail('Estado no válido.', 422, 'validation_failed')
-    const before = Number.isSafeInteger(Number(cursor)) && Number(cursor) > 0 ? { orderNumber: { lt: Number(cursor) } } : {}
-    const rows = await prisma.websiteOrder.findMany({ where: { companyId, siteId, ...(status ? { status } : {}), ...before }, orderBy: [{ orderNumber: 'desc' }], take: take + 1, select: SELECT })
-    const items = rows.slice(0, take)
-    return { items: items.map(publicOrder), next: rows.length > take ? items.at(-1).orderNumber : null }
+  /** Staff fulfillment move with optional tracking (carrier, number, url). */
+  async function fulfill({ companyId, siteId, orderId, to, tracking = null, actorId }) {
+    if (!FULFILLMENT.includes(to)) throw fail('Estado de entrega no válido.', 422, 'validation_failed')
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM website_order WHERE id = ${orderId}::uuid AND company_id = ${companyId}::uuid FOR UPDATE`
+      const order = await tx.websiteOrder.findFirst({ where: { id: orderId, companyId, siteId } })
+      if (!order) throw fail('Recurso no encontrado.', 404, 'order_not_found')
+      if (to !== 'cancelled' && !FULFILLABLE.has(order.status)) throw fail('Solo se preparan pedidos pagados.', 409, 'order_not_paid')
+      if (!MOVES[order.fulfillmentStatus]?.includes(to)) throw fail('Ese cambio de entrega no está permitido.', 409, 'invalid_transition')
+      const kind = order.shippingMethod?.kind
+      if (kind === 'pickup' && ['shipped', 'delivered'].includes(to)) throw fail('Este pedido se recoge en tienda.', 409, 'invalid_transition')
+      if (kind === 'delivery' && ['ready_for_pickup', 'picked_up'].includes(to)) throw fail('Este pedido se entrega a domicilio.', 409, 'invalid_transition')
+      const track = to === 'shipped' && tracking ? { carrier: String(tracking.carrier ?? '').slice(0, 80) || null, number: String(tracking.number ?? '').slice(0, 120) || null, url: /^https:\/\//.test(tracking.url ?? '') ? String(tracking.url).slice(0, 500) : null } : order.tracking
+      const next = await tx.websiteOrder.update({ where: { id: order.id }, data: { fulfillmentStatus: to, tracking: track ?? undefined } })
+      await checkout.event(tx, order, 'fulfillment.changed', { actorKind: 'staff', actorId, data: { from: order.fulfillmentStatus, to, ...(to === 'shipped' && track ? { tracking: track } : {}) }, isPublic: true })
+      await audit(tx, order, actorId, 'website.order.fulfillment', { from: order.fulfillmentStatus, to })
+      return next
+    })
   }
 
-  async function get({ companyId, siteId, orderId }) {
-    const order = await prisma.websiteOrder.findFirst({ where: { id: orderId, companyId, siteId }, select: { ...SELECT, lines: true } })
-    if (!order) throw fail('Recurso no encontrado.', 404, 'order_not_found')
-    return publicOrder(order)
+  async function note({ companyId, siteId, orderId, body, actorId }) {
+    const text = typeof body === 'string' ? body.trim().slice(0, 2000) : ''
+    if (!text) throw fail('Escribe la nota.', 422, 'validation_failed')
+    const order = await scoped({ companyId, siteId, orderId }, {})
+    await checkout.event(prisma, order, 'note.added', { actorKind: 'staff', actorId, data: { body: text } })
+    return { ok: true }
   }
 
-  async function mine({ siteId, accountId, limit = 50 }) {
-    const rows = await prisma.websiteOrder.findMany({ where: { siteId, externalAccountId: accountId, status: { not: 'cancelled' } }, orderBy: [{ orderNumber: 'desc' }], take: Math.min(Math.max(Number(limit) || 50, 1), 100), select: { ...SELECT, lines: true } })
-    return rows.map((row) => { const order = publicOrder(row); return { ...order, customer: undefined } })
+  /** Pending orders close (stock returns); paid ones need a refund (permission checked by the route). */
+  async function cancel({ companyId, siteId, orderId, actorId, reason }) {
+    const order = await scoped({ companyId, siteId, orderId })
+    if (order.status !== 'pending') throw fail('Un pedido pagado se cancela con un reembolso.', 409, 'refund_required')
+    const site = await prisma.websiteSite.findFirst({ where: { id: siteId, companyId } })
+    if (order.stripeSessionId) await payments.expireSession(site, order.stripeSessionId)
+    const settled = order.stripeSessionId ? await checkout.settleFromProvider(order, { source: 'admin', actorId }).catch(() => order) : order
+    if (settled.status !== 'pending') return settled
+    return checkout.abandon(order.id, String(reason ?? 'staff').slice(0, 200), { actorKind: 'staff', actorId })
   }
 
-  return { place, attachSession, cancel, confirm, verify, list, get, mine }
+  /**
+   * Total or partial refund through the provider (idempotent by the caller's key). restock: [{ lineId, quantity }] puts units back.
+   * A full refund of an unfulfilled order also closes its fulfillment.
+   */
+  async function refund({ companyId, siteId, orderId, amount, restock = [], reason = null, key, actorId }) {
+    if (!/^[A-Za-z0-9_-]{16,80}$/.test(key ?? '')) throw fail('Falta la clave de la operación.', 400, 'validation_failed')
+    const order = await scoped({ companyId, siteId, orderId })
+    if (!['paid', 'partially_refunded', 'review'].includes(order.status)) throw fail('Este pedido no admite reembolsos.', 409, 'refund_unavailable')
+    const remainingCents = Math.round(Number(order.paidAmount ?? order.totalAmount) * 100) - Math.round(Number(order.refundedAmount) * 100)
+    const cents = Math.round(Number(amount) * 100)
+    if (!Number.isInteger(cents) || cents <= 0 || cents > remainingCents) throw fail(`El reembolso debe estar entre 0.01 y ${(remainingCents / 100).toFixed(2)}.`, 422, 'validation_failed')
+    for (const r of restock) {
+      const l = order.lines.find((x) => x.id === r.lineId)
+      if (!l || !Number.isInteger(r.quantity) || r.quantity < 1 || r.quantity + l.refundedQuantity > l.quantity) throw fail('Cantidad a reponer no válida.', 422, 'validation_failed')
+    }
+    const site = await prisma.websiteSite.findFirst({ where: { id: siteId, companyId } })
+    const provider = await payments.refund(site, { paymentIntentId: order.stripePaymentIntentId, amountCents: cents, idempotencyKey: `website-refund-${order.id}-${key}`, orderId: order.id })
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM website_order WHERE id = ${order.id}::uuid FOR UPDATE`
+      const current = await tx.websiteOrder.findUnique({ where: { id: order.id }, include: { lines: true } })
+      const already = await tx.websiteOrderEvent.findFirst({ where: { orderId: order.id, kind: 'refund.issued', data: { path: ['refundId'], equals: provider.id } } })
+      if (already) return current
+      const refunded = money(Number(current.refundedAmount) + cents / 100)
+      const full = Math.round(refunded * 100) >= Math.round(Number(current.paidAmount ?? current.totalAmount) * 100)
+      for (const r of restock) {
+        const l = current.lines.find((x) => x.id === r.lineId)
+        if (l.trackStock) await stock.restock(tx, current, l, r.quantity, key, actorId)
+        await tx.websiteOrderLine.update({ where: { id: l.id }, data: { refundedQuantity: { increment: r.quantity } } })
+      }
+      const next = await tx.websiteOrder.update({ where: { id: order.id }, data: { refundedAmount: refunded, status: full ? 'refunded' : 'partially_refunded',
+        ...(full && current.fulfillmentStatus === 'unfulfilled' ? { fulfillmentStatus: 'cancelled' } : {}) } })
+      await checkout.event(tx, current, 'refund.issued', { actorKind: 'staff', actorId, data: { amount: cents / 100, refundId: provider.id, restock, reason: reason ? String(reason).slice(0, 300) : null }, isPublic: true })
+      await audit(tx, current, actorId, 'website.order.refund', { amount: cents / 100, full })
+      return next
+    })
+  }
+
+  return { list, get, mine, mineDetail, verify, fulfill, note, cancel, refund, checkout }
 }

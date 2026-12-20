@@ -14,6 +14,8 @@ export const WEBSITE_PERMISSION_ALIASES = Object.freeze({
   // Same rule for orders: whoever already manages the site keeps seeing and verifying its orders without a reseed.
   'website.orders.read': ['website.site.read'],
   'website.orders.manage': ['website.site.update'],
+  // Store settings follow site configuration. Refunds move money: never implied by another permission.
+  'website.commerce.manage': ['website.site.update'],
 })
 const issuedAccess = new WeakSet()
 

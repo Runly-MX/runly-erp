@@ -17,6 +17,7 @@ import { createBlogRouter } from './blog-routes.js'
 import { createFormsRouter } from './forms-routes.js'
 import { createWebsiteSettingsRouter } from './website-settings-routes.js'
 import { createWebsiteOrdersAdminRouter } from './orders-routes.js'
+import { createWebsiteCommerceAdminRouter } from './commerce-admin-routes.js'
 import { createWebsiteOrdersService } from '../../services/website-orders-service.js'
 import { createWebsiteAccountsAdminRouter, createWebsiteIdentity, WEBSITE_REALM } from './accounts-routes.js'
 import { createExternalFiles, supabaseExternalStorage } from '../../services/external-identity/index.js'
@@ -63,6 +64,7 @@ export function createWebsiteRouter({ prisma, requirePermission, supabaseAdmin, 
   app.route('/', createWebsiteSettingsRouter({ prisma, requirePermission, supabaseAdmin }))
   app.route('/website', createWebsiteAccountsAdminRouter({ prisma, requirePermission, files: accountFiles, identity: createWebsiteIdentity({ prisma, supabaseAdmin }) }))
   app.route('/website', createWebsiteOrdersAdminRouter({ orders: createWebsiteOrdersService({ prisma }), requirePermission }))
+  app.route('/website', createWebsiteCommerceAdminRouter({ prisma, requirePermission }))
   app.route('/website', createWebsiteCompositionsRouter({ compositions: createWebsiteCompositionService({ prisma }), requirePermission }))
   app.route('/', createDistRoutes({ prisma, supabaseAdmin, requirePermission, websiteSvc, publicationContext:publication }))
 

@@ -12,6 +12,7 @@ import { createCalendarNotificationService } from '../../api/src/routes/calendar
 import { createSyncLogCleanupWorker } from '../../api/src/services/sync-cleanup-worker.js'
 import { createModuleBackupService } from '../../api/src/services/module-backup-service.js'
 import { createCompanyDeletionService } from '../../api/src/services/company-deletion-service.js'
+import { createWebsiteCheckoutService } from '../../api/src/services/website-checkout-service.js'
 import { createCompanyDeletionResources } from '../../api/src/services/company-deletion-resources.js'
 import { createDomainEventDispatcher } from '../../api/src/services/domain-events/dispatcher.js'
 import { createModuleServices } from '../../api/src/services/module-services/module-services.js'
@@ -123,6 +124,19 @@ async function runCompanyDeletionTick() {
 }
 runCompanyDeletionTick()
 setInterval(runCompanyDeletionTick, 60_000)
+// Website W6: pending store orders whose stock hold ended are asked to Stripe; unpaid ones release their stock.
+const websiteCheckout = createWebsiteCheckoutService({ prisma })
+let websiteSweepRunning = false
+async function runWebsiteCommerceSweepTick() {
+  if (websiteSweepRunning) return
+  websiteSweepRunning = true
+  try {
+    const out = await websiteCheckout.sweep()
+    if (out.checked) console.log(`[worker] website orders ${formatLogTimestamp()} checked=${out.checked} paid=${out.paid} expired=${out.expired} cancelled=${out.cancelled} errors=${out.errors}`)
+  } catch (err) { console.error('[worker] website orders sweep failed:', err?.message ?? err) }
+  finally { websiteSweepRunning = false }
+}
+setInterval(runWebsiteCommerceSweepTick, Number(process.env.RUNLY_WEBSITE_ORDER_SWEEP_MS) || 60_000)
 const deliveryWorker = createNotificationDeliveryWorker({ prisma, supabaseAdmin: workerSupabaseAdmin })
 const calendarNotificationService = createCalendarNotificationService({ prisma })
 const DELIVERY_INTERVAL_MS = Number(process.env.RUNLY_NOTIFICATION_DELIVERY_INTERVAL_MS ?? 30000)

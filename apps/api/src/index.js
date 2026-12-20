@@ -103,6 +103,7 @@ import {
 import { createPublicFormsRouter } from "./routes/website/forms-public-routes.js";
 import { createPublicBookingsRouter } from "./routes/website/bookings-routes.js";
 import { createPublicCheckoutRouter } from "./routes/website/checkout-routes.js";
+import { createPublicCustomerRouter } from "./routes/website/customer-routes.js";
 import { createPublicOrdersRouter, createWebsiteOrdersAdminRouter } from "./routes/website/orders-routes.js";
 import { createWebsiteOrdersService } from "./services/website-orders-service.js";
 import { createWebsiteAccountsPublicRouter, createWebsiteIdentity } from "./routes/website/accounts-routes.js";
@@ -2323,9 +2324,10 @@ app.route("/public/website", publicBookingsRouter);
 
 const websiteOrders = createWebsiteOrdersService({ prisma });
 const websiteOrdersIdentity = createWebsiteIdentity({ prisma, supabaseAdmin });
-const publicCheckoutRouter = createPublicCheckoutRouter({ prisma, orders: websiteOrders, identity: websiteOrdersIdentity });
+const publicCheckoutRouter = createPublicCheckoutRouter({ prisma, checkout: websiteOrders.checkout, identity: websiteOrdersIdentity });
 app.route("/public/website", publicCheckoutRouter);
 app.route("/public/website", createPublicOrdersRouter({ orders: websiteOrders, identity: websiteOrdersIdentity }));
+app.route("/public/website/customer", createPublicCustomerRouter({ prisma, identity: websiteOrdersIdentity }));
 
 // Customer accounts of published sites (External Identity realm per site); never Runly users.
 app.route("/public/website/account", createWebsiteAccountsPublicRouter({ prisma, gateway: websitePublication.gateway, identity: createWebsiteIdentity({ prisma, supabaseAdmin }), files: supabaseAdmin ? createExternalFiles({ prisma, storage: supabaseExternalStorage(supabaseAdmin) }) : null }));

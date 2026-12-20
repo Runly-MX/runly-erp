@@ -1087,7 +1087,19 @@ export const PERMISSION_CATALOG = {
   },
   "website.orders.manage": {
     displayNameEs: "Gestionar pedidos de la tienda",
-    descriptionEs: "Permite verificar con el proveedor de pagos el estado de un pedido.",
+    descriptionEs: "Permite verificar pagos, preparar y entregar pedidos, cancelarlos y atender solicitudes de clientes.",
+    groupKey: "website",
+    order: 7,
+  },
+  "website.orders.refund": {
+    displayNameEs: "Reembolsar pedidos de la tienda",
+    descriptionEs: "Permite emitir reembolsos totales o parciales con el proveedor de pagos.",
+    groupKey: "website",
+    order: 7,
+  },
+  "website.commerce.manage": {
+    displayNameEs: "Configurar la tienda",
+    descriptionEs: "Permite configurar cupones, envíos, existencias, pagos y servicios publicados del sitio.",
     groupKey: "website",
     order: 7,
   },
