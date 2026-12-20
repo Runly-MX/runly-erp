@@ -24,7 +24,8 @@ const done=new Promise((resolveDone,rejectDone)=>{
   stopTimer=setInterval(()=>{if(existsSync(`${info}.stop`)){clearInterval(stopTimer);stop()}},1000)
 })
 try{
-  stack=await bootWebsiteReviewStack({keep:false,apiEnv:{NODE_ENV:'test',SUPABASE_IMAGE_TRANSFORMS:'off',RUNLY_WEBSITE_CANDIDATE_VERSION:process.env.RUNLY_WEBSITE_CANDIDATE_VERSION??'0.12.1',RUNLY_WEBSITE_RUNTIME_DIR:resolve(process.env.RUNLY_WEBSITE_RUNTIME_DIR??'.artifacts/website-w3-review/runtime'),RUNLY_WEBSITE_NAMESPACE_ROOT:'sites.localhost',RUNLY_WEBSITE_PREVIEW_ROOT:'preview.website-lab.test',RUNLY_APP_URL:'https://admin.erp-lab.test',RUNLY_REGISTRY_URL:''}})
+  // RUNLY_LAB_SKIP_MIGRATIONS: comma-separated migration folders left out, so the lab starts as an instance before them (upgrade tests).
+  stack=await bootWebsiteReviewStack({skipMigrations:(process.env.RUNLY_LAB_SKIP_MIGRATIONS??'').split(',').filter(Boolean),keep:false,apiEnv:{NODE_ENV:'test',SUPABASE_IMAGE_TRANSFORMS:'off',RUNLY_WEBSITE_CANDIDATE_VERSION:process.env.RUNLY_WEBSITE_CANDIDATE_VERSION??'0.12.1',RUNLY_WEBSITE_RUNTIME_DIR:resolve(process.env.RUNLY_WEBSITE_RUNTIME_DIR??'.artifacts/website-w3-review/runtime'),RUNLY_WEBSITE_NAMESPACE_ROOT:'sites.localhost',RUNLY_WEBSITE_PREVIEW_ROOT:'preview.website-lab.test',RUNLY_APP_URL:'https://admin.erp-lab.test',RUNLY_REGISTRY_URL:''}})
   await stack.q("UPDATE runly_module SET enabled=true,status='INSTALLED' WHERE key IN ('runly.website','runly.catalog','runly.files')")
   const company=await stack.createCompany('Website W3 Laboratorio'),other=await stack.createCompany('Website W3 Aislamiento')
   const role=await stack.createRole(company,'website-lab-admin','%'),readerRole=await stack.createRole(company,'website-lab-reader',['website.pages.read','website.theme.read','website.menus.read'])
