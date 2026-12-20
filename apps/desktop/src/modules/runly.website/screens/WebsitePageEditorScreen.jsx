@@ -26,7 +26,7 @@ import {
   ecommerceRunlyBlocks,
 } from "../../../website/runlyBlocks/index.js";
 import { toast } from "sonner";
-import {usePrivateWebsiteAssets} from '../../../website/usePrivateWebsiteAssets.js';
+import {usePrivateWebsiteAssets,markFileUrl} from '../../../website/usePrivateWebsiteAssets.js';
 import {useSyncedComponents} from '../lib/useSyncedComponents.js';
 import {componentBlocksFrom} from '../lib/syncedComponents.js';
 
@@ -75,7 +75,7 @@ function createAssetSource(token) {
             id: f.id,
             name: f.originalName ?? f.id,
             kind: "image",
-            url: urlMap[f.id],
+            url: markFileUrl(f.id, urlMap[f.id]),
           }));
       } catch {
         return [];
@@ -98,7 +98,7 @@ function createAssetSource(token) {
         id: f.id,
         name: f.originalName ?? f.id,
         kind: "image",
-        url: f.url ?? "",
+        url: markFileUrl(f.id, f.url ?? ""),
       };
     },
     async remove(id) {

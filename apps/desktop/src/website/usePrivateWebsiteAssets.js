@@ -4,6 +4,11 @@ import {companyFetch} from '../lib/companyFetch.js'
 import {getApiUrl} from '../lib/runtimeConfig.js'
 import {mapWebsiteImages} from '@runly/studio-interchange/website-document'
 
+// Media picked or uploaded in the editor shows through a signed URL; the fragment keeps its file id
+// so the stored document holds file:<id> (signed URLs expire and publication only pins file references).
+export const markFileUrl=(id,url)=>url?`${url.split('#')[0]}#runly-file=${id}`:url
+export const fileRefOf=value=>{const m=/#runly-file=([a-f\d-]{36})$/i.exec(value??'');return m?`file:${m[1]}`:null}
+
 export function usePrivateWebsiteAssets({token,siteId,blocks,document}) {
  const fileRefs=useMemo(()=>{
   const refs=new Set()
@@ -35,6 +40,6 @@ export function usePrivateWebsiteAssets({token,siteId,blocks,document}) {
  const mappings=useMemo(()=>({urls:new Map((query.data??[]).map(a=>[`file:${a.id}`,a.url])),refs:new Map((query.data??[]).map(a=>[a.url,`file:${a.id}`]))}),[query.data])
  const catalog=useCallback(page=>{const known=new Set(blocks.map(b=>b.type));return {blocks:[...blocks.map(b=>({type:b.type,fields:b.fields})),...Object.values(page.blocks).filter(b=>!known.has(b.type)).map(b=>({type:b.type,fields:{}}))]}},[blocks])
  const toView=useCallback(page=>mapWebsiteImages(page,catalog(page),value=>mappings.urls.get(value)??value),[catalog,mappings])
- const toStored=useCallback(page=>mapWebsiteImages(page,catalog(page),value=>mappings.refs.get(value)??value),[catalog,mappings])
+ const toStored=useCallback(page=>mapWebsiteImages(page,catalog(page),value=>mappings.refs.get(value)??fileRefOf(value)??value),[catalog,mappings])
  return {query,source:{list:async()=>query.data??[]},toView,toStored}
 }

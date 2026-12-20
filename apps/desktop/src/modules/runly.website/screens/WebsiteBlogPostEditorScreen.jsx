@@ -22,6 +22,8 @@ import { PublishSheet } from "../components/PublishSheet.jsx";
 import { useAuth } from "../../../auth/AuthProvider.jsx";
 import { getApiUrl } from "../../../lib/runtimeConfig.js";
 import { toast } from "sonner";
+import { mapWebsiteImages } from "@runly/studio-interchange/website-document";
+import { markFileUrl, fileRefOf } from "../../../website/usePrivateWebsiteAssets.js";
 
 async function apiFetch(path, token, options = {}) {
   const res = await companyFetch(`${getApiUrl()}${path}`, {
@@ -61,7 +63,7 @@ function createAssetSource(token) {
             id: f.id,
             name: f.originalName ?? f.id,
             kind: "image",
-            url: urlMap[f.id],
+            url: markFileUrl(f.id, urlMap[f.id]),
           }));
       } catch {
         return [];
@@ -84,7 +86,7 @@ function createAssetSource(token) {
         id: f.id,
         name: f.originalName ?? f.id,
         kind: "image",
-        url: f.url ?? "",
+        url: markFileUrl(f.id, f.url ?? ""),
       };
     },
     async remove(id) {
@@ -126,13 +128,15 @@ export default function WebsiteBlogPostEditorScreen({ siteId: siteIdProp = null,
 
   const onSaveError = (err) => toast.error(/revision|Revisi/i.test(err.message) ? "La entrada cambió en otro lugar. Recarga la página para ver la versión actual." : err.message);
 
+  const toStored = (page) => mapWebsiteImages(page, { blocks: baseBlocks.map((block) => ({ type: block.type, fields: block.fields })) }, (value) => fileRefOf(value) ?? value);
+
   // Revisioned draft (contract S2/S3): POST .../save-draft with expectedRevision.
   const saveDraftMutation = useMutation({
     mutationFn: (page) =>
       apiFetch(`/website/blog/posts/${postId}/save-draft`, token, {
         method: "POST",
         headers: { "Idempotency-Key": newIdempotencyKey() },
-        body: JSON.stringify({ builderData: JSON.parse(serializePage(page)), expectedRevision: revisionRef.current ?? 0 }),
+        body: JSON.stringify({ builderData: toStored(JSON.parse(serializePage(page))), expectedRevision: revisionRef.current ?? 0 }),
       }),
     onSuccess: (saved) => {
       revisionRef.current = saved?.revision ?? revisionRef.current;
@@ -146,7 +150,7 @@ export default function WebsiteBlogPostEditorScreen({ siteId: siteIdProp = null,
       apiFetch(`/website/blog/posts/${postId}/publish`, token, {
         method: "POST",
         headers: { "Idempotency-Key": newIdempotencyKey() },
-        body: JSON.stringify({ builderData: JSON.parse(serializePage(page)), expectedRevision: revisionRef.current ?? 0 }),
+        body: JSON.stringify({ builderData: toStored(JSON.parse(serializePage(page))), expectedRevision: revisionRef.current ?? 0 }),
       }),
     onSuccess: (saved) => {
       revisionRef.current = saved?.revision ?? revisionRef.current;

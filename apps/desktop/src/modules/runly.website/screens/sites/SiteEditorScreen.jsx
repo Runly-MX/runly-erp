@@ -21,7 +21,7 @@ import { useAuth } from '../../../../auth/AuthProvider.jsx'
 import { getApiUrl } from '../../../../lib/runtimeConfig.js'
 import { companyFetch } from '../../../../lib/companyFetch.js'
 import { buildRunlyBlocks, buildRunlyTemplates, ecommerceRunlyBlocks } from '../../../../website/runlyBlocks/index.js'
-import { usePrivateWebsiteAssets } from '../../../../website/usePrivateWebsiteAssets.js'
+import { usePrivateWebsiteAssets, markFileUrl } from '../../../../website/usePrivateWebsiteAssets.js'
 import { draftType, SITE_TYPES } from '../../lib/websiteMode.js'
 import { editableSections } from '../../lib/editableSections.js'
 import { newIdempotencyKey } from '../../lib/websiteApi.js'
@@ -51,7 +51,7 @@ function createAssetSource(token) {
         if (!files.length) return []
         const urlRes = await authed('/files/batch-signed-urls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileIds: files.map((f) => f.id) }) })
         const urlMap = (await urlRes.json()).data ?? {}
-        return files.filter((f) => urlMap[f.id]).map((f) => ({ id: f.id, name: f.originalName ?? f.id, kind: 'image', url: urlMap[f.id] }))
+        return files.filter((f) => urlMap[f.id]).map((f) => ({ id: f.id, name: f.originalName ?? f.id, kind: 'image', url: markFileUrl(f.id, urlMap[f.id]) }))
       } catch { return [] }
     },
     async upload(file) {
@@ -60,7 +60,7 @@ function createAssetSource(token) {
       const res = await authed('/files/upload', { method: 'POST', body: form })
       if (!res.ok) throw new Error('Upload failed')
       const f = (await res.json()).data
-      return { id: f.id, name: f.originalName ?? f.id, kind: 'image', url: f.url ?? '' }
+      return { id: f.id, name: f.originalName ?? f.id, kind: 'image', url: markFileUrl(f.id, f.url ?? "") }
     },
     async remove(id) { await authed(`/files/${id}`, { method: 'DELETE' }) },
   }
