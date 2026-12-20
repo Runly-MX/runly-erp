@@ -96,8 +96,14 @@ export function createWebsiteOrdersService({ prisma, payments = createWebsitePay
       const next = await tx.websiteOrder.update({ where: { id: order.id }, data: { fulfillmentStatus: to, tracking: track ?? undefined } })
       await checkout.event(tx, order, 'fulfillment.changed', { actorKind: 'staff', actorId, data: { from: order.fulfillmentStatus, to, ...(to === 'shipped' && track ? { tracking: track } : {}) }, isPublic: true })
       await audit(tx, order, actorId, 'website.order.fulfillment', { from: order.fulfillmentStatus, to })
-      return next
+      return { id: next.id, status: next.status, refundedAmount: next.refundedAmount, refundId: provider.id, replayed: false }
     })
+  }
+  function replayOf(event, cents) {
+    if (Math.round(Number(event.data?.amount) * 100) !== cents) throw fail('Esta clave ya se usó para un reembolso distinto.', 409, 'idempotency_conflict')
+    // Events written before the key was recorded carry no result: the order's state is the best answer then.
+    const result = event.data?.result
+    return { id: event.orderId, status: result?.status ?? null, refundedAmount: result?.refunded ?? null, refundId: event.data?.refundId ?? null, replayed: true }
   }
 
   async function note({ companyId, siteId, orderId, body, actorId }) {
@@ -126,9 +132,12 @@ export function createWebsiteOrdersService({ prisma, payments = createWebsitePay
   async function refund({ companyId, siteId, orderId, amount, restock = [], reason = null, key, actorId }) {
     if (!/^[A-Za-z0-9_-]{16,80}$/.test(key ?? '')) throw fail('Falta la clave de la operación.', 400, 'validation_failed')
     const order = await scoped({ companyId, siteId, orderId })
+    const cents = Math.round(Number(amount) * 100)
+    // A repeated key answers what the first call answered, before any check that the first call may have changed (status, remaining).
+    const prior = await prisma.websiteOrderEvent.findFirst({ where: { orderId: order.id, kind: 'refund.issued', data: { path: ['key'], equals: key } } })
+    if (prior) return replayOf(prior, cents)
     if (!['paid', 'partially_refunded', 'review'].includes(order.status)) throw fail('Este pedido no admite reembolsos.', 409, 'refund_unavailable')
     const remainingCents = Math.round(Number(order.paidAmount ?? order.totalAmount) * 100) - Math.round(Number(order.refundedAmount) * 100)
-    const cents = Math.round(Number(amount) * 100)
     if (!Number.isInteger(cents) || cents <= 0 || cents > remainingCents) throw fail(`El reembolso debe estar entre 0.01 y ${(remainingCents / 100).toFixed(2)}.`, 422, 'validation_failed')
     for (const r of restock) {
       const l = order.lines.find((x) => x.id === r.lineId)
@@ -140,7 +149,7 @@ export function createWebsiteOrdersService({ prisma, payments = createWebsitePay
       await tx.$queryRaw`SELECT id FROM website_order WHERE id = ${order.id}::uuid FOR UPDATE`
       const current = await tx.websiteOrder.findUnique({ where: { id: order.id }, include: { lines: true } })
       const already = await tx.websiteOrderEvent.findFirst({ where: { orderId: order.id, kind: 'refund.issued', data: { path: ['refundId'], equals: provider.id } } })
-      if (already) return current
+      if (already) return replayOf(already, cents)
       const refunded = money(Number(current.refundedAmount) + cents / 100)
       const full = Math.round(refunded * 100) >= Math.round(Number(current.paidAmount ?? current.totalAmount) * 100)
       for (const r of restock) {
@@ -150,7 +159,7 @@ export function createWebsiteOrdersService({ prisma, payments = createWebsitePay
       }
       const next = await tx.websiteOrder.update({ where: { id: order.id }, data: { refundedAmount: refunded, status: full ? 'refunded' : 'partially_refunded',
         ...(full && current.fulfillmentStatus === 'unfulfilled' ? { fulfillmentStatus: 'cancelled' } : {}) } })
-      await checkout.event(tx, current, 'refund.issued', { actorKind: 'staff', actorId, data: { amount: cents / 100, refundId: provider.id, restock, reason: reason ? String(reason).slice(0, 300) : null }, isPublic: true })
+      await checkout.event(tx, current, 'refund.issued', { actorKind: 'staff', actorId, data: { amount: cents / 100, refundId: provider.id, key, result: { status: next.status, refunded: Number(next.refundedAmount) }, restock, reason: reason ? String(reason).slice(0, 300) : null }, isPublic: true })
       await audit(tx, current, actorId, 'website.order.refund', { amount: cents / 100, full })
       return next
     })

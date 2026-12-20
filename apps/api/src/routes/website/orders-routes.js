@@ -68,7 +68,7 @@ export function createWebsiteOrdersAdminRouter({ orders, requirePermission }) {
     const b = await body(c)
     const order = await orders.refund({ ...scope(c), orderId: c.req.param('orderId'), amount: b.amount, restock: Array.isArray(b.restock) ? b.restock.slice(0, 50) : [], reason: b.reason,
       key: c.req.header('Idempotency-Key') ?? b.idempotencyKey, actorId: c.get('userId') ?? null })
-    return c.json({ data: { id: order.id, status: order.status, refunded: Number(order.refundedAmount) } })
+    return c.json({ data: { id: order.id, status: order.status, refunded: order.refundedAmount == null ? null : Number(order.refundedAmount), refundId: order.refundId, replayed: order.replayed } })
   }))
   return app
 }

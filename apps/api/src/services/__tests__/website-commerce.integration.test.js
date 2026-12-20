@@ -33,6 +33,7 @@ function stripeSimulator() {
       if (!refunds.has(idempotencyKey)) refunds.set(idempotencyKey, { id: `re_${refunds.size + 1}`, amount: amountCents, status: 'succeeded' })
       return refunds.get(idempotencyKey)
     },
+    refundsFor: (orderId) => [...refunds.keys()].filter((k) => k.includes(orderId)).length,
     verifyWebhook(site, rawBody, signature) { if (signature !== 'signed') throw Object.assign(new Error('bad signature'), { status: 400 }); return JSON.parse(rawBody) },
     pay(id, amount) { const s = sessions.get(id); Object.assign(s, { status: 'complete', payment_status: 'paid', payment_intent: `pi_${id}`, ...(amount != null ? { amount_total: amount } : {}) }) },
   }
@@ -165,11 +166,16 @@ describe('website store on isolated PostgreSQL', { skip: !url }, () => {
     const line = order.lines[0].id
     assert.equal((await orders.refund({ ...scope, amount: 100, restock: [{ lineId: line, quantity: 1 }], key: keyOf('refund-1') })).status, 'partially_refunded')
     assert.equal(await balance(product.id), 4)
-    await orders.refund({ ...scope, amount: 100, restock: [{ lineId: line, quantity: 1 }], key: keyOf('refund-1') }).catch(() => null) // replay
+    const replay = await orders.refund({ ...scope, amount: 100, restock: [{ lineId: line, quantity: 1 }], key: keyOf('refund-1') })
+    assert.deepEqual([replay.replayed, replay.status, Number(replay.refundedAmount)], [true, 'partially_refunded', 100], 'a replay answers the original result')
+    await assert.rejects(orders.refund({ ...scope, amount: 50, key: keyOf('refund-1') }), (e) => e.code === 'idempotency_conflict')
     order = await prisma.websiteOrder.findUnique({ where: { id: order.id } })
     assert.equal(Number(order.refundedAmount), 100, 'a replayed key does not refund again'); assert.equal(await balance(product.id), 4)
     await assert.rejects(orders.refund({ ...scope, amount: 100.01, key: keyOf('refund-big') }), (e) => e.code === 'validation_failed')
     assert.equal((await orders.refund({ ...scope, amount: 100, key: keyOf('refund-2') })).status, 'refunded')
+    const late = await orders.refund({ ...scope, amount: 100, key: keyOf('refund-2') })
+    assert.deepEqual([late.replayed, late.status], [true, 'refunded'], 'replaying the closing refund still answers, though the order no longer admits refunds')
+    assert.equal(stripe.refundsFor(order.id), 2, 'the provider saw two refunds')
   })
 
   it('isolation: another site or a wrong token sees no order, and webhooks cannot cross sites', async () => {
