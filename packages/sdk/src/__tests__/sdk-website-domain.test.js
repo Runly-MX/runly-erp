@@ -29,6 +29,10 @@ describe("atlas SDK - website domain extraction", () => {
       "getSiteState", "hostnameAvailability", "hostnameStatus", "activateHostname", "releaseHostname", "getPublicationIntegrity", "preflightRelease", "listSiteForms", "resolveFormScope",
       "activateRelease", "createImport", "createPage", "createPreview", "createSite",
       "deleteDist", "getOrder", "listOrders", "verifyOrder",
+      // W6 store administration.
+      "fulfillOrder", "addOrderNote", "cancelOrder", "refundOrder", "getCommerceSettings", "updateCommerceSettings", "getCommerceOptions",
+      "listCoupons", "saveCoupon", "listShippingMethods", "saveShippingMethod",
+      "listCustomerRequests", "getCustomerRequest", "replyCustomerRequest", "setCustomerRequestStatus",
       "getDraft", "getImport",
       "getRelease", "getSite",
       "listDomains", "listPages", "listReleases", "listSites", "prepareRelease", "reserveHostname", "revokePreview", "rollbackRelease", "saveDraft", "saveSiteDraft",
