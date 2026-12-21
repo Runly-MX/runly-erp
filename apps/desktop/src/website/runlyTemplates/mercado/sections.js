@@ -32,16 +32,22 @@ export const header = (a) => a.named('Navegación principal', a.node('NavbarBloc
 
 // Search and categories one tap away on every page: a search field that opens the results page and a category rail
 // (scrolls sideways on phones). Atlas has no form-input element, so the field is a link styled as one.
+// A chip's label width (14 px text, 14 px side padding) as a floor: flex items in the scrolling rail must not shrink.
+const chipWidth = (label) => Math.ceil(label.length * 8.6 + 30)
+
 export const shopBar = (a) => a.named('Búsqueda y categorías', a.box(
   { fullBleed: true, containerPreset: '2xl', backgroundColor: C.card, borderColor: C.line, layout: 'row', tabletLayout: 'column', gap: 20, tabletGap: 10, align: 'center', tabletAlign: 'stretch', paddingTop: 12, paddingBottom: 12, paddingLeft: 32, paddingRight: 32, tabletPaddingLeft: 28, tabletPaddingRight: 28, mobilePaddingLeft: 16, mobilePaddingRight: 16, mobilePaddingTop: 10, mobilePaddingBottom: 10 },
-  a.box({ widthMode: 'percent', widthPercent: 34, tabletWidthMode: 'fill', position: 'relative', gap: 0 },
-    a.box({ layout: 'row', mobileLayout: 'row', gap: 10, align: 'center', backgroundColor: C.bg, borderWidth: 1, borderColor: C.line, cornerRadius: R.md, minHeight: 44, paddingLeft: 14, paddingRight: 14 },
-      a.icon('search', { size: 18, strokeWidth: 2, textColor: C.muted, widthMode: 'auto' }),
-      a.text('Buscar productos, marcas y más', { fontSize: 14, textColor: C.muted, whiteSpace: 'nowrap', overflow: 'hidden' })),
-    a.link('Buscar productos', '/buscar', { position: 'absolute', anchorX: 'left', anchorY: 'top', offsetX: 0, offsetY: 0, widthMode: 'fill', heightMode: 'fixed', height: 44, textColor: '#00000000', fontSize: 8, layer: 2 })),
+  a.box({ widthMode: 'percent', widthPercent: 34, tabletWidthMode: 'fill', layout: 'row', tabletLayout: 'row', mobileLayout: 'row', gap: 8, align: 'center' },
+    a.box({ widthMode: 'fill', minWidth: 0, position: 'relative', gap: 0 },
+      a.box({ layout: 'row', mobileLayout: 'row', gap: 10, align: 'center', backgroundColor: C.bg, borderWidth: 1, borderColor: C.line, cornerRadius: R.md, minHeight: 44, paddingLeft: 14, paddingRight: 14 },
+        a.icon('search', { size: 18, strokeWidth: 2, textColor: C.muted, widthMode: 'auto' }),
+        a.text('Buscar productos, marcas y más', { fontSize: 14, textColor: C.muted, whiteSpace: 'nowrap', overflow: 'hidden' })),
+      a.link('Buscar productos', '/buscar', { position: 'absolute', anchorX: 'left', anchorY: 'top', offsetX: 0, offsetY: 0, widthMode: 'fill', heightMode: 'fixed', height: 44, textColor: '#00000000', fontSize: 8, layer: 2 })),
+    // The header folds its Carrito button into the menu below 1024 px: tablets and phones keep the cart one tap away here.
+    a.link('Carrito', '/carrito', { widthMode: 'auto', minWidth: chipWidth('Carrito'), whiteSpace: 'nowrap', fontSize: 14, fontWeight: '600', textColor: C.onDark, textDecoration: 'none', backgroundColor: C.green, cornerRadius: R.md, paddingTop: 12, paddingBottom: 12, paddingLeft: 14, paddingRight: 14, minHeight: 44, visibility: 'collapsed', tabletVisibility: 'visible', mobileVisibility: 'visible' })),
   a.box({ widthMode: 'fill', layout: 'row', mobileLayout: 'row', tabletLayout: 'row', wrap: 'nowrap', gap: 8, overflow: 'auto', align: 'center' },
-    ...CATEGORIES.map((c) => a.link(c.name, `/${c.slug}`, { widthMode: 'auto', whiteSpace: 'nowrap', fontSize: 14, fontWeight: '500', textColor: C.fg, textDecoration: 'none', backgroundColor: C.bg, cornerRadius: 200, paddingTop: 9, paddingBottom: 9, paddingLeft: 14, paddingRight: 14, minHeight: 40, _hover: { scale: '', shadow: '', brightness: 100, duration: 150, easing: 'ease', backgroundColor: '#DDE6D5', focus: true } })),
-    a.link('Ofertas', OFFERS, { widthMode: 'auto', whiteSpace: 'nowrap', fontSize: 14, fontWeight: '600', textColor: C.coral, textDecoration: 'none', backgroundColor: C.coralWash, cornerRadius: 200, paddingTop: 9, paddingBottom: 9, paddingLeft: 14, paddingRight: 14, minHeight: 40 }))))
+    ...CATEGORIES.map((c) => a.link(c.name, `/${c.slug}`, { widthMode: 'auto', minWidth: chipWidth(c.name), whiteSpace: 'nowrap', fontSize: 14, fontWeight: '500', textColor: C.fg, textDecoration: 'none', backgroundColor: C.bg, cornerRadius: 200, paddingTop: 9, paddingBottom: 9, paddingLeft: 14, paddingRight: 14, minHeight: 40, _hover: { scale: '', shadow: '', brightness: 100, duration: 150, easing: 'ease', backgroundColor: '#DDE6D5', focus: true } })),
+    a.link('Ofertas', OFFERS, { widthMode: 'auto', minWidth: chipWidth('Ofertas'), whiteSpace: 'nowrap', fontSize: 14, fontWeight: '600', textColor: C.coral, textDecoration: 'none', backgroundColor: C.coralWash, cornerRadius: 200, paddingTop: 9, paddingBottom: 9, paddingLeft: 14, paddingRight: 14, minHeight: 40 }))))
 
 export const services = (a) => a.named('Promesas de servicio', a.box(
   { ...band({ paddingTop: 40, paddingBottom: 40 }), backgroundColor: C.surface },

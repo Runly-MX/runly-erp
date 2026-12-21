@@ -18,7 +18,7 @@ mkdirSync(shots, { recursive: true }); mkdirSync(resolve(output, 'results'), { r
 const lab = JSON.parse(readFileSync(`${privateDir}/lab.json`, 'utf8')), publicPort = JSON.parse(readFileSync(`${privateDir}/public.json`, 'utf8')).port
 const siteFile = resolve(output, 'results', 'mercado-site.json')
 const stamp = Date.now().toString(36)
-const results = [], serverErrors = [], browserErrors = []
+const results = [], serverErrors = [], browserErrors = [], abortedOnNavigation = []
 const PAY = 'https://127.0.0.1:4292'
 const CATEGORIES = [['tecnologia', 'Tecnología'], ['hogar', 'Hogar'], ['cocina', 'Cocina'], ['moda', 'Moda'], ['belleza', 'Belleza'], ['deportes', 'Deportes'], ['mascotas', 'Mascotas'], ['ninos', 'Niños']]
 const PAGES = ['/', '/catalogo', '/categorias', ...CATEGORIES.map(([s]) => `/${s}`), '/buscar', '/ofertas', '/producto', '/carrito', '/cuenta', '/pedidos', '/gracias', '/nosotros', '/contacto', '/ayuda', '/envios', '/privacidad', '/terminos']
@@ -39,7 +39,9 @@ const upload = async (file) => {
 
 const browser = await ({ chromium, webkit }[engine]).launch()
 const watch = (target) => {
-  target.on('pageerror', (error) => browserErrors.push(`${target.url()} ${error.message}`))
+  // WebKit reports a same-origin fetch it cancels because the test moved on as "access control checks"; settled pages
+  // raise none (checked separately), so those are kept apart from real page errors.
+  target.on('pageerror', (error) => (engine === 'webkit' && /due to access control checks/.test(error.message) && error.message.includes(new URL(target.url()).host) ? abortedOnNavigation : browserErrors).push(`${target.url()} ${error.message}`))
   target.on('response', (response) => { if (response.status() >= 500) serverErrors.push({ status: response.status(), path: new URL(response.url()).pathname }) })
 }
 let lastPage = null
@@ -67,7 +69,7 @@ const SPECS = [
   { name: 'Perfume Jardín', category: 'belleza', brand: 'Flora', price: 1290, images: ['p-perfume'], stock: 6, text: 'Notas de jazmín, bergamota y cedro.' },
   { name: 'Sérum Facial', category: 'belleza', brand: 'Flora', price: 540, compare: 600, images: ['p-serum'], stock: 0, text: 'Sérum ligero con niacinamida.' },
   { name: 'Crema Hidratante', category: 'belleza', brand: 'Flora', price: 380, images: ['p-cream'], stock: 12, text: 'Crema de uso diario para todo tipo de piel.' },
-  { name: 'Botella Térmica', category: 'deportes', price: 420, images: ['p-bottle'], option: ['Capacidad', { '500 ml': 420, '750 ml': 480 }], stocks: { '500 ml': 10, '750 ml': 5 }, text: 'Acero de doble pared: 24 horas frío.' },
+  { name: 'Botella Térmica', category: 'deportes', price: 420, images: ['p-bottle'], option: ['Capacidad', { '500 ml': 420, '750 ml': 480 }], stocks: { '500 ml': 40, '750 ml': 40 }, text: 'Acero de doble pared: 24 horas frío.' },
   { name: 'Mancuernas Hexagonales', category: 'deportes', price: 890, images: ['p-dumbbell'], stock: 5, text: 'Par de mancuernas recubiertas de hule.' },
   { name: 'Tapete de Yoga', category: 'deportes', price: 650, compare: 790, images: ['p-yogamat'], stock: 7, text: 'Tapete antiderrapante de 6 mm.' },
   { name: 'Plato de Cerámica para Mascota', category: 'mascotas', price: 260, images: ['p-petbowl'], stock: 10, text: 'Plato pesado que no se voltea.' },
@@ -89,7 +91,7 @@ async function seedCatalog() {
     const found = await call('GET', `/catalog/products?limit=100&search=${encodeURIComponent(spec.name)}`)
     for (const old of (found.items ?? found.data ?? found).filter((p) => p.name === spec.name)) await call('DELETE', `/catalog/products/${old.id}`)
     const images = spec.images.map((f) => photos[f])
-    const row = await call('POST', '/catalog/products', { name: spec.name, slug: `${slugify(spec.name)}-${stamp}`, description: `${spec.text} Producto de demostración del laboratorio: no se vende ni se cobra.`, product_type: spec.option ? 'VARIABLE' : 'SIMPLE', price: spec.price, ...(spec.compare && { compare_price: spec.compare }), ...(spec.brand && { brand: spec.brand }), currency: 'MXN', published: true, cover_asset_id: images[0], images, track_stock: true, category_id: categories[spec.category].id })
+    const row = await call('POST', '/catalog/products', { name: spec.name, slug: `${slugify(spec.name)}-${stamp}`, description: `${spec.text} Producto de demostración del laboratorio: no se vende ni se cobra.`, product_type: spec.option ? 'VARIABLE' : 'SIMPLE', price: spec.price, ...(spec.compare && { compare_price: spec.compare }), sku: `MN-${slugify(spec.name)}-${stamp}`, currency: 'MXN', published: true, cover_asset_id: images[0], images, track_stock: true, category_id: categories[spec.category].id })
     if (spec.option) {
       const [optionName, prices] = spec.option
       await call('POST', `/catalog/products/${row.id}/options`, { name: optionName, values: Object.keys(prices) })
@@ -100,6 +102,11 @@ async function seedCatalog() {
     } else if (spec.stock) await call('POST', `/catalog/products/${row.id}/stock-movements`, { variantId: null, outletId: null, quantityDelta: String(spec.stock), reason: 'Existencia de laboratorio' })
     products.push({ id: row.id, name: row.name, slug: row.slug, category: spec.category })
   }
+  // The ERP sets a product's brand through the catalog import (Marca column, matched by SKU); the product form has none.
+  const csv = ['SKU,Nombre,Marca', ...SPECS.filter((s) => s.brand).map((s) => `MN-${slugify(s.name)}-${stamp},"${s.name}","${s.brand}"`)].join('\n')
+  const form = new FormData(); form.set('file', new File([csv], 'marcas.csv', { type: 'text/csv' }))
+  const imported = await fetch(`${lab.urls.api}/catalog/import/apply`, { method: 'POST', headers: headers(), body: form })
+  const report = await imported.json().catch(() => ({})); assert.ok(imported.ok, `brand import: ${imported.status} ${JSON.stringify(report).slice(0, 300)}`)
   return { products, photos }
 }
 
@@ -421,26 +428,34 @@ async function visit() {
     const { ctx, page } = await newVisitor(390, { hasTouch: true, isMobile: engine === 'chromium' })
     await page.goto(`${origin}/`); await settle(page)
     const fold = await page.evaluate(() => {
-      const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight }
+      const visible = (el) => { const r = el.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight) || getComputedStyle(el).visibility !== 'visible') return false; const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return Boolean(hit && (hit === el || el.contains(hit) || hit.closest('a') === el)) }
       const links = [...document.querySelectorAll('[data-atlas-page] a, [data-atlas-page] button')]
       const search = links.find((a) => a.getAttribute('href') === '/buscar' && visible(a))
       const cart = links.find((a) => a.getAttribute('href') === '/carrito' && visible(a))
-      const small = links.filter((a) => { const r = a.getBoundingClientRect(); const s = getComputedStyle(a); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && a.textContent.trim() && (r.height < 24 || r.width < 24) }).map((a) => `${a.textContent.trim().slice(0, 24)} ${Math.round(a.getBoundingClientRect().width)}x${Math.round(a.getBoundingClientRect().height)}`)
+      // WCAG 2.2 SC 2.5.8: a target under 24x24 passes when a 24 px circle on its center touches no other target (nor another small target's circle).
+      const targets = links.filter((a) => { const r = a.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(a).visibility !== 'hidden' }).map((a) => ({ a, r: a.getBoundingClientRect() }))
+      const center = ({ r }) => [r.left + r.width / 2, r.top + r.height / 2]
+      const isSmall = ({ r }) => r.width < 24 || r.height < 24
+      const gap = ([x, y], { r }) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))
+      const small = targets.filter((t) => isSmall(t) && t.a.textContent.trim() && targets.some((o) => o.a !== t.a && !o.a.contains(t.a) && !t.a.contains(o.a) && (gap(center(t), o) < 12 || (isSmall(o) && Math.hypot(center(t)[0] - center(o)[0], center(t)[1] - center(o)[1]) < 24))))
+        .map(({ a, r }) => `${a.textContent.trim().slice(0, 24)} ${Math.round(r.width)}x${Math.round(r.height)}`)
       return { search: Boolean(search), cart: Boolean(cart), small }
     })
     assert.ok(fold.search, 'the search field is visible above the fold')
     assert.ok(fold.cart, 'the cart is visible in the header without opening the menu')
-    assert.deepEqual(fold.small, [], 'every visible link or button is at least 24x24 px')
+    assert.deepEqual(fold.small, [], `touch targets under 24 px without WCAG spacing: ${JSON.stringify(fold.small)}`)
     const rail = await page.evaluate(() => { const chip = [...document.querySelectorAll('[data-atlas-page] a')].find((a) => a.getAttribute('href') === '/ninos'); let n = chip; while (n && !(n.scrollWidth > n.clientWidth + 4 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowX))) n = n.parentElement; return Boolean(n) })
     assert.ok(rail, 'the category chips scroll sideways inside their own rail')
+    const squeezed = await page.evaluate(() => { const chips = ['/tecnologia', '/hogar', '/cocina', '/moda', '/belleza', '/deportes', '/mascotas', '/ninos'].map((h) => [...document.querySelectorAll(`[data-atlas-page] a[href="${h}"]`)].find((a) => a.closest('[style*="overflow"]') && a.getBoundingClientRect().height < 60)).filter(Boolean); return chips.filter((a, i) => a.scrollWidth > a.clientWidth + 1 || (i && a.getBoundingClientRect().left < chips[i - 1].getBoundingClientRect().right)).map((a) => a.textContent.trim()) })
+    assert.deepEqual(squeezed, [], 'no category chip is squeezed under its label or overlaps the previous one')
     await page.screenshot({ path: resolve(shots, 'mobile-home-fold-390.png') })
-    await page.locator('a[href="/buscar"]').first().click()
-    await page.waitForURL((u) => u.pathname === '/buscar')
+    await page.locator('a[href="/buscar"]:visible').first().click()
+    await page.waitForURL((u) => u.pathname === '/buscar', { waitUntil: 'commit' }); await settle(page)
     await page.getByRole('searchbox', { name: 'Buscar' }).fill('taza'); await page.getByRole('button', { name: 'Buscar', exact: true }).click()
     await page.waitForURL((u) => u.searchParams.get('q') === 'taza')
-    await page.getByText('Taza de Cerámica').first().waitFor()
+    await page.getByText('Taza de Cerámica').first().waitFor(); await settle(page)
     assert.deepEqual(await cardNames(page), ['Taza de Cerámica'])
-    await settle(page); await page.screenshot({ path: resolve(shots, 'flow-search-taza-390.png'), fullPage: true })
+    await page.screenshot({ path: resolve(shots, 'flow-search-taza-390.png'), fullPage: true })
     await ctx.close()
   })
 
@@ -487,7 +502,7 @@ async function visit() {
     const { ctx, page } = await newVisitor(1440)
     await page.goto(`${origin}/catalogo?category=tecnologia`); await page.getByText('Bocina Inteligente Nube').first().waitFor(); await settle(page)
     const card = (name) => page.locator('[data-atlas-page] li').filter({ has: page.locator('h3', { hasText: name }) }).first()
-    assert.equal(await card('Bocina Inteligente Nube').getByText('-17 %').count(), 1, 'discount computed from the catalog compare price')
+    assert.equal(await card('Bocina Inteligente Nube').getByText(/^-17\s?%$/).count(), 1, 'discount computed from the catalog compare price')
     assert.equal(await card('Bocina Inteligente Nube').getByText(/2,?299/).count(), 1, 'compare price shown struck through')
     assert.equal(await card('Audífonos Inalámbricos Brisa').getByText('Agotado').count() > 0, true, 'a product without stock is sold out')
     assert.ok(await card('Audífonos Inalámbricos Brisa').getByRole('button', { name: /Agotado/ }).isDisabled(), 'and cannot be added')
@@ -633,7 +648,7 @@ try {
   if (phase === 'build') await build(); else await visit()
 } finally {
   await browser.close()
-  const out = { phase, engine, at: new Date().toISOString(), results, serverErrors, browserErrors, payments: 'simulated' }
+  const out = { phase, engine, at: new Date().toISOString(), results, serverErrors, browserErrors, abortedOnNavigation, payments: 'simulated' }
   writeFileSync(resolve(output, 'results', `mercado-${phase}-${engine}.json`), JSON.stringify(out, null, 2))
   const failed = results.filter((r) => r.result !== 'passed').length
   console.log(`${results.length - failed}/${results.length} passed; server errors ${serverErrors.length}; browser errors ${browserErrors.length}`)

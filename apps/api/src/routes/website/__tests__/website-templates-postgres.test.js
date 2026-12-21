@@ -78,7 +78,7 @@ async function fixture({ siteType = 'website', can = () => true, namespaceRoot =
   return { k, company, actor, site, args, host, publication, apply, prepare, activate, request }
 }
 
-const STORE_TEMPLATES = ['atlas-tienda', 'atlas-mercado', 'atlas-aurum']
+const STORE_TEMPLATES = ['atlas-tienda', 'atlas-mercado', 'atlas-aurum', 'atlas-mercado-next']
 const draftsOf = (f) => db.websitePage.findMany({ where: { siteId: f.site.id }, select: { id: true, routePath: true, draftBuilderData: true } })
 const formBlocks = (page) => Object.values(page.draftBuilderData.blocks).filter((block) => block.type === 'ContactFormBlock')
 

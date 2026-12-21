@@ -52,6 +52,8 @@ export function createCollectionBlock(config) {
     const [query, setQuery] = useState(() => ({ page: 1, search: '', category: '', brand: '', inStock: false, sort: props.sort || '', ...(urlSync ? readUrlFilters(window.location.search, config) : {}) }))
     const [draft, setDraft] = useState(() => query.search)
     const touched = useRef(false)
+    const [hydrated, setHydrated] = useState(false)
+    useEffect(() => { setHydrated(true) }, [])
     useEffect(() => {
       if (!urlSync || !touched.current) return
       const next = writeUrlFilters(window.location.search, query)
@@ -90,7 +92,8 @@ export function createCollectionBlock(config) {
     const go = (delta) => { touched.current = true; setQuery((q) => ({ ...q, page: q.page + delta })) }
     const hasEmptyDesign = (ctx.childIds?.('empty') ?? []).length > 0
     // ?oferta=1 (links to an offers page) has no field of its own: a removable chip says the list only shows discounts.
-    const saleChip = config.source === 'product' && query.onSale && <button type="button" className="rdc-ctl rdc-chip" aria-pressed="true" onClick={() => set({ onSale: false })}>Solo ofertas ×</button>
+    // The server cannot see the address filter, so the chip appears after hydration (an extra node would break it).
+    const saleChip = hydrated && config.source === 'product' && query.onSale && <button type="button" className="rdc-ctl rdc-chip" aria-pressed="true" onClick={() => set({ onSale: false })}>Solo ofertas ×</button>
     const toolbar = ((props.showSearch && config.search !== false) || props.showSort || wantsFacets || (config.source === 'product' && props.showStockFilter) || saleChip) && (
       <div role="group" aria-label="Buscar y filtrar" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 20 }}>
         {props.showSearch && config.search !== false && <form role="search" onSubmit={(e) => { e.preventDefault(); set({ search: draft.trim().slice(0, 100) }) }} style={{ display: 'flex', gap: 8, flex: '1 1 220px' }}>
