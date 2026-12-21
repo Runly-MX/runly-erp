@@ -454,7 +454,7 @@ async function visit() {
       if (noAnnouncement.includes(path)) assert.equal(await bar.count(), 0, `${path}: hides the announcement bar`)
       else {
         assert.equal(await bar.evaluate((el) => getComputedStyle(el).color), 'rgb(255, 255, 255)', `${path}: announcement color`)
-        assert.equal(/Solo en Nosotros/.test(await bar.innerText()), path === '/nosotros', `${path}: announcement text`)
+        assert.equal(/Solo en Nosotros/i.test(await bar.innerText()), path === '/nosotros', `${path}: announcement text`)
       }
       const footer = await page.locator('[data-atlas-page]').first().innerText()
       assert.equal(/Mis pedidos/.test(footer.slice(-600)), !compact.includes(path), `${path}: ${compact.includes(path) ? 'compact' : 'full'} footer`)

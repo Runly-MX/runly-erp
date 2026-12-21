@@ -15,7 +15,7 @@ const text = { margin: 0, fontFamily: SANS, fontSize: 15, lineHeight: 1.6, color
 const row = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, fontFamily: SANS, color: INK, margin: 0 }
 const INPUT_CSS = `.rc-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:${RADIUS_MD};border:1.5px solid ${LINE};background:${CARD_BG};color:${INK};font:inherit;font-family:${SANS}}.rc-input:focus{outline:none;border-color:${ACCENT};box-shadow:0 0 0 3px color-mix(in srgb,${ACCENT} 22%,transparent)}.rs-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}`
 // A block with nothing to show (empty cart: coupon, delivery, details, summary) leaves no padded band behind.
-const Css = () => <><Styles /><style>{INPUT_CSS}{'.rs-section:has(> div:empty){display:none}'}</style></>
+const Css = () => <><Styles /><style>{`${INPUT_CSS}.rs-section:has(> div:empty){display:none}`}</style></>
 const live = () => Boolean(readAtlasConfig()?.apiUrl)
 
 // ---- one checkout state for every block on the page
