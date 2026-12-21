@@ -1,6 +1,6 @@
 // Aurum, Luxury Commerce: the first multipage premium template on Atlas primitives and the official store blocks.
 import { ASSET_ROOT, img, page } from './kit.js'
-import { AURUM_PAGES } from './pages.js'
+import { AURUM_PAGES, GLOBAL } from './pages.js'
 import * as S from './sections.js'
 
 // Cormorant Garamond and DM Sans ship as same-origin WOFF2 (apps/api/public/website-fonts); while they load, or where
@@ -18,18 +18,24 @@ export const AURUM_THEME = {
 
 // The section library, installed as the site's saved designs ("Mis diseños") so each one can be inserted again.
 const LIBRARY = [
-  ['Barra de anuncios', S.announcement], ['Navegación principal', S.header], ['Hero editorial', S.heroEditorial],
+  ['Hero editorial', S.heroEditorial],
   ['Hero dividido', (a) => S.heroSplit(a, { kicker: 'Colección', title: 'Un título para tu colección', text: 'Describe la colección en una o dos frases.', image: 'hero-necklace', alt: 'Collar con dije champaña sobre piedra', cta: ['Ver la colección', '/catalogo'] })],
   ['Colecciones destacadas', S.collectionsFeatured], ['Galería editorial', S.editorialGallery], ['Colección dinámica de productos', S.productCollection],
   ['Lanzamientos', S.launches], ['Historia de marca', S.brandStory], ['Proceso artesanal', S.craftProcess],
   ['Imagen y texto', (a) => S.imageText(a, { kicker: 'Detalle', title: 'Un título breve', text: 'Un párrafo que acompañe la imagen.', image: 'seda', alt: 'Aretes de botón sobre seda', cta: ['Saber más', '/nosotros'] })],
   ['Beneficios comerciales', S.benefits], ['Preguntas frecuentes', (a) => S.faq(a, { items: [['Escribe una pregunta', 'Escribe la respuesta.']] })],
-  ['Newsletter', S.newsletter], ['Contacto', S.contactBlock], ['Pie de página', S.footer],
+  ['Newsletter', S.newsletter], ['Contacto', S.contactBlock],
 ]
 export const AURUM_COMPOSITIONS = LIBRARY.map(([name, build], i) => {
   const doc = page('atlas-aurum', `lib${i + 1}`, name, '/', '', (a) => [build(a)])
   return { name: `Aurum · ${name}`, kind: 'section', fragment: { rootIds: doc.regions.main.children, blocks: doc.blocks } }
 })
+
+// Global compositions, installed once per site (Atlas Next contract `components`) and edited in Atlas > Componentes.
+export const AURUM_GLOBALS = Object.fromEntries([
+  [GLOBAL.announcement, 'Barra de anuncios', S.announcement], [GLOBAL.header, 'Navegación principal', S.header],
+  [GLOBAL.footer, 'Pie de página', S.footer], [GLOBAL.footerCompact, 'Pie compacto', S.footerCompact],
+].map(([id, name, build]) => [id, { name, page: page('atlas-aurum', id, name, '/', '', (a) => [build(a)]) }]))
 
 export const aurumTemplate = {
   id: 'atlas-aurum',
@@ -47,5 +53,6 @@ export const aurumTemplate = {
   themeTokens: AURUM_THEME,
   assetRoot: ASSET_ROOT,
   compositions: AURUM_COMPOSITIONS,
+  components: AURUM_GLOBALS,
   pages: AURUM_PAGES,
 }

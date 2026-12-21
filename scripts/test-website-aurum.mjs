@@ -104,6 +104,7 @@ async function build() {
   await page.locator('#identifier').fill(lab.admin.email); await page.locator('#password').fill(lab.admin.password)
   await page.getByRole('button', { name: /^(Acceder al sistema|Iniciar sesión)$/ }).click(); await page.waitForURL((url) => !url.pathname.includes('/login'))
 
+  const draftOf = (path) => call('GET', `/website/sites/${site.siteId}/pages/${site.pages[path]}/draft`)
   await step('wizard: Sitio con Catálogo, choose Aurum, all 19 pages', async () => {
     await page.goto(`${lab.urls.web}/app/m/runly.website/sites/new`)
     await page.getByRole('radio', { name: /^Sitio con Catálogo/ }).click()
@@ -122,13 +123,21 @@ async function build() {
     assert.deepEqual(Object.keys(site.pages).sort(), [...PAGES].sort())
     const designs = await call('GET', `/website/sites/${site.siteId}/compositions`)
     const names = (designs.items ?? designs).map((d) => d.name)
-    assert.ok(names.filter((n) => n.startsWith('Aurum · ')).length >= 16, `saved designs: ${names.join(', ')}`)
+    assert.ok(names.filter((n) => n.startsWith('Aurum · ')).length === 13, `saved designs: ${names.join(', ')}`)
     const home = await call('GET', `/website/sites/${site.siteId}/pages/${site.pages['/']}/draft`)
-    const json = JSON.stringify(home.document)
+    // Header, footer and announcement bar are global compositions: the pages reference them, the site defines them once.
+    const { components } = await call('GET', `/website/sites/${site.siteId}/components`)
+    assert.deepEqual(Object.keys(components).sort(), ['aurum-announcement', 'aurum-footer', 'aurum-footer-compact', 'aurum-header'])
+    for (const path of PAGES) {
+      const blocks = Object.values((await draftOf(path)).document.blocks)
+      assert.ok(!blocks.some((b) => b.type === 'NavbarBlock'), `${path} carries no header copy`)
+      assert.ok(blocks.some((b) => b.type === 'ComponentRefBlock' && b.props.componentId === 'aurum-header'), `${path} references the header`)
+    }
+    const json = JSON.stringify([home.document, components])
     assert.ok(!json.includes('/website-templates/'), 'packaged images became company files')
     assert.ok(json.includes('"brand":"Maison Lumière"'), 'the navbar carries the wizard name')
     assert.ok(!/AURUM|Aurum|\{\{brand\}\}/.test(json.replace(/atlas-aurum|website-templates\/aurum|aurum-/gi, '')), 'no template brand or raw token survives in the created pages')
-    return { siteId: site.siteId, pages: Object.keys(site.pages).length, designs: names.length }
+    return { siteId: site.siteId, pages: Object.keys(site.pages).length, designs: names.length, components: Object.keys(components) }
   })
 
   await step('site: address, store settings (simulated Stripe), catalog selection', async () => {
@@ -171,7 +180,6 @@ async function build() {
   // ---- Editor ----
   const editorReady = () => page.locator('[data-block-id]').first().waitFor({ timeout: 90000 })
   const openEditor = async (path) => { await page.goto(`${lab.urls.web}/app/editor/sites/${site.siteId}/pages/${site.pages[path]}`); await editorReady() }
-  const draftOf = (path) => call('GET', `/website/sites/${site.siteId}/pages/${site.pages[path]}/draft`)
   const pick = async (id) => { await page.locator(`[data-block-id="${id}"] > .atlas-wb-block__select`).evaluate((node) => { node.click(); node.focus() }); await page.waitForFunction((id) => document.querySelector(`[data-block-id="${id}"]`)?.dataset.selected === 'true', id) }
   const category = async (name) => { const button = page.locator('.atlas-wb-props').getByRole('button', { name, exact: true }); if (await button.count() && await button.getAttribute('aria-expanded') === 'false') await button.click() }
   const leftTab = (name) => page.locator('button, [role="tab"]', { hasText: name }).first().click()
@@ -294,11 +302,11 @@ async function build() {
     return { heading: theme.tokens.font.heading, body: theme.tokens.font.sans }
   })
 
-  await step('publish: preview, prepare and activate the release', async () => {
+  const publishSaved = async (posts = []) => {
     await openEditor('/')
     await page.getByRole('button', { name: 'Publicar lo guardado', exact: true }).click()
     const dialog = page.getByRole('dialog').last()
-    for (const title of site.posts ?? []) await dialog.getByRole('checkbox', { name: `Publicar la entrada ${title}`, exact: true }).click()
+    for (const title of posts) await dialog.getByRole('checkbox', { name: `Publicar la entrada ${title}`, exact: true }).click()
     await dialog.getByRole('button', { name: 'Preparar publicación', exact: true }).click()
     await dialog.getByRole('button', { name: 'Activar versión', exact: true }).click({ timeout: 180000 })
     await dialog.getByRole('button', { name: 'Listo', exact: true }).waitFor({ timeout: 120000 })
@@ -306,8 +314,85 @@ async function build() {
     const row = await call('GET', `/website/sites/${site.siteId}`)
     const release = await call('GET', `/website/sites/${site.siteId}/releases/${row.activeReleaseId}`)
     assert.equal(release.manifest.runtime.rendererVersion, process.env.AURUM_EXPECT_RENDERER ?? '0.14.0')
+    return release
+  }
+  await step('publish: preview, prepare and activate the release', async () => {
+    const release = await publishSaved(site.posts ?? [])
     site.releaseId = release.id
     return { releaseId: release.id, pages: Object.keys(release.manifest.pages ?? {}).length || undefined }
+  })
+
+  // ---- Global compositions: one edit, every page; drafts until publication; earlier versions keep their content ----
+  const origin = `http://${site.hostname}:${publicPort}`
+  const publicText = async (path, selector) => { const view = await context.newPage(); try { await view.goto(`${origin}${path}`); await view.locator('[data-atlas-page]').first().waitFor(); return await view.locator(selector).first().innerText() } finally { await view.close() } }
+  const refOf = (draft, id) => Object.values(draft.document.blocks).find((b) => b.type === 'ComponentRefBlock' && b.props.componentId === id)
+  const editComponent = async (path, id, change) => {
+    await openEditor(path)
+    await pick(refOf(await draftOf(path), id).id)
+    await page.getByRole('button', { name: 'Editar componente', exact: true }).click()
+    await page.getByRole('region', { name: 'Edición de componente' }).waitFor()
+    await change()
+    const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/components') && r.status() === 200, { timeout: 30000 })
+    await page.getByRole('button', { name: 'Guardar componente', exact: true }).click(); await saved
+  }
+  const ANNOUNCE = '#FFFFFF'
+  await step('global: a menu item and the announcement color change once, in Componentes; every page draft follows, the public site waits', async () => {
+    await editComponent('/nosotros', 'aurum-header', async () => {
+      const root = await page.locator('[data-block-id]').first().getAttribute('data-block-id'); await pick(root); await category('Contenido')
+      const links = page.getByLabel(/^Enlace \| \/ruta/).first()
+      await links.fill((await links.inputValue()).replace('Diario | /blog', 'Revista | /blog'))
+      await shot('global-header-editing')
+    })
+    await editComponent('/nosotros', 'aurum-announcement', async () => {
+      const ids = await page.locator('[data-block-id]').evaluateAll((nodes) => nodes.map((n) => n.dataset.blockId)); await pick(ids[1])
+      await (await textColorField()).fill(ANNOUNCE)
+    })
+    const { components } = await call('GET', `/website/sites/${site.siteId}/components`)
+    assert.match(JSON.stringify(components['aurum-header']), /Revista \| \/blog/)
+    assert.match(JSON.stringify(components['aurum-announcement']), new RegExp(ANNOUNCE))
+    // Every page still references the one definition: nothing was copied into the pages.
+    for (const path of PAGES) assert.ok(!JSON.stringify((await draftOf(path)).document).includes('Revista'), `${path} holds no copy`)
+    assert.ok(!(await publicText('/catalogo', 'nav')).includes('Revista'), 'the public site keeps the published menu until the next publication')
+    return { header: 'Diario -> Revista', announcementColor: ANNOUNCE }
+  })
+
+  await step('page: one page hides the announcement bar and swaps the footer; another changes only its own announcement text', async () => {
+    await openEditor('/contacto')
+    let draft = await draftOf('/contacto')
+    await pick(refOf(draft, 'aurum-announcement').id); await page.keyboard.press('Delete')
+    await pick(refOf(draft, 'aurum-footer').id)
+    await page.getByRole('combobox', { name: 'Sustituir por' }).selectOption('aurum-footer-compact'); await shot('global-replace-footer')
+    draft = await save('/contacto')
+    assert.equal(refOf(draft, 'aurum-announcement'), undefined); assert.ok(refOf(draft, 'aurum-footer-compact')); assert.equal(refOf(draft, 'aurum-footer'), undefined)
+    await openEditor('/nosotros')
+    await pick(refOf(await draftOf('/nosotros'), 'aurum-announcement').id)
+    const field = page.locator('[aria-label^="Componente "] input, [aria-label^="Componente "] textarea').first()
+    await field.fill('Solo en Nosotros: visita el taller con cita'); await shot('global-override')
+    draft = await save('/nosotros')
+    assert.ok(JSON.stringify(refOf(draft, 'aurum-announcement').props.overrides).includes('Solo en Nosotros'))
+    const { components } = await call('GET', `/website/sites/${site.siteId}/components`)
+    assert.ok(!JSON.stringify(components).includes('Solo en Nosotros'), 'a page override never changes the definition')
+    return { contacto: ['no announcement', 'aurum-footer-compact'], nosotros: 'announcement override' }
+  })
+
+  await step('publish v2, then restore v1 from Publicaciones and reactivate v2: each version keeps its own header', async () => {
+    const v2 = await publishSaved()
+    assert.match(await publicText('/catalogo', 'nav'), /Revista/)
+    const backTo = async (label) => {
+      await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${site.siteId}/publishing`)
+      await page.getByRole('button', { name: 'Volver a esta versión' }).first().click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Volver a esta versión' }).click()
+      await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 60000 }); await shot(`global-rollback-${label}`)
+    }
+    await backTo('v1')
+    assert.equal((await call('GET', `/website/sites/${site.siteId}`)).activeReleaseId, site.releaseId)
+    const restored = await publicText('/catalogo', 'nav')
+    assert.ok(restored.includes('Diario') && !restored.includes('Revista'), 'v1 still has the menu it was published with')
+    await backTo('v2')
+    assert.equal((await call('GET', `/website/sites/${site.siteId}`)).activeReleaseId, v2.id)
+    assert.match(await publicText('/catalogo', 'nav'), /Revista/)
+    site.releaseV2 = v2.id
+    return { v1: site.releaseId, v2: v2.id }
   })
 
   writeFileSync(siteFile, JSON.stringify({ ...site, products: catalog?.products ?? [] }, null, 2))
@@ -353,6 +438,32 @@ async function visit() {
       return { timings }
     })
   }
+
+  await step('global compositions: the published header, footer and announcement bar on every page (SSR and browser)', async () => {
+    const { ctx, page } = await newVisitor(1440)
+    const noAnnouncement = ['/contacto', '/gracias'], compact = ['/contacto', '/gracias']
+    const seen = {}
+    for (const path of PAGES) {
+      const response = await page.goto(`${origin}${path}${query[path] ?? ''}`), html = await response.text()
+      // Server-rendered HTML already carries the expanded compositions.
+      assert.match(html, /Revista/, `${path}: SSR header`)
+      await page.locator('[data-atlas-page]').first().waitFor()
+      assert.match(await page.locator('nav').first().innerText(), /Revista/, `${path}: menu`)
+      assert.ok(!/>\s*Diario\s*</.test(await page.locator('nav').first().innerHTML()), `${path}: no old menu item`)
+      const bar = page.getByText(/Anuncio de ejemplo|Solo en Nosotros/i).first()
+      if (noAnnouncement.includes(path)) assert.equal(await bar.count(), 0, `${path}: hides the announcement bar`)
+      else {
+        assert.equal(await bar.evaluate((el) => getComputedStyle(el).color), 'rgb(255, 255, 255)', `${path}: announcement color`)
+        assert.equal(/Solo en Nosotros/.test(await bar.innerText()), path === '/nosotros', `${path}: announcement text`)
+      }
+      const footer = await page.locator('[data-atlas-page]').first().innerText()
+      assert.equal(/Mis pedidos/.test(footer.slice(-600)), !compact.includes(path), `${path}: ${compact.includes(path) ? 'compact' : 'full'} footer`)
+      seen[path] = compact.includes(path) ? 'compacto' : 'completo'
+    }
+    await page.goto(`${origin}/contacto`); await settle(page); await page.screenshot({ path: resolve(shots, 'global-contacto-1440.png'), fullPage: true })
+    await ctx.close()
+    return { pages: Object.keys(seen).length, footers: seen }
+  })
 
   await step('visitor: home links into a collection, the collection into a piece', async () => {
     const { ctx, page } = await newVisitor(1440)
@@ -466,6 +577,10 @@ async function visit() {
       await page.getByText('Tu carrito está vacío').waitFor()
       await settle(page)
       for (const text of ['Tus datos', 'Cupón', 'Código de descuento', 'Pagar con tarjeta', 'Resumen', 'Correo']) assert.equal(await page.getByText(text, { exact: true }).count(), 0, `an empty cart does not show "${text}"`)
+      // Blocks with nothing to show leave no padded band: no displayed store section is empty.
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll('.rs-section')].filter((s) => getComputedStyle(s).display !== 'none' && !s.lastElementChild?.childElementCount).length), 0, 'empty store sections collapse')
+      const gap = await page.evaluate(() => { const b = [...document.querySelectorAll('a')].find((a) => a.textContent.includes('Explorar la tienda')).getBoundingClientRect().bottom, t = [...document.querySelectorAll('*')].find((e) => e.textContent.trim() === 'Garantía').getBoundingClientRect().top; return Math.round(t - b) })
+      assert.ok(gap < 330, `empty cart to benefits: ${gap}px`)
       await page.screenshot({ path: resolve(shots, `flow-cart-empty-${width}.png`), fullPage: true })
       await page.goto(`${origin}/gracias`)
       await page.getByText('No encontramos este pedido').waitFor()

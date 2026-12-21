@@ -1,12 +1,18 @@
 // Aurum pages: compositions of the section library plus the official commerce, account and blog blocks.
 import { C, SERIF, img, band, eyebrow, h2, h3, body, small, primary, textLink, page } from './kit.js'
 import {
-  COLLECTIONS, announcement, header, footer, heroEditorial, heroSplit, pageHeader, collectionsFeatured, productCollection, productCard,
+  COLLECTIONS, heroEditorial, heroSplit, pageHeader, collectionsFeatured, productCollection, productCard,
   launches, brandStory, craftProcess, imageText, editorialGallery, benefits, faq, newsletter, contactBlock, legalBody,
 } from './sections.js'
 
 const T = 'atlas-aurum'
-const shell = (a, ...content) => [announcement(a), header(a), ...content, footer(a)]
+// Global compositions (index.js AURUM_GLOBALS): every page references the site's announcement bar, header and footer,
+// so one edit reaches all pages. A page template may leave one out or use another (the confirmation page below).
+export const GLOBAL = { announcement: 'aurum-announcement', header: 'aurum-header', footer: 'aurum-footer', footerCompact: 'aurum-footer-compact' }
+const use = (a, componentId, name) => a.named(name, a.node('ComponentRefBlock', { componentId }))
+const shell = (a, ...content) => [use(a, GLOBAL.announcement, 'Barra de anuncios'), use(a, GLOBAL.header, 'Navegación principal'), ...content, use(a, GLOBAL.footer, 'Pie de página')]
+// Order confirmation keeps the visitor on the order: no announcement bar and the compact footer.
+const focusedShell = (a, ...content) => [use(a, GLOBAL.header, 'Navegación principal'), ...content, use(a, GLOBAL.footerCompact, 'Pie compacto')]
 
 const FAQ = [
   ['¿De qué material son las piezas?', 'Texto de ejemplo: describe aquí los materiales con los que trabajas. El material de cada pieza puede indicarse en su ficha.'],
@@ -155,7 +161,7 @@ const cart = page(T, 'cart', 'Carrito', '/carrito', 'Tu selección, cupones, ent
   benefits(a),
 ))
 
-const thanks = page(T, 'thanks', 'Confirmación de compra', '/gracias', 'Estado de tu pedido.', (a) => shell(a,
+const thanks = page(T, 'thanks', 'Confirmación de compra', '/gracias', 'Estado de tu pedido.', (a) => focusedShell(a,
   // The receipt block reads the real order (paid, pending, failed or not found) and writes its own heading: the page claims nothing.
   a.named('Estado del pedido', a.box({ ...band({ paddingTop: 96 }), gap: 32, containerPreset: 'custom', contentMaxWidth: 860, align: 'center' },
     a.node('OrderReceiptBlock', { shopHref: '/catalogo', accountHref: '/cuenta' }),

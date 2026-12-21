@@ -201,6 +201,13 @@ export const footer = (a) => a.named('Pie de página', a.box(
     small(a, '© {{brand}}. Todos los derechos reservados.', { textColor: C.mutedOnDark, widthMode: 'auto', fontSize: 12 }),
     small(a, 'Texto de ejemplo: indica aquí moneda e impuestos.', { textColor: C.mutedOnDark, widthMode: 'auto', fontSize: 12 }))))
 
+/** Compact footer for focused pages (order confirmation): brand line and legal links only. */
+export const footerCompact = (a) => a.named('Pie compacto', a.box(
+  { fullBleed: true, containerPreset: '2xl', backgroundColor: C.black, layout: 'row', mobileLayout: 'column', gap: 16, justify: 'space-between', align: 'center', mobileAlign: 'start', ...pad(32, 48, { mobile: 28 }) },
+  small(a, '© {{brand}}. Todos los derechos reservados.', { textColor: C.mutedOnDark, widthMode: 'auto', fontSize: 12 }),
+  a.box({ layout: 'row', mobileLayout: 'row', wrap: 'wrap', gap: 24, mobileGap: 16, widthMode: 'auto' },
+    ...[['Envíos y devoluciones', '/envios'], ['Privacidad', '/privacidad'], ['Términos', '/terminos']].map(([label, href]) => a.link(label, href, { fontSize: 12, textColor: C.sandDeep, textDecoration: 'none', widthMode: 'auto' })))))
+
 /** Legal and policy pages: provisional, clearly marked text the owner must replace. */
 export const legalBody = (a, { sections }) => a.named('Contenido legal provisional', a.box(
   { ...band({ paddingTop: 24 }), gap: 40, contentMaxWidth: 820, containerPreset: 'custom' },
