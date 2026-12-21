@@ -1,6 +1,5 @@
 import { companyFetch } from '../../../lib/companyFetch.js'
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../auth/AuthProvider.jsx";
 import { getApiUrl } from "../../../lib/runtimeConfig.js";
@@ -17,8 +16,12 @@ import {
   TextField,
   LoadingState,
 } from "@runly/ui";
-import { CheckCircle2, LayoutTemplate, Paintbrush, Palette, Save, Type } from "lucide-react";
+import { CheckCircle2, Eye, FileEdit, Paintbrush, Palette, Save, Type } from "lucide-react";
 import { SiteSectionHeader } from "../components/SiteSectionHeader.jsx";
+import { PreviewDialog } from "../components/PreviewDialog.jsx";
+import { CapabilityButton } from "../components/CapabilityButton.jsx";
+import { themeStage, publicationKind } from "../lib/siteModel.js";
+import { usePages, useSiteContext, useWebsiteCapabilities } from "../hooks/useWebsite.js";
 import { ThemePicker } from "../components/ThemePicker.jsx";
 import { ThemePreviewCard } from "../components/ThemePreviewCard.jsx";
 import { createWebsiteApi, newIdempotencyKey } from "../lib/websiteApi.js";
@@ -44,7 +47,6 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
   const { session } = useAuth();
   const token = session?.access_token;
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = usePersistedTab("runly.website.themeTab", TABS, "Colores");
   const [selectedThemeId, setSelectedThemeId] = useState(null);
@@ -60,6 +62,10 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
 
   const siteQuery = useScopedSite(siteIdProp);
   const siteId = siteQuery.data?.data?.id ?? null;
+  const ctx = useSiteContext(siteIdProp);
+  const caps = useWebsiteCapabilities(siteIdProp);
+  const pagesQuery = usePages(siteIdProp);
+  const [realPreviewOpen, setRealPreviewOpen] = useState(false);
   const site = siteQuery.data?.data ?? null;
 
   const themesQuery = useQuery({
@@ -170,6 +176,11 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
     onError: (err) => toast.error(err?.code === "revision_conflict" ? "El sitio cambió. Recarga e inténtalo de nuevo." : "Error al aplicar el tema"),
   });
 
+  // saved (library) -> chosen in the draft -> published. Never "En uso" for something visitors do not see.
+  const stage = themeStage({ themeId: activeThemeId, draftThemeId: appliedThemeId, hasRelease: Boolean(site?.activeReleaseId), themePending: (ctx.state?.hasPending === true) && (ctx.site.data?.changes ?? []).some((change) => change.kind === "theme") });
+  const appliedStage = themeStage({ themeId: appliedThemeId, draftThemeId: appliedThemeId, hasRelease: Boolean(site?.activeReleaseId), themePending: (ctx.site.data?.changes ?? []).some((change) => change.kind === "theme") });
+  const zipLive = publicationKind(ctx.site.data, ctx.release.data) === "dist";
+
   function updateDraft(key, value) {
     setDraft((d) => ({ ...d, [key]: value }));
     setIsDirty(true);
@@ -197,12 +208,7 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
         tone="violet"
         title="Tema"
         description="Personaliza los colores y la tipografía del sitio público."
-        actions={
-          <Button variant="outline" size="sm" onClick={() => navigate("/app/m/runly.website/templates")}>
-            <LayoutTemplate className="mr-1.5 h-4 w-4" aria-hidden />
-            Cambiar plantilla
-          </Button>
-        }
+        meta={zipLive ? <StatusPill tone="neutral">El sitio publicado es un ZIP: el tema no se aplica hasta publicar desde Atlas</StatusPill> : undefined}
       />
 
       {themesQuery.isPending ? (
@@ -222,6 +228,7 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
                 themes={themes}
                 activeThemeId={activeThemeId}
                 appliedThemeId={appliedThemeId}
+                appliedStage={appliedStage}
                 onSelect={(id) => { setSelectedThemeId(id); setIsDirty(false); }}
               />
             )}
@@ -242,14 +249,16 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
                     {appliedThemeId !== activeThemeId ? (
                       <Button variant="outline" size="sm" onClick={() => useSiteThemeMutation.mutate()} disabled={useSiteThemeMutation.isPending}>
                         <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden />
-                        Usar este tema
+                        Elegir para el borrador
                       </Button>
                     ) : (
-                      <StatusPill tone="success" icon={CheckCircle2}>En uso</StatusPill>
+                      stage === "published"
+                        ? <StatusPill tone="success" icon={CheckCircle2}>Publicado</StatusPill>
+                        : <StatusPill tone="warning" icon={FileEdit}>En el borrador · se publica al publicar</StatusPill>
                     )}
                     <Button size="sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isDirty}>
                       <Save className="mr-1.5 h-4 w-4" aria-hidden />
-                      {saveMutation.isPending ? "Guardando..." : "Guardar cambios"}
+                      {saveMutation.isPending ? "Guardando..." : "Guardar tema"}
                     </Button>
                   </div>
                 </div>
@@ -263,9 +272,11 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
             ) : null}
           </div>
 
-          <ThemePreviewCard tokens={draft.tokens} typography={draft.typography} isDirty={isDirty} />
+          <ThemePreviewCard tokens={draft.tokens} typography={draft.typography} isDirty={isDirty} realPreview={<CapabilityButton capability={caps.previewSite} variant="outline" size="sm" onClick={() => setRealPreviewOpen(true)}><Eye className="mr-1.5 h-4 w-4" aria-hidden />Ver el borrador del sitio</CapabilityButton>} />
         </div>
       )}
+
+      <PreviewDialog open={realPreviewOpen} onOpenChange={setRealPreviewOpen} siteId={siteIdProp} draftPageIds={(pagesQuery.data ?? []).filter((page) => page.visibility === "public").map((page) => page.id)} title="Vista previa del borrador guardado" />
 
       <Dialog open={newThemeOpen} onOpenChange={setNewThemeOpen}>
         <DialogContent size="md">

@@ -279,7 +279,7 @@ export default function WebsiteSettingsScreen({ siteId: siteIdProp = null }) {
     ...(!scoped ? [{ value: 'source', label: 'Fuente del sitio', icon: Globe }] : []),
     { value: 'smtp', label: 'Correo', icon: Mail },
     { value: 'analytics', label: 'Analítica', icon: BarChart3 },
-    { value: 'accounts', label: 'Cuentas de clientes', icon: Users },
+    { value: 'accounts', label: 'Cuentas', icon: Users },
   ]
 
   return (

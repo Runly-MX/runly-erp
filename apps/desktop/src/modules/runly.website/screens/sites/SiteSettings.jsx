@@ -12,6 +12,7 @@ import { CapabilityButton } from '../../components/CapabilityButton.jsx'
 import { ErrorNotice } from '../../components/ErrorNotice.jsx'
 import { SiteSectionHeader } from '../../components/SiteSectionHeader.jsx'
 import { SiteIconChip, SitePanel } from '../../components/SitePanel.jsx'
+import { SiteModelPanel } from '../../components/SiteModelPanel.jsx'
 
 import { draftType, SITE_TYPES } from '../../lib/websiteMode.js'
 
@@ -29,7 +30,7 @@ function LinkRow({ icon, tone, label, hint, onClick }) {
   )
 }
 
-export default function SiteSettings({ site, siteId, caps }) {
+export default function SiteSettings({ site, siteId, caps, release, resolved }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { api, companyId } = useWebsiteScope()
@@ -109,6 +110,8 @@ export default function SiteSettings({ site, siteId, caps }) {
           <CapabilityButton capability={caps.siteEdit} onClick={save} disabled={busy || !dirty || !name.trim()}>{busy ? 'Guardando…' : 'Guardar identidad'}</CapabilityButton>
         </div>
       </SitePanel>
+
+      <SiteModelPanel site={site} release={release} resolved={resolved} />
 
       <SitePanel
         id="who-title"

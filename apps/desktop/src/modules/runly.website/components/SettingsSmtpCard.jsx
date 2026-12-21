@@ -10,8 +10,9 @@ export function SettingsSmtpCard({ form, setForm, configured, loading, passChang
     <SettingsCard
       icon={Mail}
       tone="emerald"
+      scope="company"
       title="Correo electrónico (SMTP)"
-      description="Credenciales compartidas por todos los sitios de la empresa. Si no se configuran, se usa el SMTP de la empresa como respaldo."
+      description="Cambiar estas credenciales afecta a todos los sitios de la empresa. Si no se configuran, se usa el SMTP general de la empresa."
       status={configured
         ? <StatusPill tone="success" icon={CheckCircle2}>Configurado</StatusPill>
         : <StatusPill tone="neutral" icon={Info}>Usa el de la empresa</StatusPill>}

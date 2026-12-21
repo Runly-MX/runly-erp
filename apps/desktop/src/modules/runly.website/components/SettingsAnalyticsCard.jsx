@@ -15,6 +15,7 @@ export function SettingsAnalyticsCard({ form, setForm, modeOptions, secretSet, s
     <SettingsCard
       icon={BarChart3}
       tone="violet"
+      scope="site"
       title="Analítica y protección de formularios"
       description="Controla la medición de visitas y las claves de Cloudflare Turnstile contra el spam."
     >

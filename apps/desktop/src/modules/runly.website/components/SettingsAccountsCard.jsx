@@ -102,6 +102,7 @@ export function SettingsAccountsCard({ siteId, token }) {
 
   return (
     <SettingsCard
+      scope="site"
       icon={Users}
       tone="amber"
       title="Cuentas de clientes"

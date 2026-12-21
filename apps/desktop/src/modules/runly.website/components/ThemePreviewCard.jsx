@@ -2,8 +2,8 @@ import { Eye } from 'lucide-react'
 
 const FALLBACK = { primary: '#6366f1', secondary: '#64748b', accent: '#f59e0b', background: '#ffffff', surface: '#f8fafc', text: '#111827', muted: '#6b7280', border: '#e2e8f0' }
 
-// Live mock-up of the public site painted with the unsaved draft, so edits are visible at once.
-export function ThemePreviewCard({ tokens = {}, typography = {}, isDirty }) {
+// Sample of the theme painted with the unsaved edits. It uses placeholder content; the real pages open through `realPreview`.
+export function ThemePreviewCard({ tokens = {}, typography = {}, isDirty, realPreview = null }) {
   // Builder themes keep their palette under tokens.color.
   const c = tokens.color && typeof tokens.color === 'object' ? tokens.color : null
   const t = c ? { ...FALLBACK, primary: c.primary, secondary: c.fg, accent: c.accent, background: c.bg, surface: c.bg, text: c.fg, muted: c.muted } : { ...FALLBACK, ...tokens }
@@ -14,8 +14,8 @@ export function ThemePreviewCard({ tokens = {}, typography = {}, isDirty }) {
   return (
     <section aria-label="Vista previa del tema" className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] lg:sticky lg:top-6">
       <div className="flex items-center justify-between gap-2 border-b border-[hsl(var(--border))] px-4 py-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold"><Eye className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden />Vista previa</h3>
-        <span className="text-xs text-[hsl(var(--muted-foreground))]">{isDirty ? 'Cambios sin guardar' : 'Al día'}</span>
+        <h3 className="flex items-center gap-2 text-sm font-semibold"><Eye className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden />Muestra del tema</h3>
+        <span className="text-xs text-[hsl(var(--muted-foreground))]">{isDirty ? 'Cambios sin guardar' : 'Tema guardado'}</span>
       </div>
       <div className="p-4">
         <div className="overflow-hidden rounded-xl border shadow-sm" style={{ background: t.background, color: t.text, borderColor: t.border, ...body }} aria-hidden>
@@ -48,6 +48,8 @@ export function ThemePreviewCard({ tokens = {}, typography = {}, isDirty }) {
             </li>
           ))}
         </ul>
+        <p className="mt-3 text-xs text-[hsl(var(--muted-foreground))]">Es una muestra con contenido de ejemplo, no las páginas de tu sitio.</p>
+        {realPreview && <div className="mt-3">{realPreview}</div>}
       </div>
     </section>
   )
