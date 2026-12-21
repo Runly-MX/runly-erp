@@ -4,7 +4,9 @@ const FALLBACK = { primary: '#6366f1', secondary: '#64748b', accent: '#f59e0b', 
 
 // Live mock-up of the public site painted with the unsaved draft, so edits are visible at once.
 export function ThemePreviewCard({ tokens = {}, typography = {}, isDirty }) {
-  const t = { ...FALLBACK, ...tokens }
+  // Builder themes keep their palette under tokens.color.
+  const c = tokens.color && typeof tokens.color === 'object' ? tokens.color : null
+  const t = c ? { ...FALLBACK, primary: c.primary, secondary: c.fg, accent: c.accent, background: c.bg, surface: c.bg, text: c.fg, muted: c.muted } : { ...FALLBACK, ...tokens }
   const heading = { fontFamily: typography.headingFont, fontWeight: typography.headingWeight }
   const body = { fontFamily: typography.bodyFont }
   const swatches = ['primary', 'secondary', 'accent', 'background', 'surface', 'text']

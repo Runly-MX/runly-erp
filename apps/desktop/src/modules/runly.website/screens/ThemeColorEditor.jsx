@@ -26,11 +26,26 @@ const DEFAULTS = {
   error:      '#ef4444',
 }
 
+// Builder themes (sites made with the editor and its templates) keep the palette under tokens.color, the keys the
+// editor and the public runtime read. Older flat themes keep the flat keys above.
+const BUILDER_KEYS = [
+  { key: 'primary',   label: 'Color principal' },
+  { key: 'primaryFg', label: 'Texto sobre el principal' },
+  { key: 'accent',    label: 'Acento' },
+  { key: 'bg',        label: 'Fondo' },
+  { key: 'fg',        label: 'Texto' },
+  { key: 'muted',     label: 'Atenuado' },
+  { key: 'danger',    label: 'Error' },
+]
+export const isBuilderTheme = (tokens) => Boolean(tokens?.color && typeof tokens.color === 'object')
+
 export default function ThemeColorEditor({ tokens = {}, onChange }) {
-  const merged = { ...DEFAULTS, ...tokens }
+  const builder = isBuilderTheme(tokens)
+  const keys = builder ? BUILDER_KEYS : COLOR_KEYS
+  const merged = builder ? tokens.color : { ...DEFAULTS, ...tokens }
 
   function handleChange(key, value) {
-    onChange({ ...merged, [key]: value })
+    onChange(builder ? { ...tokens, color: { ...tokens.color, [key]: value } } : { ...merged, [key]: value })
   }
 
   return (
@@ -39,7 +54,7 @@ export default function ThemeColorEditor({ tokens = {}, onChange }) {
         Define los colores del sitio publico.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {COLOR_KEYS.map(({ key, label }) => (
+        {keys.map(({ key, label }) => (
           <div key={key} className="flex items-center gap-3 p-3 rounded-lg border border-[hsl(var(--border))]">
             <input
               type="color"
