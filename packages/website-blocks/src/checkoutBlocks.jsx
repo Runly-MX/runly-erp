@@ -7,13 +7,13 @@ import { defineBlock } from '@raulbellosom/atlas-web-builder'
 import { readAtlasConfig } from './catalogPublicClient.js'
 import { acceptPrices, clearCart, readCart, removeLine, replaceCart, setQty, useCartLines } from './storeCart.js'
 import { confirmSession, customer, fetchReceipt, fulfillmentText, money, orderStatusText, pendingOrder, quoteCart, settlePending, startCheckout } from './commercePublicClient.js'
-import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, Styles, button, useHydrated } from './storeUi.jsx'
+import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, CARD_BG, RADIUS_LG, RADIUS_MD, RADIUS_PILL, SKELETON_BG, Styles, button, useHydrated } from './storeUi.jsx'
 
-const box = { padding: 24, borderRadius: 20, background: '#fff', border: `1px solid ${LINE}`, display: 'grid', gap: 14 }
+const box = { padding: 24, borderRadius: RADIUS_LG, background: CARD_BG, border: `1px solid ${LINE}`, display: 'grid', gap: 14 }
 const h2 = { margin: 0, fontFamily: SERIF, fontWeight: 500, fontSize: 24, color: INK }
 const text = { margin: 0, fontFamily: SANS, fontSize: 15, lineHeight: 1.6, color: MUTED }
 const row = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, fontFamily: SANS, color: INK, margin: 0 }
-const INPUT_CSS = `.rc-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:12px;border:1.5px solid ${LINE};background:#fff;color:${INK};font:inherit;font-family:${SANS}}.rc-input:focus{outline:none;border-color:${ACCENT};box-shadow:0 0 0 3px color-mix(in srgb,${ACCENT} 22%,transparent)}.rs-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}`
+const INPUT_CSS = `.rc-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:${RADIUS_MD};border:1.5px solid ${LINE};background:${CARD_BG};color:${INK};font:inherit;font-family:${SANS}}.rc-input:focus{outline:none;border-color:${ACCENT};box-shadow:0 0 0 3px color-mix(in srgb,${ACCENT} 22%,transparent)}.rs-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}`
 const Css = () => <><Styles /><style>{INPUT_CSS}</style></>
 const live = () => Boolean(readAtlasConfig()?.apiUrl)
 
@@ -83,7 +83,7 @@ function CartLines({ shopHref, emptyTitle }) {
       <a className="rs-btn" href={shopHref || '/productos'} style={{ ...button(true), marginTop: 12 }}>Explorar la tienda</a>
     </div>
   }
-  if (!quote) return <div aria-busy="true" style={{ minHeight: 160, borderRadius: 20, background: '#EFE7DB' }}>{s.error && <p role="alert" style={{ ...text, padding: 16, color: '#b42318' }}>{s.error}</p>}</div>
+  if (!quote) return <div aria-busy="true" style={{ minHeight: 160, borderRadius: RADIUS_LG, background: SKELETON_BG }}>{s.error && <p role="alert" style={{ ...text, padding: 16, color: '#b42318' }}>{s.error}</p>}</div>
   const line = (l) => ({ productId: l.productId, variantId: l.variantId ?? '' })
   return <ul aria-busy={s.loading} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
     {items.map((l) => <li key={`${l.productId}-${l.variantId ?? ''}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, padding: '16px 0', borderBottom: `1px solid ${LINE}` }}>
@@ -93,9 +93,9 @@ function CartLines({ shopHref, emptyTitle }) {
         {l.unitPrice != null && <p style={{ ...text, fontSize: 13 }}>{money(l.unitPrice, quote.currency)} c/u{l.discount > 0 ? ` · descuento ${money(l.discount, quote.currency)}` : ''}</p>}
         <Issues issues={l.issues} />
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 8 }}>
-          <button type="button" className="rs-chip" aria-label={`Menos ${l.name ?? ''}`} disabled={preview} onClick={() => setQty(line(l), l.qty - 1)} style={{ width: 44, height: 44, borderRadius: 999, border: `1.5px solid ${LINE}`, background: 'transparent', color: INK, cursor: 'pointer' }}>−</button>
+          <button type="button" className="rs-chip" aria-label={`Menos ${l.name ?? ''}`} disabled={preview} onClick={() => setQty(line(l), l.qty - 1)} style={{ width: 44, height: 44, borderRadius: RADIUS_PILL, border: `1.5px solid ${LINE}`, background: 'transparent', color: INK, cursor: 'pointer' }}>−</button>
           <span aria-live="polite" style={{ minWidth: 28, textAlign: 'center', fontFamily: SANS, fontWeight: 700, color: INK }}>{l.qty}</span>
-          <button type="button" className="rs-chip" aria-label={`Más ${l.name ?? ''}`} disabled={preview || (l.available != null && l.qty >= l.available)} onClick={() => setQty(line(l), l.qty + 1)} style={{ width: 44, height: 44, borderRadius: 999, border: `1.5px solid ${LINE}`, background: 'transparent', color: INK, cursor: 'pointer' }}>+</button>
+          <button type="button" className="rs-chip" aria-label={`Más ${l.name ?? ''}`} disabled={preview || (l.available != null && l.qty >= l.available)} onClick={() => setQty(line(l), l.qty + 1)} style={{ width: 44, height: 44, borderRadius: RADIUS_PILL, border: `1.5px solid ${LINE}`, background: 'transparent', color: INK, cursor: 'pointer' }}>+</button>
           {l.available != null && l.available > 0 && l.qty > l.available && <button type="button" className="rs-chip" onClick={() => setQty(line(l), l.available)} style={{ minHeight: 44, padding: '0 12px', border: 0, background: 'transparent', fontFamily: SANS, fontSize: 14, color: ACCENT, textDecoration: 'underline', cursor: 'pointer' }}>Ajustar a {l.available}</button>}
           <button type="button" className="rs-chip" disabled={preview} onClick={() => removeLine(line(l))} style={{ minHeight: 44, padding: '0 12px', border: 0, background: 'transparent', fontFamily: SANS, fontSize: 14, color: MUTED, textDecoration: 'underline', cursor: 'pointer' }}>Quitar</button>
         </div>
@@ -106,9 +106,10 @@ function CartLines({ shopHref, emptyTitle }) {
 }
 
 function CartCoupon({ title, placeholder }) {
-  const { quote, s, preview } = useQuote()
+  const { lines, quote, s, preview } = useQuote()
   const [draft, setDraft] = useState(s.couponCode)
   const id = useId()
+  if (!preview && !lines.length) return null // an empty cart has nothing to discount
   const apply = (e) => { e.preventDefault(); set({ couponCode: draft.trim().toUpperCase().slice(0, 40) }) }
   return <form onSubmit={apply} style={box}>
     <label htmlFor={id} style={{ ...h2, fontSize: 18 }}>{title || 'Código de descuento'}</label>
@@ -128,7 +129,7 @@ function CartShipping({ title }) {
   const chosen = preview ? 'd' : s.shippingMethodId
   return <fieldset style={{ ...box, margin: 0 }}>
     <legend style={{ ...h2, fontSize: 18, padding: 0, float: 'left', width: '100%', marginBottom: 6 }}>{title || 'Entrega'}</legend>
-    {methods.map((m) => <label key={m.id} style={{ display: 'flex', gap: 12, alignItems: 'center', minHeight: 44, padding: '8px 12px', borderRadius: 12, border: `1.5px solid ${chosen === m.id ? INK : LINE}`, fontFamily: SANS, color: INK, cursor: 'pointer' }}>
+    {methods.map((m) => <label key={m.id} style={{ display: 'flex', gap: 12, alignItems: 'center', minHeight: 44, padding: '8px 12px', borderRadius: RADIUS_MD, border: `1.5px solid ${chosen === m.id ? INK : LINE}`, fontFamily: SANS, color: INK, cursor: 'pointer' }}>
       <input type="radio" name="runly-shipping" checked={chosen === m.id} disabled={preview} onChange={() => set({ shippingMethodId: m.id })} />
       <span style={{ flex: 1 }}><strong>{m.name}</strong>{m.description ? <span style={{ display: 'block', fontSize: 13, color: MUTED }}>{m.description}</span> : null}{m.freeOver != null && m.price > 0 ? <span style={{ display: 'block', fontSize: 13, color: MUTED }}>Gratis desde {money(m.freeOver, quote.currency)}</span> : null}</span>
       <span style={{ fontWeight: 700 }}>{m.price > 0 ? money(m.price, quote.currency) : 'Gratis'}</span>
@@ -147,11 +148,12 @@ export function AddressFields({ value, onChange, disabled }) {
 }
 
 function CheckoutDetails({ title }) {
-  const { quote, s, preview } = useQuote()
+  const { lines, quote, s, preview } = useQuote()
   const delivery = (quote?.shippingMethod?.kind ?? (preview ? 'delivery' : null)) === 'delivery'
   const contact = (key, label, type, auto) => <label style={{ display: 'grid', gap: 6, fontFamily: SANS, fontSize: 14, fontWeight: 600, color: INK }}>{label}
     <input className="rc-input" type={type} autoComplete={auto} disabled={preview} required={key !== 'phone'} value={s.contact[key]} maxLength={key === 'email' ? 254 : 120} onChange={(e) => set({ contact: { ...s.contact, [key]: e.target.value } })} />
   </label>
+  if (!preview && !lines.length) return null // no personal data is asked for an empty cart
   return <div style={box}>
     <h2 style={{ ...h2, fontSize: 18 }}>{title || 'Tus datos'}</h2>
     {s.signedIn ? <p style={text}>Usaremos el correo de tu cuenta.</p> : <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))' }}>{contact('email', 'Correo', 'email', 'email')}{contact('name', 'Nombre', 'text', 'name')}{contact('phone', 'Teléfono (opcional)', 'tel', 'tel')}</div>}
@@ -192,7 +194,7 @@ function CartSummary({ checkoutLabel, note }) {
     {q.discount > 0 && <p style={row}><span>Descuentos</span><strong>−{money(q.discount, q.currency)}</strong></p>}
     {q.shippingMethod && <p style={row}><span>{q.shippingMethod.kind === 'pickup' ? 'Recoger en tienda' : 'Envío'}</span><strong>{q.shipping > 0 ? money(q.shipping, q.currency) : 'Gratis'}</strong></p>}
     <p style={{ ...row, fontSize: 20, borderTop: `1px solid ${LINE}`, paddingTop: 12 }}><span>Total</span><strong style={{ fontVariantNumeric: 'tabular-nums' }}>{money(q.total, q.currency)}</strong></p>
-    {changed.length > 0 && <div role="alert" style={{ padding: 12, borderRadius: 12, border: '1px solid #e5484d', background: 'rgba(229,72,77,.06)' }}>
+    {changed.length > 0 && <div role="alert" style={{ padding: 12, borderRadius: RADIUS_MD, border: '1px solid #e5484d', background: 'rgba(229,72,77,.06)' }}>
       <p style={{ ...text, color: INK }}>Algunos precios cambiaron desde que los agregaste. El total de arriba ya usa los precios actuales.</p>
       <button type="button" className="rs-btn" onClick={() => acceptPrices(quote.lines)} style={{ ...button(false), marginTop: 8 }}>Entendido, continuar</button>
     </div>}

@@ -84,6 +84,23 @@ No hay sección de "más vendidos": Runly no tiene una fuente real de ventas par
 | El arnés de navegador contaba como error las respuestas 401 y 404 que los bloques W6 de cliente reciben de un visitante anónimo | Arnés (previo) | Se aceptan como respuestas reales de un visitante anónimo |
 | El lanzador del laboratorio forzaba el catálogo candidato 0.12.1 | Laboratorio | Perfil `RUNLY_WEBSITE_CANDIDATE_VERSION=published` |
 
+## Revisión independiente de las evidencias (2026-12-20)
+
+La dirección visual (composición asimétrica, serif, marfil) se conserva. Hallazgos y resolución:
+
+| # | Hallazgo | Causa comprobada | Resolución |
+| --- | --- | --- | --- |
+| 1 | Colección vacía en la captura de Anillos | Las tarjetas dinámicas llevaban revelado por scroll (`fade-in`): llegan tras la carga de datos y quedaban en opacidad 0 en una captura de página completa, aunque el texto existía | Las tarjetas de producto y de artículo se muestran de inmediato. La prueba exige opacidad real 1 en cada tarjeta, no solo texto presente |
+| 2 | Hueco entre introducción y texto del artículo | Marco de imagen con proporción fija 16:9 sin imagen | El marco se oculta con `_showIf: { field: 'image' }`; lo mismo en las tarjetas del Diario |
+| 3 | Barra de navegación a mitad de contenido | Artefacto de captura: una página completa con encabezado `sticky` lo pinta donde quedó el scroll. No es un defecto del sitio | Las capturas vuelven al inicio antes de la página completa y se añade una captura del viewport con scroll; la prueba exige que el encabezado quede en `top <= 1` al desplazarse |
+| 4 | `/gracias` afirmaba una compra sin pedido | Titular y párrafos propios de la plantilla, fuera del bloque de pedido | La plantilla ya no afirma nada: el bloque `OrderReceiptBlock` lee el pedido real (pagado, pendiente, fallido o no encontrado) y escribe su propio titular |
+| 5 | Carrito vacío con datos, cupón y pago | `CartCouponBlock` y `CheckoutDetailsBlock` no se ocultaban sin líneas (resumen y entrega sí) | Ambos devuelven vacío con el carrito vacío (`packages/website-blocks`, afecta a toda plantilla que los use y cambia el hash del runtime público); también se retiraron el rótulo "Resumen" y la nota legal sueltos |
+| 6 | Marca inconsistente (cabecera "Maison Lumière", pie "AURUM") | El pie, el copyright, el relato y el título SEO traían el nombre de la plantilla escrito | Marcador `{{brand}}` en textos y SEO, más `LogoElementBlock`, resueltos por `applyTemplateBranding` con el nombre del asistente. Sin nombre, queda el de la plantilla (el de la navegación) y la vista previa muestra "Tu marca" |
+| 7 | Móvil largo y con huecos | Rellenos verticales de 66 px, colecciones y galería en una columna, tarjetas con dos enlaces | Relleno móvil de sección 45 % (antes 55 %), colecciones y galería en dos columnas, tarjetas más compactas sin el enlace duplicado "Ver pieza", colecciones de piezas en dos columnas |
+| 8 | Imágenes editoriales | Las 14 imágenes son renderizados propios, reemplazables desde el selector de medios | Sin cambios de imagen en esta revisión: mejorar la fotografía es trabajo de arte, no de código |
+| 9 | Navegación y pie global | Atlas 0.14.0 no tiene región global compartida: cada página lleva su copia | Ver hallazgo de plataforma 10 |
+| 10 | Promesas comerciales como si fueran reales | Garantía de por vida, envío asegurado, 18 k, grabado, 30 días | Todo se redactó como "Texto de ejemplo" editable: barra de anuncios, beneficios, ficha, preguntas frecuentes, materiales, pie y moneda |
+
 ## Hallazgos de plataforma que no se cambiaron (decisión del propietario)
 
 1. **Tarjetas de productos con variantes:** `productScope` calcula "Agotado" con la existencia del producto, que vale 0 cuando la existencia vive en las variantes. La ficha sí lo resuelve bien. Aurum lo evita mostrando las presentaciones en lugar de "Agotado" en esas piezas. Corregirlo cambia el runtime público certificado.
@@ -93,8 +110,9 @@ No hay sección de "más vendidos": Runly no tiene una fuente real de ventas par
 5. **Encabezados en el tema:** el runtime aplica `--atlas-font-heading` con `!important` a h1-h6. Un tema sin `font.heading` muestra todos los titulares en la fuente sans, aunque el elemento elija otra.
 6. **Un enlace por elemento:** el nombre de la pieza no puede ser enlace y texto ligado a la vez, por eso se usa el enlace extendido sobre la imagen.
 7. **Marca en la navegación:** `NavbarBlock` muestra el nombre de la marca en la fuente sans del sistema. Para una marca de lujo conviene subir el logotipo en el asistente.
-8. **El pie de página no recibe el nombre del asistente:** dice AURUM hasta que se edite.
+8. **El pie de página no recibe el nombre del asistente:** resuelto con `{{brand}}` (ver revisión independiente).
 9. **La prueba "Tienda: browse, add to cart…" de `test-website-postgres.mjs` falla:** es de la plantilla `atlas-tienda` y no tiene relación con Aurum.
+10. **No hay navegación ni pie globales:** Atlas 0.14.0 no tiene región compartida entre páginas; cada una de las 19 lleva su copia y "Mis diseños" inserta copias, no referencias. Lo que sí es global hoy: el nombre y el logo del asistente (llegan a todas las navegaciones, logotipos del pie, copyright y SEO) y los colores y tipografías del tema. Cambiar enlaces del menú o del pie exige editar cada página hasta que Atlas ofrezca una región compartida (decisión del propietario).
 
 ## Laboratorio y evidencias
 

@@ -28,3 +28,18 @@ test('without a logo the navbar keeps no image', () => {
   const result = applyTemplateBranding(doc(), { name: 'ServiTech' })
   assert.equal(result.blocks.navbar.props.logoSrc, undefined)
 })
+
+test('the {{brand}} token becomes the name in copy, SEO and the footer logo; without a name it falls back to the template brand', () => {
+  const make = () => ({ seo: { title: 'Inicio · {{brand}}' }, blocks: {
+    navbar: { type: 'NavbarBlock', props: { brand: 'AURUM' } },
+    logo: { type: 'LogoElementBlock', props: { brand: 'AURUM' } },
+    copy: { type: 'TextElementBlock', props: { text: '© {{brand}}. Todos los derechos reservados.' } },
+  } })
+  const named = applyTemplateBranding(make(), { name: 'Maison Lumière' })
+  assert.equal(named.seo.title, 'Inicio · Maison Lumière')
+  assert.equal(named.blocks.logo.props.brand, 'Maison Lumière')
+  assert.equal(named.blocks.copy.props.text, '© Maison Lumière. Todos los derechos reservados.')
+  const bare = applyTemplateBranding(make(), {})
+  assert.equal(bare.blocks.copy.props.text, '© Aurum. Todos los derechos reservados.')
+  assert.equal(bare.seo.title, 'Inicio · Aurum')
+})

@@ -3,9 +3,17 @@
 export const LOGO_HEIGHTS = ['24', '32', '40', '48', '64']
 const nearestHeight = (value) => LOGO_HEIGHTS.reduce((best, h) => (Math.abs(h - value) < Math.abs(best - value) ? h : best), LOGO_HEIGHTS[2])
 
+// A template writes {{brand}} wherever its own name would otherwise be hard-coded (copyright, story, SEO title).
+export const BRAND_TOKEN = '{{brand}}'
+const BRAND_TYPES = ['NavbarBlock', 'StoreNavbarBlock', 'FooterBlock', 'SiteFooterBlock', 'MercadoHeaderBlock', 'MercadoFooterBlock', 'LogoElementBlock']
+
 export function applyTemplateBranding(document, { name, logoFileId, logoHeight } = {}) {
+  // Without a name the template keeps its own placeholder brand (the navbar's), so the page never shows the raw token.
+  const navbar = Object.values(document?.blocks ?? {}).find((b) => b.type === 'NavbarBlock' && b.props?.brand)
+  const label = name || (navbar ? String(navbar.props.brand).replace(/^(\S)(\S*)$/, (m, a, b) => (m === m.toUpperCase() ? a + b.toLowerCase() : m)) : '')
   for (const block of Object.values(document?.blocks ?? {})) {
-    if (!['NavbarBlock', 'StoreNavbarBlock', 'FooterBlock', 'SiteFooterBlock', 'MercadoHeaderBlock', 'MercadoFooterBlock'].includes(block.type)) continue
+    if (typeof block.props?.text === 'string' && block.props.text.includes(BRAND_TOKEN)) block.props.text = block.props.text.replaceAll(BRAND_TOKEN, label)
+    if (!BRAND_TYPES.includes(block.type)) continue
     const previous = block.props.brand
     if (name) {
       block.props.brand = name
@@ -18,5 +26,6 @@ export function applyTemplateBranding(document, { name, logoFileId, logoHeight }
     }
     if (block.type === 'MercadoHeaderBlock' && logoFileId) block.props.logoSrc = `file:${logoFileId}`
   }
+  for (const key of ['title', 'description']) if (typeof document?.seo?.[key] === 'string') document.seo[key] = document.seo[key].replaceAll(BRAND_TOKEN, label)
   return document
 }

@@ -1,5 +1,5 @@
 // Aurum pages: compositions of the section library plus the official commerce, account and blog blocks.
-import { C, SERIF, img, band, reveal, eyebrow, h2, h3, body, small, primary, textLink, page } from './kit.js'
+import { C, SERIF, img, band, eyebrow, h2, h3, body, small, primary, textLink, page } from './kit.js'
 import {
   COLLECTIONS, announcement, header, footer, heroEditorial, heroSplit, pageHeader, collectionsFeatured, productCollection, productCard,
   launches, brandStory, craftProcess, imageText, editorialGallery, benefits, faq, newsletter, contactBlock, legalBody,
@@ -9,14 +9,14 @@ const T = 'atlas-aurum'
 const shell = (a, ...content) => [announcement(a), header(a), ...content, footer(a)]
 
 const FAQ = [
-  ['¿De qué material son las piezas?', 'Trabajamos oro de 18 k (amarillo, rosa y blanco) y plata .925 con baño de oro grueso. El material de cada pieza aparece en su ficha.'],
-  ['¿Puedo cambiar la talla de un anillo?', 'Sí. El primer ajuste de talla es sin costo durante los 30 días posteriores a la entrega. Escríbenos con tu número de pedido.'],
-  ['¿Cuánto tarda mi pedido?', 'Las piezas disponibles salen en uno o dos días hábiles. Las piezas hechas bajo pedido indican su plazo en la ficha.'],
-  ['¿Cómo cuido mis joyas?', 'Guárdalas por separado en su estuche, evita perfumes y cloro, y límpialas con un paño suave. Te enviamos una guía con cada pedido.'],
+  ['¿De qué material son las piezas?', 'Texto de ejemplo: describe aquí los materiales con los que trabajas. El material de cada pieza puede indicarse en su ficha.'],
+  ['¿Puedo cambiar la talla de un anillo?', 'Texto de ejemplo: indica aquí si ofreces ajustes o cambios de talla, en qué plazo y bajo qué condiciones.'],
+  ['¿Cuánto tarda mi pedido?', 'Texto de ejemplo: indica aquí tus plazos de preparación y envío.'],
+  ['¿Cómo cuido mis joyas?', 'Texto de ejemplo: agrega aquí tus recomendaciones de cuidado y limpieza.'],
 ]
 
 // ---- Inicio ----------------------------------------------------------------------------------------------------------
-const home = page(T, 'home', 'Inicio', '/', 'Alta joyería hecha a mano: anillos, collares, aretes y pulseras de oro de 18 k.', (a) => shell(a,
+const home = page(T, 'home', 'Inicio', '/', 'Joyería hecha a mano: anillos, collares, aretes y pulseras.', (a) => shell(a,
   heroEditorial(a),
   collectionsFeatured(a),
   productCollection(a, { kicker: 'Novedades', title: 'Recién salidas del taller', text: 'Las piezas más recientes del catálogo, con su precio y disponibilidad al día.', limit: 4 }),
@@ -30,7 +30,7 @@ const home = page(T, 'home', 'Inicio', '/', 'Alta joyería hecha a mano: anillos
 // ---- Catálogo --------------------------------------------------------------------------------------------------------
 const catalog = page(T, 'catalog', 'Catálogo', '/catalogo', 'Todas las piezas de la casa: busca, filtra por colección y ordena por precio.', (a) => shell(a,
   pageHeader(a, { kicker: 'Catálogo', title: 'Todas las piezas', text: 'Busca por nombre, filtra por colección o disponibilidad y ordena por precio.' }),
-  productCollection(a, { title: '', filters: true, limit: 12, columns: 3, tabletColumns: 2, mobileColumns: 1, cta: false }),
+  productCollection(a, { title: '', filters: true, limit: 12, columns: 3, tabletColumns: 2, mobileColumns: 2, cta: false }),
   benefits(a),
 ))
 
@@ -47,7 +47,7 @@ const collectionPages = COLLECTIONS.map((c, i) => ({
   id: `collection-${c.slug}`, label: `Colección: ${c.name}`, routePath: `/${c.slug}`,
   page: page(T, `col-${c.slug}`, c.name, `/${c.slug}`, `${c.name}: ${c.line}`, (a) => shell(a,
     heroSplit(a, { kicker: `Colección 0${i + 1}`, title: c.name, text: c.line, image: c.image, alt: `Colección ${c.name}`, cta: ['Todas las colecciones', '/colecciones'] }),
-    productCollection(a, { kicker: c.name, title: 'Piezas de la colección', limit: 12, columns: 3, tabletColumns: 2, mobileColumns: 1, categorySlug: c.slug, cta: false }),
+    productCollection(a, { kicker: c.name, title: 'Piezas de la colección', limit: 12, columns: 3, tabletColumns: 2, mobileColumns: 2, categorySlug: c.slug, cta: false }),
     benefits(a),
   )),
 }))
@@ -79,8 +79,7 @@ const product = page(T, 'product', 'Pieza', '/producto', 'Ficha de la pieza: fot
             a.text('Descripción de la pieza.', { fontSize: 16, lineHeight: 1.75, textColor: C.muted, _bind: { field: 'description' } }),
             a.node('ProductInfoBlock', { title: 'Detalles de la pieza' }),
             a.box({ gap: 10, backgroundColor: C.sand, paddingTop: 20, paddingBottom: 20, paddingLeft: 22, paddingRight: 22 },
-              small(a, 'Envío asegurado con guía de rastreo · Empaque de regalo incluido', { textColor: C.ink }),
-              small(a, 'Cambios en 30 días · Garantía de fabricación de por vida', { textColor: C.ink }),
+              small(a, 'Texto de ejemplo: resume aquí tus envíos, cambios y garantía.', { textColor: C.ink }),
               textLink(a, 'Envíos y devoluciones', '/envios', { fontSize: 11 })))),
         a.box({ gap: 40 },
           a.box({ gap: 14 }, a.text('También te puede gustar', { fontSize: 12, letterSpacing: 3, textTransform: 'uppercase', textColor: C.champagne }), h2(a, 'Piezas que la acompañan', { fontSize: 48 })),
@@ -90,17 +89,17 @@ const product = page(T, 'product', 'Pieza', '/producto', 'Ficha de la pieza: fot
 ))
 
 // ---- Nosotros --------------------------------------------------------------------------------------------------------
-const about = page(T, 'about', 'Nosotros', '/nosotros', 'La historia de Aurum, su taller y su manera de trabajar el oro.', (a) => shell(a,
-  heroSplit(a, { kicker: 'Nosotros', title: 'Un taller, una familia, un oficio.', text: 'Desde hace tres generaciones diseñamos y fabricamos joyas en un mismo taller. Esta es nuestra manera de trabajar.', image: 'historia', alt: 'Brazalete de oro sobre pedestal de piedra con luz de arco', cta: ['Ver el catálogo', '/catalogo'] }),
+const about = page(T, 'about', 'Nosotros', '/nosotros', 'La historia de la marca, su taller y su manera de trabajar.', (a) => shell(a,
+  heroSplit(a, { kicker: 'Nosotros', title: 'Un taller, una familia, un oficio.', text: 'Texto de ejemplo: presenta aquí tu taller y tu manera de trabajar.', image: 'historia', alt: 'Brazalete de oro sobre pedestal de piedra con luz de arco', cta: ['Ver el catálogo', '/catalogo'] }),
   brandStory(a, { cta: false }),
   craftProcess(a),
-  imageText(a, { kicker: 'Materiales', title: 'Oro reciclado y piedras con origen', text: 'Fundimos oro reciclado de 18 k y trabajamos con proveedores que documentan el origen de cada piedra. Cuéntanos si buscas algo en particular.', image: 'detail-oro', alt: 'Eslabones de oro en primer plano', cta: ['Escríbenos', '/contacto'] }),
+  imageText(a, { kicker: 'Materiales', title: 'Materiales y origen', text: 'Texto de ejemplo: cuenta de qué están hechas tus piezas y de dónde vienen los materiales y las piedras.', image: 'detail-oro', alt: 'Eslabones de oro en primer plano', cta: ['Escríbenos', '/contacto'] }),
   newsletter(a),
 ))
 
 // ---- Diario (blog) ---------------------------------------------------------------------------------------------------
-const postCard = (a) => a.box({ gap: 14, ...reveal(0, 'fade-in') },
-  a.box({ gap: 0, overflow: 'hidden', backgroundColor: C.sand }, a.image('', 'Imagen del artículo', { aspectRatio: '1.333333', _bind: { source: 'post', field: 'image' } })),
+const postCard = (a) => a.box({ gap: 14 },
+  a.box({ gap: 0, overflow: 'hidden', backgroundColor: C.sand, _showIf: { field: 'image' } }, a.image('', 'Imagen del artículo', { aspectRatio: '1.333333', _bind: { source: 'post', field: 'image' } })),
   a.box({ layout: 'row', mobileLayout: 'row', gap: 12, wrap: 'wrap' },
     a.text('Categoría', { widthMode: 'auto', fontSize: 11, letterSpacing: 2.2, textTransform: 'uppercase', textColor: C.champagne, _bind: { source: 'post', field: 'category' } }),
     a.text('Fecha', { widthMode: 'auto', fontSize: 11, letterSpacing: 1.2, textColor: C.muted, _bind: { source: 'post', field: 'date', format: 'date-long' } })),
@@ -113,10 +112,10 @@ const blog = page(T, 'blog', 'Diario', '/blog', 'Notas del taller: oficio, mater
   a.named('Índice del diario', a.box({ ...band({ paddingTop: 16 }), gap: 0 },
     a.slots('PostCollectionBlock', { limit: 9, columns: 3, tabletColumns: 2, mobileColumns: 1, gap: 40, pagination: true, showCategoryFilter: true, category: '', detailHref: '/articulo' },
       { card: [postCard(a)], empty: [a.box({ gap: 14, align: 'center', paddingTop: 48, paddingBottom: 48 }, h3(a, 'Aún no hay artículos'), small(a, 'Publica tu primer artículo desde Blog para verlo aquí.', { textAlign: 'center' }))] }))),
-  imageText(a, { kicker: 'Guía', title: 'Cómo cuidar tus joyas', text: 'Una guía breve para que el oro conserve su brillo: limpieza, guardado y qué evitar.', image: 'diario-perlas', alt: 'Hilo de perlas sobre lino', cta: ['Preguntas frecuentes', '/envios'], background: C.sand }),
+  imageText(a, { kicker: 'Guía', title: 'Cómo cuidar tus joyas', text: 'Una guía breve para que las piezas conserven su brillo: limpieza, guardado y qué evitar.', image: 'diario-perlas', alt: 'Hilo de perlas sobre lino', cta: ['Preguntas frecuentes', '/envios'], background: C.sand }),
 ))
 
-const article = page(T, 'article', 'Artículo', '/articulo', 'Artículo del diario de Aurum.', (a) => shell(a,
+const article = page(T, 'article', 'Artículo', '/articulo', 'Artículo del diario.', (a) => shell(a,
   a.named('Plantilla de artículo', a.box({ ...band({ paddingTop: 72 }), gap: 0, containerPreset: 'custom', contentMaxWidth: 860 },
     a.slots('PostDetailTemplateBlock', { backHref: '/blog' }, {
       layout: [a.box({ gap: 28 },
@@ -126,7 +125,7 @@ const article = page(T, 'article', 'Artículo', '/articulo', 'Artículo del diar
           a.text('Fecha', { widthMode: 'auto', fontSize: 12, textColor: C.muted, _bind: { source: 'post', field: 'date', format: 'date-long' } })),
         a.text('Título del artículo', { tag: 'h1', fontFamily: SERIF, fontWeight: '400', fontSize: 68, tabletFontSize: 54, mobileFontSize: 40, lineHeight: 1.02, _bind: { source: 'post', field: 'title' } }),
         body(a, 'Resumen del artículo.', { fontSize: 20, _bind: { source: 'post', field: 'excerpt' } }),
-        a.box({ gap: 0, overflow: 'hidden' }, a.image('', 'Imagen del artículo', { aspectRatio: '1.777778', _bind: { source: 'post', field: 'image' } })),
+        a.box({ gap: 0, overflow: 'hidden', _showIf: { field: 'image' } }, a.image('', 'Imagen del artículo', { aspectRatio: '1.777778', _bind: { source: 'post', field: 'image' } })),
         a.node('PostBodyBlock', {}),
         a.divider({ color: C.line, thickness: 1 }),
         textLink(a, 'Más notas del diario', '/blog'))],
@@ -150,24 +149,21 @@ const cart = page(T, 'cart', 'Carrito', '/carrito', 'Tu selección, cupones, ent
       a.node('CheckoutDetailsBlock', { title: 'Tus datos' })),
     // No panel behind the store blocks: they paint their own cards on the theme background.
     a.box({ widthMode: 'percent', widthPercent: 40, tabletWidthMode: 'fill', gap: 8, position: 'sticky', anchorY: 'top', offsetY: 120, tabletPosition: 'flow' },
-      h3(a, 'Resumen', { fontSize: 28 }),
       a.node('CartCouponBlock', { title: 'Cupón', placeholder: 'Código de descuento' }),
       a.node('CartShippingBlock', { title: 'Entrega' }),
-      a.node('CartSummaryBlock', { checkoutLabel: 'Pagar con tarjeta', note: 'Pago seguro con tarjeta. Reservamos tus piezas mientras completas el pago.' }),
-      small(a, 'Al pagar aceptas los términos y condiciones y el aviso de privacidad.', { fontSize: 12 })))),
+      a.node('CartSummaryBlock', { checkoutLabel: 'Pagar con tarjeta', note: 'Al pagar aceptas los términos y condiciones y el aviso de privacidad.' })))),
   benefits(a),
 ))
 
-const thanks = page(T, 'thanks', 'Confirmación de compra', '/gracias', 'Confirmación de tu pedido.', (a) => shell(a,
-  a.named('Confirmación de compra', a.box({ ...band({ paddingTop: 96 }), gap: 32, containerPreset: 'custom', contentMaxWidth: 860, align: 'center' },
-    eyebrow(a, 'Gracias por tu compra', { textAlign: 'center' }),
-    h2(a, 'Tu pieza ya está en camino al taller de empaque.', { textAlign: 'center' }),
+const thanks = page(T, 'thanks', 'Confirmación de compra', '/gracias', 'Estado de tu pedido.', (a) => shell(a,
+  // The receipt block reads the real order (paid, pending, failed or not found) and writes its own heading: the page claims nothing.
+  a.named('Estado del pedido', a.box({ ...band({ paddingTop: 96 }), gap: 32, containerPreset: 'custom', contentMaxWidth: 860, align: 'center' },
     a.node('OrderReceiptBlock', { shopHref: '/catalogo', accountHref: '/cuenta' }),
-    small(a, 'Recibirás la guía de envío por correo. ¿Dudas? Escríbenos desde Contacto.', { textAlign: 'center' }))),
+    small(a, '¿Dudas sobre tu pedido? Escríbenos desde Contacto.', { textAlign: 'center' }))),
 ))
 
 const account = page(T, 'account', 'Mi cuenta', '/cuenta', 'Tu cuenta: acceso, direcciones y piezas favoritas.', (a) => shell(a,
-  pageHeader(a, { kicker: 'Mi cuenta', title: 'Bienvenida a la casa' }),
+  pageHeader(a, { kicker: 'Mi cuenta', title: 'Bienvenida a la casa', titleTag: 'h2' }),
   a.named('Cuenta del cliente', a.box({ ...band({ paddingTop: 8 }), gap: 48 },
     a.node('AccountPortalBlock', {}),
     a.box({ layout: 'row', tabletLayout: 'column', gap: 48, align: 'start' },

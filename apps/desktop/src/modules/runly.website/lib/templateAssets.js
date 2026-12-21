@@ -3,4 +3,8 @@
 const BASE = import.meta.env?.BASE_URL || '/'
 const ROOT = '/website-templates/'
 export const templateAssetUrl = (path) => (typeof path === 'string' && path.startsWith(ROOT) ? `${BASE}${path.slice(1)}` : path)
-export const withTemplateAssets = (page) => (BASE === '/' ? page : JSON.parse(JSON.stringify(page).replaceAll(`"${ROOT}`, `"${BASE}${ROOT.slice(1)}`)))
+// The preview has no brand yet: {{brand}} (replaced with the person's name when the template is applied) reads as a placeholder.
+export const withTemplateAssets = (page) => {
+  const json = JSON.stringify(page).replaceAll('{{brand}}', 'Tu marca')
+  return JSON.parse(BASE === '/' ? json : json.replaceAll(`"${ROOT}`, `"${BASE}${ROOT.slice(1)}`))
+}

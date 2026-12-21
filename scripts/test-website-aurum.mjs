@@ -127,6 +127,7 @@ async function build() {
     const json = JSON.stringify(home.document)
     assert.ok(!json.includes('/website-templates/'), 'packaged images became company files')
     assert.ok(json.includes('"brand":"Maison Lumière"'), 'the navbar carries the wizard name')
+    assert.ok(!/AURUM|Aurum|\{\{brand\}\}/.test(json.replace(/atlas-aurum|website-templates\/aurum|aurum-/gi, '')), 'no template brand or raw token survives in the created pages')
     return { siteId: site.siteId, pages: Object.keys(site.pages).length, designs: names.length }
   })
 
@@ -295,6 +296,10 @@ async function visit() {
     return { ctx, page, consoleErrors }
   }
   const scrollThrough = (page) => page.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 350) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) } scrollTo(0, 0) })
+  // What a visitor really sees: waits for the data, walks the page so scroll reveals fire, and returns to the top
+  // (a full-page capture of a sticky header otherwise paints it wherever the page was last scrolled).
+  const settle = async (page) => { await page.waitForLoadState('networkidle').catch(() => {}); await page.evaluate(() => document.fonts.ready); await scrollThrough(page); await page.waitForTimeout(1200) }
+  const shown = (locator) => locator.evaluate((el) => { let o = 1; for (let n = el; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); const r = el.getBoundingClientRect(); return o > 0.98 && r.width > 0 && r.height > 0 })
   const query = { '/producto': `?p=${encodeURIComponent(ring.slug)}`, '/catalogo': '' }
 
   for (const width of [390, 834, 1440]) {
@@ -305,7 +310,7 @@ async function visit() {
         const t = Date.now()
         const response = await page.goto(`${origin}${path}${query[path] ?? ''}`); assert.equal(response.status(), 200, path)
         await page.locator('[data-atlas-page]').first().waitFor(); timings[path] = Date.now() - t
-        await scrollThrough(page); await page.waitForTimeout(900)
+        await settle(page)
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
         assert.ok(overflow <= 1, `${path} @${width} overflows by ${overflow}px`)
         await page.screenshot({ path: resolve(shots, `${path === '/' ? 'inicio' : path.slice(1)}-${width}.png`), fullPage: true })
@@ -327,6 +332,10 @@ async function visit() {
     await page.getByText('Solitario Umbral').first().waitFor()
     assert.equal(await page.getByText('Collar Esmeralda').count(), 0, 'the collection only lists rings')
     await page.getByText('Anillo Pavé Aurora').first().waitFor()
+    await settle(page)
+    const cards = page.locator('[data-atlas-page] h3', { hasText: /Solitario Umbral|Anillo Pavé Aurora/ })
+    assert.ok(await cards.count() >= 2, 'the collection lists its pieces')
+    for (let i = 0; i < await cards.count(); i++) assert.ok(await shown(cards.nth(i)), 'every product card is really visible after load (opacity 1)')
     await page.screenshot({ path: resolve(shots, 'flow-collection-anillos-1440.png'), fullPage: true })
     await page.getByRole('link', { name: /Ver pieza/ }).first().click()
     await page.waitForURL((u) => u.pathname === '/producto')
@@ -341,17 +350,44 @@ async function visit() {
     await page.getByRole('link', { name: 'Leer' }).first().click()
     await page.waitForURL((u) => u.pathname === '/articulo')
     await page.getByText(/La talla brillante devuelve más luz|Guárdalas planas/).first().waitFor()
+    await settle(page)
+    const h1 = await page.locator('[data-atlas-page] h1').last().boundingBox(), lede = page.locator('[data-atlas-page] p').filter({ hasText: /\S/ })
+    const frames = await page.locator('[data-atlas-page] img[alt="Imagen del artículo"]').evaluateAll((list) => list.map((i) => i.naturalWidth))
+    assert.ok(frames.every((w) => w > 0), 'an article without an image leaves no empty image frame')
+    assert.ok(h1 && await lede.count() > 0)
     await page.screenshot({ path: resolve(shots, 'flow-article-1440.png'), fullPage: true })
     await ctx.close()
   })
 
   for (const width of [390, 1440]) {
+    await step(`visitor ${width}: an empty cart asks for no data, and /gracias without an order claims no purchase`, async () => {
+      const { ctx, page } = await newVisitor(width)
+      await page.goto(`${origin}/carrito`)
+      await page.getByText('Tu carrito está vacío').waitFor()
+      await settle(page)
+      for (const text of ['Tus datos', 'Cupón', 'Código de descuento', 'Pagar con tarjeta', 'Resumen', 'Correo']) assert.equal(await page.getByText(text, { exact: true }).count(), 0, `an empty cart does not show "${text}"`)
+      await page.screenshot({ path: resolve(shots, `flow-cart-empty-${width}.png`), fullPage: true })
+      await page.goto(`${origin}/gracias`)
+      await page.getByText('No encontramos este pedido').waitFor()
+      await settle(page)
+      for (const claim of [/Gracias por tu compra/, /en camino/, /guía de envío/]) assert.equal(await page.getByText(claim).count(), 0, `no ${claim} without an order`)
+      await page.screenshot({ path: resolve(shots, `flow-thanks-no-order-${width}.png`), fullPage: true })
+      const text = await page.locator('body').innerText()
+      assert.ok(/Maison Lumière/.test(text) && !/AURUM|Aurum/.test(text), 'header, footer and copy carry the configured brand, not the template name')
+      assert.ok((await page.title()).includes('Maison Lumière'), 'the page title carries the configured brand')
+      await ctx.close()
+    })
     await step(`buyer ${width}: variant, cart, coupon, delivery, simulated payment, thanks`, async () => {
       const { ctx, page } = await newVisitor(width)
       await page.goto(`${origin}/producto?p=${encodeURIComponent(ring.slug)}`)
       await page.getByRole('heading', { name: 'Solitario Umbral' }).first().waitFor({ timeout: 30000 })
       await page.getByRole('button', { name: 'Talla: 6', exact: true }).click()
       assert.equal(await page.getByRole('button', { name: 'Talla: 6', exact: true }).getAttribute('aria-pressed'), 'true')
+      await page.evaluate(() => scrollTo(0, 700)); await page.waitForTimeout(600)
+      await page.screenshot({ path: resolve(shots, `flow-product-variant-${width}-scrolled-viewport.png`) })
+      const navTop = await page.locator('nav').first().evaluate((el) => Math.round(el.getBoundingClientRect().top))
+      assert.ok(navTop <= 1, `the sticky header stays glued to the top of the viewport while scrolling (top ${navTop})`)
+      await settle(page)
       await page.screenshot({ path: resolve(shots, `flow-product-variant-${width}.png`), fullPage: true })
       await page.getByRole('button', { name: 'Agregar al carrito' }).first().click()
       await page.goto(`${origin}/producto?p=${encodeURIComponent(sale.slug)}`)
@@ -365,12 +401,16 @@ async function visit() {
       await page.getByLabel('Correo', { exact: true }).fill(`cliente-${engine}-${width}-${stamp}@example.test`).catch(() => {})
       await page.getByLabel('Nombre', { exact: true }).fill('Cliente de laboratorio').catch(() => {})
       for (const [label, value] of [['Nombre de quien recibe', 'Cliente de laboratorio'], ['Calle y número', 'Av. Laboratorio 100'], ['Ciudad', 'Guadalajara'], ['Estado', 'Jalisco'], ['Código postal', '44100']]) await page.getByLabel(label).fill(value)
+      await settle(page)
       await page.screenshot({ path: resolve(shots, `flow-cart-${width}.png`), fullPage: true })
       await page.getByRole('button', { name: 'Pagar' }).click()
       await page.waitForURL((u) => u.href.startsWith(`${PAY}/pay/`), { timeout: 30000 })
       await page.getByRole('button', { name: 'Pagar con tarjeta de prueba' }).click()
       await page.waitForURL((u) => u.pathname === '/gracias', { timeout: 30000 })
       await page.getByRole('heading', { name: 'Gracias por tu compra' }).waitFor({ timeout: 30000 })
+      assert.equal(await page.getByText('No encontramos este pedido').count(), 0)
+      assert.ok(await page.getByText(/Pedido n\.º \d+/).first().isVisible(), 'the confirmation shows the real order number and status')
+      await settle(page)
       await page.screenshot({ path: resolve(shots, `flow-thanks-${width}.png`), fullPage: true })
       const number = new URL(page.url()).searchParams.get('pedido')
       await ctx.close()

@@ -43,12 +43,12 @@ export function page(templateId, id, title, path, description, create) {
     visibility: 'public',
     regions: { main: { id: `region_${templateId}_${id}`, children: roots } },
     blocks,
-    seo: { title: `${title} · Aurum`, description, canonical: null, ogImageAssetId: null },
+    seo: { title: `${title} · {{brand}}`, description, canonical: null, ogImageAssetId: null },
   }
 }
 
 // ---- Rhythm and motion -------------------------------------------------------------------------------------------
-export const pad = (y, x = 48, { tablet = Math.round(y * 0.75), mobile = Math.round(y * 0.55), tabletX = 32, mobileX = 20 } = {}) => ({
+export const pad = (y, x = 48, { tablet = Math.round(y * 0.75), mobile = Math.round(y * 0.45), tabletX = 32, mobileX = 20 } = {}) => ({
   paddingTop: y, paddingBottom: y, paddingLeft: x, paddingRight: x,
   tabletPaddingTop: tablet, tabletPaddingBottom: tablet, tabletPaddingLeft: tabletX, tabletPaddingRight: tabletX,
   mobilePaddingTop: mobile, mobilePaddingBottom: mobile, mobilePaddingLeft: mobileX, mobilePaddingRight: mobileX,

@@ -12,7 +12,7 @@ export const COLLECTIONS = [
 ]
 
 // ---- Navigation ------------------------------------------------------------------------------------------------------
-export const announcement = (a, message = 'Envío asegurado y empaque de regalo en cada pedido · Grabado sin costo en anillos') => a.named('Barra de anuncios', a.box(
+export const announcement = (a, message = 'Anuncio de ejemplo · Edita este mensaje con tu promoción, envío o aviso') => a.named('Barra de anuncios', a.box(
   { fullBleed: true, containerPreset: 'full', backgroundColor: C.black, align: 'center', paddingTop: 11, paddingBottom: 11, paddingLeft: 20, paddingRight: 20 },
   a.text(message, { fontSize: 11, letterSpacing: 2.2, textTransform: 'uppercase', textAlign: 'center', textColor: C.champagneLight, mobileFontSize: 10, mobileLetterSpacing: 1.2 })))
 
@@ -30,7 +30,7 @@ export const heroEditorial = (a) => a.named('Hero editorial', a.box(
   a.box({ widthMode: 'percent', widthPercent: 40, tabletWidthMode: 'fill', gap: 28, paddingBottom: 40, tabletPaddingBottom: 0, ...reveal(100) },
     eyebrow(a, 'Alta joyería · Colección Umbral'),
     display(a, 'La luz, hecha a mano.'),
-    body(a, 'Piezas de oro de 18 k y piedras escogidas una a una, terminadas en nuestro taller para acompañar los momentos que importan.', { maxWidth: 460, fontSize: 18 }),
+    body(a, 'Piezas hechas a mano y piedras escogidas una a una, terminadas en nuestro taller para acompañar los momentos que importan.', { maxWidth: 460, fontSize: 18 }),
     a.box({ layout: 'row', mobileLayout: 'column', wrap: 'wrap', gap: 28, mobileGap: 20, align: 'center', mobileAlign: 'start', paddingTop: 8 },
       primary(a, 'Explorar la colección', '/catalogo'), textLink(a, 'Nuestra historia', '/nosotros'))),
   a.box({ widthMode: 'percent', widthPercent: 60, tabletWidthMode: 'fill', position: 'relative', gap: 0 },
@@ -47,9 +47,10 @@ export const heroSplit = (a, { kicker, title, text, image, alt, cta, dark = fals
   a.box({ widthMode: 'percent', widthPercent: 50, tabletWidthMode: 'fill', gap: 0, overflow: 'hidden' },
     a.image(img(image), alt, { aspectRatio: '1', mobileAspectRatio: '1.333333', _parallax: { speed: 0.08 } }))))
 
-export const pageHeader = (a, { kicker, title, text, align = 'left' }) => a.named('Encabezado de página', a.box(
+// titleTag: 'h2' when the page's own block already renders the h1 (the account portal does).
+export const pageHeader = (a, { kicker, title, text, align = 'left', titleTag = 'h1' }) => a.named('Encabezado de página', a.box(
   { ...band({ paddingTop: 96, paddingBottom: 56, mobilePaddingTop: 48, mobilePaddingBottom: 32 }), gap: 20, align: align === 'center' ? 'center' : 'start', ...reveal() },
-  eyebrow(a, kicker, { textAlign: align }), display(a, title, { fontSize: 76, tabletFontSize: 58, mobileFontSize: 42, textAlign: align, maxWidth: 900 }),
+  eyebrow(a, kicker, { textAlign: align }), display(a, title, { fontSize: 76, tabletFontSize: 58, mobileFontSize: 42, textAlign: align, maxWidth: 900, tag: titleTag }),
   text && body(a, text, { maxWidth: 620, textAlign: align })))
 
 // ---- Collections and products ------------------------------------------------------------------------------------------
@@ -58,8 +59,8 @@ export const collectionsFeatured = (a, { title = 'Las colecciones', text = 'Cuat
   a.box({ layout: 'row', tabletLayout: 'column', align: 'end', justify: 'space-between', gap: 24, ...reveal() },
     a.box({ gap: 16, widthMode: 'percent', widthPercent: 55, tabletWidthMode: 'fill' }, eyebrow(a, 'Colecciones'), h2(a, title)),
     a.box({ gap: 18, widthMode: 'percent', widthPercent: 35, tabletWidthMode: 'fill' }, body(a, text), textLink(a, 'Ver todas', '/colecciones'))),
-  a.box({ layout: 'grid', columns: 4, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'grid', mobileColumns: 1, gap: 28, mobileGap: 40, align: 'start' },
-    ...items.map((c, i) => a.box({ gap: 14, marginTop: i % 2 ? 72 : 0, tabletMarginTop: i % 2 ? 48 : 0, mobileMarginTop: 0, ...reveal(i * 120) },
+  a.box({ layout: 'grid', columns: 4, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'grid', mobileColumns: 2, gap: 28, mobileGap: 20, align: 'start' },
+    ...items.map((c, i) => a.box({ gap: 14, marginTop: i % 2 ? 72 : 0, tabletMarginTop: i % 2 ? 48 : 0, mobileMarginTop: i % 2 ? 32 : 0, ...reveal(i * 120) },
       a.box({ gap: 0, overflow: 'hidden', position: 'relative' },
         a.image(img(c.image), `Colección ${c.name}`, { aspectRatio: '0.75', ...zoomHover }),
         a.link(`Ver ${c.name.toLowerCase()}`, `/${c.slug}`, { position: 'absolute', anchorX: 'left', anchorY: 'top', offsetX: 0, offsetY: 0, widthMode: 'fill', aspectRatio: '0.75', textColor: '#00000000', fontSize: 1, layer: 2 })),
@@ -69,14 +70,14 @@ export const collectionsFeatured = (a, { title = 'Las colecciones', text = 'Cuat
       textLink(a, 'Descubrir', `/${c.slug}`))))))
 
 /** Product card bound to the catalog: every value comes from the record; the photo is a stretched link to the piece. */
-export const productCard = (a) => a.box({ gap: 14, ...reveal(0, 'fade-in') },
+export const productCard = (a) => a.box({ gap: 14 },
   a.box({ gap: 0, position: 'relative', overflow: 'hidden', backgroundColor: C.sand },
     a.image('', 'Fotografía de la pieza', { aspectRatio: '0.75', _bind: { field: 'image' }, ...zoomHover }),
     a.link('Ver pieza', '#', { position: 'absolute', anchorX: 'left', anchorY: 'top', offsetX: 0, offsetY: 0, widthMode: 'fill', aspectRatio: '0.75', textColor: '#00000000', fontSize: 1, layer: 2, _bind: { field: 'detailLink' } }),
     a.text('-0 %', { widthMode: 'auto', position: 'absolute', anchorX: 'left', anchorY: 'top', offsetX: 14, offsetY: 14, fontSize: 11, fontWeight: '600', letterSpacing: 1.6, textColor: C.ivory, backgroundColor: C.black, paddingTop: 5, paddingBottom: 5, paddingLeft: 10, paddingRight: 10, layer: 3, _bind: { field: 'discount' }, _showIf: { flag: 'onSale' } })),
   a.box({ gap: 6 },
     a.text('Colección', { fontSize: 11, letterSpacing: 2.2, textTransform: 'uppercase', textColor: C.champagne, _bind: { field: 'category' } }),
-    a.text('Nombre de la pieza', { tag: 'h3', fontFamily: SERIF, fontSize: 24, fontWeight: '500', lineHeight: 1.15, _bind: { field: 'title' } }),
+    a.text('Nombre de la pieza', { tag: 'h3', fontFamily: SERIF, fontSize: 24, mobileFontSize: 19, fontWeight: '500', lineHeight: 1.15, _bind: { field: 'title' } }),
     a.box({ layout: 'row', mobileLayout: 'row', gap: 10, align: 'center', wrap: 'wrap' },
       a.text('$0.00', { widthMode: 'auto', fontSize: 15, fontWeight: '500', letterSpacing: 0.4, _bind: { field: 'price' } }),
       a.text('$0.00', { widthMode: 'auto', fontSize: 13, textColor: C.muted, textDecoration: 'line-through', _bind: { field: 'compareAtPrice' } })),
@@ -86,7 +87,7 @@ export const productCard = (a) => a.box({ gap: 14, ...reveal(0, 'fade-in') },
     a.text('Opciones', { fontSize: 12, textColor: C.muted, _bind: { field: 'variants' }, _showIf: { flag: 'hasVariants' } })),
   a.box({ layout: 'row', mobileLayout: 'column', gap: 18, mobileGap: 12, align: 'center', mobileAlign: 'start' },
     a.button('Agregar', '#', { buttonVariant: 'outline', borderWidth: 1, borderColor: C.ink, textColor: C.ink, cornerRadius: 0, fontSize: 11, fontWeight: '600', letterSpacing: 2, textTransform: 'uppercase', paddingTop: 12, paddingBottom: 12, paddingLeft: 18, paddingRight: 18, widthMode: 'auto', _bind: { field: 'addToCart' }, _hover: { scale: '', shadow: '', brightness: 100, duration: 250, easing: 'ease', backgroundColor: '#1C1814', textColor: '#F6F1E8', focus: true } }),
-    textLink(a, 'Ver pieza', '#', { fontSize: 11, whiteSpace: 'nowrap', _bind: { field: 'detailLink' } })))
+    textLink(a, 'Ver pieza', '#', { fontSize: 11, whiteSpace: 'nowrap', mobileVisibility: 'collapsed', _bind: { field: 'detailLink' } })))
 
 const emptyNote = (a, text) => a.box({ paddingTop: 48, paddingBottom: 48, align: 'center', gap: 16 }, h3(a, 'Pronto habrá piezas aquí'), small(a, text, { textAlign: 'center' }), textLink(a, 'Ver todo el catálogo', '/catalogo'))
 
@@ -117,7 +118,7 @@ export const brandStory = (a, { cta = true } = {}) => a.named('Historia de marca
   a.box({ widthMode: 'percent', widthPercent: 54, tabletWidthMode: 'fill', gap: 28, ...reveal(150) },
     eyebrow(a, 'Nuestra historia'),
     h2(a, 'Joyas que se heredan, no que se reemplazan.'),
-    body(a, 'Aurum nació en un pequeño taller familiar. Seguimos trabajando igual: pocas piezas, metales nobles y un acabado que se revisa a mano antes de salir del estudio.'),
+    body(a, '{{brand}} nació en un pequeño taller. Cuenta aquí tu historia: cómo empezó, qué te mueve y cómo trabajas cada pieza.'),
     a.text('«Cada pieza guarda el tiempo de quien la hizo y de quien la lleva.»', { fontFamily: SERIF, fontStyle: 'italic', fontSize: 28, mobileFontSize: 23, lineHeight: 1.35, textColor: C.ink, borderColor: C.champagne, paddingLeft: 24, maxWidth: 520 }),
     cta && textLink(a, 'Conocer el taller', '/nosotros'))))
 
@@ -125,7 +126,7 @@ export const craftProcess = (a) => a.named('Proceso artesanal', a.box(
   { ...band(), backgroundColor: C.sand, gap: 64 },
   a.box({ gap: 16, align: 'center', ...reveal() }, eyebrow(a, 'El oficio', { textAlign: 'center' }), h2(a, 'Cuatro manos, cuatro tiempos', { textAlign: 'center', maxWidth: 760 })),
   a.box({ layout: 'grid', columns: 4, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'column', gap: 40 },
-    ...[['Dibujo', 'Cada pieza empieza en papel, a escala real, hasta encontrar su proporción.'], ['Cera y fundición', 'Tallamos el modelo en cera y lo fundimos en oro reciclado de 18 k.'], ['Engaste', 'Las piedras se asientan una a una, con garras ajustadas a su talla.'], ['Pulido', 'El último brillo se da a mano y se revisa con lupa antes de empacar.']]
+    ...[['Dibujo', 'Cada pieza empieza en papel, a escala real, hasta encontrar su proporción.'], ['Cera y fundición', 'Tallamos el modelo en cera y lo fundimos en el metal elegido.'], ['Engaste', 'Las piedras se asientan una a una, con garras ajustadas a su talla.'], ['Pulido', 'El último brillo se da a mano y se revisa con lupa antes de empacar.']]
       .map(([title, text], i) => a.box({ gap: 16, borderColor: C.stone, borderWidth: 0, paddingTop: 28, ...reveal(i * 120) },
         a.divider({ color: C.champagne, thickness: 1 }),
         a.text(`0${i + 1}`, { fontFamily: SERIF, fontSize: 44, fontWeight: '400', textColor: C.champagne, lineHeight: 1 }),
@@ -141,16 +142,16 @@ export const imageText = (a, { kicker, title, text, image, alt, cta, flip = fals
 export const editorialGallery = (a) => a.named('Galería editorial', a.box(
   { ...band(), gap: 48 },
   a.box({ gap: 16, ...reveal() }, eyebrow(a, 'Materia'), h2(a, 'Oro, piedra y luz', { maxWidth: 640 })),
-  a.box({ layout: 'grid', columns: 3, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'column', gap: 24, align: 'start' },
-    a.box({ gap: 12, gridRowSpan: 2, tabletGridColumnSpan: 2, mobileGridColumnSpan: 1, ...reveal(0, 'fade-in') }, a.image(img('hero-necklace'), 'Collar de cadena fina con dije champaña sobre piedra oscura', { aspectRatio: '0.75', ...zoomHover }), small(a, 'Dije champaña, cadena forzatina de 45 cm.')),
+  a.box({ layout: 'grid', columns: 3, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'grid', mobileColumns: 2, gap: 24, mobileGap: 12, align: 'start' },
+    a.box({ gap: 12, gridRowSpan: 2, tabletGridColumnSpan: 2, mobileGridColumnSpan: 2, ...reveal(0, 'fade-in') }, a.image(img('hero-necklace'), 'Collar de cadena fina con dije champaña sobre piedra oscura', { aspectRatio: '0.75', ...zoomHover }), small(a, 'Dije champaña, cadena forzatina de 45 cm.')),
     a.box({ gap: 12, ...reveal(120, 'fade-in') }, a.image(img('detail-oro'), 'Eslabones de oro en primer plano', { aspectRatio: '1', ...zoomHover }), small(a, 'Eslabón soldado uno a uno.')),
     a.box({ gap: 12, ...reveal(240, 'fade-in') }, a.image(img('seda'), 'Aretes de botón en un plato de cerámica sobre seda', { aspectRatio: '1', ...zoomHover }), small(a, 'Botones de piedra champaña.')),
-    a.box({ gap: 12, gridColumnSpan: 2, tabletGridColumnSpan: 2, mobileGridColumnSpan: 1, ...reveal(360, 'fade-in') }, a.image(img('diario-aros'), 'Cuatro alianzas en oro amarillo, rosa y blanco', { aspectRatio: '2.333333', mobileAspectRatio: '1.333333', ...zoomHover }), small(a, 'Alianzas en tres tonos de oro.')))))
+    a.box({ gap: 12, gridColumnSpan: 2, tabletGridColumnSpan: 2, mobileGridColumnSpan: 2, ...reveal(360, 'fade-in') }, a.image(img('diario-aros'), 'Cuatro alianzas en oro amarillo, rosa y blanco', { aspectRatio: '2.333333', mobileAspectRatio: '1.333333', ...zoomHover }), small(a, 'Alianzas en tres tonos de oro.')))))
 
 export const benefits = (a) => a.named('Beneficios comerciales', a.box(
   { ...band({ paddingTop: 72, paddingBottom: 72 }), borderColor: C.line, gap: 0 },
-  a.box({ layout: 'grid', columns: 4, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'grid', mobileColumns: 1, gap: 32 },
-    ...[['shield', 'Garantía de por vida', 'Reparamos cualquier defecto de fabricación.'], ['truck', 'Envío asegurado', 'Cada pedido viaja con seguro y guía de rastreo.'], ['gift', 'Empaque de regalo', 'Estuche, bolsa de lino y tarjeta escrita a mano.'], ['package', 'Cambios en 30 días', 'Si no es la pieza, la cambiamos sin costo.']]
+  a.box({ layout: 'grid', columns: 4, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'grid', mobileColumns: 1, gap: 24 },
+    ...[['shield', 'Garantía', 'Texto de ejemplo: describe aquí tu garantía.'], ['truck', 'Envíos', 'Texto de ejemplo: describe aquí tus envíos.'], ['gift', 'Empaque', 'Texto de ejemplo: describe aquí tu empaque.'], ['package', 'Cambios y devoluciones', 'Texto de ejemplo: describe aquí tu política.']]
       .map(([icon, title, text], i) => a.box({ layout: 'row', mobileLayout: 'row', gap: 16, align: 'start', ...reveal(i * 100, 'fade-in') },
         a.icon(icon, { size: 22, strokeWidth: 1.25, textColor: C.champagne, widthMode: 'auto' }),
         a.box({ gap: 4 }, a.text(title, { fontSize: 13, fontWeight: '600', letterSpacing: 1.6, textTransform: 'uppercase' }), small(a, text)))))))
@@ -190,13 +191,13 @@ export const footer = (a) => a.named('Pie de página', a.box(
   a.box({ layout: 'row', tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'column', gap: 48, justify: 'space-between', align: 'start' },
     a.box({ gap: 18, widthMode: 'percent', widthPercent: 32, tabletWidthMode: 'fill', tabletGridColumnSpan: 2, mobileGridColumnSpan: 1 },
       a.node('LogoElementBlock', { brand: 'AURUM', showBrandName: true, brandHref: '/', fontFamily: SERIF, fontSize: 34, fontWeight: '500', letterSpacing: 9, textColor: C.ivory, widthMode: 'auto' }),
-      small(a, 'Alta joyería hecha a mano. Oro de 18 k, piedras escogidas una a una y un taller que responde por cada pieza.', { textColor: C.mutedOnDark, maxWidth: 340 })),
+      small(a, 'Joyería hecha a mano. Describe aquí tu marca en una o dos frases.', { textColor: C.mutedOnDark, maxWidth: 340 })),
     ...[['Tienda', [['Catálogo', '/catalogo'], ['Colecciones', '/colecciones'], ['Carrito', '/carrito']]], ['Casa', [['Nosotros', '/nosotros'], ['Diario', '/blog'], ['Contacto', '/contacto']]], ['Ayuda', [['Mi cuenta', '/cuenta'], ['Mis pedidos', '/pedidos'], ['Envíos y devoluciones', '/envios'], ['Privacidad', '/privacidad'], ['Términos y condiciones', '/terminos']]]]
       .map(([title, links]) => a.box({ gap: 14, widthMode: 'auto', tabletWidthMode: 'fill' }, eyebrow(a, title, { fontSize: 11 }), ...links.map(([label, href]) => a.link(label, href, { fontSize: 14, textColor: C.sandDeep, textDecoration: 'none', widthMode: 'auto', _hover: { scale: '', shadow: '', brightness: 100, duration: 200, easing: 'ease', textColor: '#D9C3A0', focus: true } }))))),
   a.divider({ color: C.lineDark, thickness: 1 }),
   a.box({ layout: 'row', mobileLayout: 'column', gap: 12, justify: 'space-between' },
-    small(a, '© Aurum. Todos los derechos reservados.', { textColor: C.mutedOnDark, widthMode: 'auto', fontSize: 12 }),
-    small(a, 'Precios en pesos mexicanos con impuestos incluidos.', { textColor: C.mutedOnDark, widthMode: 'auto', fontSize: 12 }))))
+    small(a, '© {{brand}}. Todos los derechos reservados.', { textColor: C.mutedOnDark, widthMode: 'auto', fontSize: 12 }),
+    small(a, 'Texto de ejemplo: indica aquí moneda e impuestos.', { textColor: C.mutedOnDark, widthMode: 'auto', fontSize: 12 }))))
 
 /** Legal and policy pages: provisional, clearly marked text the owner must replace. */
 export const legalBody = (a, { sections }) => a.named('Contenido legal provisional', a.box(
