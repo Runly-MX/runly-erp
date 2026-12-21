@@ -147,7 +147,8 @@ export function createWebsiteReleaseService({prisma,storage,runtime,readFile,aft
         const posts=await tx.websiteBlogPost.findMany({where:{companyId:a.companyId,siteId:a.siteId,enabled:true},include:{category:{select:{name:true,slug:true,enabled:true}}}})
         // siteType gates store blocks and checkout; an identity written without it inherits the column.
         const identity={siteType:current.siteType,...(current.draftIdentity??current),analyticsMode:current.analyticsMode,turnstileSiteKey:current.turnstileSiteKey}
-        const theme=identity.themeId?await tx.websiteTheme.findFirst({where:{id:identity.themeId,companyId:a.companyId,siteId:a.siteId,enabled:true}}):null
+        // No theme chosen: the site's default theme, as the draft preview resolves it (preview and release must agree).
+        const theme=await tx.websiteTheme.findFirst({where:{companyId:a.companyId,siteId:a.siteId,enabled:true,...(identity.themeId&&{id:identity.themeId})},orderBy:[{isDefault:'desc'},{createdAt:'desc'}]})
         if(identity.themeId&&!theme)throw notFound('Recurso')
         const menus=await tx.websiteMenu.findMany({where:{companyId:a.companyId,siteId:a.siteId,enabled:true}})
         const items=await tx.websiteMenuItem.findMany({where:{companyId:a.companyId,menuId:{in:menus.map(m=>m.id)},enabled:true},orderBy:{sortOrder:'asc'}})

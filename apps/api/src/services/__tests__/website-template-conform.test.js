@@ -40,3 +40,10 @@ test('theme color references keep their fallback hex for catalogs without themeC
   assert.deepEqual(resolveThemeColorRefs({ color: 'var(--atlas-color-accent, #B8956A)', _hover: { textColor: 'var(--atlas-color-fg,#1C1814)' }, label: 'var(--x)' }),
     { color: '#B8956A', _hover: { textColor: '#1C1814' }, label: 'var(--x)' })
 })
+
+test('effect keys the active catalog does not know are dropped, the rest of the effect stays', async () => {
+  const { knownEffectKeys } = await import('../website-template-conform.js')
+  const universal = { _bind: { type: 'object', keys: { field: {}, source: {} } } }
+  assert.deepEqual(knownEffectKeys('_bind', { field: 'title', link: true }, universal), { field: 'title' })
+  assert.deepEqual(knownEffectKeys('_opacity', 0.5, universal), 0.5)
+})

@@ -16,6 +16,13 @@ export function resolveThemeColorRefs(value) {
   return value
 }
 const themeColors = Boolean(catalog.capabilities?.themeColors)
+// Same adapter for universal props: a key the active catalog does not know (e.g. _bind.link before 0.15.0) is dropped
+// instead of failing publication; the rest of the effect keeps working.
+export function knownEffectKeys(name, value, universal = catalog.universalProps) {
+  const keys = universal?.[name]?.keys
+  if (!keys || !value || typeof value !== 'object' || Array.isArray(value)) return value
+  return Object.fromEntries(Object.entries(value).filter(([key]) => Object.hasOwn(keys, key)))
+}
 // Rough conversion to pixels (900px viewport, 8px per ch) only to pick the closest option across units.
 const px = (value) => {
   const match = /^(\d+(?:\.\d+)?)(px|vh|ch)?$/.exec(String(value))
@@ -63,7 +70,7 @@ export function conformTemplateDocument(document) {
     if (!definition || !block.props) continue
     if (!themeColors) block.props = resolveThemeColorRefs(block.props)
     for (const [name, value] of Object.entries(block.props)) {
-      if (isEffectProp(name)) continue
+      if (isEffectProp(name)) { block.props[name] = knownEffectKeys(name, value); continue }
       const field = definition.fields[name]
       if (!field) { delete block.props[name]; continue }
       if (field.type === 'select' && !field.options?.includes(value)) {
