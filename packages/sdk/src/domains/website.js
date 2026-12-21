@@ -13,6 +13,7 @@ export function createWebsiteDomain({ request, withAuthHeaders }) {
     preflightRelease:(siteId,data,token)=>request('/website/sites/'+encodeURIComponent(siteId)+'/releases/preflight',{method:'POST',headers:withAuthHeaders(token),body:JSON.stringify(data)}),
     getAccountSettings:(siteId,token)=>request(`/website/sites/${encodeURIComponent(siteId)}/account-settings`,{headers:withAuthHeaders(token)}),
     updateAccountSettings:(siteId,data,token)=>request(`/website/sites/${encodeURIComponent(siteId)}/account-settings`,{method:'PUT',headers:withAuthHeaders(token),body:JSON.stringify(data)}),
+    getOrdersSummary:(siteId,options,token)=>request(`/website/sites/${encodeURIComponent(siteId)}/orders-summary?${new URLSearchParams(options??{})}`,{headers:withAuthHeaders(token)}),
     listOrders:(siteId,options,token)=>request(`/website/sites/${encodeURIComponent(siteId)}/orders?${new URLSearchParams(options??{})}`,{headers:withAuthHeaders(token)}),
     getOrder:(siteId,orderId,token)=>request(`/website/sites/${encodeURIComponent(siteId)}/orders/${encodeURIComponent(orderId)}`,{headers:withAuthHeaders(token)}),
     verifyOrder:(siteId,orderId,token)=>request(`/website/sites/${encodeURIComponent(siteId)}/orders/${encodeURIComponent(orderId)}/verify`,{method:'POST',headers:withAuthHeaders(token)}),

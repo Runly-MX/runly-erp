@@ -73,3 +73,16 @@ export function useSiteGrowth(siteId, days = 30) {
   else if (reports[0].isError) status = 'unavailable'
   return { status, property, overview, acquisition, content, conversions, range: { from: query.from, to: query.to }, refetch: () => reports.forEach((item) => item.refetch()) }
 }
+
+// Sales of a store site from the Pedidos tables (server aggregate, same permission as the Pedidos tab) plus the
+// returns waiting for an answer (customer requests of kind "return"). Bookings have no per-site aggregate yet.
+export function useSiteSales(siteId, days = 30, enabled = true) {
+  const { session } = useAuth()
+  const token = session?.access_token ?? null
+  const { companyId } = useWebsiteScope()
+  const permission = useSessionPermission('website.orders.read')
+  const on = Boolean(enabled && token && siteId && permission.allowed)
+  const summary = useQuery({ queryKey: ['website', companyId, 'site', siteId, 'sales', days], queryFn: () => runly.website.getOrdersSummary(siteId, { days }, token), enabled: on, staleTime: 60_000, retry: false })
+  const returns = useQuery({ queryKey: ['website', companyId, 'site', siteId, 'returns-open'], queryFn: () => runly.website.listCustomerRequests(siteId, { kind: 'return', status: 'open' }, token), enabled: on, staleTime: 60_000, retry: false })
+  return { allowed: permission.allowed, summary: summary.data?.data ?? null, isPending: on && summary.isPending, isError: summary.isError, openReturns: returns.isSuccess ? (returns.data?.data ?? []).length : null, refetch: () => { summary.refetch(); returns.refetch() } }
+}

@@ -49,6 +49,7 @@ export function createWebsiteOrdersAdminRouter({ orders, requirePermission }) {
   const scope = (c) => ({ companyId: c.get('companyId'), siteId: c.req.param('siteId') })
   const body = (c) => c.req.json().catch(() => ({}))
   app.get('/sites/:siteId/orders', read, handle(async (c) => c.json({ data: await orders.list({ ...scope(c), status: c.req.query('status') || undefined, fulfillment: c.req.query('fulfillment') || undefined, search: c.req.query('search'), limit: c.req.query('limit'), cursor: c.req.query('cursor') }) })))
+  app.get('/sites/:siteId/orders-summary', read, handle(async (c) => c.json({ data: await orders.summary({ ...scope(c), days: c.req.query('days') }) })))
   app.get('/sites/:siteId/orders/:orderId', read, handle(async (c) => c.json({ data: await orders.get({ ...scope(c), orderId: c.req.param('orderId') }) })))
   app.post('/sites/:siteId/orders/:orderId/verify', manage, handle(async (c) => {
     const order = await orders.verify({ ...scope(c), orderId: c.req.param('orderId'), actorId: c.get('userId') ?? null })

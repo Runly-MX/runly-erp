@@ -55,6 +55,26 @@ export function createWebsiteOrdersService({ prisma, payments = createWebsitePay
     return { items: items.map((o) => publicOrder(o)), next: rows.length > take ? items.at(-1).orderNumber : null }
   }
 
+  // Sales read for the site dashboard. Same table as the Pedidos tab, no new analytics: orders PAID in the window
+  // (by paidAt) grouped by currency, with the refunds recorded on those orders, plus what needs attention right now.
+  // Refunds are the amount refunded on orders paid in the window (the order keeps no refund date), so it is not a
+  // "refunded during the window" figure.
+  async function summary({ companyId, siteId, days = 30 }) {
+    const window = Math.min(Math.max(Number(days) || 30, 1), 365)
+    const from = new Date(Date.now() - window * 86_400_000)
+    const base = { companyId, siteId }
+    const [paid, toFulfill, inReview, awaitingPayment] = await Promise.all([
+      prisma.websiteOrder.groupBy({ by: ['currency'], where: { ...base, paidAt: { gte: from }, status: { in: ['paid', 'partially_refunded', 'refunded'] } }, _count: { _all: true }, _sum: { totalAmount: true, refundedAmount: true } }),
+      prisma.websiteOrder.count({ where: { ...base, status: { in: ['paid', 'partially_refunded'] }, fulfillmentStatus: { in: ['unfulfilled', 'preparing'] } } }),
+      prisma.websiteOrder.count({ where: { ...base, status: 'review' } }),
+      prisma.websiteOrder.count({ where: { ...base, status: 'pending' } }),
+    ])
+    return {
+      days: window, from, currencies: paid.map((row) => ({ currency: row.currency, orders: row._count._all, revenue: money(row._sum.totalAmount ?? 0), refunded: money(row._sum.refundedAmount ?? 0) })),
+      toFulfill, inReview, awaitingPayment,
+    }
+  }
+
   async function get(scope) {
     const order = await scoped(scope, { lines: true, events: { orderBy: { createdAt: 'asc' } } })
     const requests = await prisma.websiteCustomerRequest.findMany({ where: { companyId: scope.companyId, siteId: scope.siteId, orderId: order.id }, orderBy: { createdAt: 'desc' }, select: { id: true, requestNumber: true, kind: true, status: true, subject: true, createdAt: true } })
@@ -165,5 +185,5 @@ export function createWebsiteOrdersService({ prisma, payments = createWebsitePay
     })
   }
 
-  return { list, get, mine, mineDetail, verify, fulfill, note, cancel, refund, checkout }
+  return { list, summary, get, mine, mineDetail, verify, fulfill, note, cancel, refund, checkout }
 }

@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, AlertDescription, AlertTitle, Button, EmptyState } from '@runly/ui'
+import { Alert, AlertDescription, AlertTitle, Button, EmptyState, StatusPill } from '@runly/ui'
 import { AlertTriangle, ExternalLink, FileText, Globe } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { draftType } from '../../lib/websiteMode.js'
 import { describeSite } from '../../lib/siteModel.js'
 import { editorPath, sitePath } from '../../lib/pageRoute.js'
 import { useDomains, useWebsiteScope, websiteKeys } from '../../hooks/useWebsite.js'
-import { useFormsCount, useReadiness, useSiteGrowth } from '../../hooks/useSiteDashboard.js'
+import { useFormsCount, useReadiness, useSiteGrowth, useSiteSales } from '../../hooks/useSiteDashboard.js'
 import { SiteSectionHeader } from '../../components/SiteSectionHeader.jsx'
 import { SitePanel } from '../../components/SitePanel.jsx'
 import { SiteReadiness } from '../../components/dashboard/SiteReadiness.jsx'
 import { SiteTraffic } from '../../components/dashboard/SiteTraffic.jsx'
+import { SiteSales } from '../../components/dashboard/SiteSales.jsx'
 
 const GROWTH_PATH = '/app/m/runly.growth'
 
@@ -89,6 +90,7 @@ export default function SiteOverview({ site, siteId, state, release, caps, pages
     retry: false,
   })
   const hasDomain = (domains.data ?? []).length > 0
+  const sales = useSiteSales(siteId, days, published && store)
 
   const items = [
     { id: 'pages', label: 'Páginas públicas', hint: publicPages.length ? `${publicPages.length} lista${publicPages.length === 1 ? '' : 's'} para publicar.` : 'Crea al menos una página pública.', done: publicPages.length > 0, cta: 'Ir a Páginas', action: () => navigate(sitePath(siteId, 'pages')) },
@@ -104,12 +106,22 @@ export default function SiteOverview({ site, siteId, state, release, caps, pages
     <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
       <SiteSectionHeader
         title="Vista general"
-        description={published ? 'Cómo le va a tu sitio y qué hay pendiente.' : 'Tu borrador es privado hasta que lo publiques.'}
-        meta={live && (<a className="inline-flex items-center gap-1 text-sm text-sky-700 underline-offset-2 hover:underline dark:text-sky-400" href={`https://${live.hostname}`} target="_blank" rel="noreferrer noopener"><Globe className="h-3.5 w-3.5" aria-hidden />{live.hostname}<ExternalLink className="h-3 w-3" aria-hidden /></a>)}
+        description={published ? (live ? 'Cómo le va a tu sitio y qué hay pendiente.' : 'Hay una versión activa; falta una dirección lista para que alguien pueda entrar.') : 'Tu borrador es privado hasta que lo publiques.'}
+        meta={live ? (<a className="inline-flex items-center gap-1 text-sm text-sky-700 underline-offset-2 hover:underline dark:text-sky-400" href={`https://${live.hostname}`} target="_blank" rel="noreferrer noopener"><Globe className="h-3.5 w-3.5" aria-hidden />{live.hostname}<ExternalLink className="h-3 w-3" aria-hidden /></a>) : published ? <StatusPill tone="warning" size="sm">Publicado, sin dirección lista</StatusPill> : null}
       />
+      {published && domains.isSuccess && !live && (
+        <Alert variant="warning" role="status">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1"><AlertTitle>Hay una versión activa, pero el sitio todavía no es accesible</AlertTitle><AlertDescription>Publicar activa la versión; los visitantes solo pueden entrar cuando hay una dirección lista. {hasDomain ? 'Tu dirección aún se está preparando.' : 'Este sitio no tiene dirección.'} Hasta entonces no habrá visitas que medir.</AlertDescription></div>
+            <Button size="sm" variant="outline" onClick={() => navigate(sitePath(siteId, 'domains'))}>Ir a Dominios</Button>
+          </div>
+        </Alert>
+      )}
       {published ? (
         <>
           <SiteTraffic growth={growth} days={days} onDays={setDays} analyticsMode={site.analyticsMode} onOpenSettings={() => navigate(sitePath(siteId, 'advanced'))} onOpenGrowth={() => navigate(`${GROWTH_PATH}?${growth.property ? `siteId=${growth.property.id}&` : ''}range=${days}`)} />
+          {store && <SiteSales sales={sales} days={days} onOpenOrders={() => navigate(sitePath(siteId, 'orders'))} onOpenRequests={() => navigate(sitePath(siteId, 'requests'))} />}
           <div className="grid gap-6 lg:grid-cols-2">
             <PublicationPanel site={site} release={release} state={state} domains={domains} siteId={siteId} />
             <ContentList pages={pageList} siteId={siteId} caps={caps} />
