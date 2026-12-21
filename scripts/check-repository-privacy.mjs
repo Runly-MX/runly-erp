@@ -96,7 +96,7 @@ export function inspectFile(file, content) {
     }
     // Preserve the upstream OFL copyright notice verbatim. Only this reviewed
     // line is exempt; other emails or any alteration still produce a finding.
-    const ralewayAttribution = file === 'apps/desktop/public/studio-fonts/raleway-OFL.txt'
+    const ralewayAttribution = ['apps/desktop/public/studio-fonts/raleway-OFL.txt', 'apps/api/public/website-fonts/raleway-OFL.txt'].includes(file)
       && number === 1 && hash(line) === '2ae03d31fee8db801cb9d71227eee1db0fba49b62fe0c2f9649c57ee92d0be15'
     // Authentic third-party copyright lines in the generated license texts: exempt only the exact lines (by sha256)
     // recorded by scripts/generate-license-texts.mjs, in that one file. An edited line or any other address is still a finding.
