@@ -100,7 +100,7 @@ async function addPage(site, key, title, home = false) {
 // A site form created in the site's Formularios section, with text fields, as a person would.
 async function createForm(site, name, labels) {
   await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${site.siteId}/forms`)
-  await page.getByRole('button', { name: /Nuevo formulario/ }).click()
+  await page.getByRole('button', { name: /Nuevo formulario|Crear primer formulario/ }).first().click()
   await page.getByRole('dialog').last().getByLabel(/^Nombre/).fill(name)
   const created = page.waitForResponse((r) => r.url().endsWith('/website/forms') && r.request().method() === 'POST')
   await page.getByRole('button', { name: 'Crear formulario', exact: true }).click()
@@ -342,7 +342,7 @@ try {
     // Blog article written in the site's Blog section.
     const postTitle = `Cómo planear el crecimiento (${stamp})`
     await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${site.siteId}/blog`)
-    await page.getByRole('button', { name: /Nueva entrada/ }).first().click()
+    await page.getByRole('button', { name: /Nueva entrada|Crear primera entrada/ }).first().click()
     const dialog = page.getByRole('dialog').last()
     await dialog.getByLabel(/^Título/).fill(postTitle); await dialog.getByLabel(/^Resumen/).fill('Tres decisiones para crecer con orden.')
     await dialog.getByRole('button', { name: 'Crear entrada', exact: true }).click()
@@ -479,7 +479,7 @@ try {
     }
     await setType('Sitio informativo')
     await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${store.id}/catalog`)
-    await page.getByText('Sección de tienda', { exact: true }).waitFor()
+    await page.getByText(/Solo disponible en sitios con Catálogo/).waitFor()
     await shot('modes-store-section-hidden')
     const pagesList = await call('GET', `/website/sites/${store.id}/pages`); const home = (pagesList.items ?? pagesList).find((p) => p.routePath === '/')
     await page.goto(`${lab.urls.web}/app/editor/sites/${store.id}/pages/${home.id}`); await editorReady()
@@ -491,7 +491,7 @@ try {
     await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
     await setType('Sitio con Catálogo')
     await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${store.id}/catalog`)
-    assert.equal(await page.getByText('Sección de tienda', { exact: true }).count(), 0, 'store sections are back')
+    assert.equal(await page.getByText(/Solo disponible en sitios con Catálogo/).count(), 0, 'store sections are back')
     return {}
   })
 } finally {
