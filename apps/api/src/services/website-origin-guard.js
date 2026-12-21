@@ -26,7 +26,7 @@ export function createWebsiteOriginGuard({gateway,adminHosts=[]}) {
        if (!id || (await gateway.resolve(c))?.site?.id !== id) return c.json({error:'Recurso no encontrado.'},404)
        return next()
      }
-     const allowed=/^\/public\/(?:website\/(?:resolve(?:\/|$)|checkout$|account\/|admin-origin-check$|blog(?:\/|$)|releases\/|runtime\/|forms\/)|site\/(?!erp-badge-check)|storefront\/|catalog\/|bookings\/frame-policy$)/.test(c.req.path)
+     const allowed=/^\/public\/(?:website\/(?:resolve(?:\/|$)|checkout$|account\/|admin-origin-check$|blog(?:\/|$)|releases\/|runtime\/|fonts\/|forms\/)|site\/(?!erp-badge-check)|storefront\/|catalog\/|bookings\/frame-policy$)/.test(c.req.path)
      if(!allowed)return c.json({error:'Recurso no encontrado.'},404)
      return next()
    }catch(error){return websiteErrorHandler(error,c)}
