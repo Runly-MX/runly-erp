@@ -13,6 +13,7 @@ import { impulsaTemplate, impulsaSitePages } from '../runlyBlocks/templates/impu
 import { cristalTemplate, cristalSitePages } from '../runlyBlocks/templates/cristalTemplate.js'
 
 import { TEMPLATE_THEMES } from './templateThemes.js'
+import { aurumTemplate } from './aurum/index.js'
 import { polishPage } from './templatePolish.js'
 import { revealSections } from '../runlyBlocks/templates/_effects.js'
 
@@ -75,6 +76,8 @@ function wrapTemplate(tpl, sitePages = [], themeTokens = null) {
 }
 
 export const allTemplates = [
+  // Aurum documents are complete (native Atlas primitives, own motion): no polish/reveal pass.
+  aurumTemplate,
   wrapTemplate(restauranteTemplate, restauranteSitePages),
   wrapTemplate(spaTemplate,        spaSitePages),
   wrapTemplate(tiendaTemplate,     tiendaSitePages),

@@ -23,6 +23,7 @@ import {usePages, useWebsiteCapabilities} from '../hooks/useWebsite.js'
 import {newIdempotencyKey} from '../lib/websiteApi.js'
 import {describeError} from '../lib/websiteErrors.js'
 import { allTemplates } from '../../../website/runlyTemplates/index.js'
+import { withTemplateAssets } from '../lib/templateAssets.js'
 import { templatesForType } from '../lib/compatibleTemplates.js'
 import { RunlySiteFrame } from '../../../website/RunlySiteFrame.jsx'
 import {
@@ -67,17 +68,15 @@ function buildTemplateTheme(themeTokens) {
     ...defaultTheme,
     id: 'atlas-site',
     name: 'Site Theme',
-    tokens: {
-      ...defaultTheme.tokens,
-      color: { ...defaultTheme.tokens?.color, ...themeTokens.color },
-    },
+    // Same merge as applying the template: every token group the template sets (color, font, radius, button, card).
+    tokens: Object.fromEntries(Object.entries(defaultTheme.tokens).map(([group, value]) => [group, themeTokens[group] && typeof value === 'object' ? { ...value, ...themeTokens[group] } : value])),
   })
 }
 
 function TemplatePagePreview({ page, theme }) {
   const parsedPage = useMemo(() => {
     try {
-      return parsePage(serializePage(page))
+      return parsePage(serializePage(withTemplateAssets(page)))
     } catch {
       return null
     }
@@ -162,9 +161,9 @@ export default function TemplatePreviewScreen() {
       const hash=JSON.stringify({...body,expectedRevision:undefined})
       if(commandRef.current?.hash!==hash)commandRef.current={hash,body,key:newIdempotencyKey()}
       const result=await apiFetch(`/website/sites/${site.id}/templates/${template.id}/apply`,token,{method:'POST',headers:{'Idempotency-Key':commandRef.current.key},body:JSON.stringify(commandRef.current.body)})
-      return {firstPageId:result.data.firstPageId,created:result.data.pages.length,replaced:result.data.replaced??0,skipped:0}
+      return {firstPageId:result.data.firstPageId,created:result.data.pages.length,replaced:result.data.replaced??0,designs:result.data.designs??0,skipped:0}
     },
-    onSuccess: ({ firstPageId, created, replaced, skipped }) => {
+    onSuccess: ({ firstPageId, created, replaced, designs, skipped }) => {
       queryClient.invalidateQueries({queryKey:['website']})
       if (created === 0) {
         const skip = skipped > 0
@@ -173,10 +172,11 @@ export default function TemplatePreviewScreen() {
         toast.info(skip + ' Edítalas directamente desde Páginas.')
         return
       }
-      const msg = `${created} pagina${created !== 1 ? 's' : ''} creada${created !== 1 ? 's' : ''}`
+      const msg = `${created} página${created !== 1 ? 's' : ''} creada${created !== 1 ? 's' : ''}`
       const skip = skipped > 0 ? ` · ${skipped} omitida${skipped !== 1 ? 's' : ''} (ruta ya existe)` : ''
       const swap = replaced > 0 ? ` · ${replaced} reemplazada${replaced !== 1 ? 's' : ''}` : ''
-      toast.success(msg + swap + skip)
+      const saved = designs > 0 ? ` · ${designs} diseño${designs !== 1 ? 's' : ''} en Mis diseños` : ''
+      toast.success(msg + swap + skip + saved)
       if (firstPageId) navigate(`/app/m/runly.website/sites/${site.id}/pages/${firstPageId}/editor`)
       else navigate(`/app/m/runly.website/sites/${site.id}/pages`)
     },

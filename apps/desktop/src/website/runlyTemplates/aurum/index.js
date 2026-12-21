@@ -1,0 +1,45 @@
+// Aurum, Luxury Commerce: the first multipage premium template on Atlas primitives and the official store blocks.
+import { ASSET_ROOT, img, page } from './kit.js'
+import { AURUM_PAGES } from './pages.js'
+import * as S from './sections.js'
+
+// Published builder sites do not load web font files yet: each stack degrades to a refined system face
+// (Bodoni/Didot on Apple, Palatino Linotype on Windows) so editor, preview and the public site look the same.
+const sans = "'DM Sans', 'Avenir Next', Avenir, 'Segoe UI', system-ui, sans-serif"
+const serif = "'Cormorant Garamond', 'Bodoni 72', Didot, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif"
+export const AURUM_THEME = {
+  color: { primary: '#1C1814', primaryFg: '#F6F1E8', bg: '#F6F1E8', fg: '#1C1814', muted: '#6E645A', accent: '#B8956A' },
+  // heading: the runtime sets every page heading to --atlas-font-heading (falls back to sans when the theme has none).
+  font: { sans, serif, heading: serif },
+  radius: { sm: '0px', md: '2px', lg: '4px' },
+  button: { style: 'solid', radius: 'sm' },
+  card: { radius: 'sm', shadow: 'none', padding: '6' },
+}
+
+// The section library, installed as the site's saved designs ("Mis diseños") so each one can be inserted again.
+const LIBRARY = [
+  ['Barra de anuncios', S.announcement], ['Navegación principal', S.header], ['Hero editorial', S.heroEditorial],
+  ['Hero dividido', (a) => S.heroSplit(a, { kicker: 'Colección', title: 'Un título para tu colección', text: 'Describe la colección en una o dos frases.', image: 'hero-necklace', alt: 'Collar con dije champaña sobre piedra', cta: ['Ver la colección', '/catalogo'] })],
+  ['Colecciones destacadas', S.collectionsFeatured], ['Galería editorial', S.editorialGallery], ['Colección dinámica de productos', S.productCollection],
+  ['Lanzamientos', S.launches], ['Historia de marca', S.brandStory], ['Proceso artesanal', S.craftProcess],
+  ['Imagen y texto', (a) => S.imageText(a, { kicker: 'Detalle', title: 'Un título breve', text: 'Un párrafo que acompañe la imagen.', image: 'seda', alt: 'Aretes de botón sobre seda', cta: ['Saber más', '/nosotros'] })],
+  ['Beneficios comerciales', S.benefits], ['Preguntas frecuentes', (a) => S.faq(a, { items: [['Escribe una pregunta', 'Escribe la respuesta.']] })],
+  ['Newsletter', S.newsletter], ['Contacto', S.contactBlock], ['Pie de página', S.footer],
+]
+export const AURUM_COMPOSITIONS = LIBRARY.map(([name, build], i) => {
+  const doc = page('atlas-aurum', `lib${i + 1}`, name, '/', '', (a) => [build(a)])
+  return { name: `Aurum · ${name}`, kind: 'section', fragment: { rootIds: doc.regions.main.children, blocks: doc.blocks } }
+})
+
+export const aurumTemplate = {
+  id: 'atlas-aurum',
+  label: 'Aurum · Luxury Commerce',
+  description: 'Alta joyería editorial: tienda completa con catálogo, ficha, carrito, cuenta y diario, sobre el catálogo real.',
+  color: '#B8956A',
+  cover: img('hero-solitaire'),
+  premium: true,
+  themeTokens: AURUM_THEME,
+  assetRoot: ASSET_ROOT,
+  compositions: AURUM_COMPOSITIONS,
+  pages: AURUM_PAGES,
+}
