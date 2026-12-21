@@ -21,7 +21,7 @@ export function ThemePreviewCard({ tokens = {}, typography = {}, isDirty, realPr
       </div>
       <div className="p-4">
         <div className="overflow-hidden rounded-xl border shadow-sm" style={{ background: t.background, color: t.text, borderColor: t.border, ...body }} aria-hidden>
-          <div className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: t.border }}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-3" style={{ borderColor: t.border }}>
             <span className="text-sm" style={{ ...heading, color: t.primary }}>Tu marca</span>
             <span className="flex gap-3 text-xs" style={{ color: t.muted }}><span>Inicio</span><span>Servicios</span><span>Contacto</span></span>
           </div>

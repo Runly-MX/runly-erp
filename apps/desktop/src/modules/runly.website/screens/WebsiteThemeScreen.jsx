@@ -52,7 +52,7 @@ function RealPreviewSteps({ saved, chosen, action }) {
     <div className="space-y-2 rounded-lg border border-[hsl(var(--border))] p-3">
       <p className="text-sm font-semibold">Ver el impacto en tus páginas reales</p>
       <ol className="space-y-1 text-xs">
-        {rows.map(([label, done], i) => <li key={label} className="flex items-center gap-2"><span className={`grid h-4 w-4 place-items-center rounded-full text-[10px] font-semibold ${done ? 'bg-emerald-500 text-white' : 'bg-[hsl(var(--muted))]'}`}>{done ? '✓' : i + 1}</span><span className={done ? 'text-[hsl(var(--muted-foreground))]' : 'font-medium'}>{label}</span></li>)}
+        {rows.map(([label, done], i) => <li key={label} className="flex items-center gap-2"><span className={`grid h-4 w-4 place-items-center rounded-full text-[10px] font-semibold ${done ? 'bg-emerald-700 text-white' : 'bg-[hsl(var(--muted))]'}`}>{done ? '✓' : i + 1}</span><span className={done ? 'text-[hsl(var(--muted-foreground))]' : 'font-medium'}>{label}</span></li>)}
       </ol>
       <p className="text-xs text-[hsl(var(--muted-foreground))]">Se abre privada y de solo lectura en otra pestaña (aislada por seguridad; caduca en 15 minutos).</p>
       {action}
@@ -298,7 +298,7 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
             ) : null}
           </div>
 
-          <ThemePreviewCard tokens={draft.tokens} typography={draft.typography} isDirty={isDirty} realPreview={<RealPreviewSteps saved={!isDirty} chosen={appliedThemeId === activeThemeId} action={<CapabilityButton capability={caps.previewSite} variant="outline" size="sm" disabled={isDirty || appliedThemeId !== activeThemeId} onClick={() => setRealPreviewOpen(true)}><Eye className="mr-1.5 h-4 w-4" aria-hidden />Abrir el borrador en una pestaña segura</CapabilityButton>} />} />
+          <ThemePreviewCard tokens={draft.tokens} typography={draft.typography} isDirty={isDirty} realPreview={<RealPreviewSteps saved={!isDirty} chosen={appliedThemeId === activeThemeId} action={<CapabilityButton capability={caps.previewSite} variant="outline" size="sm" className="h-auto min-h-8 max-w-full whitespace-normal text-left" disabled={isDirty || appliedThemeId !== activeThemeId} onClick={() => setRealPreviewOpen(true)}><Eye className="mr-1.5 h-4 w-4" aria-hidden />Abrir el borrador en una pestaña segura</CapabilityButton>} />} />
         </div>
       )}
 

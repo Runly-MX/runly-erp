@@ -19,7 +19,7 @@ export function CapabilityButton({ capability, children, disabledReason, ...prop
           aria-disabled="true"
           aria-describedby={reasonId}
           title={reason}
-          className="inline-flex cursor-help rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+          className="inline-flex max-w-full cursor-help rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
           onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click() } }}
         >
           <Button {...props} disabled tabIndex={-1} className={`pointer-events-none ${props.className ?? ''}`}>{children}</Button>

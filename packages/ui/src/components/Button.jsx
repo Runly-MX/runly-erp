@@ -19,7 +19,7 @@ const buttonVariants = cva(
         ghost:
           "bg-[hsl(var(--muted))]/60 text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] active:scale-[0.98]",
         destructive:
-          "bg-red-500 text-white shadow-sm hover:bg-red-600 active:scale-[0.98]",
+          "bg-red-600 text-white shadow-sm hover:bg-red-700 active:scale-[0.98]",
         outline:
           "border border-[hsl(var(--border))] bg-transparent hover:bg-[hsl(var(--muted))] active:scale-[0.98]",
         glass:
