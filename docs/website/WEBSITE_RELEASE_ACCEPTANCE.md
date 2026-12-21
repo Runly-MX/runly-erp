@@ -352,3 +352,88 @@ pg_restore --clean --if-exists -U postgres -d postgres runly-before-website-rele
 ```
 
 3. **Paquetes:** npm y GitHub Packages no se reemplazan. Para volver a 0.11.1 en el código, se revierten con commits nuevos `6b368f19b` (ERP) y `4b16079` (Hub).
+
+## 13. Liberación de Atlas 0.15.0 (2026-12-21)
+
+Autorizada por el propietario: Aurum como plantilla de referencia, el estándar Atlas Next y WX1–WX3 (revisado como APTO CON CORRECCIONES, con las correcciones en `main`). Sin VPS, DNS, sitios de clientes ni cobros reales. No abre fases nuevas ni empieza Mercado.
+
+### 13.1 Versiones y commits
+
+| Pieza | Resultado |
+|---|---|
+| Atlas Web Builder | `main` empujado a `b06d8e2` (incluye las composiciones globales "Sustituir por"); tag anotado `v0.15.0`. `npm publish` del tgz certificado sin reempaquetar (`npm pack` de `b06d8e2` reproduce el mismo sha256 `375e84cf1083f63c42a296f3ad2b50fc3a5a94f9df61bf19a5654273dd1449a4`). Tag npm `latest` = 0.15.0. Lint, 410/410 pruebas y build sobre el commit. |
+| Integridad npm | `sha512-MGpJr0ea6yR690bf3d16ejsg7eYoawKrt4tC6uUEt3osZB9rIUeYz9I+4jiMCihoe/6A+Y7MWd9RpO+HoGQduQ==`: registro, tgz certificado y lockfiles del ERP y del Hub. |
+| ERP | `8457e83ce` adopción (pins, catálogos 0.15.0 por digest: canónico `693d0ade…`, ERP `6652dcfa…`; runtime 0.15.0 aceptado; perfil candidato 0.15.0 retirado). El catálogo regenerado desde el paquete del registro es idéntico al certificado (188 bloques). `1900b83fa`: las demos de liberación siguen los estados vacíos de WX. `main` empujado a `1900b83fa`; CI 4/4 en verde. |
+| Paquetes compartidos | `@runly-mx/*@0.1.0-source.1900b83fa67c54a15a8b6bcd535b956d9cd540ac` (8 paquetes), run 50861948411 (prepare y publish en verde). Una ejecución anterior con una revisión mal escrita se canceló antes de publicar (50861818836, sin paquetes). |
+| Developer Hub | `500b539` adopción en un solo cambio (toolchain `1900b83fa67c` con `shared:adopt`, Atlas 0.15.0, catálogos 0.15.0 registrados por digest e idénticos a los del ERP, instantánea 0.15.0 `published` y `productionRegistered: true`). `5f7a79b`: instantánea `ui-exports.json` del toolchain. |
+
+### 13.2 Pruebas sobre los commits definitivos
+
+| Prueba | Resultado |
+|---|---|
+| Website, Interchange, `website-blocks` y plantillas (`node --test`) | 537/537 |
+| PostgreSQL desechable de Website y plantillas (13 originales, empresa nueva, sitio existente sin sobrescritura, carrito y pago simulado) | 92/0 |
+| `vite build` del escritorio y `pnpm check:privacy` | correcto; 0 hallazgos |
+| Aurum con Atlas del registro y el runtime que construye la imagen (sin perfil candidato) | construcción 13/13, visita Chromium 14/14 y WebKit 14/14, 0 errores de servidor y de navegador: asistente, edición, composiciones globales, ocultar y sustituir por página, publicar, restaurar v1 y reactivar v2, 19 páginas a 390, 834 y 1440 px, variantes, filtros, carrito y pago simulado, aislamiento |
+| Demos de liberación (joyería, landing, corporativo, servicios, modos) desde `1900b83fa` | Chromium 5/5 y WebKit 5/5, 0 respuestas 5xx. Los avisos de WebKit son `/health` abortado al navegar. |
+| Sitio existente | publicado con el runtime 0.14.0 de la imagen anterior (`36441c25…`); tras cambiar el API a 0.15.0 sigue sirviendo su versión 0.14.0; al republicar solo la portada, todas las páginas pasan a 0.15.0. 0 errores en ambos. |
+| Hub, CI `Hub tests with registry toolchain` sobre `5f7a79b` | 859/872, 10 omitidas, 3 fallos: `website-elements-browser` en chromium, firefox y webkit, el mismo fallo conocido de §12.2 (backlog 6). Todas las identidades de catálogo 0.9.0–0.15.0 pasan con el validador construido desde los paquetes publicados. |
+| Hub, CI `Shared registry clean install` | correcto |
+
+En Windows el validador del Hub no carga `sharp` (su lockfile solo admite Linux); esas pruebas se certifican en el CI.
+
+Evidencia: `.artifacts/atlas-015-release/` (`results/`, `aurum/`, `demos/`, `results/old-site-adoption.json`).
+
+### 13.3 Imágenes
+
+`pnpm docker:release` desde `1900b83fa` (árbol limpio, igual a `origin/main`), linux/amd64. Los tags inmutables se crearon con `docker buildx imagetools create` sobre el mismo digest.
+
+| Imagen | Tag inmutable | Digest (`latest` igual) |
+|---|---|---|
+| API | `raulbellosom/runlyerp:api-1900b83fa67c` | `sha256:64e59f90f35af758bc6498aff8b2a6a315bfbf17d2c5a67d7cf6304cd0e0a47f` |
+| Worker | `raulbellosom/runlyerp:worker-1900b83fa67c` | `sha256:415bc1e909353098274f4bcb41acf5392abc3cf505fc4313f26955a256d7f372` |
+| Web | `raulbellosom/runlyerp:web-1900b83fa67c` | `sha256:80d3228c833bc32daeda7b7b6e1d9ec9feba2cd61f194aa0c1bd8c54ccc8ae63` |
+
+Contenido verificado en las imágenes descargadas por digest: API con `RUNLY_BUILD_SHA=1900b83fa67c`, Atlas 0.15.0, catálogos 0.15.0 y runtime público 0.15.0 con los mismos hashes probados en el laboratorio (`entry.js` `4a68742c…`, `style.css` `0c130997…`); Worker con Atlas 0.15.0 y catálogos 0.15.0; Web con `build.json` = `1900b83fa67c`.
+
+### 13.4 Migraciones
+
+Ninguna. Entre `426844994` y `1900b83fa` no cambian `prisma/migrations` ni los manifiestos oficiales. Los sitios existentes conservan su versión publicada; las plantillas nuevas solo crean composiciones globales en instalaciones nuevas.
+
+### 13.5 Actualización de una instancia (cuando el propietario lo decida)
+
+Igual que §12.5, con estas referencias:
+
+```bash
+RUNLY_API_LOCAL_IMAGE=raulbellosom/runlyerp:api-1900b83fa67c@sha256:64e59f90f35af758bc6498aff8b2a6a315bfbf17d2c5a67d7cf6304cd0e0a47f
+RUNLY_WORKER_LOCAL_IMAGE=raulbellosom/runlyerp:worker-1900b83fa67c@sha256:415bc1e909353098274f4bcb41acf5392abc3cf505fc4313f26955a256d7f372
+RUNLY_WEB_LOCAL_IMAGE=raulbellosom/runlyerp:web-1900b83fa67c@sha256:80d3228c833bc32daeda7b7b6e1d9ec9feba2cd61f194aa0c1bd8c54ccc8ae63
+```
+
+```bash
+RUNLY_INSTALLER_REF=1900b83fa67c54a15a8b6bcd535b956d9cd540ac ./update-local.sh
+```
+
+`/health` debe responder `"build":"1900b83fa67c"`.
+
+### 13.6 Reversión
+
+1. **Aplicación:** volver a las imágenes de §12.4 (`build 426844994c88`, Atlas 0.14.0) por digest y ejecutar el instalador de ese commit. No hay migraciones que revertir. Las publicaciones hechas con 0.15.0 siguen sirviéndose desde el almacenamiento de cada release; mientras dure la reversión no se deben editar ni republicar páginas con composiciones globales o referencias de color al tema.
+
+```bash
+RUNLY_API_LOCAL_IMAGE=raulbellosom/runlyerp@sha256:be52465edb45255dbbae8d516fcf0dd1f357b2c3f27708ca85f7e83bb16697cc
+RUNLY_WORKER_LOCAL_IMAGE=raulbellosom/runlyerp@sha256:10b20484c976dabd6203b1243b24d538eebb913e5d7b44bdfc9382f9652fe8ee
+RUNLY_WEB_LOCAL_IMAGE=raulbellosom/runlyerp@sha256:75819fab3b776d29d98c63a1108c003e4d6f99f24126eec587b8d901855b755b
+```
+
+```bash
+RUNLY_INSTALLER_REF=426844994c88c6d059633275efea9f3371063856 ./update-local.sh
+```
+
+2. **Paquetes:** npm y GitHub Packages no se reemplazan. Para volver a 0.14.0 en el código se revierten con commits nuevos `8457e83ce` (ERP) y `500b539` + `5f7a79b` (Hub).
+
+### 13.7 Pendiente
+
+- Actualizar instancias o el piloto (§13.5): decisión del propietario.
+- Fotografía definitiva de Aurum: dirección artística aparte.
+- `website-elements-browser` del Hub (backlog 6) y la certificación de Stripe en modo test (§7) siguen abiertos.

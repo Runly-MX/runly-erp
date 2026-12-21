@@ -10,7 +10,7 @@ Auditoría previa: `WEBSITE_TEMPLATE_CATALOG_AUDIT.md`. Registro de liberación:
 | Desarrollo local | APTO | Suites verdes. El laboratorio desechable crea el sitio desde el asistente, lo edita, lo publica y lo compra de principio a fin en Chromium y WebKit, a 390, 834 y 1440 px. |
 | Plantilla de referencia | CERRADA (2026-12-21) | Encabezado, pie y barra de anuncios como composiciones globales sincronizadas; carrito vacío sin franjas vacías. Ver "Cierre como plantilla de referencia". |
 | Aceptación visual | PENDIENTE DEL PROPIETARIO | Revisión en `.artifacts/website-aurum/index.html` (capturas públicas, del editor y de los flujos). |
-| Publicación | NO REALIZADA | Solo commits locales. Sin push, npm, imágenes Docker ni VPS. |
+| Publicación | PUBLICADA (2026-12-21) | Atlas 0.15.0 en npm, ERP y Hub adoptados, imágenes `*-1900b83fa67c` (ver `WEBSITE_RELEASE_ACCEPTANCE.md` §13). Sin VPS ni sitios de clientes. |
 
 ## Qué es
 
