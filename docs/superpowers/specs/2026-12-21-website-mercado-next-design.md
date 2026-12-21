@@ -22,7 +22,7 @@ A multipage general-store template with wide catalogs and many categories, built
 | Photography | Original 3D renders made in code (three.js, Chromium SwiftShader), WebP, shipped in `apps/desktop/public/website-templates/mercado/`; catalog fixtures in `scripts/fixtures/website-mercado/` | Owner's choice; no third-party or generated photos. Replaceable from the media picker. |
 | Data honesty | No best sellers, ratings, stock counts, countdowns or prices written by hand; service promises are marked "Texto de ejemplo" | Nothing the ERP must own is simulated. |
 
-## Pages (22)
+## Pages (24)
 
 `/` Inicio · `/catalogo` · `/categorias` · eight category pages (`/tecnologia`, `/hogar`, `/cocina`, `/moda`, `/belleza`, `/deportes`, `/mascotas`, `/ninos`) · `/buscar` · `/ofertas` · `/producto` · `/carrito` · `/cuenta` · `/pedidos` · `/gracias` · `/nosotros` · `/contacto` · `/ayuda` (FAQ) · `/envios` · `/privacidad` · `/terminos`.
 

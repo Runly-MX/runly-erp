@@ -14,6 +14,7 @@ import { cristalTemplate, cristalSitePages } from '../runlyBlocks/templates/cris
 
 import { TEMPLATE_THEMES } from './templateThemes.js'
 import { aurumTemplate } from './aurum/index.js'
+import { mercadoNextTemplate } from './mercado/index.js'
 import { polishPage } from './templatePolish.js'
 import { revealSections } from '../runlyBlocks/templates/_effects.js'
 
@@ -78,6 +79,7 @@ function wrapTemplate(tpl, sitePages = [], themeTokens = null) {
 export const allTemplates = [
   // Aurum documents are complete (native Atlas primitives, own motion): no polish/reveal pass.
   aurumTemplate,
+  mercadoNextTemplate,
   wrapTemplate(restauranteTemplate, restauranteSitePages),
   wrapTemplate(spaTemplate,        spaSitePages),
   wrapTemplate(tiendaTemplate,     tiendaSitePages),
@@ -88,7 +90,8 @@ export const allTemplates = [
   wrapTemplate(mayaTemplate,       mayaSitePages),
   wrapTemplate(auroraTemplate,     auroraSitePages),
   wrapTemplate(devfolioTemplate,   devfolioSitePages),
-  wrapTemplate(mercadoTemplate,    mercadoSitePages),
+  // Historic Mercado: kept for the sites that applied it; Mercado Next (above) is the renewed one.
+  { ...wrapTemplate(mercadoTemplate, mercadoSitePages), label: 'Mercado (clásica)' },
   wrapTemplate(impulsaTemplate,    impulsaSitePages),
   wrapTemplate(cristalTemplate,    cristalSitePages),
 ]
