@@ -63,72 +63,91 @@ export default function SiteDomains({ siteId, caps }) {
     } catch (error) { setServerError(error) } finally { setRowBusy(null) }
   }
 
+  const allDomains = domains.data ?? []
+  const readyCount = allDomains.filter((domain) => domain.ready).length
+  const preparingCount = allDomains.filter((domain) => !domain.ready && !['quarantined', 'revoked', 'suspended'].includes(domain.state)).length
   return (
     <div className="space-y-5 p-4 md:p-6">
-      <SiteSectionHeader icon={Globe} tone="emerald" title="Dominios" description="La dirección con la que tus visitantes encuentran el sitio." />
+      <SiteSectionHeader
+        title="Dominios"
+        description="Las direcciones con las que tus visitantes encuentran el sitio, su conexión y el estado de la infraestructura."
+        meta={domains.isSuccess ? (<>
+          <StatusPill size="sm" tone={readyCount ? 'success' : 'neutral'} icon={readyCount ? CheckCircle2 : CircleSlash}>{readyCount ? `${readyCount} activa${readyCount === 1 ? '' : 's'}` : 'Sin dirección activa'}</StatusPill>
+          {preparingCount > 0 && <StatusPill size="sm" tone="warning" icon={Clock}>{preparingCount} en preparación</StatusPill>}
+        </>) : null}
+      />
 
-      {active.length > 1 && (
-        <SitePanel id="primary-title" icon={Star} tone="amber" title="Dirección principal" description="Todas las direcciones activas muestran el mismo sitio. Elige una como principal y las demás redirigirán a ella, así visitantes y buscadores ven una sola dirección.">
-          <SelectField
-            label="Principal"
-            value={primary || NO_PRIMARY}
-            onChange={(value) => choosePrimary(value === NO_PRIMARY ? null : value)}
-            disabled={!caps.reserveHostname.allowed || rowBusy === 'primary'}
-            options={[{ value: NO_PRIMARY, label: 'Ninguna (cada dirección muestra el sitio)' }, ...active.map((domain) => ({ value: domain.hostname, label: domain.hostname }))]}
-          />
-        </SitePanel>
-      )}
-
-      <SitePanel id="addr-title" icon={Link2} tone="emerald" title="Dirección del sitio" description={list.length ? 'Todas las direcciones activas muestran la misma versión publicada del sitio. Normalmente basta con una.' : undefined}>
-        {domains.isPending && <LoadingState variant="page" />}
-        {domains.isError && <ErrorState title={describeError(domains.error).title} description={describeError(domains.error).message} onRetry={() => domains.refetch()} />}
-        {domains.isSuccess && list.length === 0 && (
-          <EmptyState icon={Globe} title="Este sitio todavía no tiene una dirección" description="Elige un nombre abajo para reservar la dirección de tu sitio." />
-        )}
-        {list.length > 0 && (
-          <ul className="space-y-2">
-            {list.map((domain) => {
-              const status = domainStatus(domain)
-              const rowIsBusy = rowBusy === domain.hostname
-              return (
-                <li key={domain.hostname} className={ROW_CARD}>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <SiteIconChip icon={domain.ready ? Globe : Clock} tone={domain.ready ? 'emerald' : 'amber'} />
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <SiteAddress hostname={domain.hostname} ready={domain.ready} />
-                      <div className="flex flex-wrap items-center gap-2">
-                        <StatusPill tone={status.tone} size="sm" icon={rowIsBusy ? Loader2 : status.icon}>{status.label}</StatusPill>
-                        {!domain.ready && domain.state === 'pending' && <span className="text-xs text-[hsl(var(--muted-foreground))]">Tu dirección ya es tuya. Actívala cuando la infraestructura esté lista.</span>}
-                        {domain.state === 'quarantined' && <span className="text-xs text-[hsl(var(--muted-foreground))]">{releaseText(domain)}</span>}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+        <div className="min-w-0 space-y-5">
+          <SitePanel id="addr-title" title="Direcciones del sitio" description={list.length ? 'Todas las activas muestran la misma versión publicada. Normalmente basta con una.' : undefined}>
+            {domains.isPending && <LoadingState variant="page" />}
+            {domains.isError && <ErrorState title={describeError(domains.error).title} description={describeError(domains.error).message} onRetry={() => domains.refetch()} />}
+            {domains.isSuccess && list.length === 0 && (
+              <p className="mb-4 flex items-start gap-2 text-sm text-[hsl(var(--muted-foreground))]"><Globe className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Este sitio todavía no tiene una dirección. Elige un nombre abajo.</p>
+            )}
+            {list.length > 0 && (
+              <ul className="mb-5 divide-y divide-[hsl(var(--border))] rounded-lg border border-[hsl(var(--border))]">
+                {list.map((domain) => {
+                  const status = domainStatus(domain)
+                  const rowIsBusy = rowBusy === domain.hostname
+                  return (
+                    <li key={domain.hostname} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+                      <div className="min-w-0 flex-1 basis-56 space-y-1">
+                        <SiteAddress hostname={domain.hostname} ready={domain.ready} />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusPill tone={status.tone} size="sm" icon={rowIsBusy ? Loader2 : status.icon}>{status.label}</StatusPill>
+                          {!domain.ready && domain.state === 'pending' && <span className="text-xs text-[hsl(var(--muted-foreground))]">Ya es tuya; actívala cuando la infraestructura esté lista.</span>}
+                          {domain.state === 'quarantined' && <span className="text-xs text-[hsl(var(--muted-foreground))]">{releaseText(domain)}</span>}
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {domain.registryManaged && !domain.ready && ['pending', 'assigned'].includes(domain.state) && (
-                        <>
-                          {domain.state === 'pending' && <CapabilityButton capability={caps.reserveHostname} size="sm" className={TOUCH} onClick={() => act(domain, 'activate')} disabled={rowIsBusy}>Activar</CapabilityButton>}
-                          <Button size="sm" variant="outline" className={TOUCH} onClick={() => act(domain, 'status')} disabled={rowIsBusy}><RefreshCw className="h-3.5 w-3.5" aria-hidden />Actualizar estado</Button>
-                        </>
-                      )}
-                      {!domain.registryManaged && domain.state === 'quarantined' && <CapabilityButton capability={caps.reserveHostname} size="sm" variant="outline" className={TOUCH} onClick={() => act(domain, 'reclaim')} disabled={rowIsBusy}>Recuperar</CapabilityButton>}
-                      {!domain.registryManaged && !['quarantined', 'revoked'].includes(domain.state) && <CapabilityButton capability={caps.reserveHostname} size="sm" variant="ghost" className={TOUCH} onClick={() => setReleasing(domain)} disabled={rowIsBusy}>Liberar</CapabilityButton>}
-                    </div>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </SitePanel>
+                      <div className="flex flex-wrap gap-2">
+                        {domain.registryManaged && !domain.ready && ['pending', 'assigned'].includes(domain.state) && (
+                          <>
+                            {domain.state === 'pending' && <CapabilityButton capability={caps.reserveHostname} size="sm" className={TOUCH} onClick={() => act(domain, 'activate')} disabled={rowIsBusy}>Activar</CapabilityButton>}
+                            <Button size="sm" variant="outline" className={TOUCH} onClick={() => act(domain, 'status')} disabled={rowIsBusy}><RefreshCw className="h-3.5 w-3.5" aria-hidden />Actualizar estado</Button>
+                          </>
+                        )}
+                        {!domain.registryManaged && domain.state === 'quarantined' && <CapabilityButton capability={caps.reserveHostname} size="sm" variant="outline" className={TOUCH} onClick={() => act(domain, 'reclaim')} disabled={rowIsBusy}>Recuperar</CapabilityButton>}
+                        {!domain.registryManaged && !['quarantined', 'revoked'].includes(domain.state) && <CapabilityButton capability={caps.reserveHostname} size="sm" variant="ghost" className={TOUCH} onClick={() => setReleasing(domain)} disabled={rowIsBusy}>Liberar</CapabilityButton>}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            <div className="max-w-xl">
+              <h3 className="mb-1 text-sm font-semibold">{list.length ? 'Reservar otra dirección' : 'Elegir una dirección'}</h3>
+              <p className="mb-3 text-sm text-[hsl(var(--muted-foreground))]">Comprobamos al momento si el nombre está libre y lo reservas para este sitio.</p>
+              <HostnamePicker siteId={siteId} caps={caps} />
+            </div>
+            {info && <p role="alert" className="mt-3 text-sm text-[hsl(var(--destructive))]">{info.title}. {info.message}</p>}
+          </SitePanel>
 
-      <SitePanel id="reserve-title" icon={Search} tone="blue" title="Elegir una dirección" description="Escribe un nombre: comprobamos al momento si está libre y lo reservas para este sitio.">
-        <HostnamePicker siteId={siteId} caps={caps} />
-      </SitePanel>
-      {info && <p role="alert" className="text-sm text-[hsl(var(--destructive))]">{info.title}. {info.message}</p>}
+          {active.length > 1 && (
+            <SitePanel id="primary-title" title="Dirección principal" description="Las demás direcciones activas redirigirán a la principal, así visitantes y buscadores ven una sola.">
+              <div className="max-w-xl">
+                <SelectField
+                  label="Principal"
+                  value={primary || NO_PRIMARY}
+                  onChange={(value) => choosePrimary(value === NO_PRIMARY ? null : value)}
+                  disabled={!caps.reserveHostname.allowed || rowBusy === 'primary'}
+                  options={[{ value: NO_PRIMARY, label: 'Ninguna (cada dirección muestra el sitio)' }, ...active.map((domain) => ({ value: domain.hostname, label: domain.hostname }))]}
+                />
+              </div>
+            </SitePanel>
+          )}
+        </div>
 
-      <CustomDomainPanel siteId={siteId} caps={caps} />
-      <SitePanel id="help-title" icon={BookOpen} tone="blue" title="Ayuda con las direcciones" description="Respuestas rápidas sobre direcciones gratuitas, dominios propios y la dirección principal.">
-        <DomainHelp variant="overview" />
-      </SitePanel>
+        <div className="min-w-0 space-y-5">
+          <CustomDomainPanel siteId={siteId} caps={caps} />
+          <SitePanel id="help-title" title="Ayuda con las direcciones">
+            <details className="group text-sm">
+              <summary className="cursor-pointer select-none font-medium text-[hsl(var(--foreground))]">Direcciones gratuitas, dominios propios y dirección principal</summary>
+              <div className="mt-3"><DomainHelp variant="overview" /></div>
+            </details>
+          </SitePanel>
+        </div>
+      </div>
       <ConfirmDialog
         open={Boolean(releasing)}
         onOpenChange={(open) => { if (!open) setReleasing(null) }}

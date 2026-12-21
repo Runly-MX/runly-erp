@@ -50,6 +50,7 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
   const [phase, setPhase] = useState('review') // review | preparing | ready | activating | done | failed
   const [excluded, setExcluded] = useState(() => new Set())
   const [includeThemeAndMenus, setIncludeThemeAndMenus] = useState(true)
+  const [switchConfirmed, setSwitchConfirmed] = useState(false)
   const [showPages, setShowPages] = useState(false)
   const [release, setRelease] = useState(null)
   const [error, setError] = useState(null)
@@ -59,6 +60,8 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
 
   const publicPages = useMemo(() => pages.filter((page) => page.visibility === 'public' || page.visibility === undefined), [pages])
   const firstPublication = !site?.activeReleaseId
+  // Publishing from Atlas while an imported ZIP is live replaces the live source: it needs an explicit confirmation.
+  const replacesZip = activeRelease?.kind === 'dist' || site?.publicationKind === 'dist'
   const posts = useMemo(() => (blog.data ?? []).filter((post) => post.status !== 'archived'), [blog.data])
   const selectedPostIds = useMemo(() => posts.filter((post) => postIds.has(post.id)).map((post) => post.id), [posts, postIds])
   const selectedIds = useMemo(() => publicPages.filter((page) => !excluded.has(page.id)).map((page) => page.id), [publicPages, excluded])
@@ -70,7 +73,7 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
 
   const reset = useCallback(() => {
     keys.current = { prepare: null, activate: null }
-    setPhase('review'); setRelease(null); setError(null); setExcluded(new Set()); setPostIds(new Set()); setRemovedPostIds(new Set()); setIncludeThemeAndMenus(true); setShowPages(false)
+    setPhase('review'); setRelease(null); setError(null); setExcluded(new Set()); setPostIds(new Set()); setRemovedPostIds(new Set()); setIncludeThemeAndMenus(true); setShowPages(false); setSwitchConfirmed(false)
   }, [])
 
   useEffect(() => {
@@ -195,6 +198,20 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
           {phase === 'review' && localIssues.global?.map((issue) => <ErrorNotice key={JSON.stringify([issue.code, issue.resource])} error={{ code: issue.code }} />)}
           {phase === 'review' && (
             <>
+              <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 p-3 text-sm">
+                <p><span className="text-[hsl(var(--muted-foreground))]">Se publica desde:</span> <span className="font-medium">Borrador de Atlas</span></p>
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">Fuente activa hoy: {replacesZip ? 'sitio importado (ZIP)' : firstPublication ? 'ninguna (primera publicación)' : 'Atlas'}.</p>
+              </div>
+              {replacesZip && (
+                <Alert variant="warning" role="alert">
+                  <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                  <div className="space-y-2">
+                    <AlertTitle>Esto reemplaza el ZIP que ven tus visitantes</AlertTitle>
+                    <AlertDescription>El sitio público pasará del ZIP importado al borrador de Atlas. La versión del ZIP no se borra: queda en Publicaciones y puedes volver a ella.</AlertDescription>
+                    <label className="flex items-start gap-2 text-sm"><Checkbox checked={switchConfirmed} onCheckedChange={(value) => setSwitchConfirmed(value === true)} aria-label="Confirmo cambiar la fuente pública a Atlas" className="mt-0.5" /><span>Entiendo que el sitio público cambiará de ZIP a Atlas.</span></label>
+                  </div>
+                </Alert>
+              )}
               <div className="grid grid-cols-3 gap-2">
                 <Tile icon={FileText} tone="blue" value={`${selectedIds.length}/${pageTotal}`} label={pageTotal === 1 ? 'Página' : 'Páginas'} />
                 <Tile icon={Newspaper} tone="orange" value={newPostCount + removedPostIds.size} label="Entradas" />
@@ -352,7 +369,7 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
         <DialogFooter className="shrink-0">
           {phase === 'review' && (<>
             <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button onClick={prepare} disabled={checking || !preflight?.canPublish}>
+            <Button onClick={prepare} disabled={checking || !preflight?.canPublish || (replacesZip && !switchConfirmed)}>
               {errInfo?.reload ? 'Preparar de nuevo' : 'Preparar publicación'}
             </Button>
           </>)}

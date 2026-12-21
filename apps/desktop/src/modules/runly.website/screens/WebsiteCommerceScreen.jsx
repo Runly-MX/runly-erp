@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, CheckboxField, DataTable, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, FormSection, PasswordField, SelectField, StatusPill, TextField } from '@runly/ui'
-import { Store, TicketPercent, Truck } from 'lucide-react'
+import { Button, CheckboxField, ChipTabs, DataTable, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, FormSection, PasswordField, SelectField, StatusPill, TextField } from '@runly/ui'
+import { CalendarClock, CreditCard, TicketPercent, Truck } from 'lucide-react'
 import { toast } from 'sonner'
 import { runly } from '../../../lib/runly.js'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
@@ -16,7 +16,7 @@ const pad = (n) => String(n).padStart(2, '0')
 // datetime-local wants local wall time (YYYY-MM-DDTHH:mm)
 const toDateInput = (v) => { if (!v) return ''; const d = new Date(v); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` }
 
-function SettingsSection({ siteId, token, canEdit, ecommerce }) {
+function SettingsSection({ siteId, token, canEdit, ecommerce, part }) {
   const queryClient = useQueryClient()
   const settings = useQuery({ queryKey: ['website-commerce-settings', siteId], queryFn: () => runly.website.getCommerceSettings(siteId, token), enabled: Boolean(token) })
   const options = useQuery({ queryKey: ['website-commerce-options', siteId], queryFn: () => runly.website.getCommerceOptions(siteId, token), enabled: Boolean(token) })
@@ -34,14 +34,14 @@ function SettingsSection({ siteId, token, canEdit, ecommerce }) {
   const pages = options.data?.data?.bookingPages ?? []
   const webhookUrl = `${window.location.origin.replace(/\/$/, '')}${form.stripe.webhookPath}`
   return <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} className="space-y-6">
-    {ecommerce && <FormSection title="Inventario" description="La tienda vende del mismo inventario que el punto de venta. Mientras el cliente paga, las piezas quedan apartadas.">
+    {ecommerce && part === 'store' && <FormSection title="Inventario" description="La tienda vende del mismo inventario que el punto de venta. Mientras el cliente paga, las piezas quedan apartadas.">
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField label="Vender desde" value={form.stockOutletId ?? NONE} onChange={(v) => setForm({ ...form, stockOutletId: v === NONE || !v ? null : v })} options={outlets} disabled={!canEdit} />
         <TextField label="Minutos de apartado" type="number" min={30} max={1440} value={String(form.reservationMinutes)} onChange={(e) => setForm({ ...form, reservationMinutes: e.target.value })} hint="De 30 a 1440. Al vencer sin pago, las piezas vuelven al inventario." disabled={!canEdit} />
       </div>
       <CheckboxField label="Permitir recoger en tienda" checked={form.pickupEnabled} onChange={(e) => setForm({ ...form, pickupEnabled: e.target.checked })} disabled={!canEdit} />
     </FormSection>}
-    {ecommerce && <FormSection title="Confirmación de pagos (Stripe)" description="Stripe avisa a Runly de cada pago aunque el cliente cierre el navegador. Crea un webhook en Stripe con esta dirección y los eventos checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired y charge.refunded.">
+    {ecommerce && part === 'store' && <FormSection title="Confirmación de pagos (Stripe)" description="Stripe avisa a Runly de cada pago aunque el cliente cierre el navegador. Crea un webhook en Stripe con esta dirección y los eventos checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired y charge.refunded.">
       <TextField label="Dirección del webhook" value={webhookUrl} readOnly onFocus={(e) => e.target.select()} />
       <PasswordField label="Secreto de firma (whsec_…)" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={form.stripe.webhookConfigured ? 'Guardado. Escribe uno nuevo para reemplazarlo.' : 'whsec_…'} autoComplete="off" disabled={!canEdit} />
       <div className="flex flex-wrap items-center gap-2">
@@ -49,11 +49,11 @@ function SettingsSection({ siteId, token, canEdit, ecommerce }) {
       </div>
       <CheckboxField label="Permitir cobros reales (claves live)" checked={form.stripe.liveEnabled} onChange={(e) => setForm({ ...form, stripe: { ...form.stripe, liveEnabled: e.target.checked } })} hint="Apagado: solo se aceptan claves de prueba (sk_test_). Enciéndelo cuando la tienda esté lista para vender." disabled={!canEdit} />
     </FormSection>}
-    <FormSection title="Servicios y citas" description="Páginas de Reservaciones que el sitio muestra en sus bloques de servicios. Los horarios, confirmaciones y políticas siguen en Reservaciones.">
+    {part === 'services' && <FormSection title="Servicios y citas" description="Páginas de Reservaciones que el sitio muestra en sus bloques de servicios. Los horarios, confirmaciones y políticas siguen en Reservaciones.">
       {pages.length ? <div className="space-y-2">{pages.map((p) => <CheckboxField key={p.id} label={`${p.title}${p.published ? '' : ' (sin publicar)'}`} checked={form.bookingPageIds.includes(p.id)} onChange={(e) => setForm({ ...form, bookingPageIds: e.target.checked ? [...form.bookingPageIds, p.id] : form.bookingPageIds.filter((id) => id !== p.id) })} disabled={!canEdit} />)}</div>
         : <p className="text-sm text-[hsl(var(--muted-foreground))]">Aún no hay páginas en Reservaciones.</p>}
       <CheckboxField label="Permitir solicitudes de soporte desde Mi cuenta" checked={form.supportEnabled} onChange={(e) => setForm({ ...form, supportEnabled: e.target.checked })} disabled={!canEdit} />
-    </FormSection>
+    </FormSection>}
     {canEdit && <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Guardando…' : 'Guardar'}</Button>}
   </form>
 }
@@ -119,6 +119,7 @@ export default function WebsiteCommerceScreen({ siteId }) {
   const site = useSite(siteId)
   const canEdit = caps.effectivePermissions?.includes('website.commerce.manage')
   const ecommerce = draftType(site.data) === 'ecommerce'
+  const [tab, setTab] = useState(null)
   const [coupon, setCoupon] = useState(undefined)
   const [method, setMethod] = useState(undefined)
   const coupons = useQuery({ queryKey: ['website-coupons', siteId], queryFn: () => runly.website.listCoupons(siteId, token), enabled: Boolean(token && ecommerce) })
@@ -136,15 +137,21 @@ export default function WebsiteCommerceScreen({ siteId }) {
     { id: 'price', header: 'Costo', accessorFn: (m) => m.price, cell: ({ row }) => (row.original.price > 0 ? formatMoney(row.original.price, 'mxn') : 'Gratis') },
     { id: 'active', header: 'Estado', accessorFn: (m) => m.active, cell: ({ row }) => <StatusPill tone={row.original.active ? 'success' : 'neutral'} size="sm">{row.original.active ? 'Activo' : 'Inactivo'}</StatusPill> },
   ], [canEdit])
+  const tabs = [
+    ...(ecommerce ? [{ value: 'store', label: 'Inventario y pagos', icon: CreditCard }, { value: 'coupons', label: 'Cupones', icon: TicketPercent }, { value: 'shipping', label: 'Entregas', icon: Truck }] : []),
+    { value: 'services', label: 'Servicios y citas', icon: CalendarClock },
+  ]
+  const current = tabs.some((item) => item.value === tab) ? tab : tabs[0].value
   return (
-    <div className="space-y-8 p-4 md:p-6">
-      <SiteSectionHeader icon={Store} tone="emerald" title="Tienda y servicios" description="Inventario, confirmación de pagos, cupones, entregas y las páginas de reservas que muestra el sitio." />
-      <SettingsSection siteId={siteId} token={token} canEdit={canEdit} ecommerce={ecommerce} />
-      {ecommerce && <section className="space-y-3">
+    <div className="space-y-5 p-4 md:p-6">
+      <SiteSectionHeader title="Tienda y servicios" description="Cómo vende el sitio (inventario, pagos, cupones, entregas) y qué páginas de reservas muestra." />
+      <ChipTabs ariaLabel="Secciones de tienda y servicios" showDescription={false} tabs={tabs} value={current} onChange={setTab} />
+      {(current === 'store' || current === 'services') && <SettingsSection siteId={siteId} token={token} canEdit={canEdit} ecommerce={ecommerce} part={current} />}
+      {ecommerce && current === 'coupons' && <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Cupones</h2>{canEdit && <Button type="button" variant="outline" onClick={() => setCoupon(null)}>Nuevo cupón</Button>}</div>
         <DataTable mobileCards columns={couponCols} data={coupons.data?.data ?? []} getRowId={(c) => c.id} isLoading={coupons.isPending} showToolbar={false} pageSize={10} stateKey={`website-coupons-${siteId}`} emptyIcon={TicketPercent} emptyTitle="Sin cupones" emptyDescription="Crea un código para ofrecer descuentos en el carrito." />
       </section>}
-      {ecommerce && <section className="space-y-3">
+      {ecommerce && current === 'shipping' && <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Entregas</h2>{canEdit && <Button type="button" variant="outline" onClick={() => setMethod(null)}>Nuevo método</Button>}</div>
         <DataTable mobileCards columns={methodCols} data={methods.data?.data ?? []} getRowId={(m) => m.id} isLoading={methods.isPending} showToolbar={false} pageSize={10} stateKey={`website-shipping-${siteId}`} emptyIcon={Truck} emptyTitle="Sin métodos de entrega" emptyDescription="Sin métodos, el carrito no pide dirección ni cobra envío." />
       </section>}

@@ -23,7 +23,7 @@ import { SiteStatusChip } from '../../components/SiteStatusChip.jsx'
 
 const TYPE_LABEL = { website: 'Sitio informativo', ecommerce: 'Sitio con Catálogo', blog: 'Blog', landing: 'Landing' }
 
-// A browser-window thumbnail: the card reads as "a website" at a glance and the whole surface opens it.
+// Real data only (address, type, counts, state). There is no stored screenshot of a site, so no thumbnail is drawn.
 function SiteCard({ site, onOpen }) {
   const state = deriveSiteState(site, null)
   const address = site.liveDomain || site.domain || null
@@ -32,13 +32,9 @@ function SiteCard({ site, onOpen }) {
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
   return (
     <li className="group relative flex flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] transition-colors hover:border-[hsl(var(--foreground))]/30 focus-within:ring-2 focus-within:ring-[hsl(var(--ring))]">
-      <div className="flex h-28 flex-col bg-[hsl(var(--muted))]/60" aria-hidden="true">
-        <div className="flex items-center gap-1.5 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/70 px-3 py-2">
-          <span className="h-2 w-2 rounded-full bg-[hsl(var(--border))]" /><span className="h-2 w-2 rounded-full bg-[hsl(var(--border))]" /><span className="h-2 w-2 rounded-full bg-[hsl(var(--border))]" />
-          <span className="ml-2 min-w-0 flex-1 truncate rounded-md bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{address ?? 'Sin dirección todavía'}</span>
-        </div>
-        <div className="flex flex-1 items-center justify-center text-4xl font-semibold text-[hsl(var(--muted-foreground))]/50">{(site.name ?? '?').trim().charAt(0).toUpperCase()}</div>
-      </div>
+      <p className="flex items-center gap-2 border-b border-[hsl(var(--border))] px-4 py-2 text-xs text-[hsl(var(--muted-foreground))]">
+        <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{address ?? 'Sin dirección todavía'}</span>
+      </p>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

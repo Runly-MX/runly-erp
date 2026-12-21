@@ -9,18 +9,18 @@ const MODE_META = {
 }
 
 // Analytics mode + Cloudflare Turnstile keys (presentation only; state lives in WebsiteSettingsScreen).
-export function SettingsAnalyticsCard({ form, setForm, modeOptions, secretSet, secretChanged, onSecretChange, onSubmit, saving }) {
+export function SettingsAnalyticsCard({ part = 'measurement', form, setForm, modeOptions, secretSet, secretChanged, onSecretChange, onSubmit, saving }) {
   const options = modeOptions.map((option) => ({ ...option, ...MODE_META[option.value] }))
   return (
     <SettingsCard
       icon={BarChart3}
       tone="violet"
       scope="site"
-      title="Analítica y protección de formularios"
-      description="Controla la medición de visitas y las claves de Cloudflare Turnstile contra el spam."
+      title={part === 'measurement' ? 'Medición de visitas' : 'Protección contra spam'}
+      description={part === 'measurement' ? 'Qué se mide en el sitio público y bajo qué condiciones. Los datos van a Growth.' : 'Claves de Cloudflare Turnstile para los formularios y el acceso de clientes del sitio.'}
     >
       <form onSubmit={onSubmit} className="space-y-5">
-        <fieldset className="space-y-3">
+        {part === 'measurement' && <fieldset className="space-y-3">
           <legend className="mb-3 text-sm font-medium">Modo de analítica</legend>
           <ChoiceCardGroup
             ariaLabel="Modo de analítica"
@@ -33,9 +33,9 @@ export function SettingsAnalyticsCard({ form, setForm, modeOptions, secretSet, s
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             Runly respeta siempre Do Not Track. El modo con consentimiento no envía eventos hasta que el visitante lo autoriza.
           </p>
-        </fieldset>
+        </fieldset>}
 
-        <fieldset className="space-y-4 border-t border-[hsl(var(--border))] pt-5">
+        {part === 'protection' && <fieldset className="space-y-4">
           <legend className="sr-only">Turnstile</legend>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden />Cloudflare Turnstile</p>
@@ -57,10 +57,10 @@ export function SettingsAnalyticsCard({ form, setForm, modeOptions, secretSet, s
               placeholder={secretSet ? '••••••••' : 'Clave secreta'}
             />
           </div>
-        </fieldset>
+        </fieldset>}
 
         <div className="flex justify-end border-t border-[hsl(var(--border))] pt-4">
-          <Button type="submit" disabled={saving} className="w-full sm:w-auto">{saving ? 'Guardando...' : 'Guardar analítica'}</Button>
+          <Button type="submit" disabled={saving} className="w-full sm:w-auto">{saving ? 'Guardando...' : part === 'measurement' ? 'Guardar medición' : 'Guardar protección'}</Button>
         </div>
       </form>
     </SettingsCard>

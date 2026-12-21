@@ -2,7 +2,7 @@ import { companyFetch } from '../../../lib/companyFetch.js'
 import { useState, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button, ChipTabs, EmptyState, ErrorState, Skeleton } from '@runly/ui'
-import { BarChart3, Globe, Mail, Users } from 'lucide-react'
+import { BarChart3, Globe, Mail, ShieldCheck, Users } from 'lucide-react'
 import { SiteSectionHeader } from '../components/SiteSectionHeader.jsx'
 import { SettingsCard } from '../components/SettingsCard.jsx'
 import { SettingsSmtpCard } from '../components/SettingsSmtpCard.jsx'
@@ -240,7 +240,7 @@ export default function WebsiteSettingsScreen({ siteId: siteIdProp = null }) {
       icon={Mail}
       tone="emerald"
       title="Correo y analítica"
-      description="Ajusta el envío de correos, la medición de visitas y la protección de formularios."
+      description="Cuatro ajustes separados: el correo de salida (toda la empresa), la medición de visitas, la protección contra spam y las cuentas de los clientes del sitio."
     />
   )
 
@@ -278,8 +278,9 @@ export default function WebsiteSettingsScreen({ siteId: siteIdProp = null }) {
   const tabs = [
     ...(!scoped ? [{ value: 'source', label: 'Fuente del sitio', icon: Globe }] : []),
     { value: 'smtp', label: 'Correo', icon: Mail },
-    { value: 'analytics', label: 'Analítica', icon: BarChart3 },
-    { value: 'accounts', label: 'Cuentas', icon: Users },
+    { value: 'analytics', label: 'Medición', icon: BarChart3 },
+    { value: 'protection', label: 'Protección', icon: ShieldCheck },
+    { value: 'accounts', label: 'Cuentas de clientes', icon: Users },
   ]
 
   return (
@@ -343,8 +344,9 @@ export default function WebsiteSettingsScreen({ siteId: siteIdProp = null }) {
           />
         )}
 
-        {tab === 'analytics' && (
+        {(tab === 'analytics' || tab === 'protection') && (
           <SettingsAnalyticsCard
+            part={tab === 'analytics' ? 'measurement' : 'protection'}
             form={captureForm}
             setForm={setCaptureForm}
             modeOptions={ANALYTICS_MODE_OPTIONS}
