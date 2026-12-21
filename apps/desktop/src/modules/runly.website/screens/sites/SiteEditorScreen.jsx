@@ -1,3 +1,4 @@
+import { resolveSiteTheme } from '../../../../website/siteTheme.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -229,9 +230,10 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [draft, editorKey, privateAssets.query.isPending],
   )
+  const headingWeight = useMemo(() => resolveSiteTheme({ baseTokens: defaultTheme.tokens, siteTheme: themeQuery.data }).headingWeight, [themeQuery.data])
   const theme = useMemo(() => {
-    const tokens = themeQuery.data?.tokens
-    return tokens ? defineTheme({ ...defaultTheme, id: 'site-theme', name: 'Tema del sitio', tokens: { ...defaultTheme.tokens, ...tokens } }) : defaultTheme
+    if (!themeQuery.data?.tokens) return defaultTheme
+    return defineTheme({ ...defaultTheme, id: 'site-theme', name: 'Tema del sitio', tokens: resolveSiteTheme({ baseTokens: defaultTheme.tokens, siteTheme: themeQuery.data }).tokens })
   }, [themeQuery.data])
   const formsQuery = useQuery({
     queryKey: ['website', companyId, 'site', siteId, 'forms'],
@@ -411,7 +413,7 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
           </Alert>
         )}
         {saveError && <div className="m-3"><ErrorNotice error={saveError} /></div>}
-        <div className="relative min-h-0 flex-1">
+        <div className="relative min-h-0 flex-1" data-runly-heading-weight={headingWeight ?? undefined} style={headingWeight ? { '--runly-heading-weight': headingWeight } : undefined}>
           <AtlasWebBuilderEditor
             key={editorKey}
             blocks={blocks}

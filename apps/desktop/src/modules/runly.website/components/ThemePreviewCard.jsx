@@ -1,15 +1,17 @@
 import { Eye } from 'lucide-react'
+import { paletteOf } from '../../../website/siteTheme.js'
 
 const FALLBACK = { primary: '#6366f1', secondary: '#64748b', accent: '#f59e0b', background: '#ffffff', surface: '#f8fafc', text: '#111827', muted: '#6b7280', border: '#e2e8f0' }
 
 // Sample of the theme painted with the unsaved edits. It uses placeholder content; the real pages open through `realPreview`.
 export function ThemePreviewCard({ tokens = {}, typography = {}, isDirty, realPreview = null }) {
-  // Builder themes keep their palette under tokens.color.
-  const c = tokens.color && typeof tokens.color === 'object' ? tokens.color : null
-  const t = c ? { ...FALLBACK, primary: c.primary, secondary: c.fg, accent: c.accent, background: c.bg, surface: c.bg, text: c.fg, muted: c.muted } : { ...FALLBACK, ...tokens }
-  const heading = { fontFamily: typography.headingFont, fontWeight: typography.headingWeight }
-  const body = { fontFamily: typography.bodyFont }
-  const swatches = ['primary', 'secondary', 'accent', 'background', 'surface', 'text']
+  // One palette from either theme shape (builder tokens.color or flat keys), the same mapping the renderer uses.
+  const p = paletteOf(tokens, {})
+  const t = { ...FALLBACK, primary: p.primary ?? FALLBACK.primary, secondary: p.fg ?? p.secondary ?? FALLBACK.secondary, accent: p.accent ?? FALLBACK.accent, background: p.bg ?? p.background ?? FALLBACK.background, surface: p.surface ?? p.bg ?? p.background ?? FALLBACK.surface, text: p.fg ?? p.text ?? FALLBACK.text, muted: p.muted ?? FALLBACK.muted, border: p.border ?? FALLBACK.border }
+  // Builder themes keep their families in tokens.font (what the renderer reads); older themes in typography.
+  const heading = { fontFamily: tokens.font?.heading ?? typography.headingFont, fontWeight: typography.headingWeight }
+  const body = { fontFamily: tokens.font?.sans ?? tokens.font?.body ?? typography.bodyFont }
+  const swatches = [['primary', 'Principal'], ['accent', 'Acento'], ['background', 'Fondo'], ['surface', 'Superficie'], ['text', 'Texto'], ['muted', 'Atenuado']]
 
   return (
     <section aria-label="Vista previa del tema" className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] lg:sticky lg:top-6">
@@ -42,9 +44,9 @@ export function ThemePreviewCard({ tokens = {}, typography = {}, isDirty, realPr
           </div>
         </div>
         <ul className="mt-3 flex flex-wrap gap-2" aria-label="Paleta">
-          {swatches.map((key) => (
-            <li key={key} className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--border))] py-0.5 pl-0.5 pr-2 text-[11px] font-mono text-[hsl(var(--muted-foreground))]">
-              <span className="h-4 w-4 rounded-full border border-black/10" style={{ background: t[key] }} aria-hidden />{t[key]}
+          {swatches.map(([key, label]) => (
+            <li key={key} title={label} className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--border))] py-0.5 pl-0.5 pr-2 text-[11px] font-mono text-[hsl(var(--muted-foreground))]">
+              <span className="h-4 w-4 rounded-full border border-black/10" style={{ background: t[key] }} aria-hidden /><span className="font-sans">{label}</span>{t[key]}
             </li>
           ))}
         </ul>

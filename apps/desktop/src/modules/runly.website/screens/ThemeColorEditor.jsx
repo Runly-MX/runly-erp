@@ -39,6 +39,14 @@ const BUILDER_KEYS = [
   { key: 'border',    label: 'Bordes' },
   { key: 'danger',    label: 'Error' },
 ]
+// <input type=color> only accepts #rrggbb; anything else (3-digit hex, names, rgb()) used to show black next to the
+// real color. The picker and the swatch both use the normalized value, the text field keeps what was typed.
+export function toHex6(value) {
+  const v = String(value ?? '').trim()
+  if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase()
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(v)
+  return short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toLowerCase() : null
+}
 export const isBuilderTheme = (tokens) => Boolean(tokens?.color && typeof tokens.color === 'object')
 
 export default function ThemeColorEditor({ tokens = {}, onChange }) {
@@ -60,23 +68,27 @@ export default function ThemeColorEditor({ tokens = {}, onChange }) {
           <div key={key} className="flex items-center gap-3 p-3 rounded-lg border border-[hsl(var(--border))]">
             <input
               type="color"
-              value={merged[key] || '#000000'}
+              value={toHex6(merged[key]) ?? '#000000'}
               onChange={(e) => handleChange(key, e.target.value)}
+              aria-label={`Elegir ${label}`}
               className="w-8 h-8 rounded cursor-pointer border border-[hsl(var(--border))] p-0.5 bg-transparent"
             />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-[hsl(var(--foreground))]">{label}</p>
               <input
                 type="text"
+                aria-label={`Valor de ${label}`}
+                spellCheck={false}
                 value={merged[key] || ''}
                 onChange={(e) => handleChange(key, e.target.value)}
                 className="text-xs font-mono text-[hsl(var(--muted-foreground))] bg-transparent border-none outline-none w-full"
                 placeholder="#000000"
               />
             </div>
+            {merged[key] && !toHex6(merged[key]) && <span className="text-[10px] text-amber-700 dark:text-amber-300" role="status">Formato no editable con el selector</span>}
             <div
               className="w-6 h-6 rounded-full border border-[hsl(var(--border))] shrink-0"
-              style={{ backgroundColor: merged[key] }}
+              style={{ backgroundColor: toHex6(merged[key]) ?? merged[key] }}
             />
           </div>
         ))}

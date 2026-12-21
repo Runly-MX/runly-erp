@@ -32,7 +32,7 @@ export default function ThemeTypographyEditor({ typography = {}, onChange, token
   return (
     <div className="space-y-4">
       <p className="text-xs text-[hsl(var(--muted-foreground))]">
-        Define la tipografia del sitio publico.
+        Tipografía global del sitio. El tamaño base escala todos los textos; el peso se aplica a los títulos que no tienen uno propio en su página (un título con peso propio lo conserva).
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

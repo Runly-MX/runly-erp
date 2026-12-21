@@ -27,6 +27,7 @@ import { ThemePreviewCard } from "../components/ThemePreviewCard.jsx";
 import { createWebsiteApi, newIdempotencyKey } from "../lib/websiteApi.js";
 import { useScopedSite } from "../hooks/useScopedSite.js";
 import { toast } from "sonner";
+import { defaultTheme } from "@raulbellosom/atlas-web-builder";
 import { usePersistedTab } from "../../../hooks/usePersistedTab.js";
 import ThemeColorEditor from "./ThemeColorEditor.jsx";
 import ThemeTypographyEditor from "./ThemeTypographyEditor.jsx";
@@ -41,6 +42,22 @@ async function apiGet(path, token) {
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+// The real preview renders the SAVED draft with the theme CHOSEN for it, on the isolated preview origin (a separate
+// tab: it cannot be embedded without weakening isolation). So the edits must be saved and the theme chosen first.
+function RealPreviewSteps({ saved, chosen, action }) {
+  const rows = [['Guardar los cambios del tema', saved], ['Elegir este tema para el borrador', chosen]]
+  return (
+    <div className="space-y-2 rounded-lg border border-[hsl(var(--border))] p-3">
+      <p className="text-sm font-semibold">Ver el impacto en tus páginas reales</p>
+      <ol className="space-y-1 text-xs">
+        {rows.map(([label, done], i) => <li key={label} className="flex items-center gap-2"><span className={`grid h-4 w-4 place-items-center rounded-full text-[10px] font-semibold ${done ? 'bg-emerald-500 text-white' : 'bg-[hsl(var(--muted))]'}`}>{done ? '✓' : i + 1}</span><span className={done ? 'text-[hsl(var(--muted-foreground))]' : 'font-medium'}>{label}</span></li>)}
+      </ol>
+      <p className="text-xs text-[hsl(var(--muted-foreground))]">Se abre privada y de solo lectura en otra pestaña (aislada por seguridad; caduca en 15 minutos).</p>
+      {action}
+    </div>
+  )
 }
 
 export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
@@ -186,6 +203,13 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
     setIsDirty(true);
   }
 
+  // Back to Atlas' base palette and fonts (builder themes) or empty typography (older themes); saved only on Guardar.
+  function resetStyles() {
+    const builder = draft.tokens?.color && typeof draft.tokens.color === "object";
+    setDraft({ tokens: builder ? { ...draft.tokens, color: { ...defaultTheme.tokens.color }, font: { ...defaultTheme.tokens.font } } : {}, typography: {} });
+    setIsDirty(true);
+  }
+
   if (siteQuery.isPending) return <LoadingState variant="page" />;
 
   if (!siteId) {
@@ -257,6 +281,7 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
                         ? <StatusPill tone="success" icon={CheckCircle2}>Publicado</StatusPill>
                         : <StatusPill tone="warning" icon={FileEdit}>En el borrador · se publica al publicar</StatusPill>
                     )}
+                    <Button size="sm" variant="ghost" onClick={resetStyles} title="Vuelve a los colores y fuentes base de Atlas; no se guarda hasta que pulses Guardar tema">Restablecer</Button>
                     <Button size="sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isDirty}>
                       <Save className="mr-1.5 h-4 w-4" aria-hidden />
                       {saveMutation.isPending ? "Guardando..." : "Guardar tema"}
@@ -273,7 +298,7 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
             ) : null}
           </div>
 
-          <ThemePreviewCard tokens={draft.tokens} typography={draft.typography} isDirty={isDirty} realPreview={<CapabilityButton capability={caps.previewSite} variant="outline" size="sm" onClick={() => setRealPreviewOpen(true)}><Eye className="mr-1.5 h-4 w-4" aria-hidden />Ver el borrador del sitio</CapabilityButton>} />
+          <ThemePreviewCard tokens={draft.tokens} typography={draft.typography} isDirty={isDirty} realPreview={<RealPreviewSteps saved={!isDirty} chosen={appliedThemeId === activeThemeId} action={<CapabilityButton capability={caps.previewSite} variant="outline" size="sm" disabled={isDirty || appliedThemeId !== activeThemeId} onClick={() => setRealPreviewOpen(true)}><Eye className="mr-1.5 h-4 w-4" aria-hidden />Abrir el borrador en una pestaña segura</CapabilityButton>} />} />
         </div>
       )}
 

@@ -1,3 +1,4 @@
+import { resolveSiteTheme } from '../../../website/siteTheme.js'
 import { draftType } from '../lib/websiteMode.js'
 import { createWebsiteApi } from '../lib/websiteApi.js'
 import { editableSections } from '../lib/editableSections.js'
@@ -201,7 +202,7 @@ export default function WebsitePageEditorScreen({
         ...defaultTheme,
         id: "atlas-site",
         name: "Site Theme",
-        tokens: { ...defaultTheme.tokens, ...themeData.tokens },
+        tokens: resolveSiteTheme({ baseTokens: defaultTheme.tokens, siteTheme: themeData }).tokens,
       })
     : defaultTheme,[themeData]);
 

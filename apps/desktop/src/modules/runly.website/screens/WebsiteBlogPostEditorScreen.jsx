@@ -1,3 +1,4 @@
+import { resolveSiteTheme } from '../../../website/siteTheme.js'
 import { companyFetch } from '../../../lib/companyFetch.js'
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -168,7 +169,7 @@ export default function WebsiteBlogPostEditorScreen({ siteId: siteIdProp = null,
         ...defaultTheme,
         id: "atlas-site",
         name: "Site Theme",
-        tokens: { ...defaultTheme.tokens, ...themeData.tokens },
+        tokens: resolveSiteTheme({ baseTokens: defaultTheme.tokens, siteTheme: themeData }).tokens,
       })
     : defaultTheme, [themeData]);
 

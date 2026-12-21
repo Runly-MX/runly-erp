@@ -7,6 +7,7 @@ import {
   restaurantRunlyBlocks,
 } from './runlyBlocks/index.js'
 import { RunlySiteFrame } from './RunlySiteFrame.jsx'
+import { resolveSiteTheme } from './siteTheme.js'
 
 const ALL_BLOCKS = [
   ...baseBlocks,
@@ -17,14 +18,8 @@ const ALL_BLOCKS = [
 ]
 
 export function WebsitePageRenderer({ page, theme }) {
-  const resolvedTheme = theme?.tokens
-    ? defineTheme({
-        ...defaultTheme,
-        id: 'atlas-site',
-        name: 'Site Theme',
-        tokens: { ...defaultTheme.tokens, ...theme.tokens },
-      })
-    : defaultTheme
+  const { tokens, headingWeight } = resolveSiteTheme({ baseTokens: defaultTheme.tokens, siteTheme: theme })
+  const resolvedTheme = theme?.tokens ? defineTheme({ ...defaultTheme, id: 'atlas-site', name: 'Site Theme', tokens }) : defaultTheme
 
   if (!page?.publishedBuilderData) {
     return (
@@ -50,7 +45,7 @@ export function WebsitePageRenderer({ page, theme }) {
 
   return (
     <AtlasWebBuilderProvider blocks={ALL_BLOCKS} theme={resolvedTheme}>
-      <RunlySiteFrame>
+      <RunlySiteFrame headingWeight={headingWeight}>
         <AtlasWebRenderer page={parsedPage} mode="public" />
       </RunlySiteFrame>
     </AtlasWebBuilderProvider>
