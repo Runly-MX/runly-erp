@@ -1,6 +1,9 @@
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
+// The Atlas version the host renders with: the lab candidate when one is selected, otherwise the adopted pin.
+export const ADOPTED_ATLAS_VERSION = require('../../../package.json').dependencies['@raulbellosom/atlas-web-builder']
+export const activeAtlasVersion = (env = process.env) => websiteCandidateCatalogs(env)?.version ?? ADOPTED_ATLAS_VERSION
 // Explicit lab profile. The normal production dependency and immutable catalogs
 // keep their existing versions until the package is released and adopted.
 export function websiteCandidateCatalogs(env = process.env) {

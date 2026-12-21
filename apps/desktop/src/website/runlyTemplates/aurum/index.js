@@ -33,6 +33,12 @@ export const AURUM_COMPOSITIONS = LIBRARY.map(([name, build], i) => {
 
 export const aurumTemplate = {
   id: 'atlas-aurum',
+  // Atlas Next template contract (packages/studio-interchange/src/website-template-contract.js). Atlas 0.14.0 suffices:
+  // its theme color references fall back to their hex there; 0.15.0 makes them follow the theme.
+  version: '1.0.0',
+  siteModes: ['ecommerce'],
+  builder: { min: '0.14.0' },
+  category: 'tienda',
   label: 'Aurum · Luxury Commerce',
   description: 'Alta joyería editorial: tienda completa con catálogo, ficha, carrito, cuenta y diario, sobre el catálogo real.',
   color: '#B8956A',

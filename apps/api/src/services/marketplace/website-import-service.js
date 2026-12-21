@@ -12,6 +12,7 @@ import {createWebsiteTemplatePreparationService} from '../website-template-prepa
 import {createFileAccess} from '../files/access.js'
 import {websiteReleasePath} from '../website-release-service.js'
 import {WEBSITE_AV_MAX_BYTES} from '../files-service.js'
+import {describeWebsitePackage} from '../../../../../packages/studio-interchange/src/website-template-contract.js'
 
 const catalogs=WEBSITE_BUILDER_CATALOGS, sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 export const installRequestSchema=z.strictObject({ref:resourceRefSchema,pageIds:z.array(z.string().max(512)).min(1).max(24),expectedRevision:z.number().int().nonnegative(),includeTheme:z.boolean(),replaceExisting:z.boolean().default(false),formMode:z.enum(['disabled','local']).default('disabled'),accountsMode:z.enum(['keep','enable']).optional(),acceptWarnings:z.literal(true)})
@@ -109,7 +110,9 @@ export function createWebsiteMarketplaceService({prisma,gate,filesService,supaba
     const preparation=createWebsiteTemplatePreparationService({prisma:tx,files,readFile,builderCatalogs:catalogs,builderCatalogIdentities:WEBSITE_BUILDER_CATALOG_IDENTITIES})
     const prepared=await preparation.prepare({...a,bytes:archives.get(data),bindings})
     const pages=prepared.pages.filter(p=>body.pageIds.includes(p.path)).map(p=>({id:p.path,label:p.title,routePath:p.path,document:p.document}))
-    const applied=await templates.applyBundle({...a,...body},{source:preview.source,title:data.manifest.title,pages,themeTokens:prepared.themeTokens},tx)
+    const applied=await templates.applyBundle({...a,...body},{source:preview.source,title:data.manifest.title,pages,themeTokens:prepared.themeTokens,
+      // Same contract description as a built-in template: id and version recorded on the install, Atlas minimum checked again.
+      descriptor:describeWebsitePackage({manifest:data.manifest,content:{theme:prepared.portableTheme}},{id:preview.source?.resourceKey??null,version:/^\d+\.\d+\.\d+$/.test(preview.source?.version??'')?preview.source.version:null})},tx)
     // The accounts realm of the site is switched on in the same transaction as the install (all or nothing); nothing else is created.
     if(body.accountsMode==='enable')await tx.externalRealm.upsert({where:{moduleKey_ownerId:{moduleKey:'runly.website',ownerId:a.siteId}},create:{companyId:a.companyId,moduleKey:'runly.website',ownerId:a.siteId,enabled:true},update:{enabled:true}})
     const result={...applied,assets:bindings,source:preview.source,jobId:row.id,formsMode:body.formMode,warnings:data.warnings}

@@ -20,7 +20,8 @@
     "./audiovisual": "./src/audiovisual.js",
     "./website-components": "./src/website-components.js",
     "./website-effects": "./src/website-effects.js",
-    "./website-requirements": "./src/website-requirements.js"
+    "./website-requirements": "./src/website-requirements.js",
+    "./website-template-contract": "./src/website-template-contract.js"
   },
   "dependencies": {
     "jszip": "3.10.1",

@@ -8,6 +8,8 @@ import {applyTemplateBranding} from './website-template-branding.js'
 import {bindContactForm,ensureTemplateForm,placeholdersIn,usesContactForm} from './website-template-forms.js'
 import {installTemplateAssets,replaceTemplateAssets,templateAssetPaths} from './website-template-assets.js'
 import {validateFragment,MAX_COMPOSITIONS_PER_SITE} from './website-composition-service.js'
+import {checkTemplateCompatibility,describeBuiltInTemplate} from '../../../../packages/studio-interchange/src/website-template-contract.js'
+import {activeAtlasVersion} from '../routes/website/candidate-catalogs.js'
 
 // A template theme may override any token group (color, font, radius, button, card), never the scale tokens.
 export const mergeTemplateTokens=(base,custom={})=>Object.fromEntries(Object.entries(base).map(([group,value])=>[group,custom[group]&&typeof value==='object'?{...value,...custom[group]}:value]))
@@ -40,7 +42,7 @@ export function createWebsiteTemplateService({prisma,files,readAsset}) {
       compositions=compositions.map(c=>({...c,fragment:replaceTemplateAssets(c.fragment,refs)}))
     }
     const pages=selected.map(p=>({...p,document:applyTemplateBranding(conformTemplateDocument(normalizeWebsiteDocument(p.page,{strict:true})),branding??{})}))
-    return applyResolved(a,{...template,compositions},pages)
+    return applyResolved(a,{...template,compositions,descriptor:describeBuiltInTemplate(template)},pages)
   }
   async function applyResolved(a,template,pages,{tx:provided,formMode='local',allowDropForms=true}={}) {
     const branding=a.branding??null
@@ -49,6 +51,11 @@ export function createWebsiteTemplateService({prisma,files,readAsset}) {
       return drafts.receipt(tx,{...a,actorId:a.access.actorId},`template.apply:${a.siteId}`,{templateId:a.templateId??template.id,pageIds:[...a.pageIds].sort(),includeTheme:Boolean(a.includeTheme),replaceExisting:Boolean(a.replaceExisting),branding,expectedRevision:a.expectedRevision,...(!allowDropForms?{formMode}:{})},async()=>{
         const site=await tx.websiteSite.findFirst({where:{id:a.siteId,companyId:a.companyId,enabled:true}})
         if(!site)throw notFound('Recurso');drafts.expected(site.draftRevision,a.expectedRevision)
+        // Template contract: Atlas minimum and, for built-in templates that declare them, the site modes. Nothing is written on failure.
+        const descriptor=template.descriptor??null
+        const issues=descriptor?checkTemplateCompatibility(descriptor,{atlasVersion:activeAtlasVersion(),siteType:descriptor.origin==='builtin'?site.siteType:null}):[]
+        if(issues.length)throw new WebsiteServiceError(issues[0].message,409,issues[0].code)
+        const versionTag=descriptor?{templateVersion:descriptor.version,contract:descriptor.contract}:{}
         const existing=await tx.websitePage.findMany({where:{companyId:a.companyId,siteId:a.siteId},select:{id:true,enabled:true,routePath:true,draftMetadata:true}})
         const clashes=existing.filter(row=>pages.some(p=>row.routePath===p.routePath||row.draftMetadata?.routePath===p.routePath))
         // Replacing deletes only the draft pages whose route the template takes; the public version changes on the next publish.
@@ -104,9 +111,9 @@ export function createWebsiteTemplateService({prisma,files,readAsset}) {
             installed++;room--
           }
         }
-        await tx.auditLog.create({data:{actorId:a.access.actorId,moduleKey:'runly.website',entityType:'website.site',entityId:a.siteId,action:'template.apply',metadata:{companyId:a.companyId,templateId:a.templateId,pageIds:created.map(p=>p.id),designs:installed}}})
+        await tx.auditLog.create({data:{actorId:a.access.actorId,moduleKey:'runly.website',entityType:'website.site',entityId:a.siteId,action:'template.apply',metadata:{companyId:a.companyId,templateId:a.templateId??template.id,...versionTag,pageIds:created.map(p=>p.id),designs:installed}}})
         const final=await tx.websiteSite.findUnique({where:{id:a.siteId}})
-        return {siteId:a.siteId,pages:created,replaced:clashes.length,designs:installed,firstPageId:created[0].id,draftRevision:final.draftRevision,publicReleaseUnchanged:true}
+        return {siteId:a.siteId,templateId:a.templateId??template.id,templateVersion:descriptor?.version??null,pages:created,replaced:clashes.length,designs:installed,firstPageId:created[0].id,draftRevision:final.draftRevision,publicReleaseUnchanged:true}
       })
     }
     return provided?execute(provided):prisma.$transaction(execute,{timeout:30000})
@@ -116,7 +123,7 @@ export function createWebsiteTemplateService({prisma,files,readAsset}) {
     if(a.includeTheme)for(const permission of ['website.site.update','website.theme.update'])assertWebsiteAccess(a.access,a.companyId,permission)
     if(bundle.pages.some(p=>p.routePath==='/'))assertWebsiteAccess(a.access,a.companyId,'website.site.update')
     if(a.replaceExisting)for(const permission of ['website.pages.update','website.pages.delete'])assertWebsiteAccess(a.access,a.companyId,permission)
-    return applyResolved(a,{id:bundle.source.releaseId,label:bundle.title,themeTokens:bundle.themeTokens},bundle.pages,{tx,formMode:a.formMode,allowDropForms:false})
+    return applyResolved(a,{id:bundle.source.releaseId,label:bundle.title,themeTokens:bundle.themeTokens,descriptor:bundle.descriptor??null},bundle.pages,{tx,formMode:a.formMode,allowDropForms:false})
   }
   return {apply,applyBundle}
 }
