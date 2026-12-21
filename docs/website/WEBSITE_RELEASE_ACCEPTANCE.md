@@ -1,6 +1,6 @@
 # Runly Website — liberación y aceptación comercial (W1–W6)
 
-Fecha: 2026-12-20. Alcance: consolidar ERP, Atlas Web Builder y Developer Hub en un candidato instalable y actualizable. Sin W7, sin MirAI y sin funciones nuevas. Este documento es el manifiesto de liberación: **ninguna acción externa irreversible se ejecuta sin la autorización expresa del propietario.** Eso incluye push, npm, GitHub Packages, imágenes, VPS y Stripe.
+Fecha: 2026-12-20. Alcance: consolidar ERP, Atlas Web Builder y Developer Hub en un candidato instalable y actualizable. Sin W7, sin MirAI y sin funciones nuevas. Este documento es el manifiesto de liberación: **ninguna acción externa irreversible se ejecuta sin la autorización expresa del propietario.** Eso incluye push, npm, GitHub Packages, imágenes, VPS y Stripe. **Los apartados A y B de §6 se ejecutaron el 2026-12-20 con autorización del propietario; el registro está en §12.** El apartado C (piloto) sigue pendiente.
 
 Antecedentes: `WEBSITE_W4_REVIEW.md`, `WEBSITE_W5_REVIEW.md` y `WEBSITE_W6_REVIEW.md`.
 
@@ -8,7 +8,7 @@ Antecedentes: `WEBSITE_W4_REVIEW.md`, `WEBSITE_W5_REVIEW.md` y `WEBSITE_W6_REVIE
 
 | # | Ámbito | Veredicto |
 |---|---|---|
-| 1 | Liberación técnica | **APTO CON CONDICIONES.** El candidato está completo y verificado en local. La validación final del lockfile solo puede hacerse después de publicar Atlas 0.14.0 (§6). |
+| 1 | Liberación técnica | **APTO. Publicada** (§12): Atlas 0.14.0 en npm, ERP `426844994`, paquetes compartidos `6b368f19b`, Hub `fc90e95` e imágenes `426844994c88`. |
 | 2 | Instancia piloto | **APTO CON CONDICIONES.** Requiere adopción (§6), las dos migraciones, la actualización del Hub en el mismo paso y llaves de Stripe en modo test. |
 | 3 | Aceptación visual del constructor | **APTO CON OBSERVACIONES.** Los cuatro sitios se construyeron solo con la interfaz real, en escritorio, tableta y móvil. Tres defectos bloqueantes se corrigieron (§3); las observaciones de §5.3 van al backlog. |
 | 4 | Comercio electrónico con Stripe en modo test | **NO CERTIFICADO.** No hay credenciales de prueba de Stripe en este entorno. El escenario está preparado (§7). El simulador local no equivale a una certificación. |
@@ -223,3 +223,132 @@ Con el simulador, todos estos casos pasaron en W6 y en esta etapa (comercio cont
 - La validación del lockfile con el registro real solo puede hacerse después de publicar.
 - La estrategia de §8.4 depende de que cada propietario actúe.
 - Las observaciones de facilidad de uso de §5.3 van al backlog.
+
+## 12. Publicación (2026-12-20)
+
+Ejecución autorizada de §6 A y B. Sin VPS, sin DNS, sin Stripe real, sin push forzado y sin reemplazar versiones publicadas.
+
+### 12.1 Versiones y commits
+
+| Pieza | Resultado |
+|---|---|
+| Atlas Web Builder | `main` empujado a `953c61e`; tag anotado `v0.14.0` sobre ese commit (el CI del Hub hace checkout por tag). `npm publish` del tgz certificado, sin reempaquetar; tag npm `latest` = 0.14.0. 0.12.x y 0.13.0 no se publicaron. |
+| Integridad npm | `npm view` = `sha512-rfPcQPiooFhdPtZa+cGdTq+nAZgOuTgsoitcVRHdyh/ZoCmP1F4EEYIjQDOLPXFN4j/lIgDnd3FK1vqGbHVuow==`, idéntica al manifiesto y a la del lockfile del ERP y del Hub. |
+| ERP | `6b368f19b` adopción (pins, catálogos 0.14.0 por digest, runtime 0.14.0 aceptado, perfil candidato 0.14.0 retirado); `426844994` instantánea del contrato SDK de Website con los métodos W6. CI 4/4 en verde en ambos. |
+| Paquetes compartidos | `@runly-mx/*@0.1.0-source.6b368f19be0621c34386668883dfe04315297d38` (8 paquetes, incluidos `studio-interchange` con `text` y `website-blocks`), job protegido `Shared packages controlled release` (prepare y publish en verde). |
+| Developer Hub | `4b16079` adopción en un solo cambio: toolchain `6b368f19b` (`shared:adopt`, tres instalaciones congeladas desde el registro), Atlas 0.14.0, catálogos 0.14.0 registrados por digest (canónico `54ba7609…`, ERP `1cdc0de7…`, idénticos a los del ERP), instantánea 0.14.0 `published` y `productionRegistered: true`, y la prueba de Medios con la pestaña "Mis diseños". `fc90e95`: el CI del Hub resuelve el Atlas fijado del ERP (el servicio de borradores W4+ lo importa). |
+
+El catálogo de bloques del ERP regenerado desde el paquete instalado del registro es idéntico al catálogo ERP certificado (188 bloques).
+
+### 12.2 Pruebas sobre lo publicado
+
+| Prueba | Resultado |
+|---|---|
+| Website, Interchange y `website-blocks` (`node --test`) | 511/511 |
+| Comercio contra PostgreSQL 17 desechable | 10/10 |
+| Suite amplia de API y paquetes | 4865/4883 antes de `426844994`. Quedaba 1 fallo ajeno: `health-routes` espera el cuerpo de `/health` sin el campo `build` que agregó `fa6217278` (2026-12-14); se reproduce en cualquier checkout desde ese commit. `sdk-website-domain` se corrigió en `426844994`. |
+| `pnpm build:web` y `pnpm check:privacy` | correcto; 0 hallazgos |
+| Cuatro sitios y modos, en navegador, con Atlas del registro | Chromium 5/5 y WebKit 5/5, 0 respuestas 5xx. Los avisos de WebKit son el `/health` abortado al navegar (§5.2). Evidencia: `.artifacts/website-publication/shots/` y `results/`. |
+| Hub, mismo conjunto de §10 más su integración, con validadores construidos desde los paquetes publicados y Atlas del registro | 87/94 aprobadas y 1 omitida (`WEBSITE_TEST_RESPONSIVE`). Fallaban la prueba de Medios, corregida en `4b16079` (1/1), y las 5 de interoperabilidad W2/W4. Esas 5 pasan con su perfil candidato de laboratorio (`WEBSITE_EDITOR_CANDIDATE=true`, 5/5), porque recorren el historial de candidatos 0.12.1/0.13.0. |
+| Hub, CI `Hub tests with registry toolchain` sobre `fc90e95` | 856/870, 10 omitidas, 4 fallos explicados (abajo) |
+| Hub, CI `Shared registry clean install` | correcto |
+
+Fallos explicados del Hub, ninguno bloquea:
+
+1. `tests/website-elements-browser.test.js` (chromium, firefox, webkit) recorre el inspector de Atlas 0.11 y elige la distribución del Contenedor libre en un `select`. En 0.14.0 ese grupo no aparece en el inspector del Frame del Hub; es la observación 6 de §5.3, que queda en el backlog.
+2. `tests/production-config.test.js` es intermitente: firma un JWT de ejemplo con `exp` = ahora + 1 h y el validador trata como placeholder cualquier valor que contenga `TBD` o `TODO` sin distinguir mayúsculas. Reproducido de forma determinista: 25 de cada 20 000 segundos generan un token que contiene `Tbd`. No toca Website. En local pasa 40/40.
+
+Las dos fallas de entorno de §10 (`website-capabilities-browser` y `website-distribution`) no se repitieron: ambas pasaron en local y en el CI. La integración del Hub necesita su stack local (Auth y buzón en 8051/8026); con el stack detenido, falla al crear la cuenta sintética.
+
+### 12.3 Verificaciones adicionales
+
+1. **Un sitio antiguo adopta el runtime nuevo sin activar borradores** (corrida real en el laboratorio):
+   - se publicó un sitio con el runtime 0.11.1 extraído de la imagen `api-latest` anterior;
+   - después se guardó un borrador pendiente en otra página;
+   - el API pasó al runtime 0.14.0 y se publicó **solo la portada sin cambios**, sin tema ni menús.
+   - Resultado: el release nuevo tiene `rendererVersion` 0.14.0. Ambas rutas cargan el runtime nuevo, la página con borrador sirve el texto publicado y el borrador sigue pendiente en el editor. Evidencia: `.artifacts/website-publication/old-site-adoption.json`.
+2. **Reversión de imágenes con un release 0.14.0:** la imagen anterior (`build 9d7c02219d32`, Atlas 0.11.1) arrancó contra la base migrada y sirvió el sitio publicado con 0.14.0. El HTML y su runtime 0.14.0 salen del almacenamiento del release (`runtime/<digest>`), no de la imagen, y la página se pinta en Chromium sin errores. Evidencia: `rollback-image.json` y `rollback-previous-image-390.png`.
+   - **Límite durante una reversión:** el editor y la validación vuelven al catálogo 0.11.1. No se deben editar ni republicar páginas que usen bloques W4–W6 hasta volver a las imágenes nuevas. Lo publicado no se ve afectado.
+3. **Imagen desde el editor de entradas del blog:** la corrida de los cuatro sitios sube una foto desde el inspector del editor de la entrada. Verifica que se guarda como `file:<id>`, que se publica con el artículo, que el lector anónimo la carga y que no es una URL firmada. Pasa en Chromium y WebKit (`corporate-public-article-1440.png`).
+4. **El piloto usa exactamente las imágenes certificadas:** el instalador hace `docker pull` de la referencia que recibe en `RUNLY_*_LOCAL_IMAGE`, verifica el contrato `studio-realtime-1` y registra referencia e `Id` en `.runly-installer/images.json`. Con la referencia `tag@sha256:<digest>` no puede tomar otro `latest`. Además, la imagen API certificada se arrancó contra la base del laboratorio: `/health` respondió `build: 426844994c88` y sirvió y pintó los sitios (`certified-image-serve.json`).
+5. **Observaciones de usabilidad:** las diez de §5.3 están en el backlog de `docs/TASKS.md` ("Runly Website: backlog after the W1-W6 release"), sin fase nueva.
+
+### 12.4 Imágenes
+
+Construidas y publicadas con `pnpm docker:release` desde `426844994` (árbol limpio, igual a `origin/main`), linux/amd64. Los tags inmutables se crearon con `docker buildx imagetools create` sobre el mismo digest, sin recompilar.
+
+| Imagen | Tag inmutable | Digest | `latest` |
+|---|---|---|---|
+| API | `raulbellosom/runlyerp:api-426844994c88` | `sha256:be52465edb45255dbbae8d516fcf0dd1f357b2c3f27708ca85f7e83bb16697cc` | mismo digest |
+| Worker | `raulbellosom/runlyerp:worker-426844994c88` | `sha256:10b20484c976dabd6203b1243b24d538eebb913e5d7b44bdfc9382f9652fe8ee` | mismo digest |
+| Web | `raulbellosom/runlyerp:web-426844994c88` | `sha256:75819fab3b776d29d98c63a1108c003e4d6f99f24126eec587b8d901855b755b` | mismo digest |
+
+Contenido verificado en las imágenes descargadas por digest:
+
+- **API:** `RUNLY_BUILD_SHA=426844994c88`, Atlas 0.14.0 y runtime público 0.14.0 con los mismos hashes probados en el laboratorio (`entry.js` `36441c25…`, `style.css` `256965be…`) y catálogos 0.14.0.
+- **Worker:** Atlas 0.14.0, catálogos 0.14.0 y `builder-catalogs.js` idéntico al del commit.
+- **Web:** `build.json` = `426844994c88`.
+
+Imágenes anteriores (destino de reversión, `build 9d7c02219d32`, siguen descargables por digest):
+
+| Imagen | Digest |
+|---|---|
+| API | `sha256:a9efdedaf9f2e191ddb71caa441059756e2c89ba7c2ae05c4474e1c2c46660ee` |
+| Worker | `sha256:f2163383957b67f2b2921f43676783acb7d681bb546d3d401ba1861b4a7b7634` |
+| Web | `sha256:2fb499f60922c758d761db8f7e7e586666dce334bb6e5694e1b5f4e7b8f79edd` |
+
+### 12.5 Actualización del piloto (§6 C, cuando se autorice)
+
+1. Respaldo y digests actuales:
+
+```bash
+docker exec <contenedor supabase-db> pg_dump -U postgres -Fc postgres > runly-before-website-release.dump
+docker inspect --format '{{.Config.Image}} {{.Image}}' <contenedor api> <contenedor worker> <contenedor web>
+```
+
+2. En la carpeta de la instancia, fijar las imágenes en `.env.local` (reemplazar las líneas si existen):
+
+```bash
+RUNLY_API_LOCAL_IMAGE=raulbellosom/runlyerp:api-426844994c88@sha256:be52465edb45255dbbae8d516fcf0dd1f357b2c3f27708ca85f7e83bb16697cc
+RUNLY_WORKER_LOCAL_IMAGE=raulbellosom/runlyerp:worker-426844994c88@sha256:10b20484c976dabd6203b1243b24d538eebb913e5d7b44bdfc9382f9652fe8ee
+RUNLY_WEB_LOCAL_IMAGE=raulbellosom/runlyerp:web-426844994c88@sha256:75819fab3b776d29d98c63a1108c003e4d6f99f24126eec587b8d901855b755b
+```
+
+3. Actualizar con el instalador del mismo commit:
+
+```bash
+RUNLY_INSTALLER_REF=426844994c88c6d059633275efea9f3371063856 ./update-local.sh
+```
+
+4. Comprobar:
+
+```bash
+cat .runly-installer/images.json
+curl -fsS https://<host del piloto>/api/health
+```
+
+   `images.json` debe mostrar las tres referencias anteriores y `/health` debe responder `"build":"426844994c88"`. Después siguen las verificaciones de §6 paso 9.
+
+### 12.6 Reversión
+
+1. **Aplicación:** en `.env.local`, apuntar a las imágenes anteriores por digest y volver a ejecutar el instalador. `/health` debe responder `"build":"9d7c02219d32"`.
+
+```bash
+RUNLY_API_LOCAL_IMAGE=raulbellosom/runlyerp@sha256:a9efdedaf9f2e191ddb71caa441059756e2c89ba7c2ae05c4474e1c2c46660ee
+RUNLY_WORKER_LOCAL_IMAGE=raulbellosom/runlyerp@sha256:f2163383957b67f2b2921f43676783acb7d681bb546d3d401ba1861b4a7b7634
+RUNLY_WEB_LOCAL_IMAGE=raulbellosom/runlyerp@sha256:2fb499f60922c758d761db8f7e7e586666dce334bb6e5694e1b5f4e7b8f79edd
+```
+
+```bash
+RUNLY_INSTALLER_REF=426844994c88c6d059633275efea9f3371063856 ./update-local.sh
+```
+
+   Las migraciones no se revierten (§9). Los releases publicados con 0.14.0 siguen sirviéndose (§12.3, punto 2). No se deben editar páginas con bloques W4–W6 mientras dure la reversión.
+
+2. **Base de datos:** restaurar el respaldo del paso 1 solo si hay pérdida de datos:
+
+```bash
+pg_restore --clean --if-exists -U postgres -d postgres runly-before-website-release.dump
+```
+
+3. **Paquetes:** npm y GitHub Packages no se reemplazan. Para volver a 0.11.1 en el código, se revierten con commits nuevos `6b368f19b` (ERP) y `4b16079` (Hub).

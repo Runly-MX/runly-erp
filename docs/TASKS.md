@@ -2039,3 +2039,18 @@ Spec: `docs/superpowers/specs/2026-11-02-canvas-dwg-viewer-design.md`. Plan: `do
 - [x] Installer provisioning (`DWG_CONVERTER_MODE`, compose profile `dwg-converter`) in setup-local and setup-external; Verified: 2026-11-02 (installer node --test 109/109 after regenerating installer-release.json; `docker compose config` lists runly-dwg)
 - [ ] Browser smoke test of a DWG insertion on a real board, and a test with a customer DWG (only public samples were used)
 - [ ] Publish the image (`pnpm docker:release:dwg`) before enabling `DWG_CONVERTER_MODE=local` on an instance
+
+## Runly Website: backlog after the W1-W6 release
+
+Release record: `docs/website/WEBSITE_RELEASE_ACCEPTANCE.md` (section 12). No new phase is open; these items come from the release acceptance run (section 5.3) and are not blockers for the pilot.
+
+- [ ] The starter product collection card does not open the product page (image and name are not links). High priority; Atlas template.
+- [ ] A contact form needs two places (Formularios, then the inspector); without a form the preview shows a generic "Algo salió mal" although the server knows `form_not_found`.
+- [ ] The blog post editor shows "Runly ERP" instead of the site name and does not apply the site theme.
+- [ ] Publication blockers show internal names (`OrderReceiptBlock blk_...`).
+- [ ] The "0 campos" counter in the forms list does not update when fields are added.
+- [ ] The Estructuras "Sección" (and the Contenedor libre in the Hub Frame) does not offer the grid distribution in the inspector; grids come from the "Cuadrícula 2 x 2" or "3 columnas" structures. The Hub test `tests/website-elements-browser.test.js` still follows the 0.11 inspector flow and fails on Atlas 0.14.0 for this reason.
+- [ ] Choosing the already chosen day again in "Reservar un servicio" reloads the slots and drops the chosen time.
+- [ ] A product collection inserted on its own spans the full width (cards touch the page edge).
+- [ ] "Desenfoque a nítido" entrance animations replay when scrolling back up; mid-animation the content looks blurred.
+- [ ] The "Página de inicio" checkbox and the booking page selection are visually hidden and respond to clicks on their label (fragile for automation and screen readers).
