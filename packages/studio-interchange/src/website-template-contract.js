@@ -3,6 +3,7 @@
 // keep their own shape, and these adapters describe both with the Hub manifest's field names (siteKind, builder.min,
 // pages[].path, forms, assets). The installer checks a description before it writes anything (checkTemplateCompatibility).
 import { describeRequirements } from './website-requirements.js'
+import { atlasPageToSections } from './website-document.js'
 
 export const TEMPLATE_CONTRACT_VERSION = 1
 // The Hub manifest's siteKind values; a site's siteType is one of them.
@@ -40,7 +41,8 @@ const navigationOf = (pages) => pages.filter((page) => !page.path.includes(':'))
  */
 export function describeBuiltInTemplate(template) {
   const pages = (template.pages ?? []).map((page) => ({ id: page.id, title: page.label, path: page.routePath, isHome: page.routePath === '/', required: Boolean(page.required) }))
-  const documents = [...(template.pages ?? []).map((page) => page.page), ...(template.compositions ?? []).map((c) => c.fragment)]
+  const globals = Object.entries(template.components ?? {})
+  const documents = [...(template.pages ?? []).map((page) => page.page), ...(template.compositions ?? []).map((c) => c.fragment), ...globals.map(([, c]) => c.page)]
   const scanned = scanDocuments(documents)
   return {
     contract: TEMPLATE_CONTRACT_VERSION, origin: 'builtin', id: template.id, version: template.version ?? null,
@@ -50,11 +52,26 @@ export function describeBuiltInTemplate(template) {
     theme: template.themeTokens ? { tokens: template.themeTokens, fonts: themeFonts(template.themeTokens) } : null,
     pages, navigation: template.navigation ?? navigationOf(pages),
     compositions: (template.compositions ?? []).map((c) => ({ name: c.name, kind: c.kind })),
+    // Global (synced) compositions: header, footer, announcement bar... installed once per site, referenced by pages.
+    components: globals.map(([id, c]) => ({ id, name: c.name })),
     assets: { root: template.assetRoot ?? null, policy: template.assetRoot ? 'packaged' : null },
     fonts: [...new Set([...themeFonts(template.themeTokens), ...scanned.fonts])],
     bindings: scanned.bindings, dependencies: scanned.dependencies, forms: scanned.forms,
-    install: { theme: Boolean(template.themeTokens), compositions: (template.compositions ?? []).length, forms: scanned.forms.length },
+    install: { theme: Boolean(template.themeTokens), compositions: (template.compositions ?? []).length, components: globals.length, forms: scanned.forms.length },
   }
+}
+
+/**
+ * A built-in template's global compositions ({ [id]: { name, page } }, one-root Atlas documents) as site component
+ * definitions ({ name, section }). The installer passes documents already through assets, conform and branding;
+ * previews pass the template's own.
+ */
+export function templateComponentDefinitions(components = {}) {
+  return Object.fromEntries(Object.entries(components).map(([id, { name, page }]) => {
+    const { sections } = atlasPageToSections({ ...page, seo: {} }) // a component has no SEO of its own
+    if (sections.length !== 1) throw new TypeError('COMPONENT_ROOT')
+    return [id, { name, section: sections[0] }]
+  }))
 }
 
 /** Developer Hub package, from prepareWebsiteTemplate's result (manifest + report + content). */
@@ -67,11 +84,13 @@ export function describeWebsitePackage({ manifest, report = {}, content = {} }, 
     siteModes: [manifest.siteKind], builder: { min: manifest.builder.min },
     previews: [], theme: content.theme ? { tokens: content.theme, fonts: [content.theme.fonts?.heading, content.theme.fonts?.body].filter(Boolean) } : null,
     pages, navigation: navigationOf(pages),
-    compositions: (report.components ?? []).map((c) => ({ name: c.name, kind: 'component' })),
+    compositions: [],
+    // Hub packages expand their synced components into each page on install (website-import-service).
+    components: (report.components ?? []).map((c) => ({ id: c.id, name: c.name })),
     assets: { root: null, policy: manifest.assetPolicy ?? null, count: manifest.assets.length },
     fonts: [content.theme?.fonts?.heading, content.theme?.fonts?.body].filter(Boolean),
     bindings: [], dependencies: requirements.features.map((f) => f.id), forms: [...manifest.forms].sort(),
-    install: { theme: Boolean(content.theme), compositions: (report.components ?? []).length, forms: manifest.forms.length },
+    install: { theme: Boolean(content.theme), compositions: 0, components: 0, forms: manifest.forms.length },
   }
 }
 

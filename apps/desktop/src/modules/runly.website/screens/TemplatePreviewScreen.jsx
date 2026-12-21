@@ -24,6 +24,7 @@ import {newIdempotencyKey} from '../lib/websiteApi.js'
 import {describeError} from '../lib/websiteErrors.js'
 import { allTemplates } from '../../../website/runlyTemplates/index.js'
 import { withTemplateAssets } from '../lib/templateAssets.js'
+import { templateComponentDefinitions } from '@runly/studio-interchange/website-template-contract'
 import { templatesForType } from '../lib/compatibleTemplates.js'
 import { RunlySiteFrame } from '../../../website/RunlySiteFrame.jsx'
 import {
@@ -73,7 +74,7 @@ function buildTemplateTheme(themeTokens) {
   })
 }
 
-function TemplatePagePreview({ page, theme }) {
+function TemplatePagePreview({ page, theme, components }) {
   const parsedPage = useMemo(() => {
     try {
       return parsePage(serializePage(withTemplateAssets(page)))
@@ -93,7 +94,7 @@ function TemplatePagePreview({ page, theme }) {
   return (
     <AtlasWebBuilderProvider blocks={ALL_BLOCKS} theme={theme}>
       <RunlySiteFrame>
-        <AtlasWebRenderer page={parsedPage} mode="public" />
+        <AtlasWebRenderer page={parsedPage} mode="public" components={components} />
       </RunlySiteFrame>
     </AtlasWebBuilderProvider>
   )
@@ -117,6 +118,8 @@ export default function TemplatePreviewScreen() {
   )
 
   const previewTheme = useMemo(() => buildTemplateTheme(template?.themeTokens), [template])
+  // Global compositions (header, footer...) the pages reference, as the site will have them once installed.
+  const previewComponents = useMemo(() => templateComponentDefinitions(Object.fromEntries(Object.entries(template?.components ?? {}).map(([id, c]) => [id, { name: c.name, page: withTemplateAssets(c.page) }]))), [template])
 
   const [selectedPageIds, setSelectedPageIds] = useState([])
   const [previewPageId, setPreviewPageId] = useState(null)
@@ -325,7 +328,7 @@ export default function TemplatePreviewScreen() {
             onClickCapture={handlePreviewClick}
             onSubmitCapture={(e) => e.preventDefault()}
           >
-            {previewEntry && <TemplatePagePreview key={previewEntry.id} page={previewEntry.page} theme={previewTheme} />}
+            {previewEntry && <TemplatePagePreview key={previewEntry.id} page={previewEntry.page} theme={previewTheme} components={previewComponents} />}
           </div>
         </div>
       </div>

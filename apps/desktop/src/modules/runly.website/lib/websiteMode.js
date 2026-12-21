@@ -20,6 +20,9 @@ export function supportsFragment(fragment, registry) {
   return Object.values(fragment?.blocks ?? {}).every(block => registry.has(block.type))
 }
 
+// A reference to a global composition (ComponentRefBlock) is expanded on publish: what must render is the definition.
 export function supportsTemplate(template, registry) {
-  return template.pages.every(entry => supportsFragment(entry.page, registry))
+  const withRefs = new Set([...registry, 'ComponentRefBlock'])
+  return template.pages.every(entry => supportsFragment(entry.page, withRefs))
+    && Object.values(template.components ?? {}).every(component => supportsFragment(component.page, registry))
 }

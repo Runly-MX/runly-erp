@@ -48,6 +48,19 @@ each page can still override or detach them.
 - 2B-2 (done 2026-11-23) Portable `components.json` (optional inventory entry, reader expands before validating, writer omits it when unused so historical packages keep their bytes), Hub save/open/diagnostics/contract (`document.components`, byte-identical save->open->save), report `components[{id,name,uses}]`. **Deviation from the first draft:** ERP drafts have no site-level storage for components, so installing a template expands components into each page (`resolved`); live sync inside the ERP and release-time expansion move to 2B-3 together with the editor, where the storage decision (Prisma model vs draft metadata) is made. `ComponentRefBlock` stays out of the Builder catalog.
 - 2B-3 (done 2026-11-23, unpublished) **Storage:** `WebsiteSite.draftIdentity.components` (no migration; shares the site draft revision, locking, idempotency and release snapshot), endpoints `GET|PUT /website/sites/:siteId/components` (PUT needs `expectedRevision`; removing a definition still referenced by a page draft is 409 `component_in_use`). **Publish:** release capture expands each selected page with the site components (published pages carry the expanded tree; unresolved reference blocks publication with 422 `component_unresolved`); the admin contract compares the expanded draft, so editing a component marks every page that uses it as changed. **Editor (Atlas, unpublished):** `syncedComponents` host adapter, Componentes tab, reference inspector with overrides, detach, edit-on-canvas mode, `ComponentRefBlock` exported (not in `baseBlocks`). **ERP desktop:** page editor wires the adapter (`useSyncedComponents`) and only activates when the installed Atlas exports `ComponentRefBlock`. Blog posts do not get components. Still open: a stale-page indicator beyond the existing changed flag, per-breakpoint overrides, component library across sites.
 
+- 2B-4 (2026-12-21, local) **Templates install global compositions.** Built-in templates declare
+  `components: { [id]: { name, page } }` (one-root Atlas documents, Atlas Next contract `components`) and their pages
+  reference them with `ComponentRefBlock`. `applyResolved` installs only the ones the chosen pages reference, after
+  the same image, conform, form and brand steps as the pages, into `draftIdentity.components`
+  (`website-template-components.js`): an identical definition is reused (canonical comparison, jsonb reorders keys),
+  a different one under a taken id installs as `<id>-2`, existing definitions are never changed, new ones need
+  `website.site.update`, and a reference left unresolved fails with `component_unresolved` before anything is
+  written. Existing sites are not migrated. The template preview passes the same definitions to the renderer.
+  Atlas 0.15.0 candidate: the reference inspector offers **Sustituir por** (swap a page's reference for another site
+  component; old overrides are dropped); hiding on one page is deleting the reference. Hub packages still expand
+  their components on install (limitation, unchanged). Aurum is the first template on it (`aurum-announcement`,
+  `aurum-header`, `aurum-footer`, `aurum-footer-compact`).
+
 ## Out of scope
 
 Cross-site libraries, component versioning, per-breakpoint overrides, overriding structure.

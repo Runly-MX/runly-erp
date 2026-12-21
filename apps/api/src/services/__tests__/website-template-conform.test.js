@@ -18,9 +18,11 @@ test('nearestOption snaps across units and ignores unparsable input', () => {
 // Same rule the release service enforces on publish (website-release-service.js).
 test('every built-in template page passes the publish rules for block props once conformed', () => {
   let checked = 0
-  for (const template of allTemplates) for (const page of template.pages) {
+  // Pages and the global compositions they reference (a reference is expanded when publishing, so its definition is what gets checked).
+  for (const template of allTemplates) for (const page of [...template.pages, ...Object.entries(template.components ?? {}).map(([id, c]) => ({ id, page: c.page }))]) {
     const document = conformTemplateDocument(normalizeWebsiteDocument(page.page, { strict: true }))
     for (const block of Object.values(document.blocks)) {
+      if (block.type === 'ComponentRefBlock') continue
       const definition = definitions.get(block.type)
       for (const [name, value] of Object.entries(block.props ?? {})) {
         if (isEffectProp(name)) { assert.ok(isValidEffect(name, value), `${template.id}/${page.id} ${block.type}.${name} is not a valid effect`); continue }

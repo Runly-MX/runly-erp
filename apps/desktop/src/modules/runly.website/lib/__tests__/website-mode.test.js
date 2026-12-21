@@ -21,6 +21,14 @@ test('template compatibility includes secondary pages, independent of the templa
   assert.equal(supportsTemplate(template, registry), true)
 })
 
+test('template compatibility looks through global composition references to their definitions', () => {
+  const registry = new Set(['TextElementBlock'])
+  const template = { pages: [{ page: { blocks: { r: { type: 'ComponentRefBlock' } } } }], components: { pie: { page: { blocks: { n: { type: 'NavbarBlock' } } } } } }
+  assert.equal(supportsTemplate(template, registry), false)
+  registry.add('NavbarBlock')
+  assert.equal(supportsTemplate(template, registry), true)
+})
+
 for (const { value: type } of SITE_TYPES) {
   test(type + ' exposes the appropriate sections and independent, editable layouts', () => {
     for (const key of ['catalog', 'orders', 'payments']) assert.equal(sectionForMode(key, type), type === 'ecommerce')
