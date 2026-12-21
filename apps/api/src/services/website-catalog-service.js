@@ -121,7 +121,7 @@ export function createWebsiteCatalogService({prisma,supabaseAdmin}) {
       const data=await shopper.listRelatedPublicProducts({companyId:a.companyId,siteId:a.siteId,slug:a.relatedTo,limit:Math.min(limit,12),preview:true})
       if(!data)throw notFound('Recurso');return {data,total:data.length}
     }
-    return shopper.listPublicProducts({companyId:a.companyId,siteId:a.siteId,preview:true,limit,categorySlug:a.categorySlug||undefined,brand:a.brand||undefined,sort:a.sort||undefined,search:a.search||undefined,inStock:a.inStock==='true'})
+    return shopper.listPublicProducts({companyId:a.companyId,siteId:a.siteId,preview:true,limit,categorySlug:a.categorySlug||undefined,brand:a.brand||undefined,sort:a.sort||undefined,search:a.search||undefined,inStock:a.inStock==='true',onSale:a.onSale==='true'})
   }
   return {list,select,usedBy,replaceSelection,preview}
 }

@@ -13,3 +13,8 @@ test('writing keeps foreign keys (the product ?p=) and drops defaults', () => {
   assert.equal(writeUrlFilters('?category=x', { category: '', search: '', brand: '', sort: '', page: 1, inStock: false }), '')
   assert.equal(writeUrlFilters('', { category: '', search: 'oro', brand: '', sort: 'price-asc', page: 2, inStock: true }), '?q=oro&sort=price-asc&page=2&stock=1')
 })
+test('offers: ?oferta=1 only, and clearing it removes the key', () => {
+  assert.deepEqual(readUrlFilters('?oferta=1&category=hogar', { sorts }), { category: 'hogar', onSale: true })
+  assert.deepEqual(readUrlFilters('?oferta=si', { sorts }), {})
+  assert.equal(writeUrlFilters('?oferta=1&category=hogar', { category: 'hogar', search: '', brand: '', sort: '', page: 1, inStock: false, onSale: false }), '?category=hogar')
+})

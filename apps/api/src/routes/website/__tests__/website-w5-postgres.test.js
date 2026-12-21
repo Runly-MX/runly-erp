@@ -79,6 +79,12 @@ test('W5 catalog contract: brand, sort, availability, variants, options, gallery
   assert.equal(Number(summary.variant_count),2);assert.equal(Number(summary.price_min),80);assert.equal(Number(summary.price_max),120)
   assert.deepEqual((await shopper.listPublicProducts({...args,brand:'Aurum'})).data.map(p=>p.id).sort(),[solitaire.id,sized.id].sort())
   assert.ok(!(await shopper.listPublicProducts({...args,inStock:true})).data.some(p=>p.id===soldOut.id))
+  // On sale = the card's rule: compare price above the selling price (the lowest variant price when there are variants).
+  assert.deepEqual((await shopper.listPublicProducts({...args,onSale:true})).data.map(p=>p.id),[solitaire.id])
+  await db.catalogProduct.update({where:{id:sized.id},data:{comparePrice:85}})
+  assert.deepEqual((await shopper.listPublicProducts({...args,onSale:true})).data.map(p=>p.id).sort(),[solitaire.id,sized.id].sort(),'variant from-price 80 < compare 85')
+  assert.equal((await preview.preview({...f.args,onSale:'true'})).total,2)
+  await db.catalogProduct.update({where:{id:sized.id},data:{comparePrice:null}})
   const detail=await shopper.getPublicProductBySlug({...args,slug:sized.slug})
   assert.deepEqual(detail.options,[{name:'Talla',values:['6','7']}])
   assert.equal(detail.variants.length,2);assert.equal(detail.brand,'Aurum');assert.deepEqual(detail.gallery,[])

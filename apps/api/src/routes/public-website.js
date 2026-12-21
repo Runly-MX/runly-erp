@@ -298,13 +298,14 @@ export function createPublicCatalogRouter({ prisma, supabaseAdmin = null }) {
     try {
       const {companyId,siteId} = await scope(c)
       if (!companyId) return c.json({ data: [], total: 0 })
-      const { categorySlug, search, limit, offset, sort, brand, inStock } = c.req.query()
+      const { categorySlug, search, limit, offset, sort, brand, inStock, onSale } = c.req.query()
       const result = await publicSvc.listPublicProducts({
         companyId,siteId,
         categorySlug: categorySlug || undefined,
         search:       search       || undefined,
         brand:        brand        || undefined,
         inStock:      inStock === 'true',
+        onSale:       onSale === 'true',
         sort:         sort         || undefined,
         limit:        limit  ? Number(limit)  : 20,
         offset:       offset ? Number(offset) : 0,

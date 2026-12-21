@@ -89,7 +89,9 @@ export function createCollectionBlock(config) {
     const set = (patch) => { touched.current = true; setQuery((q) => ({ ...q, page: 1, ...patch })) }
     const go = (delta) => { touched.current = true; setQuery((q) => ({ ...q, page: q.page + delta })) }
     const hasEmptyDesign = (ctx.childIds?.('empty') ?? []).length > 0
-    const toolbar = ((props.showSearch && config.search !== false) || props.showSort || wantsFacets || (config.source === 'product' && props.showStockFilter)) && (
+    // ?oferta=1 (links to an offers page) has no field of its own: a removable chip says the list only shows discounts.
+    const saleChip = config.source === 'product' && query.onSale && <button type="button" className="rdc-ctl rdc-chip" aria-pressed="true" onClick={() => set({ onSale: false })}>Solo ofertas ×</button>
+    const toolbar = ((props.showSearch && config.search !== false) || props.showSort || wantsFacets || (config.source === 'product' && props.showStockFilter) || saleChip) && (
       <div role="group" aria-label="Buscar y filtrar" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 20 }}>
         {props.showSearch && config.search !== false && <form role="search" onSubmit={(e) => { e.preventDefault(); set({ search: draft.trim().slice(0, 100) }) }} style={{ display: 'flex', gap: 8, flex: '1 1 220px' }}>
           <input className="rdc-ctl" type="search" aria-label="Buscar" placeholder="Buscar…" value={draft} disabled={edit} onChange={(e) => setDraft(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
@@ -103,6 +105,7 @@ export function createCollectionBlock(config) {
         </select>}
         {config.source === 'product' && props.showStockFilter && <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 14 }}>
           <input type="checkbox" checked={query.inStock} disabled={edit} onChange={(e) => set({ inStock: e.target.checked })} />Solo disponibles</label>}
+        {saleChip}
         {props.showSort && config.sorts && <select className="rdc-ctl" aria-label="Ordenar" value={query.sort} disabled={edit} onChange={(e) => set({ sort: e.target.value })}>
           {config.sorts.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
         </select>}

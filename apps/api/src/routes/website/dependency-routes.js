@@ -16,7 +16,7 @@ export function createWebsiteDependencyRoutes({prisma,requirePermission,supabase
    return {companyId:c.get('companyId'),siteId:c.req.param('siteId'),access:websiteAccessFromRequest(c),idempotencyKey:c.req.header('Idempotency-Key')}
  }
  app.get('/sites/:siteId/catalog/products',requirePermission('website.site.read'),async c=>c.json(await catalog.list({...args(c),...Object.fromEntries(['limit','offset','published','categoryId','search'].map(key=>[key,c.req.query(key)]).filter(([,value])=>value!==undefined))})))
- app.get('/sites/:siteId/catalog/preview',requirePermission('website.site.read'),async c=>c.json(await catalog.preview({...args(c),...Object.fromEntries(['limit','categorySlug','brand','sort','search','inStock','offset','relatedTo'].map(key=>[key,c.req.query(key)]).filter(([,value])=>value!==undefined))})))
+ app.get('/sites/:siteId/catalog/preview',requirePermission('website.site.read'),async c=>c.json(await catalog.preview({...args(c),...Object.fromEntries(['limit','categorySlug','brand','sort','search','inStock','onSale','offset','relatedTo'].map(key=>[key,c.req.query(key)]).filter(([,value])=>value!==undefined))})))
  app.get('/sites/:siteId/catalog/preview/:slug',requirePermission('website.site.read'),async c=>c.json(await catalog.preview({...args(c),slug:c.req.param('slug')})))
  app.get('/sites/:siteId/blog/preview',requirePermission('website.site.read'),async c=>c.json(await blog.list({...args(c),limit:c.req.query('limit'),offset:c.req.query('offset'),category:c.req.query('category')})))
  app.get('/sites/:siteId/blog/preview/:slug',requirePermission('website.site.read'),async c=>c.json(await blog.post({...args(c),slug:c.req.param('slug')})))

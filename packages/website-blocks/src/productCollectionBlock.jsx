@@ -21,6 +21,7 @@ export async function loadProducts({ props, query, ctx, edit, related }) {
     sort: query.sort || props.sort || undefined,
     search: query.search || undefined,
     inStock: query.inStock ? 'true' : undefined,
+    onSale: query.onSale ? 'true' : undefined,
     limit: props.limit,
     offset: (query.page - 1) * props.limit,
   }

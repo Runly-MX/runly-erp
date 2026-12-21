@@ -49,7 +49,11 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
     return rows.map(({ images: _ids, ...row }, i) => ({ ...row, gallery: lists[i].map((id) => urls.get(id)).filter(Boolean) }))
   }
 
-  async function listPublicProducts({ companyId, siteId = null, categorySlug, search, brand, inStock = false, sort = 'newest', limit = 20, offset = 0, preview = false }) {
+  // On sale: same rule as the storefront card (productScope): compare price above the selling price, which for a product
+  // with variants is its lowest variant price (inherited prices resolve to the product).
+  const ON_SALE = `p.compare_price IS NOT NULL AND p.compare_price > COALESCE((SELECT MIN(CASE WHEN v.price_inherited THEN p.price ELSE v.price END) FROM catalog_product_variant v WHERE v.product_id=p.id AND v.company_id=p.company_id AND v.enabled=true), p.price)`
+
+  async function listPublicProducts({ companyId, siteId = null, categorySlug, search, brand, inStock = false, onSale = false, sort = 'newest', limit = 20, offset = 0, preview = false }) {
     if (preview ? !siteId : !await activeStore(companyId, siteId)) return { data: [], total: 0 }
     const safeLimit  = Math.min(Math.max(Number.parseInt(String(limit  ?? 20),  10) || 20,  1), 200)
     const safeOffset = Math.min(Math.max(Number.parseInt(String(offset ?? 0), 10) || 0, 0), 100000)
@@ -64,6 +68,7 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
          AND ($3::text IS NULL OR atlas_unaccent(p.name) ILIKE atlas_unaccent($3))
          AND ($5::text IS NULL OR p.brand = $5)
          AND ($6::boolean IS NOT TRUE OR p.track_stock = false OR CASE WHEN ${HAS_VARIANTS} THEN ${VARIANT_AVAILABLE} ELSE p.stock > 0 END)
+         AND ($7::boolean IS NOT TRUE OR (${ON_SALE}))
          AND ${(preview ? previewSelection : selection)('$4')}`
 
     const rows = await prisma.$queryRawUnsafe(
@@ -75,8 +80,8 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
        LEFT JOIN catalog_category c ON c.id = p.category_id AND c.company_id = p.company_id
        WHERE ${filters}
        ORDER BY ${order}
-       LIMIT $7 OFFSET $8`,
-      companyId, catSlug, likeSearch, siteId, brandName, inStock === true, safeLimit, safeOffset,
+       LIMIT $8 OFFSET $9`,
+      companyId, catSlug, likeSearch, siteId, brandName, inStock === true, onSale === true, safeLimit, safeOffset,
     )
 
     const [{ total }] = await prisma.$queryRawUnsafe(
@@ -84,7 +89,7 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
        FROM catalog_product p
        LEFT JOIN catalog_category c ON c.id = p.category_id AND c.company_id = p.company_id
        WHERE ${filters}`,
-      companyId, catSlug, likeSearch, siteId, brandName, inStock === true,
+      companyId, catSlug, likeSearch, siteId, brandName, inStock === true, onSale === true,
     )
 
     return { data: await withGallery(await images.resolveImageUrls(rows, { companyId }), companyId), total }
