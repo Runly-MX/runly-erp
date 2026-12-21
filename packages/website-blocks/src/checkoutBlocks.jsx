@@ -14,7 +14,8 @@ const h2 = { margin: 0, fontFamily: SERIF, fontWeight: 500, fontSize: 24, color:
 const text = { margin: 0, fontFamily: SANS, fontSize: 15, lineHeight: 1.6, color: MUTED }
 const row = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, fontFamily: SANS, color: INK, margin: 0 }
 const INPUT_CSS = `.rc-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:${RADIUS_MD};border:1.5px solid ${LINE};background:${CARD_BG};color:${INK};font:inherit;font-family:${SANS}}.rc-input:focus{outline:none;border-color:${ACCENT};box-shadow:0 0 0 3px color-mix(in srgb,${ACCENT} 22%,transparent)}.rs-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}`
-const Css = () => <><Styles /><style>{INPUT_CSS}</style></>
+// A block with nothing to show (empty cart: coupon, delivery, details, summary) leaves no padded band behind.
+const Css = () => <><Styles /><style>{INPUT_CSS}{'.rs-section:has(> div:empty){display:none}'}</style></>
 const live = () => Boolean(readAtlasConfig()?.apiUrl)
 
 // ---- one checkout state for every block on the page
@@ -77,7 +78,7 @@ function CartLines({ shopHref, emptyTitle }) {
   const hydrated = useHydrated()
   const items = quote?.lines ?? []
   if (!preview && hydrated && !lines.length) {
-    return <div style={{ textAlign: 'center', padding: '48px 0' }}>
+    return <div style={{ textAlign: 'center', padding: '8px 0' }}>
       <h2 style={{ ...h2, fontSize: 34 }}>{emptyTitle || 'Tu carrito está vacío'}</h2>
       <p style={text}>Agrega algo que te guste y vuelve aquí para pagar.</p>
       <a className="rs-btn" href={shopHref || '/productos'} style={{ ...button(true), marginTop: 12 }}>Explorar la tienda</a>
@@ -254,7 +255,7 @@ function OrderReceipt({ shopHref, accountHref }) {
   </div>
 }
 
-const wrapSection = (children, padded = true) => <section style={{ padding: padded ? 'clamp(24px, 4cqw, 48px) 24px' : 0, background: PAPER }}><Css /><div style={{ maxWidth: 1100, marginInline: 'auto' }}>{children}</div></section>
+const wrapSection = (children, padded = true) => <section className="rs-section" style={{ padding: padded ? 'clamp(24px, 4cqw, 48px) 24px' : 0, background: PAPER }}><Css /><div style={{ maxWidth: 1100, marginInline: 'auto' }}>{children}</div></section>
 const link = (label) => ({ type: 'link', label })
 const txt = (label) => ({ type: 'text', label })
 
