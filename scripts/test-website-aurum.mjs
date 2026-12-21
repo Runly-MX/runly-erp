@@ -1,0 +1,391 @@
+// Aurum acceptance on the disposable lab: the template is chosen in the real creation wizard, edited in the Atlas editor
+// (layers, inline text, image replacement, animation, section order, saved designs, global theme), saved, reopened,
+// published and visited anonymously at 390/834/1440, then bought end to end against the simulated Stripe.
+// Business data only goes through the modules' own APIs: Catalog products (photos, categories, variants, stock), the
+// store settings (simulated Stripe keys, coupon, delivery) and two journal entries. No page document is written by code.
+//   PHASE=build  RUNLY_WEBSITE_PRIVATE_DIR=<lab dir> node scripts/test-website-aurum.mjs      (Chromium, creates the site)
+//   PHASE=visit  WEBSITE_TEST_BROWSER=chromium|webkit node scripts/test-website-aurum.mjs     (visitor + buyer)
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { chromium, webkit } from 'playwright'
+
+const privateDir = process.env.RUNLY_WEBSITE_PRIVATE_DIR ?? '.git/agent-sessions/aurum-private'
+const output = resolve(process.env.RUNLY_WEBSITE_REVIEW_DIR ?? '.artifacts/website-aurum')
+const phase = process.env.PHASE ?? 'build', engine = phase === 'build' ? 'chromium' : (process.env.WEBSITE_TEST_BROWSER ?? 'chromium')
+const shots = resolve(output, 'shots', phase === 'build' ? 'editor' : `public-${engine}`)
+mkdirSync(shots, { recursive: true }); mkdirSync(resolve(output, 'results'), { recursive: true })
+const lab = JSON.parse(readFileSync(`${privateDir}/lab.json`, 'utf8')), publicPort = JSON.parse(readFileSync(`${privateDir}/public.json`, 'utf8')).port
+const siteFile = resolve(output, 'results', 'aurum-site.json')
+const stamp = Date.now().toString(36)
+const results = [], serverErrors = [], browserErrors = []
+const PAY = 'https://127.0.0.1:4292'
+const PAGES = ['/', '/catalogo', '/colecciones', '/anillos', '/collares', '/aretes', '/pulseras', '/producto', '/nosotros', '/blog', '/articulo', '/contacto', '/carrito', '/cuenta', '/pedidos', '/gracias', '/envios', '/privacidad', '/terminos']
+
+const login = await fetch(`${lab.urls.api}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: lab.admin.email, password: lab.admin.password }) }).then((r) => r.json())
+const token = login.data.access_token
+const headers = () => ({ Authorization: `Bearer ${token}`, 'X-Runly-Company-Id': lab.company, 'Idempotency-Key': `aurum-${Date.now()}-${Math.random().toString(36).slice(2)}` })
+const call = async (method, path, body) => {
+  const response = await fetch(`${lab.urls.api}${path}`, { method, headers: { ...headers(), ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) })
+  const json = await response.json().catch(() => ({})); assert.ok(response.ok, `${method} ${path}: ${response.status} ${JSON.stringify(json).slice(0, 300)}`); return json.data ?? json
+}
+const upload = async (file) => {
+  const form = new FormData()
+  form.set('file', new File([readFileSync(`scripts/fixtures/website-aurum/${file}.webp`)], `${file}.webp`, { type: 'image/webp' })); form.set('moduleKey', 'runly.catalog'); form.set('entityType', 'Company'); form.set('entityId', lab.company); form.set('visibility', 'public')
+  const json = await (await fetch(`${lab.urls.api}/files/upload`, { method: 'POST', headers: headers(), body: form })).json(); assert.ok(json.data?.id, `upload ${file}`); return json.data.id
+}
+
+const browser = await ({ chromium, webkit }[engine]).launch()
+const watch = (target) => {
+  target.on('pageerror', (error) => browserErrors.push(`${target.url()} ${error.message}`))
+  target.on('response', (response) => { if (response.status() >= 500) serverErrors.push({ status: response.status(), path: new URL(response.url()).pathname }) })
+}
+let lastPage = null
+async function step(name, fn) {
+  const t = Date.now()
+  try { const detail = await fn(); results.push({ name, result: 'passed', ms: Date.now() - t, ...detail }); console.log('ok  ', name) }
+  catch (error) { await lastPage?.screenshot({ path: resolve(shots, `failure-${name.replace(/\W+/g, '-').slice(0, 60)}.png`), fullPage: true }).catch(() => {}); results.push({ name, result: 'failed', error: String(error?.message ?? error).slice(0, 600) }); console.log('FAIL', name, String(error?.message ?? error).slice(0, 400)) }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// PHASE build: catalog, wizard, editor, publication.
+// ---------------------------------------------------------------------------------------------------------------------
+async function seedCatalog() {
+  const categories = {}
+  for (const [i, [slug, name]] of [['anillos', 'Anillos'], ['collares', 'Collares'], ['aretes', 'Aretes'], ['pulseras', 'Pulseras']].entries()) {
+    const existing = (await call('GET', '/catalog/categories')).find?.((c) => c.slug === slug)
+    categories[slug] = existing ?? await call('POST', '/catalog/categories', { name, slug, position: i })
+  }
+  const photos = {}
+  for (const name of ['p-solitario', 'p-solitario-b', 'p-pave', 'p-argolla-rosa', 'p-aretes-perla', 'p-aretes-boton', 'p-collar-esmeralda', 'p-collar-perlas', 'p-pulsera-rigida', 'p-pulsera-rigida-b', 'diario-piedra']) photos[name] = await upload(name)
+  const description = (text) => `${text} Pieza de demostración del laboratorio: no se vende ni se cobra.`
+  const specs = [
+    { name: 'Solitario Umbral', category: 'anillos', price: 38500, images: ['p-solitario', 'p-solitario-b'], text: 'Oro amarillo de 18 k con un diamante de laboratorio talla brillante montado en cuatro garras.', option: ['Talla', ['5', '6', '7']], stock: 6 },
+    { name: 'Anillo Pavé Aurora', category: 'anillos', price: 24900, compare: 27900, images: ['p-pave'], text: 'Banda delgada con pavé continuo, pensada para usarse sola o junto a un solitario.', stock: 8 },
+    { name: 'Argolla Rosa', category: 'anillos', price: 12800, images: ['p-argolla-rosa'], text: 'Argolla de oro rosa pulido con perfil ligeramente redondeado.', stock: 0 },
+    { name: 'Aretes Perla Barroca', category: 'aretes', price: 9800, images: ['p-aretes-perla'], text: 'Perlas cultivadas de forma irregular sobre un poste de oro amarillo.', stock: 6 },
+    { name: 'Aretes Botón Sol', category: 'aretes', price: 7400, images: ['p-aretes-boton'], text: 'Botones de oro satinado con un pequeño brillante al centro.', stock: 8 },
+    { name: 'Collar Esmeralda', category: 'collares', price: 31200, images: ['p-collar-esmeralda'], text: 'Cabujón de esmeralda en un bisel de oro, colgado de una cadena fina.', stock: 2 },
+    { name: 'Collar de Perlas Cultivadas', category: 'collares', price: 18600, images: ['p-collar-perlas'], text: 'Hilo de perlas cultivadas con broche de oro amarillo.', stock: 5 },
+    { name: 'Esclava Rígida', category: 'pulseras', price: 21500, images: ['p-pulsera-rigida', 'p-pulsera-rigida-b'], text: 'Esclava de oro macizo con cierre invisible.', option: ['Oro', ['Amarillo', 'Rosa']], stock: 3 },
+  ]
+  const products = []
+  for (const spec of specs) {
+    // Fresh pieces every run (full stock, one per name for the site's Catálogo search): earlier copies are retired.
+    const found = await call('GET', `/catalog/products?limit=100&search=${encodeURIComponent(spec.name)}`)
+    const same = (found.items ?? found.data ?? found).filter((p) => p.name === spec.name).sort((a, b) => (a.id < b.id ? 1 : -1))
+    for (const old of same) await call('DELETE', `/catalog/products/${old.id}`)
+    const images = spec.images.map((name) => photos[name])
+    const row = await call('POST', '/catalog/products', { name: spec.name, slug: `${spec.name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-')}-${stamp}`, description: description(spec.text), product_type: spec.option ? 'VARIABLE' : 'SIMPLE', price: spec.price, ...(spec.compare && { compare_price: spec.compare }), currency: 'MXN', published: true, cover_asset_id: images[0], images, track_stock: true, category_id: categories[spec.category].id })
+    if (spec.option) {
+      await call('POST', `/catalog/products/${row.id}/options`, { name: spec.option[0], values: spec.option[1] })
+      for (const value of spec.option[1]) {
+        const variant = await call('POST', `/catalog/products/${row.id}/variants`, { option_values: { [spec.option[0]]: value }, price: spec.price })
+        await call('POST', `/catalog/products/${row.id}/stock-movements`, { variantId: variant.id, outletId: null, quantityDelta: String(spec.stock), reason: 'Existencia de laboratorio' })
+      }
+    } else if (spec.stock) await call('POST', `/catalog/products/${row.id}/stock-movements`, { variantId: null, outletId: null, quantityDelta: String(spec.stock), reason: 'Existencia de laboratorio' })
+    products.push({ id: row.id, name: row.name, slug: row.slug, price: spec.price, category: spec.category, option: spec.option?.[0] ?? null, values: spec.option?.[1] ?? [], stock: spec.stock })
+  }
+  return { products, photos }
+}
+
+async function build() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'es-MX', ignoreHTTPSErrors: true, reducedMotion: 'reduce' })
+  await context.addInitScript((company) => localStorage.setItem('runly-active-company', company), lab.company)
+  context.setDefaultTimeout(25000)
+  const page = await context.newPage(); watch(page); lastPage = page
+  const shot = (name, full = false) => page.screenshot({ path: resolve(shots, `${name}.png`), fullPage: full })
+  const site = { pages: {} }
+  let catalog
+
+  await step('seed: catalog products with photos, categories, variants and stock', async () => { catalog = await seedCatalog(); return { products: catalog.products.length } })
+
+  await page.goto(`${lab.urls.web}/app/login`)
+  await page.locator('#identifier').fill(lab.admin.email); await page.locator('#password').fill(lab.admin.password)
+  await page.getByRole('button', { name: /^(Acceder al sistema|Iniciar sesión)$/ }).click(); await page.waitForURL((url) => !url.pathname.includes('/login'))
+
+  await step('wizard: Sitio con Catálogo, choose Aurum, all 19 pages', async () => {
+    await page.goto(`${lab.urls.web}/app/m/runly.website/sites/new`)
+    await page.getByRole('radio', { name: /^Sitio con Catálogo/ }).click()
+    await page.getByRole('button', { name: 'Siguiente', exact: true }).click()
+    await page.getByLabel('Nombre del sitio').fill('Maison Lumière')
+    await page.getByRole('button', { name: 'Siguiente', exact: true }).last().click()
+    const card = page.getByRole('button', { name: 'Previsualizar plantilla Aurum · Luxury Commerce' })
+    await card.waitFor(); await card.scrollIntoViewIfNeeded(); await shot('wizard-template-cards')
+    await card.click()
+    await page.getByText('Páginas a incluir').waitFor(); await shot('wizard-aurum-pages')
+    await page.getByRole('button', { name: 'Crear con 19 páginas' }).click()
+    await page.waitForURL((url) => /\/sites\/[0-9a-f-]{36}\/overview/.test(url.pathname), { timeout: 180000 })
+    site.siteId = page.url().match(/sites\/([0-9a-f-]{36})/)[1]
+    const pages = await call('GET', `/website/sites/${site.siteId}/pages`)
+    for (const row of pages.items ?? pages) site.pages[row.routePath] = row.id
+    assert.deepEqual(Object.keys(site.pages).sort(), [...PAGES].sort())
+    const designs = await call('GET', `/website/sites/${site.siteId}/compositions`)
+    const names = (designs.items ?? designs).map((d) => d.name)
+    assert.ok(names.filter((n) => n.startsWith('Aurum · ')).length >= 16, `saved designs: ${names.join(', ')}`)
+    const home = await call('GET', `/website/sites/${site.siteId}/pages/${site.pages['/']}/draft`)
+    const json = JSON.stringify(home.document)
+    assert.ok(!json.includes('/website-templates/'), 'packaged images became company files')
+    assert.ok(json.includes('"brand":"Maison Lumière"'), 'the navbar carries the wizard name')
+    return { siteId: site.siteId, pages: Object.keys(site.pages).length, designs: names.length }
+  })
+
+  await step('site: address, store settings (simulated Stripe), catalog selection', async () => {
+    await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${site.siteId}/domains`)
+    const slug = `maison-${stamp}`
+    await page.getByLabel('Nombre de la dirección').fill(slug)
+    await page.getByText('Ese nombre está disponible.', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Reservar dirección', exact: true }).click()
+    await page.getByText(`${slug}.sites.localhost`, { exact: true }).first().waitFor()
+    site.hostname = `${slug}.sites.localhost`
+    const webhookSecret = readFileSync(`${privateDir}/whsec.txt`, 'utf8').trim()
+    await call('PATCH', `/website/site/${site.siteId}`, { stripePublishableKey: 'pk_test_lab_simulator_only', stripeSecretKey: 'sk_test_lab_simulator_only' })
+    await call('PUT', `/website/sites/${site.siteId}/commerce/settings`, { reservationMinutes: 30, pickupEnabled: false, supportEnabled: true, bookingPageIds: [], stockOutletId: null, liveEnabled: false, webhookSecret })
+    await call('PUT', `/website/sites/${site.siteId}/account-settings`, { enabled: true, allowSignup: true, requireEmailVerification: false, sessionDays: 30 })
+    await call('POST', `/website/sites/${site.siteId}/commerce/coupons`, { code: 'AURUM10', kind: 'percent', value: 10, active: true })
+    await call('POST', `/website/sites/${site.siteId}/commerce/shipping-methods`, { name: 'Envío asegurado', kind: 'delivery', price: 0, freeOver: null, position: 0, active: true })
+    // The pieces the store sells are chosen in the site's Catálogo section, as a person would.
+    await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${site.siteId}/catalog`)
+    for (const product of catalog.products) {
+      await page.getByPlaceholder('Buscar producto…').fill(product.name)
+      const row = page.getByRole('row').filter({ hasText: product.name }).first()
+      await row.getByRole('button', { name: 'Mostrar en este sitio' }).click()
+      await row.getByRole('button', { name: 'Mostrar en este sitio' }).waitFor({ state: 'detached' })
+    }
+    await page.getByPlaceholder('Buscar producto…').fill(''); await shot('erp-catalog-selection')
+    // Two journal entries for the Diario index and the article template (published from the publication dialog).
+    const paragraph = (id, text) => ({ id, type: 'TextElementBlock', props: { text } })
+    for (const [title, slug, excerpt, body] of [
+      ['Cómo elegir un solitario', `como-elegir-un-solitario-${stamp}`, 'Talla, montura y proporción: tres decisiones que cambian cómo se ve la piedra.', 'La talla brillante devuelve más luz; la montura de cuatro garras deja que entre por los lados. Pide ver la pieza con luz de día antes de decidir.'],
+      ['El cuidado de las perlas', `el-cuidado-de-las-perlas-${stamp}`, 'Las perlas se ponen al final y se quitan primero: una guía breve para conservarlas.', 'Guárdalas planas, lejos de otras joyas, y límpialas con un paño húmedo después de usarlas. Evita perfumes y lacas sobre el nácar.'],
+    ]) {
+      const post = await call('POST', '/website/blog/posts', { siteId: site.siteId, title, slug, excerpt, featuredImage: catalog.photos['diario-piedra'] })
+      const doc = { schemaVersion: 1, id: `post-${slug}`, title, slug: `/${slug}`, visibility: 'public', regions: { main: { id: 'main', children: ['p1'] } }, blocks: { p1: paragraph('p1', body) }, seo: {} }
+      await call('POST', `/website/blog/posts/${post.id}/save-draft`, { builderData: doc, expectedRevision: post.revision ?? 0 })
+      ;(site.posts ??= []).push(title)
+    }
+    return { hostname: site.hostname }
+  })
+
+  // ---- Editor ----
+  const editorReady = () => page.locator('[data-block-id]').first().waitFor({ timeout: 90000 })
+  const openEditor = async (path) => { await page.goto(`${lab.urls.web}/app/editor/sites/${site.siteId}/pages/${site.pages[path]}`); await editorReady() }
+  const draftOf = (path) => call('GET', `/website/sites/${site.siteId}/pages/${site.pages[path]}/draft`)
+  const pick = async (id) => { await page.locator(`[data-block-id="${id}"] > .atlas-wb-block__select`).evaluate((node) => { node.click(); node.focus() }); await page.waitForFunction((id) => document.querySelector(`[data-block-id="${id}"]`)?.dataset.selected === 'true', id) }
+  const category = async (name) => { const button = page.locator('.atlas-wb-props').getByRole('button', { name, exact: true }); if (await button.count() && await button.getAttribute('aria-expanded') === 'false') await button.click() }
+  const leftTab = (name) => page.locator('button, [role="tab"]', { hasText: name }).first().click()
+  const save = async (path) => {
+    const pending = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/draft') && r.status() === 200, { timeout: 30000 })
+    await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click(); await pending
+    return draftOf(path)
+  }
+  const named = (draft, name) => Object.values(draft.document.blocks).find((b) => b.name === name)
+  const mainOrder = (draft) => draft.document.regions.main.children
+
+  await step('editor: layers, inline text, image replacement, animation, section order; save, close, reopen', async () => {
+    await openEditor('/')
+    await shot('editor-home-desktop')
+    await leftTab('Capas'); await page.waitForTimeout(400); await shot('editor-home-layers')
+    // Section names are not rendered on the canvas: visible text means the Capas tree shows them.
+    for (const name of ['Hero editorial', 'Colecciones destacadas', 'Historia de marca']) await page.getByText(name, { exact: true }).first().waitFor({ state: 'attached' })
+    let draft = await draftOf('/')
+    const hero = named(draft, 'Hero editorial'), heroTitle = Object.values(draft.document.blocks).find((b) => b.type === 'TextElementBlock' && b.props.tag === 'h1')
+    // Inline text edit.
+    const node = page.locator(`[data-block-id="${heroTitle.id}"] [data-atlas-inline-prop]`).first()
+    await node.dblclick(); await page.keyboard.press('Control+A'); await page.keyboard.insertText('Oro que guarda memoria.'); await node.evaluate((el) => el.blur())
+    // Entrance animation of the title.
+    await pick(heroTitle.id); await category('Animaciones')
+    await page.locator('.atlas-wb-field', { has: page.getByText('Animación de entrada', { exact: true }) }).locator('select').first().selectOption('blur-in')
+    // Replace the hero photo from the media picker.
+    const heroImage = Object.values(draft.document.blocks).find((b) => b.type === 'ImageElementBlock' && (hero.children?.default ?? []).length && JSON.stringify(b.props).includes('solitario'))
+      ?? Object.values(draft.document.blocks).find((b) => b.type === 'ImageElementBlock')
+    await pick(heroImage.id); await category('Contenido'); await page.getByRole('button', { name: 'Abrir selector de medios' }).first().click()
+    await page.getByRole('tab', { name: 'Subir', exact: true }).click()
+    await page.locator('.atlas-wb-media-modal input[type="file"]').setInputFiles('scripts/fixtures/website-aurum/diario-piedra.webp')
+    await page.locator('.atlas-wb-media-modal').waitFor({ state: 'detached', timeout: 60000 })
+    // Move the craft section above the brand story.
+    const craft = named(draft, 'Galería editorial'), before = mainOrder(draft).indexOf(craft.id)
+    await pick(craft.id); await page.getByRole('button', { name: 'Subir', exact: true }).first().click()
+    draft = await save('/')
+    assert.equal(draft.document.blocks[heroTitle.id].props.text, 'Oro que guarda memoria.')
+    assert.equal(draft.document.blocks[heroTitle.id].props._animation?.preset, 'blur-in')
+    assert.notEqual(draft.document.blocks[heroImage.id].props.src, heroImage.props.src, 'the image was replaced')
+    assert.match(draft.document.blocks[heroImage.id].props.src, /^file:/)
+    assert.equal(mainOrder(draft).indexOf(craft.id), before - 1, 'the section moved up one place')
+    // Close and reopen: everything is still there.
+    await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${site.siteId}/pages`); await page.waitForTimeout(800)
+    await openEditor('/')
+    await page.locator(`[data-block-id="${heroTitle.id}"]`, { hasText: 'Oro que guarda memoria.' }).waitFor()
+    await shot('editor-home-after-edit')
+    for (const [device, name] of [['Tableta', 'tablet'], ['Móvil', 'phone']]) {
+      const radio = page.getByRole('radio', { name: device, exact: true })
+      if (await radio.isVisible().catch(() => false)) { await radio.click(); await page.waitForTimeout(500); await shot(`editor-home-${name}`) }
+    }
+    await page.getByRole('radio', { name: 'Escritorio', exact: true }).click().catch(() => {})
+    return { heroTitle: heroTitle.id, moved: craft.id }
+  })
+
+  await step('editor: a saved Aurum design inserts as editable blocks', async () => {
+    await openEditor('/nosotros')
+    await leftTab('Mis diseños'); await page.waitForTimeout(400); await shot('editor-saved-designs')
+    const before = Object.keys((await draftOf('/nosotros')).document.blocks).length
+    await page.getByRole('button', { name: /Aurum · Beneficios/ }).first().click()
+    const draft = await save('/nosotros')
+    assert.ok(Object.keys(draft.document.blocks).length > before, 'the design added blocks')
+    return { added: Object.keys(draft.document.blocks).length - before }
+  })
+
+  await step('editor: the product page keeps its catalog bindings', async () => {
+    await openEditor('/producto'); await shot('editor-product')
+    const draft = await draftOf('/producto'), blocks = Object.values(draft.document.blocks)
+    for (const type of ['ProductDetailTemplateBlock', 'ProductGalleryBlock', 'ProductVariantPickerBlock', 'ProductQuantityBlock', 'RelatedProductsBlock']) assert.ok(blocks.some((b) => b.type === type), type)
+    const fields = new Set(blocks.map((b) => b.props._bind?.field).filter(Boolean))
+    for (const field of ['title', 'price', 'description', 'addToCart']) assert.ok(fields.has(field), `binding ${field}`)
+    return { bindings: [...fields].sort() }
+  })
+
+  await step('theme: a global color change reaches every page', async () => {
+    await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${site.siteId}/appearance`)
+    await page.getByText('Acento', { exact: true }).first().waitFor(); await shot('erp-appearance-before')
+    // The builder palette (tokens.color), not the legacy flat keys.
+    await page.getByText('Texto sobre el principal', { exact: true }).waitFor()
+    await page.locator('div.rounded-lg', { has: page.getByText('Acento', { exact: true }) }).locator('input[type="text"]').first().fill('#8C6A43')
+    await page.getByRole('button', { name: 'Guardar cambios' }).click(); await page.getByText('Tema guardado').first().waitFor()
+    const use = page.getByRole('button', { name: 'Usar este tema' })
+    if (await use.isVisible().catch(() => false)) { await use.click(); await page.getByText(/Tema elegido en el borrador/).first().waitFor() }
+    await shot('erp-appearance-after')
+    const themes = await call('GET', `/website/themes?siteId=${site.siteId}`)
+    const theme = await call('GET', `/website/themes/${(themes.items ?? themes)[0].id}`)
+    assert.equal(theme.tokens.color.accent, '#8C6A43'); assert.equal(theme.tokens.accent, undefined, 'no legacy flat keys')
+    return { accent: theme.tokens.color.accent }
+  })
+
+  await step('publish: preview, prepare and activate the release', async () => {
+    await openEditor('/')
+    await page.getByRole('button', { name: 'Publicar lo guardado', exact: true }).click()
+    const dialog = page.getByRole('dialog').last()
+    for (const title of site.posts ?? []) await dialog.getByRole('checkbox', { name: `Publicar la entrada ${title}`, exact: true }).click()
+    await dialog.getByRole('button', { name: 'Preparar publicación', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Activar versión', exact: true }).click({ timeout: 180000 })
+    await dialog.getByRole('button', { name: 'Listo', exact: true }).waitFor({ timeout: 120000 })
+    await dialog.getByRole('button', { name: 'Listo', exact: true }).click()
+    const row = await call('GET', `/website/sites/${site.siteId}`)
+    const release = await call('GET', `/website/sites/${site.siteId}/releases/${row.activeReleaseId}`)
+    assert.equal(release.manifest.runtime.rendererVersion, '0.14.0')
+    site.releaseId = release.id
+    return { releaseId: release.id, pages: Object.keys(release.manifest.pages ?? {}).length || undefined }
+  })
+
+  writeFileSync(siteFile, JSON.stringify({ ...site, products: catalog?.products ?? [] }, null, 2))
+  await context.close()
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// PHASE visit: anonymous pages at three widths, then the buyer.
+// ---------------------------------------------------------------------------------------------------------------------
+async function visit() {
+  const site = JSON.parse(readFileSync(siteFile, 'utf8'))
+  const origin = `http://${site.hostname}:${publicPort}`
+  const ring = site.products.find((p) => p.name === 'Solitario Umbral'), sale = site.products.find((p) => p.name === 'Anillo Pavé Aurora')
+  const newVisitor = async (width) => {
+    const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : width < 1000 ? 1112 : 1000 }, locale: 'es-MX', ignoreHTTPSErrors: true })
+    const page = await ctx.newPage(); watch(page); lastPage = page
+    const consoleErrors = []
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource: the server responded with a status of 401/.test(m.text())) consoleErrors.push(m.text().slice(0, 200)) })
+    return { ctx, page, consoleErrors }
+  }
+  const scrollThrough = (page) => page.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 350) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) } scrollTo(0, 0) })
+  const query = { '/producto': `?p=${encodeURIComponent(ring.slug)}`, '/catalogo': '' }
+
+  for (const width of [390, 834, 1440]) {
+    await step(`visitor ${width}: all 19 pages render, no overflow, no console errors`, async () => {
+      const { ctx, page, consoleErrors } = await newVisitor(width)
+      const timings = {}
+      for (const path of PAGES) {
+        const t = Date.now()
+        const response = await page.goto(`${origin}${path}${query[path] ?? ''}`); assert.equal(response.status(), 200, path)
+        await page.locator('[data-atlas-page]').first().waitFor(); timings[path] = Date.now() - t
+        await scrollThrough(page); await page.waitForTimeout(900)
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+        assert.ok(overflow <= 1, `${path} @${width} overflows by ${overflow}px`)
+        await page.screenshot({ path: resolve(shots, `${path === '/' ? 'inicio' : path.slice(1)}-${width}.png`), fullPage: true })
+      }
+      await ctx.close()
+      assert.deepEqual(consoleErrors, [], consoleErrors.join(' | '))
+      return { timings }
+    })
+  }
+
+  await step('visitor: home links into a collection, the collection into a piece', async () => {
+    const { ctx, page } = await newVisitor(1440)
+    await page.goto(`${origin}/`)
+    await page.getByText('Oro que guarda memoria.').first().waitFor()
+    const accent = await page.evaluate(() => getComputedStyle(document.querySelector('[data-atlas-page]') ?? document.documentElement).getPropertyValue('--atlas-color-accent').trim())
+    assert.equal(accent.toLowerCase(), '#8c6a43', 'the theme accent changed in Apariencia reaches the public site')
+    await page.locator('a[href="/anillos"]').first().click()
+    await page.waitForURL((u) => u.pathname === '/anillos')
+    await page.getByText('Solitario Umbral').first().waitFor()
+    assert.equal(await page.getByText('Collar Esmeralda').count(), 0, 'the collection only lists rings')
+    await page.getByText('Anillo Pavé Aurora').first().waitFor()
+    await page.screenshot({ path: resolve(shots, 'flow-collection-anillos-1440.png'), fullPage: true })
+    await page.getByRole('link', { name: /Ver pieza/ }).first().click()
+    await page.waitForURL((u) => u.pathname === '/producto')
+    await page.getByRole('heading').first().waitFor()
+    await ctx.close()
+  })
+
+  await step('visitor: the Diario lists the entries and opens one in the article template', async () => {
+    const { ctx, page } = await newVisitor(1440)
+    await page.goto(`${origin}/blog`)
+    await page.getByText('El cuidado de las perlas').first().waitFor()
+    await page.getByRole('link', { name: 'Leer' }).first().click()
+    await page.waitForURL((u) => u.pathname === '/articulo')
+    await page.getByText(/La talla brillante devuelve más luz|Guárdalas planas/).first().waitFor()
+    await page.screenshot({ path: resolve(shots, 'flow-article-1440.png'), fullPage: true })
+    await ctx.close()
+  })
+
+  for (const width of [390, 1440]) {
+    await step(`buyer ${width}: variant, cart, coupon, delivery, simulated payment, thanks`, async () => {
+      const { ctx, page } = await newVisitor(width)
+      await page.goto(`${origin}/producto?p=${encodeURIComponent(ring.slug)}`)
+      await page.getByRole('heading', { name: 'Solitario Umbral' }).first().waitFor({ timeout: 30000 })
+      await page.getByRole('button', { name: 'Talla: 6', exact: true }).click()
+      assert.equal(await page.getByRole('button', { name: 'Talla: 6', exact: true }).getAttribute('aria-pressed'), 'true')
+      await page.screenshot({ path: resolve(shots, `flow-product-variant-${width}.png`), fullPage: true })
+      await page.getByRole('button', { name: 'Agregar al carrito' }).first().click()
+      await page.goto(`${origin}/producto?p=${encodeURIComponent(sale.slug)}`)
+      await page.getByRole('heading', { name: 'Anillo Pavé Aurora' }).first().waitFor()
+      await page.getByRole('button', { name: 'Agregar al carrito' }).first().click()
+      await page.goto(`${origin}/carrito`)
+      await page.getByText('Solitario Umbral').first().waitFor(); await page.getByText('Anillo Pavé Aurora').first().waitFor()
+      await page.getByPlaceholder('Código de descuento').fill('AURUM10'); await page.getByRole('button', { name: 'Aplicar' }).click()
+      await page.getByText('Cupón AURUM10 aplicado').waitFor({ timeout: 15000 })
+      await page.getByRole('radio').first().check()
+      await page.getByLabel('Correo', { exact: true }).fill(`cliente-${engine}-${width}-${stamp}@example.test`).catch(() => {})
+      await page.getByLabel('Nombre', { exact: true }).fill('Cliente de laboratorio').catch(() => {})
+      for (const [label, value] of [['Nombre de quien recibe', 'Cliente de laboratorio'], ['Calle y número', 'Av. Laboratorio 100'], ['Ciudad', 'Guadalajara'], ['Estado', 'Jalisco'], ['Código postal', '44100']]) await page.getByLabel(label).fill(value)
+      await page.screenshot({ path: resolve(shots, `flow-cart-${width}.png`), fullPage: true })
+      await page.getByRole('button', { name: 'Pagar' }).click()
+      await page.waitForURL((u) => u.href.startsWith(`${PAY}/pay/`), { timeout: 30000 })
+      await page.getByRole('button', { name: 'Pagar con tarjeta de prueba' }).click()
+      await page.waitForURL((u) => u.pathname === '/gracias', { timeout: 30000 })
+      await page.getByRole('heading', { name: 'Gracias por tu compra' }).waitFor({ timeout: 30000 })
+      await page.screenshot({ path: resolve(shots, `flow-thanks-${width}.png`), fullPage: true })
+      const number = new URL(page.url()).searchParams.get('pedido')
+      await ctx.close()
+      return { order: number }
+    })
+  }
+}
+
+try {
+  if (phase === 'build') await build(); else await visit()
+} finally {
+  await browser.close()
+  const out = { phase, engine, at: new Date().toISOString(), results, serverErrors, browserErrors, payments: 'simulated' }
+  writeFileSync(resolve(output, 'results', `aurum-${phase}-${engine}.json`), JSON.stringify(out, null, 2))
+  const failed = results.filter((r) => r.result !== 'passed').length
+  console.log(`${results.length - failed}/${results.length} passed; server errors ${serverErrors.length}; browser errors ${browserErrors.length}`)
+  process.exitCode = failed || serverErrors.length ? 1 : 0
+}
