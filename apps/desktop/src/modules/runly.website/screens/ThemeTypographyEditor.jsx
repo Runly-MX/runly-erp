@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { SelectField } from '@runly/ui'
 import { ensureStudioFont } from '../../runly.studio/lib/studio-fonts.js'
 import { SiteFontSelect } from '../components/SiteFontSelect.jsx'
+import { isBuilderTheme } from './ThemeColorEditor.jsx'
 
 const SIZE_OPTIONS    = ['14px', '15px', '16px', '17px', '18px'].map((s) => ({ value: s, label: s }))
 const WEIGHT_OPTIONS  = ['400', '500', '600', '700', '800'].map((w) => ({ value: w, label: w }))
@@ -13,12 +14,18 @@ const DEFAULTS = {
   headingWeight: '700',
 }
 
-export default function ThemeTypographyEditor({ typography = {}, onChange }) {
-  const merged = { ...DEFAULTS, ...typography }
+// Builder themes (Atlas) keep their families in tokens.font (heading, sans): that is what the renderer, preview and
+// published site read. Older themes keep the typography object.
+const FONT_TOKEN = { headingFont: 'heading', bodyFont: 'sans' }
+
+export default function ThemeTypographyEditor({ typography = {}, onChange, tokens = {}, onTokensChange }) {
+  const builder = isBuilderTheme(tokens) && Boolean(onTokensChange)
+  const merged = { ...DEFAULTS, ...typography, ...(builder ? { headingFont: tokens.font?.heading ?? DEFAULTS.headingFont, bodyFont: tokens.font?.sans ?? tokens.font?.body ?? DEFAULTS.bodyFont } : {}) }
   // The preview paints with the self-hosted catalog files; unknown families just fall back.
   useEffect(() => { for (const stack of [merged.headingFont, merged.bodyFont]) ensureStudioFont(String(stack).split(',')[0].replace(/['"]/g, '').trim()).catch(() => {}) }, [merged.headingFont, merged.bodyFont])
 
   function handleChange(key, value) {
+    if (builder && FONT_TOKEN[key]) return onTokensChange({ ...tokens, font: { ...tokens.font, [FONT_TOKEN[key]]: value } })
     onChange({ ...merged, [key]: value })
   }
 

@@ -1,4 +1,7 @@
-/* Shared by ERP and Hub: consume the portable heading token without embedding CSS in a template. */
-[data-atlas-page] :is(h1,h2,h3,h4,h5,h6) {
+/* Shared by ERP and Hub: consume the portable heading token without embedding CSS in a template.
+   Headings follow the theme's heading font unless the element carries a font of its own (a family chosen in the
+   inspector, or the theme's heading variable): only unstyled headings and those painted with the body variable change. */
+[data-atlas-page] :is(h1,h2,h3,h4,h5,h6):not([style*="font-family"]),
+[data-atlas-page] :is(h1,h2,h3,h4,h5,h6)[style*="--atlas-font-sans"] {
   font-family: var(--atlas-font-heading,var(--atlas-font-sans,system-ui)) !important;
 }

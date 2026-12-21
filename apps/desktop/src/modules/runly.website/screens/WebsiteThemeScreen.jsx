@@ -257,7 +257,7 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
                 {activeTab === "Colores" ? (
                   <ThemeColorEditor tokens={draft.tokens} onChange={(tokens) => updateDraft("tokens", tokens)} />
                 ) : (
-                  <ThemeTypographyEditor typography={draft.typography} onChange={(typography) => updateDraft("typography", typography)} />
+                  <ThemeTypographyEditor typography={draft.typography} onChange={(typography) => updateDraft("typography", typography)} tokens={draft.tokens} onTokensChange={(tokens) => updateDraft("tokens", tokens)} />
                 )}
               </div>
             ) : null}

@@ -1,0 +1,694 @@
+{
+ "source": "apps/desktop/public/studio-fonts",
+ "upstream": "https://github.com/google/fonts",
+ "commit": "e7db6ca603fd4862010383ff17ffd6cc4ffac1c0",
+ "unicodes": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+ "families": [
+  {
+   "family": "Lato",
+   "category": "Sans moderna",
+   "license": "OFL-1.1",
+   "licenseFile": "lato-OFL.txt",
+   "faces": [
+    {
+     "file": "lato-bold-italic.woff2",
+     "style": "italic",
+     "weight": "700",
+     "bytes": 32148,
+     "sha256": "fd88969ef3fdbed690f61bef31389ea158d6ae056222c85b8ab1985e003ec66d"
+    },
+    {
+     "file": "lato-bold.woff2",
+     "style": "normal",
+     "weight": "700",
+     "bytes": 30704,
+     "sha256": "cbef656746548cdfeabfe2881920a6f9f43e94135056978ac36ff141462c544f"
+    },
+    {
+     "file": "lato-italic.woff2",
+     "style": "italic",
+     "weight": "400",
+     "bytes": 32224,
+     "sha256": "346d1594619b8301e91c538a9343dc849b9cfe72b33a927b5bc2d984da4b6983"
+    },
+    {
+     "file": "lato-light.woff2",
+     "style": "normal",
+     "weight": "300",
+     "bytes": 30420,
+     "sha256": "dc7cd77284d299409bdc67df69fdded63c38191bb279383863abbfebaf87ae54"
+    },
+    {
+     "file": "lato-medium.woff2",
+     "style": "normal",
+     "weight": "500",
+     "bytes": 30408,
+     "sha256": "f852995c0ae423dc67dd85f185b3d59d3bc506de3a1012afdbf69c1a41996bc8"
+    },
+    {
+     "file": "lato-semibold.woff2",
+     "style": "normal",
+     "weight": "600",
+     "bytes": 30696,
+     "sha256": "e6103c6a333d9c9b95777d5003f4d74e0e3526d092c36208f27c42a4352a6e9c"
+    },
+    {
+     "file": "lato.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 30604,
+     "sha256": "9fa29f588c3bc3a439a7695014c408009399f899c69917cd4144506a943c1dd5"
+    }
+   ]
+  },
+  {
+   "family": "Montserrat",
+   "category": "Sans geométrica",
+   "license": "OFL-1.1",
+   "licenseFile": "montserrat-OFL.txt",
+   "faces": [
+    {
+     "file": "montserrat-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 59908,
+     "sha256": "d32c2596e27d9bbbdf27f4bf79b76344dd4a135c574dfa0105ec3b404c2b06b8"
+    },
+    {
+     "file": "montserrat.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 56324,
+     "sha256": "09d6aa8f6bed4bfe2ca49a8f6741f51d7d99d0dd6ac1dec9642eccbdc8a202b6"
+    }
+   ]
+  },
+  {
+   "family": "Poppins",
+   "category": "Sans geométrica",
+   "license": "OFL-1.1",
+   "licenseFile": "poppins-OFL.txt",
+   "faces": [
+    {
+     "file": "poppins-bold-italic.woff2",
+     "style": "italic",
+     "weight": "700",
+     "bytes": 9484,
+     "sha256": "f9eca6bffe679095e16e7e9ceb49c629e9bc70e3df36994efe695fa9609169f8"
+    },
+    {
+     "file": "poppins-bold.woff2",
+     "style": "normal",
+     "weight": "700",
+     "bytes": 8616,
+     "sha256": "710e660e5b611b21d3aa15857f3c0e5e2d30a55bb2c4080a0e098ccc02c05b79"
+    },
+    {
+     "file": "poppins-italic.woff2",
+     "style": "italic",
+     "weight": "400",
+     "bytes": 9560,
+     "sha256": "ae0d9d9f569cf4ebb0e50bd84e3aad9ef0b67dc91e092e18445824d2f990f7d6"
+    },
+    {
+     "file": "poppins-light.woff2",
+     "style": "normal",
+     "weight": "300",
+     "bytes": 8668,
+     "sha256": "c9e368b7070c1fd6c37b96f88876ba2eb56422fda85c61308a35a3b49d20c299"
+    },
+    {
+     "file": "poppins-medium.woff2",
+     "style": "normal",
+     "weight": "500",
+     "bytes": 8528,
+     "sha256": "ab153a34d1d11c059a35ad715ae1ac410c8c74789593dd2294e0a04b1a0568e4"
+    },
+    {
+     "file": "poppins-semibold.woff2",
+     "style": "normal",
+     "weight": "600",
+     "bytes": 8836,
+     "sha256": "e8e8ae13942044f3c4c937fe999b1b99430c1735fe57dd3f728d6e2c997a1918"
+    },
+    {
+     "file": "poppins.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 8732,
+     "sha256": "8e711b28f81328781d3e30a85819fe9005ade7aae70affc4b9d4d62b81d3e2ec"
+    }
+   ]
+  },
+  {
+   "family": "Raleway",
+   "category": "Sans elegante",
+   "license": "OFL-1.1",
+   "licenseFile": "raleway-OFL.txt",
+   "faces": [
+    {
+     "file": "raleway-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 60616,
+     "sha256": "ddaf7883a6e07cf19517e18168ab18293e581e13f20ae1e6be2cf7f06b49f3ca"
+    },
+    {
+     "file": "raleway.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 56200,
+     "sha256": "0ae7e27a4272557abf993763ae7e83c4eb4b8ed73818451b564fca8309b787d9"
+    }
+   ]
+  },
+  {
+   "family": "Nunito",
+   "category": "Sans redondeada",
+   "license": "OFL-1.1",
+   "licenseFile": "nunito-OFL.txt",
+   "faces": [
+    {
+     "file": "nunito-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 42524,
+     "sha256": "b50f3cd0ea3c0b1d0c984c0e86f68064df69424e1bfc7c00c5afb8dad000e79d"
+    },
+    {
+     "file": "nunito.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 39804,
+     "sha256": "97c9a6d77c8c57842bbb295f3fe6b5716bd2e612cc28dc51e0e78042bf542382"
+    }
+   ]
+  },
+  {
+   "family": "Playfair Display",
+   "category": "Serif editorial",
+   "license": "OFL-1.1",
+   "licenseFile": "playfairdisplay-OFL.txt",
+   "faces": [
+    {
+     "file": "playfairdisplay-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 51964,
+     "sha256": "50036d53c2cdb5e40c3675d5084cb76eb3839e094beafedb97497a87c68b69f3"
+    },
+    {
+     "file": "playfairdisplay.woff2",
+     "style": "normal",
+     "weight": "400 700",
+     "bytes": 52392,
+     "sha256": "e4c5b1b980479426a99b6d9f3572b3d930f25dd90d0512bcab1bee8cc7791936"
+    }
+   ]
+  },
+  {
+   "family": "Lora",
+   "category": "Serif de lectura",
+   "license": "OFL-1.1",
+   "licenseFile": "lora-OFL.txt",
+   "faces": [
+    {
+     "file": "lora-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 40308,
+     "sha256": "9dab0ff52950fcc0ae05f766782720e8a419f434a6c91c056b13285c3849c4cd"
+    },
+    {
+     "file": "lora.woff2",
+     "style": "normal",
+     "weight": "400 700",
+     "bytes": 37148,
+     "sha256": "94a9a997ffdab192be6cfe82832ad17d72a24ef0c555fb3db6c05757eba2c5b4"
+    }
+   ]
+  },
+  {
+   "family": "Bebas Neue",
+   "category": "Display",
+   "license": "OFL-1.1",
+   "licenseFile": "bebasneue-OFL.txt",
+   "faces": [
+    {
+     "file": "bebasneue.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 8408,
+     "sha256": "f5bd39e04265c12530e3a8bd94409a805571e39ee4d609d611cc0ea8591c6990"
+    }
+   ]
+  },
+  {
+   "family": "Oswald",
+   "category": "Condensada",
+   "license": "OFL-1.1",
+   "licenseFile": "oswald-OFL.txt",
+   "faces": [
+    {
+     "file": "oswald.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 28152,
+     "sha256": "6be6e51cd5a6f573511d113d790008969630cd0e2f906d5317d6c4953f75fc43"
+    }
+   ]
+  },
+  {
+   "family": "Pacifico",
+   "category": "Manuscrita",
+   "license": "OFL-1.1",
+   "licenseFile": "pacifico-OFL.txt",
+   "faces": [
+    {
+     "file": "pacifico.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 25804,
+     "sha256": "f12ad7cc6ee3abbdc2c6d7eba0edbc50349bfc8b57d15e82620d5dcd84b0b3e7"
+    }
+   ]
+  },
+  {
+   "family": "Dancing Script",
+   "category": "Manuscrita",
+   "license": "OFL-1.1",
+   "licenseFile": "dancingscript-OFL.txt",
+   "faces": [
+    {
+     "file": "dancingscript.woff2",
+     "style": "normal",
+     "weight": "400 700",
+     "bytes": 44344,
+     "sha256": "8f979e8325948c2c0e1c9b95700f5b5cbacd492c49f925fd29554e539e0d24a9"
+    }
+   ]
+  },
+  {
+   "family": "Space Mono",
+   "category": "Monoespaciada",
+   "license": "OFL-1.1",
+   "licenseFile": "spacemono-OFL.txt",
+   "faces": [
+    {
+     "file": "spacemono-bold-italic.woff2",
+     "style": "italic",
+     "weight": "700",
+     "bytes": 10856,
+     "sha256": "a502953a7b37a440aa484425233fcedbeb82943579d68453e7114a9417eb9946"
+    },
+    {
+     "file": "spacemono-bold.woff2",
+     "style": "normal",
+     "weight": "700",
+     "bytes": 11172,
+     "sha256": "29e1eaa4d26de0db6cb01d6fcd207cb3a2cbf96f7ac9b45dc781125833d42482"
+    },
+    {
+     "file": "spacemono-italic.woff2",
+     "style": "italic",
+     "weight": "400",
+     "bytes": 11028,
+     "sha256": "642697633a528b8f69c0ee4793e314055d466a57e9f7717bace5bd468e2f64b7"
+    },
+    {
+     "file": "spacemono.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 11172,
+     "sha256": "e97bfc3b6096a2e19b7db4660d38df82f6d3b06fd384eb28fb721e17eedd9e1a"
+    }
+   ]
+  },
+  {
+   "family": "Inter",
+   "category": "Sans moderna",
+   "license": "OFL-1.1",
+   "licenseFile": "inter-OFL.txt",
+   "faces": [
+    {
+     "file": "inter-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 73892,
+     "sha256": "ec0f6eae25d3e4dc891d6fe60e2218a4fb0804fd8468285a6c11b012fd798dca"
+    },
+    {
+     "file": "inter.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 68680,
+     "sha256": "f839df8a570fb061faa8bf0309249d66f0885d66f977f9eac9a5fe67ab34804e"
+    }
+   ]
+  },
+  {
+   "family": "Roboto",
+   "category": "Sans versátil",
+   "license": "OFL-1.1",
+   "licenseFile": "roboto-OFL.txt",
+   "faces": [
+    {
+     "file": "roboto-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 52572,
+     "sha256": "d76fc6f4bb750b2c0004a646a0234ed808af8afbb7100258df38876c40d51daa"
+    },
+    {
+     "file": "roboto.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 46260,
+     "sha256": "b78357db74ef66ea2052e555e533ec2a2382275484b36a4fc1aded0916627963"
+    }
+   ]
+  },
+  {
+   "family": "Open Sans",
+   "category": "Sans humanista",
+   "license": "OFL-1.1",
+   "licenseFile": "opensans-OFL.txt",
+   "faces": [
+    {
+     "file": "opensans-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 50848,
+     "sha256": "370929b9c4296c0139f0055f237ca35e0308dca62419e0361e0e162476db4d65"
+    },
+    {
+     "file": "opensans.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 48108,
+     "sha256": "9d4a09d64fdaecaf74eb3ac03c29f48a0e74000170b924c5da365762174cfc6d"
+    }
+   ]
+  },
+  {
+   "family": "Source Sans 3",
+   "category": "Sans humanista",
+   "license": "OFL-1.1",
+   "licenseFile": "sourcesans3-OFL.txt",
+   "faces": [
+    {
+     "file": "sourcesans3-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 41204,
+     "sha256": "16fed0621b718babb29eb54b65db65671692311dc9677d5180bb86a2799b54b1"
+    },
+    {
+     "file": "sourcesans3.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 50424,
+     "sha256": "7861a03839d47acc8d7cb4d6b9b4a30f515db1ad2ffc4d49a00aa7ab0ac9c377"
+    }
+   ]
+  },
+  {
+   "family": "DM Sans",
+   "category": "Sans geométrica",
+   "license": "OFL-1.1",
+   "licenseFile": "dmsans-OFL.txt",
+   "faces": [
+    {
+     "file": "dmsans-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 40280,
+     "sha256": "d634ded74abec2f7e3ba1e007c060922820bfb921ea50b77ff438d329bbc216a"
+    },
+    {
+     "file": "dmsans.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 39972,
+     "sha256": "d46db570c2e703ff9c1d016c2ea1084a9bb01b42f74424059c26a278e9212ff6"
+    }
+   ]
+  },
+  {
+   "family": "Merriweather",
+   "category": "Serif editorial",
+   "license": "OFL-1.1",
+   "licenseFile": "merriweather-OFL.txt",
+   "faces": [
+    {
+     "file": "merriweather-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 207724,
+     "sha256": "191d1019e4879933268c368a04cad7848dd9d3aaca89eb47a98aca1ee1267094"
+    },
+    {
+     "file": "merriweather.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 205724,
+     "sha256": "f448938f407e518f23b72fd5039903cd183df2c9d3646b46cb3975c6c4abc8ea"
+    }
+   ]
+  },
+  {
+   "family": "Libre Baskerville",
+   "category": "Serif clásica",
+   "license": "OFL-1.1",
+   "licenseFile": "librebaskerville-OFL.txt",
+   "faces": [
+    {
+     "file": "librebaskerville-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 34308,
+     "sha256": "9a2e1850dcb537cf86c7279e5a5b740f171b3d8581852f3dc2f225fe4a693cb9"
+    },
+    {
+     "file": "librebaskerville.woff2",
+     "style": "normal",
+     "weight": "400 700",
+     "bytes": 35664,
+     "sha256": "ca98f912373ee659a98c74f25eeface0a3eee1192346e843e7c0496c7a82dc6f"
+    }
+   ]
+  },
+  {
+   "family": "Cormorant Garamond",
+   "category": "Serif elegante",
+   "license": "OFL-1.1",
+   "licenseFile": "cormorantgaramond-OFL.txt",
+   "faces": [
+    {
+     "file": "cormorantgaramond-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 49620,
+     "sha256": "c8db5619b412623465203f0a1308a7abbb39331fc611653e53f7f79b23cbc6c2"
+    },
+    {
+     "file": "cormorantgaramond.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 66556,
+     "sha256": "fd2fb5a915df6f0bd199b22250ff594d4c38c622821ee7dd1f691d8698a60648"
+    }
+   ]
+  },
+  {
+   "family": "Bitter",
+   "category": "Serif slab",
+   "license": "OFL-1.1",
+   "licenseFile": "bitter-OFL.txt",
+   "faces": [
+    {
+     "file": "bitter-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 43372,
+     "sha256": "e7b772a0def703610ddad38bf9b43094e1cdbf86d65c354b41be1f21c7ae021f"
+    },
+    {
+     "file": "bitter.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 43784,
+     "sha256": "703ed9e7a600512462329db2e7c8ad03d0a562fcd4062a5c6a597cea507c61d3"
+    }
+   ]
+  },
+  {
+   "family": "Caveat",
+   "category": "Manuscrita",
+   "license": "OFL-1.1",
+   "licenseFile": "caveat-OFL.txt",
+   "faces": [
+    {
+     "file": "caveat.woff2",
+     "style": "normal",
+     "weight": "400 700",
+     "bytes": 77060,
+     "sha256": "2e56059dde79ecb8b9ce9e80e8c99f7fd9efc91c053d33a56d74b1ab403a5038"
+    }
+   ]
+  },
+  {
+   "family": "Kalam",
+   "category": "Manuscrita",
+   "license": "OFL-1.1",
+   "licenseFile": "kalam-OFL.txt",
+   "faces": [
+    {
+     "file": "kalam-bold.woff2",
+     "style": "normal",
+     "weight": "700",
+     "bytes": 13120,
+     "sha256": "3453c9a55bed8503649a1aa2a797799b2deacdd3da06ada2039fa61d59eccf4b"
+    },
+    {
+     "file": "kalam-light.woff2",
+     "style": "normal",
+     "weight": "300",
+     "bytes": 13224,
+     "sha256": "b286a251003f891a26e0dd13aaf75ea00d1ed28c15b6e5db4ccfe9d15d455a54"
+    },
+    {
+     "file": "kalam.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 14072,
+     "sha256": "0a3b27e5ac3b3a0e4d5fdcadc0810869455739fe497390794828fcd7e39de093"
+    }
+   ]
+  },
+  {
+   "family": "Great Vibes",
+   "category": "Caligráfica",
+   "license": "OFL-1.1",
+   "licenseFile": "greatvibes-OFL.txt",
+   "faces": [
+    {
+     "file": "greatvibes.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 39136,
+     "sha256": "5c926a84ce2c182ed7c46adbe415d95e80f4049d217593ae421c443783244ae9"
+    }
+   ]
+  },
+  {
+   "family": "Sacramento",
+   "category": "Caligráfica",
+   "license": "OFL-1.1",
+   "licenseFile": "sacramento-OFL.txt",
+   "faces": [
+    {
+     "file": "sacramento.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 23380,
+     "sha256": "ef98eedf81da12974ba51051061c2b9cefa67e2085ae7b8b6576a6f8c8a54a11"
+    }
+   ]
+  },
+  {
+   "family": "Lobster",
+   "category": "Display",
+   "license": "OFL-1.1",
+   "licenseFile": "lobster-OFL.txt",
+   "faces": [
+    {
+     "file": "lobster.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 17236,
+     "sha256": "93c918b01733f08affe7c2adc1cd43256cb43344c265dd07c1ffb20541a41c08"
+    }
+   ]
+  },
+  {
+   "family": "JetBrains Mono",
+   "category": "Monoespaciada",
+   "license": "OFL-1.1",
+   "licenseFile": "jetbrainsmono-OFL.txt",
+   "faces": [
+    {
+     "file": "jetbrainsmono-italic.woff2",
+     "style": "italic",
+     "weight": "400 700",
+     "bytes": 42988,
+     "sha256": "d8a00bdbefd95d2be886de95c30bc1229a44b7cc9c4884967f5f836efcd0b0ab"
+    },
+    {
+     "file": "jetbrainsmono.woff2",
+     "style": "normal",
+     "weight": "300 700",
+     "bytes": 40316,
+     "sha256": "6002ce6150bd46d128e210b215202feb8100e745310e64e66317c13de1052198"
+    }
+   ]
+  },
+  {
+   "family": "IBM Plex Mono",
+   "category": "Monoespaciada",
+   "license": "OFL-1.1",
+   "licenseFile": "ibmplexmono-OFL.txt",
+   "faces": [
+    {
+     "file": "ibmplexmono-bold-italic.woff2",
+     "style": "italic",
+     "weight": "700",
+     "bytes": 12068,
+     "sha256": "82797179d496d299d7c797df0dd9576829b90ec94b5a93e3646fed999a22b6af"
+    },
+    {
+     "file": "ibmplexmono-bold.woff2",
+     "style": "normal",
+     "weight": "700",
+     "bytes": 10460,
+     "sha256": "265c234695401f74079ec3d838b536927a5a4c359a342b85aec552466d4c5a52"
+    },
+    {
+     "file": "ibmplexmono-italic.woff2",
+     "style": "italic",
+     "weight": "400",
+     "bytes": 12100,
+     "sha256": "cee9ec54e2a1f8c60f7317b340fbf239331a9b6a59309fb30db76b69ef4e81d0"
+    },
+    {
+     "file": "ibmplexmono-light.woff2",
+     "style": "normal",
+     "weight": "300",
+     "bytes": 10484,
+     "sha256": "312b3c149051aef57c2ca8c5c711829e81524b4a370b8d549ede918e02218566"
+    },
+    {
+     "file": "ibmplexmono-medium.woff2",
+     "style": "normal",
+     "weight": "500",
+     "bytes": 10408,
+     "sha256": "b46783692b17477dd7b465ab5c08adb432db0ebf4d330d36fd597e9eec2b00af"
+    },
+    {
+     "file": "ibmplexmono-semibold.woff2",
+     "style": "normal",
+     "weight": "600",
+     "bytes": 10500,
+     "sha256": "a73dbd57da89bf16e7a7006eb71bbccc6d1a727df9bbf45e640b5790c406352d"
+    },
+    {
+     "file": "ibmplexmono.woff2",
+     "style": "normal",
+     "weight": "400",
+     "bytes": 10456,
+     "sha256": "adff79ff668f8021a8ad0fc993557aa606512c3264297e5c4c13d4e87bd76e2b"
+    }
+   ]
+  }
+ ]
+}

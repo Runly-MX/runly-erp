@@ -5,6 +5,8 @@ import {websiteIsolatedHeaders} from '../../services/website-static-serving.js'
 import {requestOrigin,websiteSeoHead} from '../../services/website-seo-head.js'
 import {recordSeoFor,sitemapXml} from '../../services/website-record-seo.js'
 import {resolvePublicSupabaseUrl} from '../../lib/supabase-public-url.js'
+import {WEBSITE_FONTS_DIR,WEBSITE_FONT_FILE,websiteFontHead} from '../../services/website-fonts.js'
+import {readFile} from 'node:fs/promises'
 import {pageUrl as bookingPageUrl} from '../bookings/bookings-links.js'
 const bookingPortalOrigin=()=>{try{return new URL(bookingPageUrl('x')).origin}catch{return null}}
 import {brotliCompressSync,gzipSync,constants as zlib} from 'node:zlib'
@@ -44,6 +46,13 @@ export function createPublicReleaseRoutes({gateway,runtime}) {
    // A vector document is only ever an image: no scripts, no styles, no framing context if opened directly.
    if(result.mime==='image/svg+xml')c.header('Content-Security-Policy',"default-src 'none'; style-src 'none'; sandbox")
    return sendBytes(c,Buffer.from(result.bytes),result.mime)
+ })
+ // Site web fonts (WOFF2, OFL): same origin as every published site, so no third-party request and no CSP change.
+ app.get('/fonts/:file',async c=>{
+   const file=c.req.param('file');if(!WEBSITE_FONT_FILE.test(file))return c.notFound()
+   const bytes=await readFile(WEBSITE_FONTS_DIR+file).catch(()=>null);if(!bytes)return c.notFound()
+   c.header('Content-Type','font/woff2');c.header('Cache-Control','public, max-age=604800');c.header('X-Content-Type-Options','nosniff');c.header('Access-Control-Allow-Origin','*')
+   return c.body(bytes)
  })
  app.get('/runtime/:hash',async c=>{
    const files=await runtime(), file=Object.values(files).find(f=>f.hash===c.req.param('hash'))
@@ -103,5 +112,5 @@ export async function serveWebsiteRelease(c,gateway,path,runtime,ssr,records=nul
  const record=await recordSeoFor({page:data.page,manifest:snapshot.release.manifest,query:new URL(c.req.url).searchParams,origin,records,site:snapshot.site})
  const rendered=ssr?await ssr({releaseId:snapshot.release.id,path,entryHash:ref.hash,page:data.page,theme:data.theme,config}):null
  const body=rendered?`<div id="runly-public-root" data-ssr="${rendered.hydrate?'hydrate':'replace'}">${rendered.html}</div>`:'<div id="runly-public-root"></div>'
- return c.html(`<!doctype html><html lang="es" data-release="${snapshot.release.id}" data-page-id="${data.page.id}" data-route="${encodeURIComponent(data.page.routePath)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${websiteSeoHead({page:record?.page??data.page,identity:snapshot.release.manifest.identity,origin})}${record?.extraHead??''}${iconTag}${css?`<link rel="stylesheet" href="${url(css)}">`:''}<link rel="modulepreload" href="${url(ref)}"></head><body>${body}${record?.noscript??''}<script type="module" src="${url(ref)}"></script></body></html>`,record?.status??200)
+ return c.html(`<!doctype html><html lang="es" data-release="${snapshot.release.id}" data-page-id="${data.page.id}" data-route="${encodeURIComponent(data.page.routePath)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${websiteSeoHead({page:record?.page??data.page,identity:snapshot.release.manifest.identity,origin})}${record?.extraHead??''}${iconTag}${websiteFontHead(data.theme,[data.page])}${css?`<link rel="stylesheet" href="${url(css)}">`:''}<link rel="modulepreload" href="${url(ref)}"></head><body>${body}${record?.noscript??''}<script type="module" src="${url(ref)}"></script></body></html>`,record?.status??200)
 }
