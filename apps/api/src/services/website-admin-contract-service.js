@@ -126,7 +126,7 @@ export function createWebsiteAdminContractService({prisma,isolation,namespaceRoo
         ...(canReadPages?removedPages.map(r=>({kind:'removedPage',id:r.sourceId,title:r.title,path:r.path})):removedPages.length?[{kind:'removedPage',id:null,title:null,path:null}]:[]),
         ...(changedPosts||missingPosts?[{kind:'posts'}]:[]),...(changedFiles?[{kind:'files'}]:[]),
       ]
-      return {id:site.id,companyId:a.companyId,draftRevision:site.draftRevision,publicationRevision:site.publicationRevision,activeReleaseId:site.activeReleaseId,lifecycle:site.lifecycle,
+      return {id:site.id,companyId:a.companyId,draftRevision:site.draftRevision,publicationRevision:site.publicationRevision,activeReleaseId:site.activeReleaseId,lifecycle:site.lifecycle,publicationKind:manifest?.kind??null,
         hasUnpublishedChanges:manifest?.kind==='dist'?false:changedGlobals||changedPosts||missingPosts||changedFiles||missingPublished||pages.some(p=>p.hasUnpublishedChanges),changes:manifest?.kind==='dist'?[]:changes,pages:canReadPages?pages:[],...capabilities(a,site)}
     },{isolationLevel:'RepeatableRead',timeout:30000})
   }
