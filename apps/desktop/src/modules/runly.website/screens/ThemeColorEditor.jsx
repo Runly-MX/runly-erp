@@ -35,6 +35,8 @@ const BUILDER_KEYS = [
   { key: 'bg',        label: 'Fondo' },
   { key: 'fg',        label: 'Texto' },
   { key: 'muted',     label: 'Atenuado' },
+  { key: 'surface',   label: 'Superficie' },
+  { key: 'border',    label: 'Bordes' },
   { key: 'danger',    label: 'Error' },
 ]
 export const isBuilderTheme = (tokens) => Boolean(tokens?.color && typeof tokens.color === 'object')

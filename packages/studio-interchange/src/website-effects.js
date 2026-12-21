@@ -13,7 +13,9 @@ function check(spec, value, path, errors) {
     case 'string': {
       let pattern
       try { pattern = new RegExp(spec.pattern) } catch { bad('formato no permitido'); return }
-      if (typeof value !== 'string' || value.length > 20 || !pattern.test(value)) bad('formato no permitido')
+      // Atlas 0.15 tables may raise the 20-character default (theme color references); never beyond 120.
+      const max = Number.isInteger(spec.maxLength) && spec.maxLength > 0 ? Math.min(spec.maxLength, 120) : 20
+      if (typeof value !== 'string' || value.length > max || !pattern.test(value)) bad('formato no permitido')
       return
     }
     // Free short text (binding fallbacks): bounded length, no control characters except tab and newlines.

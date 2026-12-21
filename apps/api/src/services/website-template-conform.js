@@ -6,6 +6,16 @@ import { isEffectProp } from './website-block-effects.js'
 // never produces a draft that publishing rejects: selects snap to the nearest option, unknown props are dropped.
 const catalog = BLOCK_CATALOG
 const definitions = new Map(catalog.blocks.map((block) => [block.type, block]))
+// Adapter for catalogs before Atlas 0.15.0 (no themeColors capability): a theme color reference keeps its fallback hex,
+// which is what those renderers can paint. With the capability the reference stays and follows the theme.
+const THEME_REF = /var\(--atlas-color-[a-zA-Z][a-zA-Z0-9]{0,40},\s?(#[0-9a-fA-F]{3,8})\)/g
+export function resolveThemeColorRefs(value) {
+  if (typeof value === 'string') return value.replace(THEME_REF, '$1')
+  if (Array.isArray(value)) return value.map(resolveThemeColorRefs)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolveThemeColorRefs(v)]))
+  return value
+}
+const themeColors = Boolean(catalog.capabilities?.themeColors)
 // Rough conversion to pixels (900px viewport, 8px per ch) only to pick the closest option across units.
 const px = (value) => {
   const match = /^(\d+(?:\.\d+)?)(px|vh|ch)?$/.exec(String(value))
@@ -51,6 +61,7 @@ export function conformTemplateDocument(document) {
   for (const block of Object.values(document?.blocks ?? {})) {
     const definition = definitions.get(block.type)
     if (!definition || !block.props) continue
+    if (!themeColors) block.props = resolveThemeColorRefs(block.props)
     for (const [name, value] of Object.entries(block.props)) {
       if (isEffectProp(name)) continue
       const field = definition.fields[name]

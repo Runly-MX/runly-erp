@@ -34,3 +34,9 @@ test('every built-in template page passes the publish rules for block props once
   }
   assert.ok(checked > 100)
 })
+
+test('theme color references keep their fallback hex for catalogs without themeColors', async () => {
+  const { resolveThemeColorRefs } = await import('../website-template-conform.js')
+  assert.deepEqual(resolveThemeColorRefs({ color: 'var(--atlas-color-accent, #B8956A)', _hover: { textColor: 'var(--atlas-color-fg,#1C1814)' }, label: 'var(--x)' }),
+    { color: '#B8956A', _hover: { textColor: '#1C1814' }, label: 'var(--x)' })
+})

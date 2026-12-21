@@ -7,12 +7,17 @@
 export const ASSET_ROOT = '/website-templates/aurum/'
 export const img = (name) => `${ASSET_ROOT}${name}.webp`
 
+// Base colors follow the site theme (var(--atlas-color-<key>, fallback)): a global color change reaches every section,
+// while a color picked in the inspector stays as the user set it. Tonal variants (deep sand, stone, light champagne and
+// the dark-band greys) are explicit hex. Catalogs before Atlas 0.15.0 keep the fallback (website-template-conform.js).
+const ref = (key, hex) => `var(--atlas-color-${key}, ${hex})`
 export const C = {
-  ivory: '#F6F1E8', sand: '#ECE3D5', sandDeep: '#DCCDB6', stone: '#C9B79A',
-  black: '#1C1814', ink: '#2A241F', muted: '#6E645A', mutedOnDark: '#B9AD9C', line: '#D9CCB8', lineDark: '#3A322B',
-  champagne: '#B8956A', champagneLight: '#D9C3A0',
+  ivory: ref('bg', '#F6F1E8'), sand: ref('surface', '#ECE3D5'), sandDeep: '#DCCDB6', stone: '#C9B79A',
+  black: ref('fg', '#1C1814'), ink: ref('fg', '#2A241F'), muted: ref('muted', '#6E645A'), mutedOnDark: '#B9AD9C', line: ref('border', '#D9CCB8'), lineDark: '#3A322B',
+  champagne: ref('accent', '#B8956A'), champagneLight: '#D9C3A0',
 }
-export const SERIF = 'var(--atlas-font-serif)'
+// Display family follows the theme's heading font, so a global font change reaches every title and serif accent.
+export const SERIF = 'var(--atlas-font-heading, var(--atlas-font-serif))'
 
 /** One page document: `create(api)` returns the root ids, in order. */
 export function page(templateId, id, title, path, description, create) {

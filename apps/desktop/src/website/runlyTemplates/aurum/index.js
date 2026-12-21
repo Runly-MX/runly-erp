@@ -3,12 +3,12 @@ import { ASSET_ROOT, img, page } from './kit.js'
 import { AURUM_PAGES } from './pages.js'
 import * as S from './sections.js'
 
-// Published builder sites do not load web font files yet: each stack degrades to a refined system face
-// (Bodoni/Didot on Apple, Palatino Linotype on Windows) so editor, preview and the public site look the same.
+// Cormorant Garamond and DM Sans ship as same-origin WOFF2 (apps/api/public/website-fonts); while they load, or where
+// a renderer has no web fonts, each stack degrades to a refined system face (Bodoni/Didot on Apple, Palatino on Windows).
 const sans = "'DM Sans', 'Avenir Next', Avenir, 'Segoe UI', system-ui, sans-serif"
 const serif = "'Cormorant Garamond', 'Bodoni 72', Didot, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif"
 export const AURUM_THEME = {
-  color: { primary: '#1C1814', primaryFg: '#F6F1E8', bg: '#F6F1E8', fg: '#1C1814', muted: '#6E645A', accent: '#B8956A' },
+  color: { primary: '#1C1814', primaryFg: '#F6F1E8', bg: '#F6F1E8', fg: '#1C1814', muted: '#6E645A', accent: '#B8956A', surface: '#ECE3D5', border: '#D9CCB8' },
   // heading: the runtime sets every page heading to --atlas-font-heading (falls back to sans when the theme has none).
   font: { sans, serif, heading: serif },
   radius: { sm: '0px', md: '2px', lg: '4px' },
