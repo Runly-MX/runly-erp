@@ -33,19 +33,20 @@ const SCENARIOS = [
 const STATUS_ICON = { pending: Circle, running: Loader2, done: CheckCircle2, error: AlertTriangle, skipped: Circle }
 
 function StepIndicator({ index }) {
+  // Phones: only the current step shows its full label (wrapping, never clipped); the others collapse to their icon.
   return (
-    <ol className="grid grid-cols-3 gap-2" aria-label="Pasos para crear el sitio">
+    <ol className="flex gap-2" aria-label="Pasos para crear el sitio">
       {STEPS.map((item, i) => {
         const done = i < index
         const active = i === index
         return (
-          <li key={item.label} aria-current={active ? 'step' : undefined} className={`flex items-center gap-2.5 rounded-xl border p-2.5 transition-colors ${active ? 'border-blue-500/50 bg-blue-500/5' : 'border-[hsl(var(--border))]'}`}>
+          <li key={item.label} aria-current={active ? 'step' : undefined} aria-label={`Paso ${i + 1}: ${item.label}`} className={`flex min-w-0 items-center gap-2.5 rounded-xl border p-2.5 transition-colors ${active ? 'flex-1 border-blue-500/50 bg-blue-500/5' : 'sm:flex-1 border-[hsl(var(--border))]'}`}>
             <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${done ? 'bg-emerald-500 text-white' : active ? 'bg-blue-500 text-white' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>
               {done ? <Check className="h-4 w-4" aria-hidden /> : <item.icon className="h-4 w-4" aria-hidden />}
             </span>
-            <span className="min-w-0">
-              <span className="block text-[10px] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Paso {i + 1}</span>
-              <span className={`block truncate text-xs sm:text-sm ${active ? 'font-semibold' : 'text-[hsl(var(--muted-foreground))]'}`}>{item.label}</span>
+            <span className={`min-w-0 ${active ? '' : 'hidden sm:block'}`}>
+              <span className="block text-[10px] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Paso {i + 1} de {STEPS.length}</span>
+              <span className={`block text-xs leading-tight sm:text-sm ${active ? 'font-semibold' : 'text-[hsl(var(--muted-foreground))]'}`}>{item.label}</span>
             </span>
           </li>
         )

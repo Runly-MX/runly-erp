@@ -139,7 +139,7 @@ export function SettingsAccountsCard({ siteId, token }) {
             <p className="text-sm font-medium">Cuentas registradas{total ? ` (${total})` : ''}</p>
             <SearchInput className="w-full sm:w-72" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por correo o nombre..." aria-label="Buscar cuentas" />
           </div>
-          <DataTable
+          <DataTable mobileCards
             columns={columns}
             data={accounts}
             getRowId={(a) => a.id}

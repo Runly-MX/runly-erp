@@ -247,7 +247,7 @@ export default function SitePages({ siteId, site, caps, pages }) {
           </div>
         </Alert>
       )}
-      <DataTable
+      <DataTable mobileCards
         columns={columns}
         data={pages.data ?? []}
         getRowId={(page) => page.id}

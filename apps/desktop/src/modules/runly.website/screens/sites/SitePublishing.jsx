@@ -106,7 +106,6 @@ export default function SitePublishing({ site, siteId, release, caps, onPublish 
         tone="violet"
         title="Publicaciones"
         description="La versión que ven tus visitantes y el historial para volver atrás. Tus borradores no se pierden."
-        actions={<CapabilityButton capability={caps.publish} onClick={onPublish}><Rocket className="h-4 w-4" aria-hidden /> Publicar</CapabilityButton>}
       />
       <SitePanel
         id="current-title"
@@ -147,7 +146,7 @@ export default function SitePublishing({ site, siteId, release, caps, onPublish 
         {releases.isPending && <LoadingState variant="page" />}
         {releases.isError && <ErrorState title={describeError(releases.error).title} description={describeError(releases.error).message} onRetry={() => releases.refetch()} />}
         {releases.isSuccess && rows.length === 0 && (
-          <EmptyState icon={History} title="Aún no hay versiones" description="Cuando publiques por primera vez aparecerá aquí." action={<CapabilityButton capability={caps.publish} onClick={onPublish}><Rocket className="h-4 w-4" aria-hidden /> Publicar ahora</CapabilityButton>} />
+          <EmptyState icon={History} title="Aún no hay versiones" description="Cuando publiques por primera vez aparecerá aquí. Usa Publicar en la barra superior." />
         )}
         {rows.length > 0 && (
           <ol className="relative space-y-2 before:absolute before:bottom-6 before:left-[1.125rem] before:top-6 before:w-px before:bg-[hsl(var(--border))]">

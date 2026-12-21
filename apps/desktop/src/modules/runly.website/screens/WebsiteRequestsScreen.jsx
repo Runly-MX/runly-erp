@@ -84,7 +84,7 @@ export default function WebsiteRequestsScreen({ siteId }) {
         <SelectField label="Tipo" value={kind} onChange={(v) => setKind(v ?? 'all')} options={[{ value: 'all', label: 'Todos' }, ...Object.entries(REQUEST_KIND).map(([value, label]) => ({ value, label }))]} />
       </div>
       {list.isError ? <ErrorState title={describeError(list.error).title} description={describeError(list.error).message} onRetry={() => list.refetch()} /> : (
-        <DataTable columns={columns} data={list.data?.data ?? []} getRowId={(r) => r.id} isLoading={list.isPending} showToolbar={false} pageSize={10} stateKey={`website-requests-${siteId}`} emptyIcon={LifeBuoy}
+        <DataTable mobileCards columns={columns} data={list.data?.data ?? []} getRowId={(r) => r.id} isLoading={list.isPending} showToolbar={false} pageSize={10} stateKey={`website-requests-${siteId}`} emptyIcon={LifeBuoy}
           emptyTitle={status !== 'all' || kind !== 'all' ? 'Sin solicitudes con esos filtros' : 'Aún no hay solicitudes'} emptyDescription="Aparecen aquí cuando un cliente pide una devolución, una cancelación o ayuda." />
       )}
       <RequestSheet siteId={siteId} id={openId} token={token} canManage={caps.effectivePermissions?.includes('website.orders.manage')} onClose={() => setOpenId(null)} />

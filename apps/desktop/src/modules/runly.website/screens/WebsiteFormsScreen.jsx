@@ -119,7 +119,7 @@ export default function WebsiteFormsScreen({ siteId: contextSiteId = null }) {
       tone="emerald"
       title="Formularios"
       description="Define campos, copia el ID y úsalo en tu sitio con DynamicForm."
-      actions={siteId ? <Button onClick={() => setNewFormOpen(true)}><Plus className="mr-1.5 h-4 w-4" aria-hidden />Nuevo formulario</Button> : null}
+      actions={siteId && forms.length > 0 ? <Button onClick={() => setNewFormOpen(true)}><Plus className="mr-1.5 h-4 w-4" aria-hidden />Nuevo formulario</Button> : null}
     />
   )
 

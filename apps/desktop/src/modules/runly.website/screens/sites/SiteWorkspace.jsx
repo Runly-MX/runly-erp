@@ -128,7 +128,7 @@ export default function SiteWorkspace({ siteId, section = 'overview' }) {
           <div><AlertTitle>{STATUS_LABEL[notice.status]}</AlertTitle><AlertDescription>{notice.reason}</AlertDescription></div>
         </Alert>
       )}
-      <section className="min-w-0 flex-1" aria-label={SECTIONS.find((item) => item.id === current)?.label}>{body}</section>
+      <section className="min-w-0 flex-1 pb-24" aria-label={SECTIONS.find((item) => item.id === current)?.label}>{body}</section>
       <PublishSheet open={publishOpen} onOpenChange={setPublishOpen} site={data} pages={pages.data ?? []} activeRelease={release.data ?? null} />
       <PreviewDialog open={previewOpen} onOpenChange={setPreviewOpen} siteId={siteId} draftPageIds={(pages.data ?? []).filter((page) => page.visibility === 'public').map((page) => page.id)} title="Vista previa del borrador guardado" />
     </div>

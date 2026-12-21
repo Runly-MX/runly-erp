@@ -142,11 +142,11 @@ export default function WebsiteCommerceScreen({ siteId }) {
       <SettingsSection siteId={siteId} token={token} canEdit={canEdit} ecommerce={ecommerce} />
       {ecommerce && <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Cupones</h2>{canEdit && <Button type="button" variant="outline" onClick={() => setCoupon(null)}>Nuevo cupón</Button>}</div>
-        <DataTable columns={couponCols} data={coupons.data?.data ?? []} getRowId={(c) => c.id} isLoading={coupons.isPending} showToolbar={false} pageSize={10} stateKey={`website-coupons-${siteId}`} emptyIcon={TicketPercent} emptyTitle="Sin cupones" emptyDescription="Crea un código para ofrecer descuentos en el carrito." />
+        <DataTable mobileCards columns={couponCols} data={coupons.data?.data ?? []} getRowId={(c) => c.id} isLoading={coupons.isPending} showToolbar={false} pageSize={10} stateKey={`website-coupons-${siteId}`} emptyIcon={TicketPercent} emptyTitle="Sin cupones" emptyDescription="Crea un código para ofrecer descuentos en el carrito." />
       </section>}
       {ecommerce && <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Entregas</h2>{canEdit && <Button type="button" variant="outline" onClick={() => setMethod(null)}>Nuevo método</Button>}</div>
-        <DataTable columns={methodCols} data={methods.data?.data ?? []} getRowId={(m) => m.id} isLoading={methods.isPending} showToolbar={false} pageSize={10} stateKey={`website-shipping-${siteId}`} emptyIcon={Truck} emptyTitle="Sin métodos de entrega" emptyDescription="Sin métodos, el carrito no pide dirección ni cobra envío." />
+        <DataTable mobileCards columns={methodCols} data={methods.data?.data ?? []} getRowId={(m) => m.id} isLoading={methods.isPending} showToolbar={false} pageSize={10} stateKey={`website-shipping-${siteId}`} emptyIcon={Truck} emptyTitle="Sin métodos de entrega" emptyDescription="Sin métodos, el carrito no pide dirección ni cobra envío." />
       </section>}
       {coupon !== undefined && <CouponDialog siteId={siteId} token={token} coupon={coupon} onClose={() => setCoupon(undefined)} />}
       {method !== undefined && <ShippingDialog siteId={siteId} token={token} method={method} outlets={options.data?.data?.outlets ?? []} onClose={() => setMethod(undefined)} />}

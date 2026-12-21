@@ -89,11 +89,11 @@ export default function WebsiteBlogScreen({ siteId: siteIdProp = null }) {
         tone="violet"
         title="Blog"
         description="Escribe y organiza las entradas del blog público de tu sitio."
-        actions={
+        actions={posts.length > 0 || categoryFilter ? (
           <Button onClick={() => setDialogOpen(true)} disabled={!siteId}>
             <Plus className="mr-1.5 h-4 w-4" aria-hidden />Nueva entrada
           </Button>
-        }
+        ) : null}
       />
 
       {!siteId ? (

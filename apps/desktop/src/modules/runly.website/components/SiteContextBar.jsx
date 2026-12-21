@@ -17,8 +17,8 @@ export function SiteContextBar({ site, sites = [], state, caps, onPublish, onPre
   const archived = state?.key === 'archived'
   const chip = <SiteStatusChip state={state} />
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-2.5 md:px-6">
-      <div className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+    <div className="flex flex-col gap-1.5 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-2 md:flex-row md:flex-wrap md:items-center md:gap-x-3 md:gap-y-2 md:px-6 md:py-2.5">
+      <div className="min-w-0 md:flex-1 md:basis-72">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -27,11 +27,13 @@ export function SiteContextBar({ site, sites = [], state, caps, onPublish, onPre
               className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 py-1 text-left text-base font-semibold hover:bg-[hsl(var(--muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
               aria-label={`Sitio actual: ${site?.name ?? ''}. Cambiar de sitio`}
             >
-              <span className="line-clamp-2 break-words">{site?.name ?? 'Cargando…'}</span>
+              <span className="line-clamp-1 break-words md:line-clamp-2">{site?.name ?? 'Cargando…'}</span>
               <ChevronDown className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-w-[min(20rem,90vw)] min-w-[14rem]">
+            <div className="px-2 py-1.5"><p className="text-[11px] uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Sitio actual</p><p className="break-words text-sm font-medium">{site?.name}</p></div>
+            <DropdownMenuSeparator />
             <DropdownMenuLabel>Cambiar de sitio</DropdownMenuLabel>
             {others.length === 0 && <div className="px-2 py-1.5 text-xs text-[hsl(var(--muted-foreground))]">No hay otros sitios.</div>}
             {others.map((item) => (
@@ -43,13 +45,14 @@ export function SiteContextBar({ site, sites = [], state, caps, onPublish, onPre
             <DropdownMenuItem onSelect={() => navigate(PUBLIC_ROUTE_ROOT)}>Ver todos los sitios</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="shrink-0">
+      </div>
+      <div className="flex items-center justify-between gap-2 md:contents">
+        <div className="min-w-0 shrink-0">
           {state?.hasPending && site?.changes?.length ? (<>
             <button type="button" onClick={() => setPendingOpen(true)} className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" aria-label="Ver qué cambios faltan por publicar">{chip}</button>
             <PendingChangesDialog open={pendingOpen} onOpenChange={setPendingOpen} site={site} caps={caps} onPublish={onPublish} />
           </>) : chip}
         </div>
-      </div>
       <div className="flex shrink-0 items-center gap-2">
         {publicHost && (
           <Button variant="ghost" size="sm" onClick={() => window.open(`https://${publicHost}`, '_blank', 'noopener,noreferrer')} aria-label="Ver el sitio público" title={publicHost}>
@@ -65,6 +68,7 @@ export function SiteContextBar({ site, sites = [], state, caps, onPublish, onPre
         <CapabilityButton capability={caps?.publish} size="sm" onClick={onPublish} disabled={archived || publishing} aria-label="Publicar">
           <Rocket className="h-4 w-4" aria-hidden /><span className="ml-1.5">Publicar</span>
         </CapabilityButton>
+      </div>
       </div>
     </div>
   )

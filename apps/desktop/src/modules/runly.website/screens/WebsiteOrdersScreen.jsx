@@ -45,7 +45,7 @@ export default function WebsiteOrdersScreen({ siteId }) {
         <SelectField label="Entrega" value={fulfillment} onChange={(value) => setFulfillment(value ?? 'all')} options={FULFILLMENT_OPTIONS} />
       </div>
       {list.isError ? <ErrorState title={describeError(list.error).title} description={describeError(list.error).message} onRetry={() => list.refetch()} /> : (
-        <DataTable
+        <DataTable mobileCards
           columns={columns} data={orders} getRowId={(o) => o.id} isLoading={list.isPending} showToolbar={false} pageSize={10}
           stateKey={`website-orders-${siteId}`} emptyIcon={ShoppingBag}
           emptyTitle={status !== 'all' || fulfillment !== 'all' || search ? 'Sin pedidos con esos filtros' : 'Aún no hay pedidos'}

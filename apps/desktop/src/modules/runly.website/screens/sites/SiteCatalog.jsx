@@ -200,7 +200,7 @@ function ProductsTable({ mode, siteId, caps, perms, pages, onAdd, onUnpublish, o
 
   return (
     <div className="space-y-3">
-      <DataTable
+      <DataTable mobileCards
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}

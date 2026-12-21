@@ -223,8 +223,9 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
           <div className="min-w-0 space-y-4">
-            {themes.length > 1 && (
+            {themes.length > 0 && (
               <ThemePicker
+                onCreate={() => setNewThemeOpen(true)}
                 themes={themes}
                 activeThemeId={activeThemeId}
                 appliedThemeId={appliedThemeId}
@@ -237,7 +238,7 @@ export default function WebsiteThemeScreen({ siteId: siteIdProp = null }) {
               <LoadingState message="Cargando tema..." />
             ) : themeDetail ? (
               <div className="space-y-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-3">
                   <ChipTabs
                     ariaLabel="Secciones del tema"
                     showDescription={false}
