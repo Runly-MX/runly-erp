@@ -8,6 +8,7 @@ Auditoría previa: `WEBSITE_TEMPLATE_CATALOG_AUDIT.md`. Registro de liberación:
 | Ámbito | Veredicto | Motivo |
 | --- | --- | --- |
 | Desarrollo local | APTO | Suites verdes. El laboratorio desechable crea el sitio desde el asistente, lo edita, lo publica y lo compra de principio a fin en Chromium y WebKit, a 390, 834 y 1440 px. |
+| Plantilla de referencia | CERRADA (2026-12-21) | Encabezado, pie y barra de anuncios como composiciones globales sincronizadas; carrito vacío sin franjas vacías. Ver "Cierre como plantilla de referencia". |
 | Aceptación visual | PENDIENTE DEL PROPIETARIO | Revisión en `.artifacts/website-aurum/index.html` (capturas públicas, del editor y de los flujos). |
 | Publicación | NO REALIZADA | Solo commits locales. Sin push, npm, imágenes Docker ni VPS. |
 
@@ -98,7 +99,7 @@ La dirección visual (composición asimétrica, serif, marfil) se conserva. Hall
 | 6 | Marca inconsistente (cabecera "Maison Lumière", pie "AURUM") | El pie, el copyright, el relato y el título SEO traían el nombre de la plantilla escrito | Marcador `{{brand}}` en textos y SEO, más `LogoElementBlock`, resueltos por `applyTemplateBranding` con el nombre del asistente. Sin nombre, queda el de la plantilla (el de la navegación) y la vista previa muestra "Tu marca" |
 | 7 | Móvil largo y con huecos | Rellenos verticales de 66 px, colecciones y galería en una columna, tarjetas con dos enlaces | Relleno móvil de sección 45 % (antes 55 %), colecciones y galería en dos columnas, tarjetas más compactas sin el enlace duplicado "Ver pieza", colecciones de piezas en dos columnas |
 | 8 | Imágenes editoriales | Las 14 imágenes son renderizados propios, reemplazables desde el selector de medios | Sin cambios de imagen en esta revisión: mejorar la fotografía es trabajo de arte, no de código |
-| 9 | Navegación y pie global | Atlas 0.14.0 no tiene región global compartida: cada página lleva su copia | Ver hallazgo de plataforma 10 |
+| 9 | Navegación y pie global | Atlas 0.14.0 no tiene región global compartida: cada página lleva su copia | Resuelto en el cierre (2026-12-21): composiciones globales sincronizadas |
 | 10 | Promesas comerciales como si fueran reales | Garantía de por vida, envío asegurado, 18 k, grabado, 30 días | Todo se redactó como "Texto de ejemplo" editable: barra de anuncios, beneficios, ficha, preguntas frecuentes, materiales, pie y moneda |
 
 ## Hallazgos de plataforma que no se cambiaron (decisión del propietario)
@@ -112,7 +113,21 @@ La dirección visual (composición asimétrica, serif, marfil) se conserva. Hall
 7. **Marca en la navegación:** `NavbarBlock` muestra el nombre de la marca en la fuente sans del sistema. Para una marca de lujo conviene subir el logotipo en el asistente.
 8. **El pie de página no recibe el nombre del asistente:** resuelto con `{{brand}}` (ver revisión independiente).
 9. **La prueba "Tienda: browse, add to cart…" de `test-website-postgres.mjs` falla:** es de la plantilla `atlas-tienda` y no tiene relación con Aurum.
-10. **No hay navegación ni pie globales:** Atlas 0.14.0 no tiene región compartida entre páginas; cada una de las 19 lleva su copia y "Mis diseños" inserta copias, no referencias. Lo que sí es global hoy: el nombre y el logo del asistente (llegan a todas las navegaciones, logotipos del pie, copyright y SEO) y los colores y tipografías del tema. Cambiar enlaces del menú o del pie exige editar cada página hasta que Atlas ofrezca una región compartida (decisión del propietario).
+10. **Resuelto el 2026-12-21 (composiciones globales):** el texto que sigue describe la situación anterior. **No hay navegación ni pie globales:** Atlas 0.14.0 no tiene región compartida entre páginas; cada una de las 19 lleva su copia y "Mis diseños" inserta copias, no referencias. Lo que sí es global hoy: el nombre y el logo del asistente (llegan a todas las navegaciones, logotipos del pie, copyright y SEO) y los colores y tipografías del tema. Cambiar enlaces del menú o del pie exige editar cada página hasta que Atlas ofrezca una región compartida (decisión del propietario).
+
+## Cierre como plantilla de referencia (2026-12-21)
+
+Aurum queda como plantilla de referencia de Atlas Next. Evidencias: `.artifacts/aurum-reference/index.html`.
+
+- **Composiciones globales.** La barra de anuncios, el encabezado, el pie y un pie compacto se instalan como componentes sincronizados del sitio (`aurum-announcement`, `aurum-header`, `aurum-footer`, `aurum-footer-compact`). Las 19 páginas llevan referencias (`ComponentRefBlock`), no copias. Es la capacidad general de componentes sincronizados (etapa 2B-4 de `docs/superpowers/specs/2026-11-23-website-synced-components-design.md`): cualquier plantilla integrada declara `components` y el instalador los fusiona sin sobrescribir los del sitio. Un id ocupado con otro contenido se instala como `<id>-N` y las referencias se reapuntan.
+- **Edición global.** Desde la pestaña Componentes del editor, "Editar componente" edita el encabezado, el pie o la barra sobre el lienzo. Al guardar cambia el borrador de todas las páginas vinculadas. Cada elemento interno sigue siendo editable por separado.
+- **Excepciones por página.** Eliminar la referencia oculta la composición solo en esa página. "Sustituir por" (Atlas 0.15.0, inspector de la referencia) la cambia por otro componente del sitio; `/gracias` usa el pie compacto. Los overrides de texto afectan solo a una página.
+- **Borradores y versiones.** Los cambios globales son borrador hasta publicar. Cada publicación guarda el árbol expandido, así que restaurar una versión anterior devuelve su encabezado y su pie.
+- **Sitios existentes.** Nada se migra automáticamente. Solo las instalaciones nuevas de Aurum (o aplicar la plantilla a un sitio) crean los componentes.
+- **Carrito vacío.** Los bloques de tienda sin nada que mostrar ya no dejan una franja con relleno (`packages/website-blocks`, para toda plantilla).
+- **Fotografías.** Siguen siendo las actuales, reemplazables desde el selector de medios. La fotografía definitiva es un trabajo de dirección artística aparte.
+- **Biblioteca.** "Mis diseños" de Aurum pasa de 16 a 13 diseños: la barra, la navegación y el pie ya no se insertan como copias.
+- **Validación final** desde el commit `47f0347bf`, sin cambios sin comprometer de otras sesiones, con Atlas 0.15.0 candidato empaquetado (sha256 `375e84cf…49a4`) y runtime público `2d685227…7ac7a`: laboratorio de construcción 13/13 (cambios globales, ocultar, sustituir y override por página, publicar v2, restaurar v1 y reactivar v2), visita en Chromium 14/14 y en WebKit 14/14 a 390, 834 y 1440 px, 0 errores de servidor. Suite de plantillas en Postgres 92/0 y pruebas unitarias 381/0. Los 4 errores de navegador de WebKit son peticiones canceladas al navegar ("access control checks"), no fallos de la plantilla.
 
 ## Laboratorio y evidencias
 

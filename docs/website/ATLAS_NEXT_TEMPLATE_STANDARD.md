@@ -29,7 +29,8 @@ Código: `packages/studio-interchange/src/website-template-contract.js` (export 
 | Metadatos y previsualizaciones | `label`, `description`, `category`, `preview` | `title`, `summary` |
 | Tema e identidad | `themeTokens` (tokens builder: `color`, `font`, `radius`, `shadow`, `space`) | `content.theme` |
 | Páginas, rutas y navegación | `pages[]` con `path`, `isHome`, `required` | `manifest.pages[]` |
-| Composiciones | biblioteca de secciones (`sections`) | `report.components` |
+| Composiciones (diseños guardados) | biblioteca de secciones (`compositions`), se insertan como copias editables | — |
+| Composiciones globales (sincronizadas) | `components: { [id]: { name, page } }`, referenciadas con `ComponentRefBlock` | `report.components` (el paquete las expande al instalar) |
 | Documentos nativos | documentos Atlas por página, pasados por `conformTemplateDocument` | `pages/*.json` del paquete |
 | Recursos gráficos y tipográficos | `assets.root` (imágenes empaquetadas), `fonts` del tema | `manifest.assets`, `assetPolicy` |
 | Vinculaciones dinámicas | `_bind` encontrados en los documentos | (los reporta el validador) |
@@ -48,6 +49,16 @@ Las dos rutas terminan en `applyResolved` (`apps/api/src/services/website-templa
 - Aislada por empresa y sitio: todas las lecturas y escrituras llevan `companyId` y `siteId`; el laboratorio comprueba que otra empresa recibe 401, 403 o 404 al leer el sitio o al aplicar una plantilla.
 - Sin sobrescrituras: CAS sobre `draftRevision`, `route_conflict` 409 si una ruta ya existe y no se pidió `replaceExisting`, las composiciones existentes conservan su nombre, el tema solo se crea con `includeTheme`.
 - Auditoría con `templateId`, `templateVersion` y `contract`.
+
+### Composiciones globales (encabezado, pie, barra de anuncios)
+
+Ampliación del 2026-12-21 (etapa 2B-4 de `docs/superpowers/specs/2026-11-23-website-synced-components-design.md`):
+
+- Una plantilla declara `components` y sus páginas los referencian con `ComponentRefBlock`. El sitio guarda una sola definición por composición en el borrador (`draftIdentity.components`).
+- Al instalar, `applyResolved` agrega solo las composiciones que usan las páginas elegidas, después de los mismos pasos que las páginas (imágenes, conform, formularios, marca) (`website-template-components.js`). Una definición idéntica se reutiliza. Si el sitio ya tiene otra con ese id, la de la plantilla entra como `<id>-2` y la del sitio no se toca. Agregar composiciones nuevas exige `website.site.update`. Una referencia sin definición responde `component_unresolved` antes de escribir nada. Los sitios existentes no se migran.
+- Edición global: Atlas › Componentes, o «Editar componente» en el inspector de la referencia. El cambio queda en el borrador hasta publicar. Cada versión publicada guarda el árbol expandido, así que volver a una versión anterior devuelve su encabezado y su pie.
+- Por página: «Sustituir por» cambia la composición solo en esa página (Atlas 0.15.0). Eliminar la referencia la oculta solo en esa página. El contenido (textos, enlaces, imágenes) se puede cambiar por página sin tocar la definición. «Desvincular» crea una copia independiente.
+- La vista previa de plantillas y el filtro de compatibilidad leen las definiciones; un catálogo sin `NavbarBlock` no ofrece una plantilla cuyo encabezado lo usa.
 
 ### Adaptadores para plantillas y documentos históricos
 
@@ -153,6 +164,7 @@ Paquete candidato: `.artifacts/atlas-next-standard/package/raulbellosom-atlas-we
 ## Lista de comprobación para Mercado (siguiente plantilla)
 
 - [ ] `version`, `siteModes`, `builder.min`, `category` en la definición.
+- [ ] Encabezado, pie y barra de anuncios como `components` con ids prefijados por la plantilla (`mercado-header`...), nunca copiados en cada página; variantes (pie compacto) como composiciones aparte.
 - [ ] Colores con `var(--atlas-color-*, #hex)`. Solo los tonos sin token quedan en hex.
 - [ ] Fuentes del selector (OFL alojadas); títulos desde `tokens.font.heading`.
 - [ ] Un h1 por página, navegación plegada donde no quepa, sin desbordes a 390/834/1440.
