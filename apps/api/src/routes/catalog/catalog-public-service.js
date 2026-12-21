@@ -28,12 +28,17 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
     'price-desc': 'p.price DESC, p.created_at DESC',
     name: 'p.name ASC, p.created_at DESC',
   }
+  // A product with enabled variants keeps its stock in the variants (the product row stays at 0): it is available when any
+  // enabled variant has units. Same rule as the detail page and the checkout reservation (per-variant stock).
+  const HAS_VARIANTS = 'EXISTS(SELECT 1 FROM catalog_product_variant v WHERE v.product_id=p.id AND v.company_id=p.company_id AND v.enabled=true)'
+  const VARIANT_AVAILABLE = 'EXISTS(SELECT 1 FROM catalog_product_variant v WHERE v.product_id=p.id AND v.company_id=p.company_id AND v.enabled=true AND v.stock > 0)'
   // Variant summary for cards: count, option names and the real price range (inherited prices resolve to the product).
   const VARIANT_SUMMARY = `
     (SELECT COUNT(*)::int FROM catalog_product_variant v WHERE v.product_id=p.id AND v.company_id=p.company_id AND v.enabled=true) AS variant_count,
     (SELECT MIN(CASE WHEN v.price_inherited THEN p.price ELSE v.price END) FROM catalog_product_variant v WHERE v.product_id=p.id AND v.company_id=p.company_id AND v.enabled=true) AS price_min,
     (SELECT MAX(CASE WHEN v.price_inherited THEN p.price ELSE v.price END) FROM catalog_product_variant v WHERE v.product_id=p.id AND v.company_id=p.company_id AND v.enabled=true) AS price_max,
-    (SELECT string_agg(o.name, ', ' ORDER BY o.position, o.name) FROM catalog_product_option o WHERE o.product_id=p.id AND o.company_id=p.company_id) AS option_names`
+    (SELECT string_agg(o.name, ', ' ORDER BY o.position, o.name) FROM catalog_product_option o WHERE o.product_id=p.id AND o.company_id=p.company_id) AS option_names,
+    ${VARIANT_AVAILABLE} AS variant_in_stock`
 
   // Secondary images: product `images` holds file ids; only enabled files of the same company resolve (resolveImageUrls).
   async function withGallery(rows, companyId) {
@@ -58,7 +63,7 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
          AND ($2::text IS NULL OR c.slug = $2)
          AND ($3::text IS NULL OR atlas_unaccent(p.name) ILIKE atlas_unaccent($3))
          AND ($5::text IS NULL OR p.brand = $5)
-         AND ($6::boolean IS NOT TRUE OR p.track_stock = false OR p.stock > 0)
+         AND ($6::boolean IS NOT TRUE OR p.track_stock = false OR CASE WHEN ${HAS_VARIANTS} THEN ${VARIANT_AVAILABLE} ELSE p.stock > 0 END)
          AND ${(preview ? previewSelection : selection)('$4')}`
 
     const rows = await prisma.$queryRawUnsafe(

@@ -14,7 +14,7 @@ import { loadProducts } from './productCollectionBlock.jsx'
 
 const enabled = Boolean(atlas.DataScopeContext && atlas.useScopePreview)
 const muted = { margin: 0, font: '14px var(--atlas-font-sans, system-ui)', color: 'var(--atlas-color-muted, #64748b)' }
-const chip = (active, radius) => ({ minHeight: 44, minWidth: 44, padding: '0 16px', borderRadius: radius, border: `1.5px solid ${active ? 'var(--atlas-color-text, #0f172a)' : 'var(--atlas-color-border, #d4d4d8)'}`, background: active ? 'var(--atlas-color-text, #0f172a)' : 'transparent', color: active ? 'var(--atlas-color-background, #fff)' : 'inherit', font: '600 14px var(--atlas-font-sans, system-ui)', cursor: 'pointer' })
+const chip = (active, radius) => ({ minHeight: 44, minWidth: 44, padding: '0 16px', borderRadius: radius, border: `1.5px solid ${active ? 'var(--atlas-color-fg, #0f172a)' : 'var(--atlas-color-border, #d4d4d8)'}`, background: active ? 'var(--atlas-color-fg, #0f172a)' : 'transparent', color: active ? 'var(--atlas-color-background, #fff)' : 'inherit', font: '600 14px var(--atlas-font-sans, system-ui)', cursor: 'pointer' })
 const firstAvailable = (product) => (product?.variants ?? []).find((v) => !product.track_stock || Number(v.stock) > 0)?.id ?? product?.variants?.[0]?.id ?? ''
 // Only rendered when the pin provides the binding contract (the blocks are not registered otherwise).
 const useControls = () => useContext(atlas.DataScopeContext)?.controls ?? null
@@ -131,7 +131,7 @@ function ProductGallery({ ctx, aspectRatio = '0.8', thumbnails = 'below', radius
         : <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', ...muted }}>{product ? 'Sin fotografía' : 'Galería de fotografías del producto'}</span>}
     </div>
     {images.length > 1 && thumbnails !== 'none' && <div role="list" aria-label="Fotografías" style={{ display: 'flex', flexDirection: side ? 'column' : 'row', gap: 8, flexWrap: 'wrap' }}>
-      {images.map((image, i) => <button key={image.src} role="listitem" type="button" aria-label={`Ver fotografía ${i + 1}`} aria-current={i === active} onClick={() => setActive(i)} style={{ width: 64, height: 64, padding: 0, borderRadius: Math.min(r, 12), overflow: 'hidden', border: `2px solid ${i === active ? 'var(--atlas-color-text, #0f172a)' : 'transparent'}`, cursor: 'pointer', background: 'none' }}><img src={image.src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></button>)}
+      {images.map((image, i) => <button key={image.src} role="listitem" type="button" aria-label={`Ver fotografía ${i + 1}`} aria-current={i === active} onClick={() => setActive(i)} style={{ width: 64, height: 64, padding: 0, borderRadius: Math.min(r, 12), overflow: 'hidden', border: `2px solid ${i === active ? 'var(--atlas-color-fg, #0f172a)' : 'transparent'}`, cursor: 'pointer', background: 'none' }}><img src={image.src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></button>)}
     </div>}
     {zoom && <ImageLightbox images={images} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
   </div>

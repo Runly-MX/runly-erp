@@ -7,17 +7,17 @@ import * as atlas from '@raulbellosom/atlas-web-builder'
 import { readAtlasConfig } from './catalogPublicClient.js'
 import { customer, fetchMyOrder, fetchMyOrders, fulfillmentText, money, orderStatusText, requestStatusText } from './commercePublicClient.js'
 import { AddressFields } from './checkoutBlocks.jsx'
-import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, Styles, button } from './storeUi.jsx'
+import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, CARD_BG, RADIUS_LG, RADIUS_MD, RADIUS_PILL, SKELETON_BG, Styles, button } from './storeUi.jsx'
 
 const { defineBlock } = atlas
 const NoScope = createContext(null)
 const live = () => Boolean(readAtlasConfig()?.apiUrl)
-const box = { padding: 20, borderRadius: 18, background: '#fff', border: `1px solid ${LINE}`, display: 'grid', gap: 12 }
+const box = { padding: 20, borderRadius: RADIUS_LG, background: CARD_BG, border: `1px solid ${LINE}`, display: 'grid', gap: 12 }
 const h2 = { margin: 0, fontFamily: SERIF, fontWeight: 500, fontSize: 26, color: INK }
 const text = { margin: 0, fontFamily: SANS, fontSize: 15, lineHeight: 1.6, color: MUTED }
 const row = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, fontFamily: SANS, color: INK, margin: 0 }
 const linkBtn = { background: 'none', border: 0, padding: 0, minHeight: 44, fontFamily: SANS, fontSize: 14, fontWeight: 700, color: ACCENT, cursor: 'pointer', textAlign: 'left' }
-const CSS = `.rp-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:12px;border:1.5px solid ${LINE};background:#fff;color:${INK};font:inherit;font-family:${SANS}}.rp-input:focus,.rc-input:focus{outline:none;border-color:${ACCENT};box-shadow:0 0 0 3px color-mix(in srgb,${ACCENT} 22%,transparent)}.rc-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:12px;border:1.5px solid ${LINE};background:#fff;color:${INK};font:inherit;font-family:${SANS}}.rs-btn:disabled{opacity:.55;cursor:not-allowed}`
+const CSS = `.rp-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:${RADIUS_MD};border:1.5px solid ${LINE};background:${CARD_BG};color:${INK};font:inherit;font-family:${SANS}}.rp-input:focus,.rc-input:focus{outline:none;border-color:${ACCENT};box-shadow:0 0 0 3px color-mix(in srgb,${ACCENT} 22%,transparent)}.rc-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:${RADIUS_MD};border:1.5px solid ${LINE};background:${CARD_BG};color:${INK};font:inherit;font-family:${SANS}}.rs-btn:disabled{opacity:.55;cursor:not-allowed}`
 const Section = ({ title, children }) => <section style={{ padding: 'clamp(24px, 4cqw, 48px) 24px', background: PAPER }}><Styles /><style>{CSS}</style><div style={{ maxWidth: 900, marginInline: 'auto', display: 'grid', gap: 16 }}>{title && <h2 style={h2}>{title}</h2>}{children}</div></section>
 const Alert = ({ children }) => (children ? <p role="alert" style={{ ...text, color: '#b42318' }}>{children}</p> : null)
 
@@ -30,7 +30,7 @@ function useAccountData(load, sample, deps = []) {
   return { data, error, setError, reload, setData }
 }
 const SignedOut = ({ accountHref }) => <div style={box}><p style={text}>Inicia sesión para ver esta sección.</p><a className="rs-btn" href={accountHref || '/cuenta'} style={button(true)}>Iniciar sesión</a></div>
-const Loading = () => <div aria-busy="true" style={{ minHeight: 120, borderRadius: 18, background: '#EFE7DB' }} />
+const Loading = () => <div aria-busy="true" style={{ minHeight: 120, borderRadius: RADIUS_LG, background: SKELETON_BG }} />
 
 // ---- orders
 const SAMPLE_ORDERS = [{ number: 1024, status: 'paid', fulfillmentStatus: 'shipped', total: 1565, currency: 'mxn', createdAt: '2026-12-01T10:00:00Z' }]
@@ -189,7 +189,7 @@ function RequestThread({ number, onBack }) {
     <button type="button" onClick={onBack} style={linkBtn}>← Mis solicitudes</button>
     <h3 style={{ ...h2, fontSize: 22 }}>{data.subject}</h3>
     <p style={text}>{KIND[data.kind]} n.º {data.number} · {requestStatusText(data.status)}</p>
-    <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>{data.messages.map((m, i) => <li key={i} style={{ padding: 12, borderRadius: 12, background: m.author === 'customer' ? 'rgba(31,26,23,.05)' : '#fff', border: `1px solid ${LINE}` }}>
+    <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>{data.messages.map((m, i) => <li key={i} style={{ padding: 12, borderRadius: RADIUS_MD, background: m.author === 'customer' ? 'rgba(31,26,23,.05)' : '#fff', border: `1px solid ${LINE}` }}>
       <p style={{ ...text, fontSize: 12 }}>{m.author === 'customer' ? 'Tú' : 'Tienda'} · {new Date(m.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</p>
       <p style={{ ...text, color: INK, whiteSpace: 'pre-wrap' }}>{m.body}</p>
     </li>)}</ol>

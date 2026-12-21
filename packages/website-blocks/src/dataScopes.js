@@ -30,7 +30,13 @@ function commerce(product, variant) {
 export function productScope(product, { detailHref = '/producto', added = false, onAdd, short = true } = {}) {
   const variants = num(product.variant_count) ?? (Array.isArray(product.variants) ? product.variants.length : 0)
   const fromPrice = variants > 0 && num(product.price_min) !== null ? num(product.price_min) : null
-  const { price, compare, out, onSale, tracked } = commerce(product, fromPrice !== null ? { price: fromPrice, compare_price: product.compare_price, stock: product.stock } : null)
+  const base = commerce(product, fromPrice !== null ? { price: fromPrice, compare_price: product.compare_price, stock: product.stock } : null)
+  // With variants the stock lives in each variant (the product row stays at 0): the catalog sends `variant_in_stock`.
+  // Without that fact (older API) availability is unknown and is not shown, never guessed as "Agotado".
+  const variantFact = typeof product.variant_in_stock === 'boolean' ? product.variant_in_stock : null
+  const out = variants > 0 ? base.tracked && variantFact === false : base.out
+  const tracked = variants > 0 ? base.tracked && variantFact !== null : base.tracked
+  const { price, compare, onSale } = base
   const href = `${safePath(detailHref, '/producto')}?p=${encodeURIComponent(product.slug || product.id)}`
   const optionNames = text(product.option_names, 120)
   const gallery = (Array.isArray(product.gallery) ? product.gallery : []).map((src, i) => image(src, `${product.name ?? ''} (${i + 2})`)).filter(Boolean)

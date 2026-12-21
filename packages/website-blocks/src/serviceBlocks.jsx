@@ -6,13 +6,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { defineBlock } from '@raulbellosom/atlas-web-builder'
 import { readAtlasConfig } from './catalogPublicClient.js'
 import { newKey, services } from './commercePublicClient.js'
-import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, Styles, button, useHydrated } from './storeUi.jsx'
+import { ACCENT, INK, LINE, MUTED, PAPER, SANS, SERIF, CARD_BG, RADIUS_LG, RADIUS_MD, RADIUS_PILL, SKELETON_BG, Styles, button, useHydrated } from './storeUi.jsx'
 
 const live = () => Boolean(readAtlasConfig()?.apiUrl)
-const box = { padding: 20, borderRadius: 18, background: '#fff', border: `1px solid ${LINE}`, display: 'grid', gap: 12 }
+const box = { padding: 20, borderRadius: RADIUS_LG, background: CARD_BG, border: `1px solid ${LINE}`, display: 'grid', gap: 12 }
 const h2 = { margin: 0, fontFamily: SERIF, fontWeight: 500, fontSize: 26, color: INK }
 const text = { margin: 0, fontFamily: SANS, fontSize: 15, lineHeight: 1.6, color: MUTED }
-const CSS = `.rv-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:12px;border:1.5px solid ${LINE};background:#fff;color:${INK};font:inherit;font-family:${SANS}}.rv-input:focus{outline:none;border-color:${ACCENT};box-shadow:0 0 0 3px color-mix(in srgb,${ACCENT} 22%,transparent)}.rs-btn:disabled{opacity:.55;cursor:not-allowed}`
+const CSS = `.rv-input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 14px;border-radius:${RADIUS_MD};border:1.5px solid ${LINE};background:${CARD_BG};color:${INK};font:inherit;font-family:${SANS}}.rv-input:focus{outline:none;border-color:${ACCENT};box-shadow:0 0 0 3px color-mix(in srgb,${ACCENT} 22%,transparent)}.rs-btn:disabled{opacity:.55;cursor:not-allowed}`
 const Section = ({ title, children, wide }) => <section style={{ padding: 'clamp(24px, 4cqw, 56px) 24px', background: PAPER }}><Styles /><style>{CSS}</style><div style={{ maxWidth: wide ? 1100 : 760, marginInline: 'auto', display: 'grid', gap: 16 }}>{title && <h2 style={h2}>{title}</h2>}{children}</div></section>
 const Alert = ({ children }) => (children ? <p role="alert" style={{ ...text, color: '#b42318' }}>{children}</p> : null)
 const safeHref = (href, fallback) => (typeof href === 'string' && /^\/(?!\/)/.test(href) ? href : fallback)
@@ -29,7 +29,7 @@ function ServicesCollection({ title, detailHref, ctaLabel, columns }) {
   const cards = (pages ?? []).flatMap((p) => p.services.map((s) => ({ ...s, page: p })))
   return <Section title={title} wide>
     <Alert>{error}</Alert>
-    {!pages ? <div aria-busy="true" style={{ minHeight: 160, borderRadius: 18, background: '#EFE7DB' }} /> : !cards.length ? <p style={text}>Por ahora no hay servicios disponibles para reservar.</p>
+    {!pages ? <div aria-busy="true" style={{ minHeight: 160, borderRadius: RADIUS_LG, background: SKELETON_BG }} /> : !cards.length ? <p style={text}>Por ahora no hay servicios disponibles para reservar.</p>
       : <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 16, gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${Math.round(1000 / Math.min(4, Math.max(1, Number(columns) || 3)))}px), 1fr))` }}>
         {cards.map((s) => <li key={`${s.page.slug}-${s.id}`} className="rs-card" style={{ ...box, alignContent: 'space-between' }}>
           <div style={{ display: 'grid', gap: 6 }}>
@@ -68,7 +68,7 @@ function ServiceBooking({ pageSlug, title, manageHref }) {
   }, [page, serviceId, day]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!slug) return <Section title={title}><p style={text}>Elige un servicio desde la lista de servicios.</p></Section>
   if (error && !page) return <Section title={title}><Alert>{error}</Alert></Section>
-  if (!page) return <Section title={title}><div aria-busy="true" style={{ minHeight: 200, borderRadius: 18, background: '#EFE7DB' }} /></Section>
+  if (!page) return <Section title={title}><div aria-busy="true" style={{ minHeight: 200, borderRadius: RADIUS_LG, background: SKELETON_BG }} /></Section>
   const tz = page.space?.timezone
   const service = page.services.find((s) => s.id === serviceId)
   if (result) {
@@ -141,7 +141,7 @@ function BookingManage({ title, servicesHref }) {
   if (!hydrated) return <Section title={title}><p style={text}>Cargando…</p></Section>
   if (!token) return <Section title={title}><p style={text}>Abre el enlace del correo de tu reserva para verla o cambiarla.</p><a className="rs-btn" href={safeHref(servicesHref, '/servicios')} style={button(false)}>Ver servicios</a></Section>
   if (error && !data) return <Section title={title}><Alert>{error}</Alert></Section>
-  if (!data) return <Section title={title}><div aria-busy="true" style={{ minHeight: 160, borderRadius: 18, background: '#EFE7DB' }} /></Section>
+  if (!data) return <Section title={title}><div aria-busy="true" style={{ minHeight: 160, borderRadius: RADIUS_LG, background: SKELETON_BG }} /></Section>
   const b = data.booking, tz = b.timezone
   const act = async (fn) => { setBusy(true); setError(''); try { setData(await fn()); setMode('view') } catch (e) { setError(e.message) } finally { setBusy(false) } }
   return <Section title={title}>

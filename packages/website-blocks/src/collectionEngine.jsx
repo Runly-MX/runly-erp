@@ -2,18 +2,20 @@
 // pagination, search, filters, loading/empty/error states, responsive grid and the editor preview. A source adapter
 // only says how to load a page of real records and how a record becomes an Atlas scope. Atlas renders the free `card`
 // composition once per record with `DataScopeContext`; nothing here invents data.
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as atlas from '@raulbellosom/atlas-web-builder'
 import { readAtlasConfig } from './catalogPublicClient.js'
+import { readUrlFilters, writeUrlFilters } from './urlFilters.js'
+export { readUrlFilters, writeUrlFilters }
 
 export const clampInt = (value, min, max, fallback) => { const n = Number.parseInt(String(value), 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback }
 
 const GRID_CSS = '.rdc{--rdc-c:var(--rdc-cols)}@container atlas-page (max-width:1023.98px){.rdc{--rdc-c:var(--rdc-tcols)}}@container atlas-page (max-width:639.98px){.rdc{--rdc-c:var(--rdc-mcols)}}'
-  + '.rdc-skel{border-radius:16px;background:linear-gradient(90deg,rgba(148,163,184,.14),rgba(148,163,184,.28),rgba(148,163,184,.14));background-size:200% 100%;animation:rdc-shine 1.4s ease-in-out infinite}'
+  + '.rdc-skel{border-radius:var(--atlas-radius-lg,16px);background:linear-gradient(90deg,rgba(148,163,184,.14),rgba(148,163,184,.28),rgba(148,163,184,.14));background-size:200% 100%;animation:rdc-shine 1.4s ease-in-out infinite}'
   + '@keyframes rdc-shine{to{background-position:-200% 0}}@media (prefers-reduced-motion:reduce){.rdc-skel{animation:none}}'
   + '.rdc-ctl{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border-radius:var(--atlas-radius-md,8px);border:1px solid var(--atlas-color-border,#d4d4d8);background:var(--atlas-color-surface,#fff);color:inherit}'
   + '.rdc-ctl:focus-visible{outline:2px solid var(--atlas-color-primary,#2563eb);outline-offset:2px}'
-  + '.rdc-chip[aria-pressed=true]{background:var(--atlas-color-text,#0f172a);color:var(--atlas-color-background,#fff);border-color:transparent}'
+  + '.rdc-chip[aria-pressed=true]{background:var(--atlas-color-fg,#0f172a);color:var(--atlas-color-bg,#fff);border-color:transparent}'
 const muted = { margin: 0, font: '14px var(--atlas-font-sans, system-ui)', color: 'var(--atlas-color-muted, #64748b)' }
 
 /**
@@ -46,8 +48,15 @@ export function createCollectionBlock(config) {
     const parentScope = useContext(atlas.DataScopeContext)
     const live = !edit && Boolean(cfg?.apiUrl && (cfg?.company || cfg?.siteId))
     const pageSize = clampInt(props.limit, 1, 48, 8)
-    const [query, setQuery] = useState({ page: 1, search: '', category: '', brand: '', inStock: false, sort: props.sort || '' })
-    const [draft, setDraft] = useState('')
+    const urlSync = live && props.ignoreUrl !== true && typeof window !== 'undefined'
+    const [query, setQuery] = useState(() => ({ page: 1, search: '', category: '', brand: '', inStock: false, sort: props.sort || '', ...(urlSync ? readUrlFilters(window.location.search, config) : {}) }))
+    const [draft, setDraft] = useState(() => query.search)
+    const touched = useRef(false)
+    useEffect(() => {
+      if (!urlSync || !touched.current) return
+      const next = writeUrlFilters(window.location.search, query)
+      if (next !== window.location.search) window.history.replaceState(window.history.state, '', `${window.location.pathname}${next}${window.location.hash}`)
+    }, [urlSync, query])
     const [state, setState] = useState({ status: live || edit ? 'loading' : 'design', items: [], total: 0 })
     const [facets, setFacets] = useState({})
     const [attempt, setAttempt] = useState(0)
@@ -77,7 +86,8 @@ export function createCollectionBlock(config) {
     const vars = { '--rdc-cols': clampInt(props.columns, 1, 6, 4), '--rdc-tcols': clampInt(props.tabletColumns, 1, 4, 2), '--rdc-mcols': clampInt(props.mobileColumns, 1, 2, 1), '--rdc-gap': `${clampInt(props.gap, 0, 96, 24)}px`, '--rdc-mgap': `${clampInt(props.mobileGap ?? props.gap, 0, 96, 16)}px` }
     const grid = { display: 'grid', gridTemplateColumns: 'repeat(var(--rdc-c), minmax(0, 1fr))', gap: 'var(--rdc-gap)', listStyle: 'none', margin: 0, padding: 0 }
     const pages = Math.max(1, Math.ceil(state.total / pageSize))
-    const set = (patch) => setQuery((q) => ({ ...q, page: 1, ...patch }))
+    const set = (patch) => { touched.current = true; setQuery((q) => ({ ...q, page: 1, ...patch })) }
+    const go = (delta) => { touched.current = true; setQuery((q) => ({ ...q, page: q.page + delta })) }
     const hasEmptyDesign = (ctx.childIds?.('empty') ?? []).length > 0
     const toolbar = ((props.showSearch && config.search !== false) || props.showSort || wantsFacets || (config.source === 'product' && props.showStockFilter)) && (
       <div role="group" aria-label="Buscar y filtrar" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 20 }}>
@@ -113,7 +123,7 @@ export function createCollectionBlock(config) {
         <p style={{ ...muted, marginBottom: 12 }}>{state.status === 'loading' ? 'Cargando registros reales para la vista previa…' : state.status === 'error' ? 'No se pudieron cargar registros para la vista previa; se muestra el diseño.' : state.items.length ? `Vista previa con ${state.total} registro${state.total === 1 ? '' : 's'} real${state.total === 1 ? '' : 'es'}. La tarjeta se repite por cada uno al publicar.` : 'Sin registros que coincidan; en el sitio se mostrará el estado sin resultados.'}</p>
         <div style={grid}>
           <div style={{ minWidth: 0 }}><atlas.DataScopeContext.Provider value={previewScope}>{ctx.slot('card')}</atlas.DataScopeContext.Provider></div>
-          {Array.from({ length: ghosts }, (_, i) => <div key={i} aria-hidden="true" style={{ minHeight: 160, border: '1px dashed var(--atlas-color-border, #cbd5e1)', borderRadius: 16 }} />)}
+          {Array.from({ length: ghosts }, (_, i) => <div key={i} aria-hidden="true" style={{ minHeight: 160, border: '1px dashed var(--atlas-color-border, #cbd5e1)', borderRadius: 'var(--atlas-radius-lg, 16px)' }} />)}
         </div>
         <div style={{ marginTop: 16 }}><p style={{ ...muted, fontSize: 12 }}>Sin resultados (diseño opcional):</p>{ctx.slot('empty')}</div>
       </section>
@@ -129,9 +139,9 @@ export function createCollectionBlock(config) {
       {state.status === 'ready' && state.items.length === 0 && (hasEmptyDesign ? ctx.slot('empty') : <p role="status" style={muted}>{config.emptyText}</p>)}
       {state.status === 'ready' && state.items.length > 0 && <ul style={grid}>{state.items.map((item) => <Item key={item.id ?? item.slug} item={item} props={props} slot={ctx.slot('card')} />)}</ul>}
       {props.pagination !== false && state.status === 'ready' && pages > 1 && <nav aria-label="Paginación" style={{ display: 'flex', gap: 12, justifyContent: 'center', alignItems: 'center', marginTop: 24 }}>
-        <button type="button" className="rdc-ctl" disabled={query.page <= 1} onClick={() => setQuery((q) => ({ ...q, page: q.page - 1 }))}>Anterior</button>
+        <button type="button" className="rdc-ctl" disabled={query.page <= 1} onClick={() => go(-1)}>Anterior</button>
         <span aria-current="page" style={{ fontSize: 14 }}>Página {query.page} de {pages}</span>
-        <button type="button" className="rdc-ctl" disabled={query.page >= pages} onClick={() => setQuery((q) => ({ ...q, page: q.page + 1 }))}>Siguiente</button>
+        <button type="button" className="rdc-ctl" disabled={query.page >= pages} onClick={() => go(1)}>Siguiente</button>
       </nav>}
     </section>
   }
@@ -152,12 +162,13 @@ export function createCollectionBlock(config) {
       ...(config.search === false ? {} : { showSearch: { type: 'toggle', label: 'Mostrar búsqueda' } }),
       ...(config.sorts ? { showSort: { type: 'toggle', label: 'Mostrar orden' } } : {}),
       ...(config.facets ? { showCategoryFilter: { type: 'toggle', label: 'Filtro por categoría' } } : {}),
+      ignoreUrl: { type: 'toggle', label: 'Ignorar filtros de la dirección (?category=…)' },
       columns: { type: 'number', label: 'Columnas en escritorio', min: 1, max: 6 },
       tabletColumns: { type: 'number', label: 'Columnas en tableta', min: 1, max: 4 },
       mobileColumns: { type: 'number', label: 'Columnas en teléfono', min: 1, max: 2 },
       gap: { type: 'number', label: 'Separación (px)', min: 0, max: 96 },
     },
-    groups: [...config.groups, { label: 'Distribución', fields: ['columns', 'tabletColumns', 'mobileColumns', 'gap'] }],
+    groups: [...config.groups, { label: 'Dirección del navegador', fields: ['ignoreUrl'] }, { label: 'Distribución', fields: ['columns', 'tabletColumns', 'mobileColumns', 'gap'] }],
     render: (props) => <Collection {...props} />,
   })
 }

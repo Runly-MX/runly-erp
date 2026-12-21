@@ -58,3 +58,14 @@ test('posts and services map only published, shopper-facing fields', () => {
   assert.equal(service.values.duration, '90 min'); assert.equal(service.values.price, null)
   assert.equal(serviceScope({ name: 'Asesoría', durationMinutes: 60 }).values.duration, '1 hora')
 })
+
+test('a product with variants is available when a variant has stock, even with product stock 0', () => {
+  const row = { id: 'p6', slug: 'anillo-v', name: 'Anillo V', price: 900, price_min: 900, variant_count: 2, currency: 'MXN', track_stock: true, stock: 0 }
+  const inStock = productScope({ ...row, variant_in_stock: true })
+  assert.equal(inStock.values.availability, 'Disponible'); assert.equal(inStock.flags.outOfStock, false); assert.equal(inStock.flags.inStock, true)
+  const soldOut = productScope({ ...row, variant_in_stock: false })
+  assert.equal(soldOut.values.availability, 'Agotado'); assert.equal(soldOut.flags.outOfStock, true)
+  // Older API without the fact: unknown, never guessed as sold out.
+  const unknown = productScope(row)
+  assert.equal(unknown.values.availability, null); assert.equal(unknown.flags.outOfStock, false)
+})
