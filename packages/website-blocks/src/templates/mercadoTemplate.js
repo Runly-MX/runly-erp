@@ -1,4 +1,5 @@
 import { defineTemplate } from '@raulbellosom/atlas-web-builder'
+import { pageTitle } from './_pageTitle.js'
 
 // Mercado: a multi-category department store in deep green and warm off-white. Home blocks are the Mercado set
 // (mercadoBlocks*.jsx); product grid, detail, cart and checkout reuse the live store blocks over the public catalog.
@@ -81,6 +82,7 @@ export const mercadoSitePages = [
     id: 'productos', label: 'Productos', routePath: '/productos', required: false, description: 'Catálogo con buscador y filtro por categoría.',
     build: () => page(
       header('/productos'),
+      ...pageTitle('Productos'),
       block('products', 'ProductsGridBlock', { categorySlug: '', limit: 24, columns: '4', showPrice: true, showSearch: true, showCategories: true, showAddToCart: true, detailHref: '/producto' }),
       services(),
       FOOTER,
@@ -100,6 +102,7 @@ export const mercadoSitePages = [
     id: 'carrito', label: 'Carrito', routePath: '/carrito', required: false, description: 'Carrito de compras y pago.',
     build: () => page(
       header('/carrito'),
+      ...pageTitle('Tu carrito'),
       block('cart', 'CartPageBlock', { mode: 'cart', checkoutLabel: 'Pagar', shopHref: '/productos', promoNote: '¿Tienes un código? Lo ingresas al pagar.' }),
       services(),
       FOOTER,

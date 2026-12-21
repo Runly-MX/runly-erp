@@ -51,7 +51,7 @@ const testimonials = (title) => block('testimonials', 'TestimonialsBlock', { eye
 
 const closing = (scene) => hero({
   scene, eyebrow: 'Tu próximo capítulo', title: 'Cuéntanos a dónde', highlight: 'quieres ir', subtitle: 'Te respondemos con una propuesta en menos de 24 horas.',
-  ctaLabel: 'Planear mi viaje', ctaHref: '/contacto', ctaSecondLabel: 'Ver destinos', ctaSecondHref: '/destinos', height: '680px', cue: '',
+  ctaLabel: 'Planear mi viaje', ctaHref: '/contacto', ctaSecondLabel: 'Ver destinos', ctaSecondHref: '/destinos', height: '680px', cue: '', titleTag: 'h2',
 }, 'closing')
 
 const page = (...blocks) => ({ rootIds: blocks.map((b) => b.id), blocks: Object.fromEntries(blocks.map((b) => [b.id, b])) })

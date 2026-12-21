@@ -14,6 +14,8 @@ import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { createPublicWebsiteRouter, createPublicCatalogRouter } from '../../public-website.js'
 import { createPublicCheckoutRouter } from '../checkout-routes.js'
+import { createWebsiteCheckoutService } from '../../../services/website-checkout-service.js'
+import { createWebsitePaymentsService } from '../../../services/website-payments-service.js'
 import { createStorefrontCaptureRoutes } from '../../storefront/storefront-capture-routes.js'
 import { createDistServeService } from '../../../services/dist-serve-service.js'
 import { createWebsiteOriginGuard } from '../../../services/website-origin-guard.js'
@@ -218,7 +220,8 @@ async function publishedSite(templateId, siteType = 'website') {
   // The catalog is public; checkout talks to a fake Stripe that records what the server asks for.
   const stripeCalls = []
   class FakeStripe { constructor() { this.checkout = { sessions: { create: async (params) => { stripeCalls.push(params); return { url: 'https://checkout.stripe.test/session/1' } } } } } }
-  app.route('/public/website', createPublicCheckoutRouter({ prisma: db, StripeImpl: FakeStripe, decryptPasswordImpl: () => 'sk_test_fixture' }))
+  const payments = createWebsitePaymentsService({ StripeImpl: FakeStripe, decryptPasswordImpl: () => 'sk_test_fixture' })
+  app.route('/public/website', createPublicCheckoutRouter({ prisma: db, checkout: createWebsiteCheckoutService({ prisma: db, payments }) }))
   app.route('/public/website', createPublicWebsiteRouter({ prisma: db, publicationContext: f.publication }))
   app.route('/public/storefront/v1', createStorefrontCaptureRoutes({ captureService: createStorefrontCaptureService({ prisma: db }) }))
   app.route('/public/catalog', createPublicCatalogRouter({ prisma: db }))
@@ -378,6 +381,9 @@ test('Tienda: browse, add to cart, live cart count, checkout with trusted prices
     await page.getByText('Vela de soya').first().waitFor()
     assert.ok(await page.getByText(/código/i).first().isVisible(), 'the promo code note is shown')
 
+    // W6 checkout asks for the buyer's details before the payment button is enabled.
+    await page.getByLabel('Correo').first().fill('compradora@example.test')
+    await page.getByLabel('Nombre').first().fill('Compradora de prueba')
     const checkout = page.waitForResponse((r) => r.url().endsWith('/public/website/checkout'))
     await page.getByRole('button', { name: /Pagar/ }).click()
     const checkoutResponse = await checkout
@@ -385,15 +391,17 @@ test('Tienda: browse, add to cart, live cart count, checkout with trusted prices
     await page.waitForURL(/checkout\.stripe\.test/, { waitUntil: 'commit' }).catch(() => {})
     assert.equal(site.stripeCalls.length, 1)
     const session = site.stripeCalls[0]
-    assert.equal(session.allow_promotion_codes, true)
+    // W6: promotion codes are redeemed in the cart and priced by the server; Stripe's own codes stay off so the charge equals the order.
+    assert.notEqual(session.allow_promotion_codes, true)
     assert.deepEqual(session.line_items.map((line) => [line.price_data.product_data.name, line.price_data.unit_amount, line.quantity]).sort(), [['Camisa de lino', 38000, 1], ['Vela de soya', 62000, 1]])
 
-    // A forged request cannot choose its own price: the server reads it from the catalog.
+    // A forged request cannot choose its own price: the server rejects the stale price, answers the catalog one and charges nothing.
     const probe = (await site.open()).page
     await probe.goto(site.base + '/productos')
-    const forged = await probe.evaluate(async ({ siteId, productId }) => (await fetch('/public/website/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Site-Id': siteId }, body: JSON.stringify({ items: [{ productId, qty: 1, price: 0.01, unit_amount: 1 }] }) })).status, { siteId: f.site.id, productId: linoId })
-    assert.equal(forged, 200)
-    assert.equal(site.stripeCalls.at(-1).line_items[0].price_data.unit_amount, 38000)
+    const forged = await probe.evaluate(async ({ siteId, productId }) => (await fetch('/public/website/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Site-Id': siteId }, body: JSON.stringify({ items: [{ productId, qty: 1, price: 0.01, unit_amount: 1 }], customer: { email: 'forja@example.test', name: 'Forja' } }) })).json(), { siteId: f.site.id, productId: linoId })
+    assert.equal(forged.code, 'quote_changed')
+    assert.equal(forged.quote.lines[0].unitPrice, 380)
+    assert.equal(site.stripeCalls.length, 1)
 
     // The thank-you page empties the cart and the badge disappears.
     await page.goto(site.base + '/gracias')

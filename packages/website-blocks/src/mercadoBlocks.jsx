@@ -142,7 +142,7 @@ const HERO_CSS = `.mk-slide{position:absolute;inset:0;opacity:0;visibility:hidde
 .mk-seal{animation:mk-float 5s ease-in-out infinite}@keyframes mk-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 .mk-cta{transition:transform .2s ease,box-shadow .2s ease}.mk-cta:hover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(20,67,47,.28)}.mk-cta:hover svg{transform:translateX(4px)}.mk-cta svg{transition:transform .2s ease}
 .mk-dot{width:10px;height:10px;border-radius:999px;border:0;padding:0;background:rgba(21,36,28,.25);cursor:pointer;transition:width .3s ease,background .3s ease}.mk-dot[aria-current="true"]{width:28px;background:${GREEN}}
-@media (max-width:767px){.mk-hero-box{min-height:600px!important}.mk-hero-art{opacity:.35}.mk-copy{padding-top:150px!important}.mk-seal{animation:none}}`
+@media (max-width:767px){.mk-hero-box{min-height:600px!important}.mk-hero-art{opacity:.35}.mk-copy{padding-top:150px!important}.mk-seal{animation:none;padding:10px 12px 12px!important}.mk-seal-top{font-size:11px!important}.mk-seal-value{font-size:28px!important;margin-top:4px!important}}`
 
 function StillLife() {
   return (
@@ -159,6 +159,9 @@ function StillLife() {
     </svg>
   )
 }
+
+// Only the first slide is the page title; later slides are section titles so the page keeps a single h1.
+const SlideTitle = ({ i, ...rest }) => (i === 0 ? <h1 {...rest} /> : <h2 {...rest} />)
 
 function MercadoHero({ slides, image1, image2, image3, sealTop, sealValue, sealBottom, trust, autoplay, interval }) {
   const list = rows(slides, 3).map(([title, text, cta, href], i) => ({ title, text, cta, href: safeHref(href), img: safeImg([image1, image2, image3][i]) }))
@@ -186,7 +189,7 @@ function MercadoHero({ slides, image1, image2, image3, sealTop, sealValue, sealB
               ? <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}><img className="mk-kb" src={s.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'right center' }} /><div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(241,236,226,.96) 0%, rgba(241,236,226,.75) 38%, rgba(241,236,226,0) 62%)' }} /></div>
               : <StillLife />}
             <div className="mk-copy" style={{ position: 'relative', zIndex: 1, maxWidth: 520, padding: 'clamp(32px, 6cqw, 72px) clamp(24px, 4cqw, 56px)' }}>
-              <h1 style={{ margin: 0, fontFamily: SERIF, fontWeight: 500, fontSize: 'clamp(38px, 5.4cqw, 66px)', lineHeight: 1.04, letterSpacing: '-0.02em', color: INK }}>{s.title}</h1>
+              <SlideTitle i={i} style={{ margin: 0, fontFamily: SERIF, fontWeight: 500, fontSize: 'clamp(38px, 5.4cqw, 66px)', lineHeight: 1.04, letterSpacing: '-0.02em', color: INK }}>{s.title}</SlideTitle>
               {s.text ? <p style={{ margin: '20px 0 0', maxWidth: '40ch', fontFamily: SANS, fontSize: 17, lineHeight: 1.6, color: MUTED }}>{s.text}</p> : <span />}
               {s.cta ? <a className="mk-cta" href={s.href} tabIndex={i === index ? 0 : -1} style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginTop: 28, minHeight: 48, padding: '0 26px', borderRadius: 12, background: GREEN, color: ON_GREEN, fontFamily: SANS, fontSize: 15, fontWeight: 600, textDecoration: 'none' }}>{s.cta}<Icon name="arrow" size={18} stroke={2} /></a> : <span />}
             </div>
@@ -194,8 +197,8 @@ function MercadoHero({ slides, image1, image2, image3, sealTop, sealValue, sealB
         ))}
         {sealValue && (
           <div className="mk-seal" style={{ position: 'absolute', top: 0, right: 'clamp(16px, 6cqw, 72px)', zIndex: 2, padding: '18px 18px 20px', background: GREEN, color: ON_GREEN, borderRadius: '0 0 6px 6px', textAlign: 'center', fontFamily: SANS, boxShadow: '0 14px 30px rgba(20,67,47,.3)' }}>
-            {sealTop && <div style={{ fontFamily: SERIF, fontSize: 16, lineHeight: 1.1, textTransform: 'uppercase', letterSpacing: '.06em', maxWidth: '9ch', marginInline: 'auto' }}>{sealTop}</div>}
-            <div style={{ fontFamily: SERIF, fontSize: 40, fontWeight: 600, lineHeight: 1, marginTop: 8, color: '#E9D8A6' }}>{sealValue}</div>
+            {sealTop && <div className="mk-seal-top" style={{ fontFamily: SERIF, fontSize: 16, lineHeight: 1.1, textTransform: 'uppercase', letterSpacing: '.06em', maxWidth: '9ch', marginInline: 'auto' }}>{sealTop}</div>}
+            <div className="mk-seal-value" style={{ fontFamily: SERIF, fontSize: 40, fontWeight: 600, lineHeight: 1, marginTop: 8, color: '#E9D8A6' }}>{sealValue}</div>
             {sealBottom && <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', marginTop: 4 }}>{sealBottom}</div>}
           </div>
         )}

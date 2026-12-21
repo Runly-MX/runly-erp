@@ -137,7 +137,7 @@ const LOGOS_CSS = `
 .im-logos .mask{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 .im-logos .lg{display:inline-flex;align-items:center;gap:8px;font-size:21px;color:#8A968E;white-space:nowrap;transition:color .25s,transform .25s}
 .im-logos .lg:hover{color:${G.forest};transform:scale(1.06)}
-@media (prefers-reduced-motion:reduce){.im-logos .track{flex-wrap:wrap;justify-content:center;width:auto}}
+@media (prefers-reduced-motion:reduce){.im-logos .track{flex-wrap:wrap;justify-content:center;width:auto}.im-logos .track>[aria-hidden=true]{display:none}.im-logos .mask{-webkit-mask-image:none;mask-image:none}}
 `
 export const ImLogosBlock = defineBlock({
   type: 'ImLogosBlock',

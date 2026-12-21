@@ -81,6 +81,8 @@ try {
   psql("CREATE EXTENSION IF NOT EXISTS unaccent; CREATE OR REPLACE FUNCTION atlas_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT SET search_path = public AS $$ SELECT unaccent('unaccent'::regdictionary, $1) $$;")
   // shortcut: catalog_product columns of 20270217000000_commerce_units_exact_quantities and 20270302000000_pos_cost_history (its POS/stock tables are absent here); add later catalog columns the same way.
   psql("ALTER TABLE catalog_product ADD COLUMN IF NOT EXISTS quantity_unit text NOT NULL DEFAULT 'PIECE', ADD COLUMN IF NOT EXISTS quantity_min numeric(12,3) NOT NULL DEFAULT 1, ADD COLUMN IF NOT EXISTS quantity_step numeric(12,3) NOT NULL DEFAULT 1, ADD COLUMN IF NOT EXISTS brand text, ADD COLUMN IF NOT EXISTS min_stock numeric(14,3);")
+  // The server cart quote reads the company price rules (Commerce Pro); its POS column has no table here.
+  psql(readFileSync(join(root,'prisma/migrations/20270303000000_catalog_price_rules/migration.sql'),'utf8').replace(/ALTER TABLE "pos_order_line"[^;]*;/, ''))
   console.log('Later Website migrations applied')
   execFileSync(process.execPath, [join(root,'node_modules/prisma/build/index.js'),'generate','--schema',join(root,'prisma/schema.prisma')], { cwd: temp, stdio: ['ignore','pipe','pipe'] })
   console.log('Prisma client generated from current schema; application config not loaded')

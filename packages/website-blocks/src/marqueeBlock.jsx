@@ -1,6 +1,8 @@
 import { defineBlock } from '@raulbellosom/atlas-web-builder'
 
-const MARQUEE_STYLE = `@keyframes atlas-marquee { 0% { transform: translateX(0) } 100% { transform: translateX(-50%) } }`
+// With reduced motion the tape stops and shows its text once (the loop copy is decorative and hidden).
+const MARQUEE_STYLE = `@keyframes atlas-marquee { 0% { transform: translateX(0) } 100% { transform: translateX(-50%) } }
+@media (prefers-reduced-motion: reduce) { .atlas-marquee-track { animation: none !important; width: auto !important } .atlas-marquee-track > [aria-hidden=true] { display: none } .atlas-marquee-track > span { white-space: normal !important } }`
 
 export const MarqueeBlock = defineBlock({
   type:     'MarqueeBlock',
@@ -44,13 +46,13 @@ export const MarqueeBlock = defineBlock({
     return (
       <div style={{ background: bg, overflow: 'hidden', paddingBlock: '14px' }}>
         <style>{MARQUEE_STYLE}</style>
-        <div style={{
+        <div className="atlas-marquee-track" style={{
           display: 'flex',
           width: 'max-content',
           animation: `atlas-marquee ${duration}s linear infinite`,
         }}>
           <span style={textStyle}>{content}</span>
-          <span style={textStyle}>{content}</span>
+          <span style={textStyle} aria-hidden="true">{content}</span>
         </div>
       </div>
     )

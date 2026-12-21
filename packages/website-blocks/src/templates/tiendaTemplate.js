@@ -1,4 +1,5 @@
 import { defineTemplate } from '@raulbellosom/atlas-web-builder'
+import { pageTitle } from './_pageTitle.js'
 
 // Tienda: an editorial online store. Product grid, detail, cart and checkout are live blocks over the public catalog
 // (/producto reads ?p=<slug>, /carrito checks out through the site's Stripe); everything decorative is CSS / inline SVG.
@@ -136,6 +137,7 @@ export const tiendaSitePages = [
     description: 'Carrito de compras y pago.',
     build: () => page(
       NAVBAR,
+      ...pageTitle('Tu carrito'),
       block('cart', 'CartPageBlock', { mode: 'cart', checkoutLabel: 'Pagar', shopHref: '/productos', promoNote: '¿Tienes un código? Lo ingresas al pagar.' }),
       trust(),
       FOOTER,

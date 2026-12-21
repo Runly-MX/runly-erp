@@ -310,7 +310,7 @@ const VOICES_CSS = `
 .cr-voices .mask{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 .cr-voices .mask:hover .row{animation-play-state:paused}
 @media (prefers-reduced-motion:no-preference){.cr-voices .row.a{animation:cr-marquee 60s linear infinite}.cr-voices .row.b{animation:cr-marquee-r 70s linear infinite}}
-@media (prefers-reduced-motion:reduce){.cr-voices .row{flex-wrap:wrap;width:auto;justify-content:center}}
+@media (prefers-reduced-motion:reduce){.cr-voices .row{flex-wrap:wrap;width:auto;justify-content:center}.cr-voices .row>[aria-hidden=true]{display:none}.cr-voices .mask{-webkit-mask-image:none;mask-image:none}}
 `
 const parseNumber = (raw) => {
   const match = String(raw ?? '').match(/^([^\d-]*)(-?[\d.,]+)(.*)$/)

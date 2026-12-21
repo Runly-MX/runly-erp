@@ -11,7 +11,9 @@ const button = (solid) => ({
   background: solid ? 'var(--runly-color-accent, #f97316)' : 'transparent', color: solid ? '#1a0b00' : '#fff', border: solid ? '2px solid transparent' : '2px solid rgba(255,255,255,.7)',
 })
 
-function Hero({ scene, eyebrow, coordinates, title, highlight, subtitle, ctaLabel, ctaHref, ctaSecondLabel, ctaSecondHref, height, cue }) {
+function Hero({ scene, eyebrow, coordinates, title, highlight, subtitle, ctaLabel, ctaHref, ctaSecondLabel, ctaSecondHref, height, cue, titleTag }) {
+  // A closing band repeats the hero art lower on the page; it carries a section title, not a second h1.
+  const Title = titleTag === 'h2' ? 'h2' : 'h1'
   const root = useRef(null)
   useDriftLayers(root)
   return (
@@ -24,10 +26,10 @@ function Hero({ scene, eyebrow, coordinates, title, highlight, subtitle, ctaLabe
           {eyebrow && <span>{eyebrow}</span>}
           {coordinates && <span style={{ opacity: 0.75, fontWeight: 500 }}>{coordinates}</span>}
         </div>
-        <h1 style={{ margin: '22px 0 0', maxWidth: '14ch', fontFamily: SERIF, fontWeight: 500, fontSize: 'clamp(46px, 9cqw, 124px)', lineHeight: 0.95, letterSpacing: '-0.035em', textShadow: '0 2px 40px rgba(0,0,0,.25)' }}>
+        <Title style={{ margin: '22px 0 0', maxWidth: '14ch', fontFamily: SERIF, fontWeight: 500, fontSize: 'clamp(46px, 9cqw, 124px)', lineHeight: 0.95, letterSpacing: '-0.035em', textShadow: '0 2px 40px rgba(0,0,0,.25)' }}>
           {title}
           {highlight && <><br /><em style={{ fontWeight: 400, color: 'var(--runly-color-accent, #f97316)' }}>{highlight}</em></>}
-        </h1>
+        </Title>
         {subtitle && <p style={{ margin: '26px 0 0', maxWidth: '520px', fontFamily: 'var(--runly-font-sans)', fontSize: 'clamp(17px, 1.6cqw, 20px)', lineHeight: 1.6, color: 'rgba(255,255,255,.92)' }}>{subtitle}</p>}
         {(ctaLabel || ctaSecondLabel) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '34px' }}>
@@ -64,11 +66,12 @@ export const LandscapeHeroBlock = defineBlock({
     ctaSecondLabel: { type: 'text', label: 'Botón secundario' }, ctaSecondHref: { type: 'link', label: 'Enlace secundario' },
     height: { type: 'select', label: 'Altura', options: [{ value: '560px', label: 'Baja' }, { value: '680px', label: 'Media' }, { value: '820px', label: 'Alta' }] },
     cue: { type: 'text', label: 'Indicador de scroll (vacío para ocultar)' },
+    titleTag: { type: 'select', label: 'Nivel del título', options: [{ value: 'h1', label: 'Título principal (H1)' }, { value: 'h2', label: 'Título de sección (H2)' }] },
   },
   groups: [
     { label: 'Contenido', fields: ['eyebrow', 'coordinates', 'title', 'highlight', 'subtitle'] },
     { label: 'Botones', fields: ['ctaLabel', 'ctaHref', 'ctaSecondLabel', 'ctaSecondHref'] },
-    { label: 'Estilo', fields: ['scene', 'height', 'cue'] },
+    { label: 'Estilo', fields: ['scene', 'height', 'cue', 'titleTag'] },
   ],
   render: (props) => <Hero {...props} />,
 })

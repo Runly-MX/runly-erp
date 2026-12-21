@@ -60,11 +60,11 @@ const page = (rootIds, list) => ({ rootIds, blocks: Object.fromEntries(list.map(
 const HERO_BG = { kind: 'gradient', angle: 180, from: '#DCEBFF', to: '#F5F9FF' }
 // Home hero: handwritten tag, rotating headline (typewriter), copy and buttons on the left; portrait collage on the right.
 const homeHero = () => [
-  block('hero', 'SectionBlock', { paddingY: '12', paddingX: '6', background: HERO_BG, fullBleed: true }, { children: ['hero-grid'] }),
+  block('hero', 'SectionBlock', { paddingY: '12', paddingX: '6', background: HERO_BG, fullBleed: true, maxWidth: '1280px' }, { children: ['hero-grid'] }),
   block('hero-grid', 'GridBlock', { minItemWidth: 340, gap: '12' }, { children: ['hero-copy', 'hero-art'] }),
   block('hero-copy', 'ContainerBlock', { maxWidth: 'full', paddingX: '0', background: null }, { children: ['hero-tag', 'hero-type', 'hero-text', 'hero-btns'] }),
   block('hero-tag', 'MayaTagBlock', { text: 'Diseñadora web freelance', tone: 'yellow', align: 'left' }),
-  block('hero-type', 'TypewriterBlock', { prefix: 'Diseño sitios web que', phrases: 'inspiran\nbrillan\nvenden\nenamoran', suffix: '', typeSpeed: 90, deleteSpeed: 45, pause: 1800, loop: true, color: 'primary', size: '3xl', align: 'left' }),
+  block('hero-type', 'TypewriterBlock', { prefix: 'Diseño sitios web que', phrases: 'inspiran\nbrillan\nvenden\nenamoran', suffix: '', typeSpeed: 90, deleteSpeed: 45, pause: 1800, loop: true, color: 'primary', size: '3xl', align: 'left', tag: 'h1' }),
   block('hero-text', 'TextBlock', { text: 'Creo sitios web hermosos y fáciles de usar que ayudan a las marcas a destacar y crecer en línea.', size: 'lg', color: 'muted', maxWidth: '480px', paddingY: '4' }),
   block('hero-btns', 'GridBlock', { minItemWidth: 170, gap: '3' }, { children: ['hero-btn-1', 'hero-btn-2'] }),
   block('hero-btn-1', 'ButtonBlock', { label: 'Ver mi trabajo', href: '/trabajo', variant: 'solid', size: 'lg', color: 'primary', radius: 'pill', align: 'left' }),
