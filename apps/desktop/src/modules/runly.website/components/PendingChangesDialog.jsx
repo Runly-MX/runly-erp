@@ -53,7 +53,7 @@ export function PendingChangesDialog({ open, onOpenChange, site, caps, onPublish
             <Row icon={FileX2} tone="rose" title={removed.length === 1 ? `Página borrada: ${removed[0].title}` : `${removed.length} páginas borradas`}
               detail={`${removed.map((change) => `${change.title} (${change.path})`).join(', ')}. Ya no está en tu borrador ni en la lista de páginas, pero los visitantes la siguen viendo.`}>
               {confirmIds
-                ? <Button size="sm" variant="destructive" disabled={unpublish.isPending} onClick={() => unpublish.mutate(confirmIds)}>{unpublish.isPending ? 'Retirando…' : 'Confirmar'}</Button>
+                ? <Button size="sm" variant="destructive" className="bg-red-600 hover:bg-red-700" disabled={unpublish.isPending} onClick={() => unpublish.mutate(confirmIds)}>{unpublish.isPending ? 'Retirando…' : 'Confirmar'}</Button>
                 : <CapabilityButton capability={caps?.publish} size="sm" variant="outline" onClick={() => setConfirmIds(removed.map((change) => change.id))}><EyeOff className="h-4 w-4" aria-hidden /> Retirar ahora</CapabilityButton>}
             </Row>
           )}

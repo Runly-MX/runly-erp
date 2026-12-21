@@ -142,7 +142,7 @@ export default function SitesListScreen() {
                 </div>
                 <div className="flex shrink-0 gap-2">
                   <CapabilityButton capability={caps.archive} size="sm" variant="outline" onClick={() => restore(site)}>Restaurar</CapabilityButton>
-                  <CapabilityButton capability={caps.archive} size="sm" variant="destructive" onClick={() => { setRemoveText(''); setRemoving(site) }}>Eliminar</CapabilityButton>
+                  <CapabilityButton capability={caps.archive} size="sm" variant="destructive" className="bg-red-600 hover:bg-red-700" onClick={() => { setRemoveText(''); setRemoving(site) }}>Eliminar</CapabilityButton>
                 </div>
               </li>
             ))}

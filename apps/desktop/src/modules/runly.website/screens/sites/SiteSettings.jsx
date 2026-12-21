@@ -148,7 +148,7 @@ export default function SiteSettings({ site, siteId, caps, release, resolved }) 
       </SitePanel>
 
       <SitePanel id="archive-title" danger icon={Archive} tone="rose" title="Archivar este sitio" description="El sitio deja de publicarse y sus direcciones dejan de responder. Pasa a Archivados en Sitios web, donde puedes restaurarlo (vuelve como borrador) o eliminarlo. Sus páginas, formularios y respuestas se conservan.">
-        <CapabilityButton capability={caps.archive} variant="destructive" onClick={() => setArchiveOpen(true)}><Archive className="h-4 w-4" aria-hidden /> Archivar sitio</CapabilityButton>
+        <CapabilityButton capability={caps.archive} variant="destructive" className="bg-red-600 hover:bg-red-700" onClick={() => setArchiveOpen(true)}><Archive className="h-4 w-4" aria-hidden /> Archivar sitio</CapabilityButton>
       </SitePanel>
 
       <ConfirmDialog

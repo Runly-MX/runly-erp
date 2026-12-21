@@ -233,7 +233,7 @@ export default function SitePublishing({ site, siteId, release, caps, onPublish 
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setUnpublishOpen(false); setUnderstood(false) }} disabled={busy}>Cancelar</Button>
-            <Button variant="destructive" onClick={unpublish} disabled={busy || !understood}>{busy ? 'Retirando…' : 'Retirar el sitio'}</Button>
+            <Button variant="destructive" className="bg-red-600 hover:bg-red-700" onClick={unpublish} disabled={busy || !understood}>{busy ? 'Retirando…' : 'Retirar el sitio'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
