@@ -21,7 +21,9 @@ export const header = (a) => a.named('Navegación principal', a.node('NavbarBloc
   variant: 'light', brand: 'AURUM', showBrandName: true, brandHref: '/', logoSrc: '', logoAlt: '', logoHeight: '40', tagline: '', brandDirection: 'row', brandGap: 10,
   links: [...NAV, ['Cuenta', '/cuenta']].map(([label, href]) => `${label} | ${href}`).join('\n'),
   ctaLabel: 'Carrito', ctaHref: '/carrito', ctaVariant: 'outline', height: '80', maxWidth: '1440px', paddingX: '40px', sticky: true,
-  submenuTrigger: 'hover', submenuAlignment: 'start', menuAnimation: 'fade', mobileBreakpoint: '768px', mobileCollapse: 'responsive', mobileMenuStyle: 'dropdown',
+  submenuTrigger: 'hover', submenuAlignment: 'start', menuAnimation: 'fade',
+  // Seven links, the brand and the cart do not fit a tablet with every brand font: below 1024px the menu collapses.
+  mobileBreakpoint: '1024px', mobileCollapse: 'responsive', mobileMenuStyle: 'dropdown',
 }))
 
 // ---- Heroes ----------------------------------------------------------------------------------------------------------
@@ -77,7 +79,7 @@ export const productCard = (a) => a.box({ gap: 14 },
     a.text('-0 %', { widthMode: 'auto', position: 'absolute', anchorX: 'left', anchorY: 'top', offsetX: 14, offsetY: 14, fontSize: 11, fontWeight: '600', letterSpacing: 1.6, textColor: C.ivory, backgroundColor: C.black, paddingTop: 5, paddingBottom: 5, paddingLeft: 10, paddingRight: 10, layer: 3, _bind: { field: 'discount' }, _showIf: { flag: 'onSale' } })),
   a.box({ gap: 6 },
     a.text('Colección', { fontSize: 11, letterSpacing: 2.2, textTransform: 'uppercase', textColor: C.champagne, _bind: { field: 'category' } }),
-    a.text('Nombre de la pieza', { tag: 'h3', fontFamily: SERIF, fontSize: 24, mobileFontSize: 19, fontWeight: '500', lineHeight: 1.15, _bind: { field: 'title' } }),
+    a.text('Nombre de la pieza', { tag: 'h3', fontFamily: SERIF, fontSize: 24, mobileFontSize: 19, fontWeight: '500', lineHeight: 1.15, _bind: { field: 'title', link: true } }),
     a.box({ layout: 'row', mobileLayout: 'row', gap: 10, align: 'center', wrap: 'wrap' },
       a.text('$0.00', { widthMode: 'auto', fontSize: 15, fontWeight: '500', letterSpacing: 0.4, _bind: { field: 'price' } }),
       a.text('$0.00', { widthMode: 'auto', fontSize: 13, textColor: C.muted, textDecoration: 'line-through', _bind: { field: 'compareAtPrice' } })),

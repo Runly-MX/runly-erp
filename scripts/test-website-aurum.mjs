@@ -245,20 +245,53 @@ async function build() {
     return { bindings: [...fields].sort() }
   })
 
+  // ---- Atlas Next: per-element colors next to theme-linked ones ----
+  // Inspector groups are an accordion: open the one that holds the text color.
+  const textColorField = async () => {
+    for (const name of ['Apariencia', 'Tipografía']) { await category(name); const field = page.getByLabel('Color del texto (hexadecimal)').first(); if (await field.count()) return field }
+    throw Error('text color field not found')
+  }
+  await step('editor: an element keeps its own color; a theme swatch links another to the theme', async () => {
+    await openEditor('/nosotros')
+    let draft = await draftOf('/nosotros')
+    const texts = Object.values(draft.document.blocks).filter((b) => b.type === 'TextElementBlock')
+    const own = texts.find((b) => b.props.tag === 'h1'), linked = texts.find((b) => b.id !== own.id && !b.props._bind && (b.props.tag ?? 'p') === 'p')
+    await pick(own.id); await (await textColorField()).fill('#7A1F2B')
+    await pick(linked.id); await textColorField()
+    await page.getByRole('group', { name: 'Colores del tema para Color del texto' }).first().getByRole('button', { name: 'Tema: accent' }).click()
+    await page.getByTestId('color-theme-ref').first().waitFor(); await shot('editor-color-theme-link')
+    draft = await save('/nosotros')
+    assert.equal(draft.document.blocks[own.id].props.textColor, '#7A1F2B')
+    assert.match(draft.document.blocks[linked.id].props.textColor, /^var\(--atlas-color-accent/)
+    site.colorProbe = { own: own.id, linked: linked.id }
+    return site.colorProbe
+  })
+
   await step('theme: a global color change reaches every page', async () => {
     await page.goto(`${lab.urls.web}/app/m/runly.website/sites/${site.siteId}/appearance`)
     await page.getByText('Acento', { exact: true }).first().waitFor(); await shot('erp-appearance-before')
     // The builder palette (tokens.color), not the legacy flat keys.
     await page.getByText('Texto sobre el principal', { exact: true }).waitFor()
     await page.locator('div.rounded-lg', { has: page.getByText('Acento', { exact: true }) }).locator('input[type="text"]').first().fill('#8C6A43')
-    await page.getByRole('button', { name: 'Guardar cambios' }).click(); await page.getByText('Tema guardado').first().waitFor()
-    const use = page.getByRole('button', { name: 'Usar este tema' })
-    if (await use.isVisible().catch(() => false)) { await use.click(); await page.getByText(/Tema elegido en el borrador/).first().waitFor() }
+    await page.getByRole('button', { name: 'Guardar tema' }).click(); await page.getByText('Tema guardado').first().waitFor()
+    // Not chosen with "Elegir para el borrador" on purpose: the release resolves the site's default theme as the preview does.
     await shot('erp-appearance-after')
     const themes = await call('GET', `/website/themes?siteId=${site.siteId}`)
     const theme = await call('GET', `/website/themes/${(themes.items ?? themes)[0].id}`)
     assert.equal(theme.tokens.color.accent, '#8C6A43'); assert.equal(theme.tokens.accent, undefined, 'no legacy flat keys')
     return { accent: theme.tokens.color.accent }
+  })
+
+  await step('theme: the heading font changes globally (Tipografía)', async () => {
+    await page.getByRole('tab', { name: 'Tipografía' }).or(page.getByRole('button', { name: 'Tipografía', exact: true })).first().click()
+    await page.getByLabel('Fuente de títulos').click()
+    await page.getByRole('option', { name: /Playfair Display/ }).first().click()
+    await page.getByRole('button', { name: 'Guardar tema' }).click(); await page.getByText('Tema guardado').first().waitFor()
+    await shot('erp-typography-after')
+    const themes = await call('GET', `/website/themes?siteId=${site.siteId}`)
+    const theme = await call('GET', `/website/themes/${(themes.items ?? themes)[0].id}`)
+    assert.match(theme.tokens.font.heading, /Playfair Display/)
+    return { heading: theme.tokens.font.heading, body: theme.tokens.font.sans }
   })
 
   await step('publish: preview, prepare and activate the release', async () => {
@@ -272,7 +305,7 @@ async function build() {
     await dialog.getByRole('button', { name: 'Listo', exact: true }).click()
     const row = await call('GET', `/website/sites/${site.siteId}`)
     const release = await call('GET', `/website/sites/${site.siteId}/releases/${row.activeReleaseId}`)
-    assert.equal(release.manifest.runtime.rendererVersion, '0.14.0')
+    assert.equal(release.manifest.runtime.rendererVersion, process.env.AURUM_EXPECT_RENDERER ?? '0.14.0')
     site.releaseId = release.id
     return { releaseId: release.id, pages: Object.keys(release.manifest.pages ?? {}).length || undefined }
   })
@@ -341,6 +374,73 @@ async function visit() {
     await page.waitForURL((u) => u.pathname === '/producto')
     await page.getByRole('heading').first().waitFor()
     await ctx.close()
+  })
+
+  // ---- Atlas Next checks ----
+  const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+  await step('visitor: theme colors and the heading font reach the site; the element with its own color keeps it', async () => {
+    const { ctx, page } = await newVisitor(1440)
+    const fonts = []
+    page.on('response', (r) => { if (r.url().includes('/public/website/fonts/')) fonts.push([new URL(r.url()).pathname.split('/').pop(), r.status()]) })
+    await page.goto(`${origin}/nosotros`); await settle(page)
+    const probe = await page.evaluate(() => {
+      const root = document.querySelector('[data-atlas-page]'), h1 = root.querySelector('h1'), h2 = root.querySelector('h2')
+      return { h1Color: getComputedStyle(h1).color, h2Font: getComputedStyle(h2).fontFamily, playfair: document.fonts.check('400 40px "Playfair Display"'), dmsans: document.fonts.check('400 16px "DM Sans"'),
+        accentLinked: [...root.querySelectorAll('p, span, div')].filter((n) => n.childElementCount === 0 && n.textContent.trim()).map((n) => getComputedStyle(n).color) }
+    })
+    assert.equal(probe.h1Color, rgb('#7A1F2B'), 'the color picked for one element stays after the global accent change')
+    assert.ok(probe.accentLinked.includes(rgb('#8C6A43')), 'an element linked to the theme accent paints the new accent')
+    assert.match(probe.h2Font, /Playfair Display/, 'headings follow the theme heading font')
+    assert.ok(probe.playfair && probe.dmsans, 'the heading and body web fonts are loaded')
+    assert.ok(fonts.length && fonts.every(([, s]) => s === 200), `web fonts served from the site origin: ${JSON.stringify(fonts)}`)
+    await page.screenshot({ path: resolve(shots, 'next-theme-nosotros-1440.png'), fullPage: true })
+    await ctx.close()
+    return { fonts: fonts.map(([f]) => f), h2Font: probe.h2Font }
+  })
+
+  await step('visitor: category and availability from the address; the chosen filter stays in the address', async () => {
+    const { ctx, page } = await newVisitor(1440)
+    await page.goto(`${origin}/catalogo?category=collares`)
+    await page.getByText('Collar Esmeralda').first().waitFor()
+    assert.equal(await page.getByText('Solitario Umbral').count(), 0, '?category=collares lists only necklaces')
+    assert.equal(await page.getByRole('group', { name: 'Categorías' }).getByRole('button', { name: 'Collares', exact: true }).getAttribute('aria-pressed'), 'true')
+    await page.getByRole('group', { name: 'Categorías' }).getByRole('button', { name: 'Anillos', exact: true }).click()
+    await page.waitForURL((u) => u.searchParams.get('category') === 'anillos')
+    await page.getByText('Solitario Umbral').first().waitFor()
+    await page.reload(); await page.getByText('Solitario Umbral').first().waitFor()
+    assert.equal(await page.getByText('Collar Esmeralda').count(), 0, 'the filter survives a reload')
+    // Variants: the ring is sold by size (stock on its variants), the rose band has no stock at all.
+    await page.goto(`${origin}/catalogo?category=anillos&stock=1`)
+    await page.getByText('Solitario Umbral').first().waitFor()
+    assert.equal(await page.getByText('Argolla Rosa').count(), 0, 'only available pieces: the out-of-stock band is gone, the ring with stocked sizes stays')
+    await page.goto(`${origin}/catalogo?category=anillos`); await settle(page)
+    const card = (name) => page.locator('[data-atlas-page] h3', { hasText: name }).first().locator('xpath=ancestor::*[.//img][1]')
+    assert.equal(await card('Solitario Umbral').getByText(/Agotad/i).count(), 0, 'a product whose variants have stock is not shown as sold out')
+    await page.screenshot({ path: resolve(shots, 'next-catalog-anillos-1440.png'), fullPage: true })
+    // The product name is a link to its page (keeps its h3).
+    await page.locator('[data-atlas-page] h3 a', { hasText: 'Solitario Umbral' }).first().click()
+    await page.waitForURL((u) => u.pathname === '/producto' && /solitario-umbral/.test(u.search))
+    await ctx.close()
+  })
+
+  await step('visitor (reduced motion): nothing keeps animating and loop copies stay hidden', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'es-MX', ignoreHTTPSErrors: true, reducedMotion: 'reduce' })
+    const page = await ctx.newPage(); watch(page)
+    await page.goto(`${origin}/`); await settle(page)
+    const state = await page.evaluate(() => ({ running: document.getAnimations().filter((a) => a.playState === 'running' && (a.effect?.getTiming?.().iterations ?? 1) === Infinity).length,
+      copies: [...document.querySelectorAll('[data-atlas-page] [aria-hidden="true"]')].filter((n) => n.textContent.trim().length > 20 && n.getBoundingClientRect().height > 0 && getComputedStyle(n).display !== 'none').length }))
+    assert.equal(state.running, 0, 'no infinite animation runs with reduced motion'); assert.equal(state.copies, 0, 'no visible duplicated loop text')
+    await page.screenshot({ path: resolve(shots, 'next-reduced-motion-home-1440.png'), fullPage: true })
+    await ctx.close()
+    return state
+  })
+
+  await step('isolation: another company cannot read or change this site', async () => {
+    const other = { Authorization: headers().Authorization, 'X-Runly-Company-Id': lab.other }
+    const read = await fetch(`${lab.urls.api}/website/sites/${site.siteId}`, { headers: other })
+    const write = await fetch(`${lab.urls.api}/website/sites/${site.siteId}/templates/atlas-aurum/apply`, { method: 'POST', headers: { ...other, 'Content-Type': 'application/json', 'Idempotency-Key': `iso-${stamp}-xxxxxxxxxxxx` }, body: JSON.stringify({ pageIds: ['home'], expectedRevision: 0, idempotencyKey: `iso-${stamp}-xxxxxxxxxxxx` }) })
+    assert.ok([401, 403, 404].includes(read.status), `read ${read.status}`); assert.ok([401, 403, 404].includes(write.status), `write ${write.status}`)
+    return { read: read.status, write: write.status }
   })
 
   await step('visitor: the Diario lists the entries and opens one in the article template', async () => {
