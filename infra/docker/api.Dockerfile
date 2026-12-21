@@ -87,6 +87,8 @@ COPY apps/api apps/api
 # The template command reuses these pure JS blueprints; no administrative UI.
 COPY apps/desktop/src/website/runlyTemplates apps/desktop/src/website/runlyTemplates
 COPY apps/desktop/src/website/runlyBlocks/templates apps/desktop/src/website/runlyBlocks/templates
+# Images packaged with built-in templates: applying one copies them into the company's Files.
+COPY apps/desktop/public/website-templates apps/desktop/public/website-templates
 COPY --from=website-runtime /app/apps/api/public/website-runtime apps/api/public/website-runtime
 COPY apps/shared apps/shared
 COPY scripts/diagnose-studio-catalog.mjs scripts/diagnose-studio-catalog.mjs

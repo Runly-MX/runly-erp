@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -49,15 +50,22 @@ async function fixture({ siteType = 'website', can = () => true, namespaceRoot =
   const actor = await db.userProfile.create({ data: { id: await uuid(), authUserId: await uuid(), email: `tpl-${k}@example.test`, displayName: 'Template test' } })
   const access = createWebsiteAccess({ companyId: company.id, actorId: actor.id, can })
   const ctx = { companyId: company.id, access }
-  const publication = createWebsitePublicationContext({ prisma: db, storage, runtime: async () => runtime, ssr: createWebsiteSsr({ folder: ssrDir }), namespaceRoot, adminHosts: ['erp.example.test'] })
+  // Files fake: template images (Aurum) are stored here and read back by the release like Supabase Storage would.
+  const fileBytes = new Map()
+  const files = { async uploadForCompany({ companyId, file, fields }) {
+    const bytes = Buffer.from(await file.arrayBuffer()), objectKey = `tpl/${k}/${file.name}`
+    fileBytes.set(objectKey, bytes)
+    return db.fileAsset.create({ data: { bucket: 'fixture', objectKey, originalName: file.name, mimeType: file.type, sizeBytes: bytes.length, checksum: createHash('sha256').update(bytes).digest('hex'), visibility: fields.visibility, moduleKey: fields.moduleKey, entityType: fields.entityType, entityId: companyId, accessScope: 'COMPANY', metadata: {} } })
+  } }
+  const publication = createWebsitePublicationContext({ prisma: db, storage, runtime: async () => runtime, ssr: createWebsiteSsr({ folder: ssrDir }), namespaceRoot, adminHosts: ['erp.example.test'], readFile: async (file) => fileBytes.get(file.objectKey) })
   const svc = createWebsiteService({ prisma: db, publicationContext: publication })
   const site = await svc.createSite({ ...ctx, data: { name: 'Sitio de prueba', siteType } })
   const args = { ...ctx, siteId: site.id }
   const host = await publication.gateway.reserve({ ...args, slug: `tenant-${k}` })
-  const templates = createWebsiteTemplateService({ prisma: db })
+  const templates = createWebsiteTemplateService({ prisma: db, files })
   const apply = async (templateId, pageIds, extra = {}) => {
     const current = await db.websiteSite.findUnique({ where: { id: site.id } })
-    return templates.apply({ ...args, templateId, pageIds, includeTheme: true, expectedRevision: current.draftRevision, idempotencyKey: `apply-${templateId}-${k}-${pageIds.join('-')}`.padEnd(20, 'x'), ...extra })
+    return templates.apply({ ...args, templateId, pageIds, includeTheme: true, expectedRevision: current.draftRevision, idempotencyKey: `apply-${templateId}-${k}-${createHash('sha256').update(pageIds.join('-')).digest('hex').slice(0, 32)}`, ...extra })
   }
   const prepare = async (pageIds) => {
     const current = await db.websiteSite.findUnique({ where: { id: site.id } })
@@ -68,6 +76,7 @@ async function fixture({ siteType = 'website', can = () => true, namespaceRoot =
   return { k, company, actor, site, args, host, publication, apply, prepare, activate, request }
 }
 
+const STORE_TEMPLATES = ['atlas-tienda', 'atlas-mercado', 'atlas-aurum']
 const draftsOf = (f) => db.websitePage.findMany({ where: { siteId: f.site.id }, select: { id: true, routePath: true, draftBuilderData: true } })
 const formBlocks = (page) => Object.values(page.draftBuilderData.blocks).filter((block) => block.type === 'ContactFormBlock')
 
@@ -83,7 +92,7 @@ test('a store draft on an informational site remains editable but cannot go live
 
 for (const template of allTemplates) {
   test(`${template.id}: apply, provision forms, pass the publish rules and activate a release`, async () => {
-    const f = await fixture({ siteType: ['atlas-tienda', 'atlas-mercado'].includes(template.id) ? 'ecommerce' : 'website' })
+    const f = await fixture({ siteType: STORE_TEMPLATES.includes(template.id) ? 'ecommerce' : 'website' })
     const applied = await f.apply(template.id, template.pages.map((p) => p.id))
     const pages = await draftsOf(f)
     assert.equal(pages.length, template.pages.length)
@@ -172,6 +181,25 @@ test('applying a template never leaks one site\'s form or brand into the next', 
   assert.ok(brands.length && brands.every((brand) => !brand.includes('Marca de A')), `brand leaked: ${brands}`)
 })
 
+test('Aurum: packaged images become company files, the section library becomes saved designs, a rerun reuses both', async () => {
+  const f = await fixture({ siteType: 'ecommerce' })
+  const template = allTemplates.find((t) => t.id === 'atlas-aurum')
+  const first = await f.apply('atlas-aurum', template.pages.map((p) => p.id))
+  assert.equal(first.designs, template.compositions.length)
+  const drafts = JSON.stringify((await draftsOf(f)).map((p) => p.draftBuilderData))
+  assert.ok(!drafts.includes('/website-templates/'), 'no packaged path survives in a draft')
+  const files = await db.fileAsset.findMany({ where: { entityId: f.company.id, entityType: 'Company', moduleKey: 'runly.website' } })
+  assert.ok(files.length >= 10 && files.every((file) => file.visibility === 'PUBLIC' && file.mimeType === 'image/webp'))
+  for (const id of new Set([...drafts.matchAll(/file:([0-9a-f-]{36})/g)].map((m) => m[1]))) assert.ok(files.some((file) => file.id === id), `unknown file ${id}`)
+  const designs = await db.websiteComposition.findMany({ where: { siteId: f.site.id, enabled: true } })
+  assert.equal(designs.length, template.compositions.length)
+  const designJson = JSON.stringify(designs.map((d) => d.fragment))
+  assert.ok(!designJson.includes('/website-templates/') && !designJson.includes('"@newsletter"') && !designJson.includes('"@contact"'), 'designs carry file refs and real forms')
+  const again = await f.apply('atlas-aurum', template.pages.map((p) => p.id), { replaceExisting: true, idempotencyKey: `apply-aurum-again-${f.k}`.padEnd(20, 'x') })
+  assert.equal(again.designs, 0, 'existing designs are kept, not duplicated')
+  assert.equal((await db.fileAsset.count({ where: { entityId: f.company.id, entityType: 'Company', moduleKey: 'runly.website' } })), files.length, 'images are reused by checksum')
+})
+
 // ---- Real browser checks: the published site is served by the real public runtime and driven in isolated Chromium ----
 
 const skipBrowser = process.env.RUNLY_WEBSITE_TEST_SKIP_BROWSER === '1'
@@ -209,9 +237,11 @@ async function publishedSite(templateId, siteType = 'website') {
     const page = await context.newPage()
     const problems = []
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
-    // An anonymous visitor's account portal asks /account/me: 404 without accounts, 401 signed out. Both are the real answers.
-    const anonymousAccount = (path, status) => path === '/public/website/account/me' && [401, 404].includes(status)
-    page.on('console', (m) => { if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && m.location()?.url?.includes('/public/website/account/me'))) problems.push(`console: ${m.text().slice(0, 200)}`) })
+    // An anonymous visitor's account portal asks /account/me (404 without accounts, 401 signed out); the cart merge and the
+    // W6 customer blocks ask /customer/* and /orders/mine (401 signed out; 404 here, where those routers are not mounted).
+    const ANONYMOUS = /^\/public\/website\/(?:account\/me|customer\/.+|orders\/mine)$/
+    const anonymousAccount = (path, status) => ANONYMOUS.test(path) && [401, 404].includes(status)
+    page.on('console', (m) => { if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && ANONYMOUS.test(new URL(m.location()?.url || 'http://x/').pathname))) problems.push(`console: ${m.text().slice(0, 200)}`) })
     page.on('response', (r) => { if (r.status() >= 400 && !anonymousAccount(new URL(r.url()).pathname, r.status())) problems.push(`http ${r.status()} ${new URL(r.url()).pathname}`) })
     return { page, problems }
   }
@@ -221,7 +251,7 @@ async function publishedSite(templateId, siteType = 'website') {
 
 for (const template of allTemplates) {
   test(`${template.id}: every route runs in a real browser without errors or horizontal overflow (desktop and phone)`, { skip: skipBrowser }, async () => {
-    const site = await publishedSite(template.id, ['atlas-tienda', 'atlas-mercado'].includes(template.id) ? 'ecommerce' : 'website')
+    const site = await publishedSite(template.id, STORE_TEMPLATES.includes(template.id) ? 'ecommerce' : 'website')
     try {
       for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 800 }]) {
         const { page, problems } = await site.open(viewport)
@@ -387,7 +417,7 @@ test('Tienda: browse, add to cart, live cart count, checkout with trusted prices
 const perf = process.env.RUNLY_WEBSITE_PERF === '1'
 for (const template of allTemplates) {
   test(`${template.id}: phone performance probe`, { skip: skipBrowser || !perf }, async () => {
-    const site = await publishedSite(template.id, ['atlas-tienda', 'atlas-mercado'].includes(template.id) ? 'ecommerce' : 'website')
+    const site = await publishedSite(template.id, STORE_TEMPLATES.includes(template.id) ? 'ecommerce' : 'website')
     try {
       const { page } = await site.open({ width: 390, height: 800 })
       const cdp = await page.context().newCDPSession(page)

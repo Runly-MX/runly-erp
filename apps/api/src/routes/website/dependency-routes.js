@@ -5,10 +5,11 @@ import {websiteAccessFromRequest,websiteErrorHandler} from '../../services/websi
 import {createWebsiteCatalogService} from '../../services/website-catalog-service.js'
 import {createWebsiteTemplateService} from '../../services/website-template-service.js'
 import {createWebsiteBlogPreviewService} from '../../services/website-blog-preview-service.js'
+import {createFilesService} from '../../services/files-service.js'
 import {notFound} from './service-helpers.js'
 
 export function createWebsiteDependencyRoutes({prisma,requirePermission,supabaseAdmin}) {
- const app=new Hono(),catalog=createWebsiteCatalogService({prisma,supabaseAdmin}),templates=createWebsiteTemplateService({prisma}),blog=createWebsiteBlogPreviewService({prisma,supabaseAdmin})
+ const app=new Hono(),catalog=createWebsiteCatalogService({prisma,supabaseAdmin}),templates=createWebsiteTemplateService({prisma,files:createFilesService({prisma,supabaseAdmin})}),blog=createWebsiteBlogPreviewService({prisma,supabaseAdmin})
  app.onError(websiteErrorHandler)
  const args=c=>{
    for(const key of ['siteId','productId']){const id=c.req.param(key);if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw notFound('Recurso')}

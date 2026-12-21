@@ -6,13 +6,16 @@ import {defaultTheme,defineTheme} from '@raulbellosom/atlas-web-builder'
 import {conformTemplateDocument} from './website-template-conform.js'
 import {applyTemplateBranding} from './website-template-branding.js'
 import {bindContactForm,ensureTemplateForm,placeholdersIn,usesContactForm} from './website-template-forms.js'
+import {installTemplateAssets,replaceTemplateAssets,templateAssetPaths} from './website-template-assets.js'
+import {validateFragment,MAX_COMPOSITIONS_PER_SITE} from './website-composition-service.js'
 
 // A template theme may override any token group (color, font, radius, button, card), never the scale tokens.
 export const mergeTemplateTokens=(base,custom={})=>Object.fromEntries(Object.entries(base).map(([group,value])=>[group,custom[group]&&typeof value==='object'?{...value,...custom[group]}:value]))
 
-export function createWebsiteTemplateService({prisma}) {
+export function createWebsiteTemplateService({prisma,files,readAsset}) {
   const drafts=createWebsiteDraftService({prisma})
   const fail=(code,status=422)=>new WebsiteServiceError('No se pudo aplicar la plantilla.',status,code)
+  const canUpdatePages=a=>{try{assertWebsiteAccess(a.access,a.companyId,'website.pages.update');return true}catch{return false}}
   async function apply(a) {
     for(const permission of ['website.site.read','website.pages.create'])assertWebsiteAccess(a.access,a.companyId,permission)
     const template=allTemplates.find(t=>t.id===a.templateId)
@@ -26,8 +29,18 @@ export function createWebsiteTemplateService({prisma}) {
       const file=await prisma.fileAsset.findFirst({where:{id:branding.logoFileId,entityId:{in:[a.companyId,a.siteId]},enabled:true}})
       if(!file||!/^image\/(?:png|jpeg|webp|gif|avif)$/.test(file.mimeType??''))throw fail('validation_failed')
     }
-    const pages=template.pages.filter(p=>a.pageIds.includes(p.id)).map(p=>({...p,document:applyTemplateBranding(conformTemplateDocument(normalizeWebsiteDocument(structuredClone(p.page),{strict:true})),branding??{})}))
-    return applyResolved(a,template,pages)
+    let selected=template.pages.filter(p=>a.pageIds.includes(p.id)).map(p=>({...p,page:structuredClone(p.page)}))
+    let compositions=template.compositions??[]
+    // Packaged images become company files before the transaction (storage cannot roll back; reruns reuse them).
+    if(template.assetRoot){
+      const paths=templateAssetPaths([...selected.map(p=>p.page),...compositions.map(c=>c.fragment)],template.assetRoot)
+      if(paths.length&&!files?.uploadForCompany)throw fail('template_assets_unavailable',503)
+      const refs=await installTemplateAssets({prisma,files,companyId:a.companyId,siteId:a.siteId,paths,...(readAsset&&{read:readAsset})})
+      selected=selected.map(p=>({...p,page:replaceTemplateAssets(p.page,refs)}))
+      compositions=compositions.map(c=>({...c,fragment:replaceTemplateAssets(c.fragment,refs)}))
+    }
+    const pages=selected.map(p=>({...p,document:applyTemplateBranding(conformTemplateDocument(normalizeWebsiteDocument(p.page,{strict:true})),branding??{})}))
+    return applyResolved(a,{...template,compositions},pages)
   }
   async function applyResolved(a,template,pages,{tx:provided,formMode='local',allowDropForms=true}={}) {
     const branding=a.branding??null
@@ -45,12 +58,16 @@ export function createWebsiteTemplateService({prisma}) {
           await tx.auditLog.create({data:{actorId:a.access.actorId,moduleKey:'runly.website',entityType:'website.page',entityId:row.id,action:'page.delete',metadata:{companyId:a.companyId,siteId:a.siteId,reason:'template.replace',templateId:a.templateId}}})
         }
         // A ContactFormBlock placeholder gets the site's contact form; without permission to create forms it is dropped.
-        if(pages.some(p=>usesContactForm(p.document))){
+        // Saved designs carry the same form placeholders; they are bound with the pages' forms.
+        const designs=(template.compositions??[]).map(c=>({...c,document:{regions:{main:{children:[...c.fragment.rootIds]}},blocks:structuredClone(c.fragment.blocks)}}))
+        const formDocs=[...pages.map(p=>p.document),...(canUpdatePages(a)?designs.map(d=>d.document):[])]
+        if(formDocs.some(usesContactForm)){
           let canCreate=true
           try{assertWebsiteAccess(a.access,a.companyId,'website.forms.create')}catch{canCreate=false}
           const forms={}
           if(!allowDropForms&&formMode==='local'&&!canCreate)throw fail('permission_denied',403)
-          for(const placeholder of new Set(pages.flatMap(p=>placeholdersIn(p.document))))forms[placeholder]=canCreate&&formMode==='local'?await ensureTemplateForm({tx,companyId:a.companyId,siteId:a.siteId,placeholder,createsLead:allowDropForms}):null
+          for(const placeholder of new Set(formDocs.flatMap(placeholdersIn)))forms[placeholder]=canCreate&&formMode==='local'?await ensureTemplateForm({tx,companyId:a.companyId,siteId:a.siteId,placeholder,createsLead:allowDropForms}):null
+          if(allowDropForms)for(const d of designs)bindContactForm(d.document,forms)
           for(const p of pages) {
             if(allowDropForms)bindContactForm(p.document,forms)
             else for(const block of Object.values(p.document.blocks))if(block.type==='ContactFormBlock'&&Object.hasOwn(forms,block.props?.formId)&&forms[block.props.formId])block.props.formId=forms[block.props.formId]
@@ -73,9 +90,23 @@ export function createWebsiteTemplateService({prisma}) {
           const current=await tx.websiteSite.findUnique({where:{id:a.siteId}})
           await tx.websiteSite.update({where:{id:a.siteId},data:{draftIdentity:{...(current.draftIdentity??{name:current.name,siteType:current.siteType,settings:current.settings??{},seoDefaults:current.seoDefaults??{}}),themeId:theme.id},draftRevision:{increment:1}}})
         }
-        await tx.auditLog.create({data:{actorId:a.access.actorId,moduleKey:'runly.website',entityType:'website.site',entityId:a.siteId,action:'template.apply',metadata:{companyId:a.companyId,templateId:a.templateId,pageIds:created.map(p=>p.id)}}})
+        // The template's section library becomes the site's saved designs; existing names are kept, never overwritten.
+        let installed=0
+        if(designs.length&&canUpdatePages(a)){
+          const taken=new Set((await tx.websiteComposition.findMany({where:{companyId:a.companyId,siteId:a.siteId,enabled:true},select:{name:true}})).map(row=>row.name))
+          let room=MAX_COMPOSITIONS_PER_SITE-taken.size
+          for(const c of designs){
+            const rootIds=c.document.regions.main.children
+            if(taken.has(c.name)||room<=0||!rootIds.length)continue
+            const blocks=conformTemplateDocument({blocks:c.document.blocks}).blocks,blockCount=validateFragment({rootIds,blocks})
+            const saved=await tx.websiteComposition.create({data:{companyId:a.companyId,siteId:a.siteId,name:c.name,kind:c.kind,fragment:{rootIds,blocks},blockCount,createdBy:a.access.actorId??null}})
+            await tx.auditLog.create({data:{actorId:a.access.actorId,moduleKey:'runly.website',entityType:'website.composition',entityId:saved.id,action:'composition.create',metadata:{companyId:a.companyId,siteId:a.siteId,templateId:a.templateId}}})
+            installed++;room--
+          }
+        }
+        await tx.auditLog.create({data:{actorId:a.access.actorId,moduleKey:'runly.website',entityType:'website.site',entityId:a.siteId,action:'template.apply',metadata:{companyId:a.companyId,templateId:a.templateId,pageIds:created.map(p=>p.id),designs:installed}}})
         const final=await tx.websiteSite.findUnique({where:{id:a.siteId}})
-        return {siteId:a.siteId,pages:created,replaced:clashes.length,firstPageId:created[0].id,draftRevision:final.draftRevision,publicReleaseUnchanged:true}
+        return {siteId:a.siteId,pages:created,replaced:clashes.length,designs:installed,firstPageId:created[0].id,draftRevision:final.draftRevision,publicReleaseUnchanged:true}
       })
     }
     return provided?execute(provided):prisma.$transaction(execute,{timeout:30000})
