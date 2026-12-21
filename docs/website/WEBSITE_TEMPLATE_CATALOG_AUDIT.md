@@ -72,14 +72,14 @@ El paquete de revisión está en `.artifacts/website-template-catalog-audit/` (i
 | `atlas-tienda` | Tienda en línea | ecommerce | 8: inicio, productos, producto, carrito, gracias, cuenta, nosotros, contacto | 18 (3) | 5 | solo Catálogo | productos, ficha con variantes, carrito, cuenta, formulario |
 | `atlas-agencia` | Agencia & Portafolio | agencia | 5 | 12 (2) | 8 | todos | formulario |
 | `atlas-negocio` | Negocio & Servicios | negocio | 4 | 11 (1) | 8 | todos | formulario |
-| `atlas-habitia` | Habitia | hogar | 5 | 14 (1) | 10 | todos | formulario (piezas decorativas) |
+| `atlas-habitia` | Habitia | mobiliario, interiorismo y decoración | 5 | 14 (1) | 10 | todos | formulario (piezas decorativas) |
 | `atlas-finora` | Finora | finanzas | 5 | 17 (5) | 6 | todos | calculadora local, formulario |
 | `atlas-maya` | Maya Studio | portafolio | 5 | 22 (8) | 10 | todos | formulario |
-| `atlas-aurora` | Aurora Viajes | viajes | 4 | 10 (1) | 2 | todos | formulario |
+| `atlas-aurora` | Aurora Viajes | turismo y experiencias de viaje | 4 | 10 (1) | 2 | todos | formulario |
 | `atlas-devfolio` | Portafolio Dev | portafolio-dev | 5 | 17 (0) | 15 | todos | formulario |
 | `atlas-mercado` | Mercado | ecommerce | 8 | 15 (0) | 9 | solo Catálogo | productos, carrusel con datos, ficha, carrito, cuenta, formularios |
 | `atlas-impulsa` | Impulsa Marketing | marketing | 5 | 16 (0) | 14 | todos | formularios |
-| `atlas-aura` | Aura Vidrio | app | 4 | 13 (0) | 12 | todos | formularios |
+| `atlas-aura` | Aura Vidrio | landing de aplicaciones digitales | 4 | 13 (0) | 12 | todos | formularios |
 
 Notas sobre los modos:
 
@@ -269,11 +269,11 @@ Cada propuesta completa está en la galería: dirección, páginas, secciones, i
 | Spa → Bienestar y servicios | C | Servicios con reserva (spa, estética, clínica, yoga) | Servicios reservables, Reservar, Mi reserva | Observación 7 de Bookings | 3 · M |
 | Negocio | B | Corporativo editorial con blog | Blog W5; opcional agendar diagnóstico | Tabla comparativa responsive → tarjetas en móvil | 4 · M |
 | Agencia (+ Impulsa) | B (+ D) | Conservar la identidad lima y negro; variante marketing | Blog W5 para casos | Texto en curva y cifras con contorno | 5 · M |
-| Aurora | B | Editorial de viaje con fotografía | Bookings para salidas; blog como diario | Viajes de varios días con cupo | 6 · M |
+| Aurora | B | Turismo y experiencias de viaje, editorial con fotografía | Bookings para salidas; blog como diario | Viajes de varios días con cupo | 6 · M |
 | Devfolio (+ Maya) | B (+ D) | Familia de portafolio personal con dos identidades | Blog W5 | — | 7 · S |
 | Finora | B | Mantener el verde y la maqueta | Formulario de solicitud | La calculadora sigue como bloque protegido | 8 · M |
-| Aura | B | Landing de app con efectos 0.14 | Lista de espera, FAQ | Degradado de malla | 9 · M |
-| Habitia | C | Variante hogar de la familia de comercio | Catálogo, ficha, carrito | Depende de Aurum | 10 · M |
+| Aura | B | Landing de aplicaciones digitales con efectos 0.14 | Lista de espera, FAQ | Degradado de malla | 9 · M |
+| Habitia | C | Mobiliario, interiorismo y decoración (variante de la familia de comercio) | Catálogo, ficha, carrito | Depende de Aurum | 10 · M |
 
 Piezas que no son plantillas para clientes:
 
@@ -304,7 +304,9 @@ Una plantilla por vez, cada una en una sola entrega con su aceptación visual y 
 7. **Portafolio personal**: Devfolio, absorbe Maya.
 8. **Finora**.
 9. **Aura**: modo Landing, efectos de Nimbus.
-10. **Habitia**: variante hogar de comercio.
+10. **Habitia**: mobiliario, interiorismo y decoración, variante de comercio.
+
+Clasificación corregida (2026-12-20): Aurora es turismo y experiencias de viaje, Habitia mobiliario, interiorismo y decoración, Aura landing de aplicaciones digitales. Todas las plantillas existentes se conservan provisionalmente: consolidar la arquitectura no elimina las identidades visuales de Tienda, Maya o Impulsa. El rediseño general del catálogo no ha comenzado.
 
 Antes del paso 1 conviene cerrar dos piezas transversales: tokens de tema en las secciones compuestas de Atlas (§6.3) y el formato único de plantilla como datos (§6.14). Si no, cada plantilla renovada nace con colores fijos y en el formato que se va a retirar.
 
