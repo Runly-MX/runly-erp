@@ -70,9 +70,9 @@ const ACCENT_CLASSES = {
     badge:    'border-emerald-400/40 dark:border-emerald-600 text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 dark:bg-emerald-950/40',
   },
   orange: {
-    selected: 'border-orange-500/80 dark:border-orange-400 bg-orange-50/80 dark:bg-orange-950/30 ring-orange-300/50 dark:ring-orange-800/40',
-    text:     'text-orange-700 dark:text-orange-300',
-    badge:    'border-orange-400/40 dark:border-orange-600 text-orange-700 dark:text-orange-300 bg-orange-500/15 dark:bg-orange-950/40',
+    selected: 'border-blue-500/80 dark:border-blue-400 bg-blue-50/80 dark:bg-blue-950/30 ring-blue-300/50 dark:ring-blue-800/40',
+    text:     'text-blue-700 dark:text-blue-300',
+    badge:    'border-blue-400/40 dark:border-blue-600 text-blue-700 dark:text-blue-300 bg-blue-500/15 dark:bg-blue-950/40',
   },
   sky: {
     selected: 'border-sky-500/80 dark:border-sky-400 bg-sky-50/80 dark:bg-sky-950/30 ring-sky-300/50 dark:ring-sky-800/40',

@@ -78,7 +78,7 @@ function Section({ icon: Icon, title, hint, children }) {
   return (
     <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
       <div className="mb-3 flex items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-500/12 text-orange-600 dark:text-orange-400"><Icon className="h-4 w-4" aria-hidden /></span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-500/12 text-blue-600 dark:text-blue-400"><Icon className="h-4 w-4" aria-hidden /></span>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">{title}</h3>
           {hint && <p className="text-xs text-[hsl(var(--muted-foreground))]">{hint}</p>}

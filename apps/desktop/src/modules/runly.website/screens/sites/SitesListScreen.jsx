@@ -42,7 +42,7 @@ function SiteCard({ site, onOpen }) {
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold">
+            <h2 className="line-clamp-2 break-words text-base font-semibold">
               <button type="button" onClick={() => onOpen()} className="after:absolute after:inset-0 focus-visible:outline-none">{site.name}</button>
             </h2>
             <p className="text-xs text-[hsl(var(--muted-foreground))]">{TYPE_LABEL[site.siteType] ?? 'Sitio'}</p>
@@ -137,7 +137,7 @@ export default function SitesListScreen() {
             {archived.map((site) => (
               <li key={site.id} className="flex items-center justify-between gap-2 rounded-2xl border border-dashed border-[hsl(var(--border))] p-4">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{site.name}</p>
+                  <p className="line-clamp-2 break-words text-sm font-semibold">{site.name}</p>
                   <Badge variant="secondary">Archivado</Badge>
                 </div>
                 <div className="flex shrink-0 gap-2">

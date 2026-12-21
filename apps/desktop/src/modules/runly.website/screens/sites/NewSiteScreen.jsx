@@ -23,11 +23,11 @@ const STEPS = [
 ]
 
 const SCENARIOS = [
-  { id: 'website', icon: FileText, art: 'from-orange-500 to-amber-400', title: 'Sitio informativo', description: 'Páginas, contacto y blog, sin tienda. Es lo más simple para empezar.', recommended: true },
-  { id: 'ecommerce', icon: ShoppingBag, art: 'from-sky-500 to-cyan-400', title: 'Sitio con Catálogo', description: 'Muestra los productos publicados de tu Catálogo. No los duplica.' },
-  { id: 'blog', icon: BookOpen, art: 'from-teal-700 to-emerald-500', title: 'Blog', description: 'Publica artículos y organiza tus páginas editoriales.' },
-  { id: 'landing', icon: LayoutTemplate, art: 'from-indigo-600 to-blue-500', title: 'Landing page', description: 'Presenta una campaña con una llamada a la acción.' },
-  { id: 'zip', icon: Archive, art: 'from-slate-600 to-slate-400', title: 'Importar un sitio (ZIP)', description: 'Sube un sitio estático ya compilado. No se instala ni se ejecuta código del servidor.' },
+  { id: 'website', icon: FileText, title: 'Sitio informativo', description: 'Páginas, contacto y blog, sin tienda. Es lo más simple para empezar.', recommended: true },
+  { id: 'ecommerce', icon: ShoppingBag, title: 'Sitio con Catálogo', description: 'Muestra los productos publicados de tu Catálogo. No los duplica.' },
+  { id: 'blog', icon: BookOpen, title: 'Blog', description: 'Publica artículos y organiza tus páginas editoriales.' },
+  { id: 'landing', icon: LayoutTemplate, title: 'Landing page', description: 'Presenta una campaña con una llamada a la acción.' },
+  { id: 'zip', icon: Archive, title: 'Importar un sitio (ZIP)', description: 'Sube un sitio estático ya compilado. No se instala ni se ejecuta código del servidor.' },
 ]
 
 const STATUS_ICON = { pending: Circle, running: Loader2, done: CheckCircle2, error: AlertTriangle, skipped: Circle }
@@ -39,8 +39,8 @@ function StepIndicator({ index }) {
         const done = i < index
         const active = i === index
         return (
-          <li key={item.label} aria-current={active ? 'step' : undefined} className={`flex items-center gap-2.5 rounded-xl border p-2.5 transition-colors ${active ? 'border-orange-500/50 bg-orange-500/5' : 'border-[hsl(var(--border))]'}`}>
-            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${done ? 'bg-emerald-500 text-white' : active ? 'bg-orange-500 text-white' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>
+          <li key={item.label} aria-current={active ? 'step' : undefined} className={`flex items-center gap-2.5 rounded-xl border p-2.5 transition-colors ${active ? 'border-blue-500/50 bg-blue-500/5' : 'border-[hsl(var(--border))]'}`}>
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${done ? 'bg-emerald-500 text-white' : active ? 'bg-blue-500 text-white' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>
               {done ? <Check className="h-4 w-4" aria-hidden /> : <item.icon className="h-4 w-4" aria-hidden />}
             </span>
             <span className="min-w-0">
@@ -190,7 +190,7 @@ export default function NewSiteScreen() {
           <ol className="space-y-2" aria-live="polite">
             {steps.map((item) => {
               const Icon = STATUS_ICON[item.status] ?? Circle
-              const tone = item.status === 'done' ? 'bg-emerald-500/12 text-emerald-600' : item.status === 'error' ? 'bg-rose-500/12 text-rose-600' : item.status === 'running' ? 'bg-orange-500/12 text-orange-600' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'
+              const tone = item.status === 'done' ? 'bg-emerald-500/12 text-emerald-600' : item.status === 'error' ? 'bg-rose-500/12 text-rose-600' : item.status === 'running' ? 'bg-blue-500/12 text-blue-600' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'
               return (
                 <li key={item.id} className="flex items-start gap-3 rounded-xl border border-[hsl(var(--border))] p-3 text-sm">
                   <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${tone}`}><Icon className={`h-4 w-4 ${item.status === 'running' ? 'animate-spin' : ''}`} aria-hidden="true" /></span>
@@ -252,12 +252,12 @@ export default function NewSiteScreen() {
                 aria-checked={selected}
                 disabled={disabled}
                 onClick={() => setScenario(item.id)}
-                className={`group relative flex flex-col overflow-hidden rounded-2xl border-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:cursor-not-allowed disabled:opacity-60 ${selected ? 'border-orange-500 bg-orange-500/5' : 'border-[hsl(var(--border))] hover:border-orange-500/50'}`}
+                className={`group relative flex flex-col overflow-hidden rounded-lg border-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:cursor-not-allowed disabled:opacity-60 ${selected ? 'border-blue-500 bg-blue-500/5' : 'border-[hsl(var(--border))] hover:border-blue-500/50'}`}
               >
-                <span className={`grid h-24 place-items-center bg-gradient-to-br ${item.art}`} aria-hidden="true">
-                  <item.icon className="h-10 w-10 text-white drop-shadow-sm" />
+                <span className="grid h-20 place-items-center bg-[hsl(var(--muted))]/60" aria-hidden="true">
+                  <item.icon className="h-8 w-8 text-[hsl(var(--ring))]" />
                 </span>
-                {selected && <span className="absolute right-3 top-3 grid h-6 w-6 place-items-center rounded-full bg-orange-500 text-white"><Check className="h-4 w-4" aria-hidden="true" /></span>}
+                {selected && <span className="absolute right-3 top-3 grid h-6 w-6 place-items-center rounded-full bg-[hsl(var(--ring))] text-white"><Check className="h-4 w-4" aria-hidden="true" /></span>}
                 <span className="flex flex-1 flex-col gap-1.5 p-4">
                   <span className="flex flex-wrap items-center gap-2 font-semibold">{item.title}{item.recommended && <StatusPill tone="success" size="sm">Recomendado</StatusPill>}</span>
                   <span className="text-sm text-[hsl(var(--muted-foreground))]">{item.description}</span>

@@ -25,7 +25,7 @@ export function WizardStepTemplate({ onNext, onBack, isPending, siteType = 'webs
       {!selectedTemplate ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <button type="button" onClick={handleSubmit}
-            className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-[hsl(var(--border))] p-4 text-left transition-colors hover:border-orange-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] sm:col-span-2">
+            className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-[hsl(var(--border))] p-4 text-left transition-colors hover:border-blue-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] sm:col-span-2">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]"><FilePlus2 className="h-5 w-5" aria-hidden /></span>
             <span>
               <span className="block font-semibold">Empezar en blanco</span>
@@ -38,7 +38,7 @@ export function WizardStepTemplate({ onNext, onBack, isPending, siteType = 'webs
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-2xl border border-orange-500/30 bg-orange-500/5 px-4 py-3">
+          <div className="flex items-center justify-between rounded-2xl border border-blue-500/30 bg-blue-500/5 px-4 py-3">
             <div className="flex items-center gap-2.5">
               <span className="h-3 w-3 rounded-full" style={{ background: selectedTemplate.color }} />
               <span className="text-sm font-semibold">{selectedTemplate.label}</span>
@@ -49,7 +49,7 @@ export function WizardStepTemplate({ onNext, onBack, isPending, siteType = 'webs
             <p className="mb-2.5 text-sm font-semibold">Páginas a incluir</p>
             <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
               {selectedTemplate.pages.map((p) => (
-                <label key={p.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors ${selectedPages.includes(p.id) ? 'border-orange-500/40 bg-orange-500/5' : 'border-[hsl(var(--border))]'}`}>
+                <label key={p.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors ${selectedPages.includes(p.id) ? 'border-blue-500/40 bg-blue-500/5' : 'border-[hsl(var(--border))]'}`}>
                   <Checkbox checked={selectedPages.includes(p.id)} disabled={p.required} onCheckedChange={(checked) => toggle(p.id, Boolean(checked))} aria-label={`Incluir ${p.label}`} />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{p.label}</p>

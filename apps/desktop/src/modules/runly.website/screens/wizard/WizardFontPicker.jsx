@@ -17,7 +17,7 @@ export function useFontsReady(families) {
   return ready
 }
 
-const chip = (active) => `rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ${active ? 'border-orange-500 bg-orange-500/10 text-orange-700 dark:text-orange-300' : 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`
+const chip = (active) => `rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ${active ? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300' : 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`
 
 // Heading + body font picker: ready-made pairings on top, then the full catalog by role.
 export function WizardFontPicker({ headingFont, bodyFont, onChange }) {
@@ -44,7 +44,7 @@ export function WizardFontPicker({ headingFont, bodyFont, onChange }) {
             const active = pair.heading === headingFont && pair.body === bodyFont
             return (
               <button key={pair.id} type="button" aria-pressed={active} onClick={() => onChange({ headingFont: pair.heading, bodyFont: pair.body })}
-                className={`rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ${active ? 'border-orange-500 bg-orange-500/5' : 'border-[hsl(var(--border))] hover:border-[hsl(var(--ring))]/50'}`}>
+                className={`rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ${active ? 'border-blue-500 bg-blue-500/5' : 'border-[hsl(var(--border))] hover:border-[hsl(var(--ring))]/50'}`}>
                 <span className="block truncate text-lg font-semibold leading-tight" style={painted(pair.heading)}>{pair.label}</span>
                 <span className="block truncate text-xs text-[hsl(var(--muted-foreground))]" style={painted(pair.body)}>{pair.heading} + {pair.body}</span>
               </button>
@@ -78,11 +78,11 @@ export function WizardFontPicker({ headingFont, bodyFont, onChange }) {
             return (
               <li key={font.family} role="option" aria-selected={active}>
                 <button type="button" onClick={() => onChange(role === 'heading' ? { headingFont: font.family } : { bodyFont: font.family })}
-                  className={`relative flex h-full w-full flex-col rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ${active ? 'border-orange-500 bg-orange-500/5' : 'border-[hsl(var(--border))] hover:border-[hsl(var(--ring))]/50'}`}>
+                  className={`relative flex h-full w-full flex-col rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ${active ? 'border-blue-500 bg-blue-500/5' : 'border-[hsl(var(--border))] hover:border-[hsl(var(--ring))]/50'}`}>
                   <span className="text-xl leading-none" style={painted(font.family)}>Aa</span>
                   <span className="mt-1.5 truncate text-xs font-medium">{font.family}</span>
                   <span className="truncate text-[10px] text-[hsl(var(--muted-foreground))]">{font.category}</span>
-                  {active && <Check className="absolute right-2 top-2 h-3.5 w-3.5 text-orange-600" aria-hidden />}
+                  {active && <Check className="absolute right-2 top-2 h-3.5 w-3.5 text-blue-600" aria-hidden />}
                 </button>
               </li>
             )

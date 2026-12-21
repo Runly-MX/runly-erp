@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router-dom'
+import './website-accent.css'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorState, LoadingState } from '@runly/ui'
 import { PUBLIC_ROUTE_ROOT, sitePath } from '../../lib/pageRoute.js'
@@ -16,6 +18,7 @@ import SiteWorkspace from './SiteWorkspace.jsx'
 export default function SitesRouter() {
   const { pathname } = useLocation()
   const route = parseSitesPath(pathname)
+  useEffect(() => { document.body.classList.add('website-accent'); return () => document.body.classList.remove('website-accent') }, [])
   if (route.view === 'new') return <NewSiteScreen />
   if (route.view === 'editor') return <SiteEditorScreen key={`${route.siteId}:${route.pageId}`} siteId={route.siteId} pageId={route.pageId} />
   if (route.view === 'blogEditor') return <WebsiteBlogPostEditorScreen key={route.postId} siteId={route.siteId} postId={route.postId} />

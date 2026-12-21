@@ -1,12 +1,13 @@
-import { draftType, sectionForMode } from '../../lib/websiteMode.js'
+import { draftType } from '../../lib/websiteMode.js'
+import { STATUS, STATUS_LABEL, resolveSections } from '../../lib/siteModel.js'
 import { lazy, Suspense, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, AlertDescription, AlertTitle, ChipTabs, ErrorState, LoadingState } from '@runly/ui'
-import { Archive, LayoutTemplate, Menu, Palette } from 'lucide-react'
+import { Archive, Info, LayoutTemplate, Menu, Palette } from 'lucide-react'
 import { describeError } from '../../lib/websiteErrors.js'
 import { PUBLIC_ROUTE_ROOT } from '../../lib/pageRoute.js'
 import { SECTIONS } from '../../lib/siteSections.js'
-import { usePages, useSiteContext, useSites, useWebsiteCapabilities } from '../../hooks/useWebsite.js'
+import { useDomains, usePages, useSiteContext, useSites, useWebsiteCapabilities } from '../../hooks/useWebsite.js'
 import { SiteContextBar } from '../../components/SiteContextBar.jsx'
 import { PublishSheet } from '../../components/PublishSheet.jsx'
 import { PreviewDialog } from '../../components/PreviewDialog.jsx'
@@ -64,6 +65,7 @@ export default function SiteWorkspace({ siteId, section = 'overview' }) {
   const { site, release, state } = useSiteContext(siteId)
   const sites = useSites()
   const pages = usePages(siteId)
+  const domains = useDomains(siteId)
   const [publishOpen, setPublishOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const current = SECTIONS.some((item) => item.id === section) ? section : 'overview'
@@ -80,14 +82,15 @@ export default function SiteWorkspace({ siteId, section = 'overview' }) {
   }
 
   const data = site.data
-  const props = { site: data, siteId, state, release: release.data ?? null, caps, pages, onPublish: () => setPublishOpen(true), onPreview: () => setPreviewOpen(true) }
-  // Order history must remain reachable after a change of site type.
-  const unavailable = current !== 'orders' && !sectionForMode(current, draftType(data))
+  const resolved = resolveSections({ site: data, release: release.data ?? null, caps })
+  const props = { site: data, siteId, state, release: release.data ?? null, caps, pages, resolved, onPublish: () => setPublishOpen(true), onPreview: () => setPreviewOpen(true) }
+  // Sections that do not apply to this site explain why instead of rendering; history stays reachable (orders).
+  const unavailable = resolved[current]?.status === STATUS.notApplicable
   const body = unavailable ? (
     <Alert className="m-4 w-auto" role="status">
       <div>
-        <AlertTitle>Sección de tienda</AlertTitle>
-        <AlertDescription>Para usar esta sección, elige «Sitio con Catálogo» en Configuración y guarda el borrador. El sitio público conserva su versión hasta que publiques.</AlertDescription>
+        <AlertTitle>{STATUS_LABEL[STATUS.notApplicable]}</AlertTitle>
+        <AlertDescription>{resolved[current].reason} El sitio público conserva su versión hasta que publiques.</AlertDescription>
       </div>
     </Alert>
   ) : {
@@ -108,13 +111,21 @@ export default function SiteWorkspace({ siteId, section = 'overview' }) {
     commerce: <Lazy><CommerceScreen siteId={siteId} /></Lazy>,
   }[current]
 
+  const publicHost = (domains.data ?? []).find((domain) => domain.ready)?.hostname ?? null
+  const notice = resolved[current]
   return (
     <div className="flex min-h-full flex-col">
-      <SiteContextBar site={data} sites={sites.data ?? []} state={state} caps={caps} onPublish={() => setPublishOpen(true)} onPreview={() => setPreviewOpen(true)} />
+      <SiteContextBar site={data} sites={sites.data ?? []} state={state} caps={caps} onPublish={() => setPublishOpen(true)} onPreview={() => setPreviewOpen(true)} publicHost={publicHost} editorPageId={data.homepagePageId ?? (pages.data ?? [])[0]?.id ?? null} />
       {state.key === 'archived' && (
         <Alert variant="warning" className="m-4 w-auto" role="status">
           <Archive className="h-4 w-4" aria-hidden="true" />
           <div><AlertTitle>Este sitio está archivado</AlertTitle><AlertDescription>Dejó de publicarse y no aparece en tu lista. Sus páginas, formularios y respuestas se conservan.</AlertDescription></div>
+        </Alert>
+      )}
+      {!unavailable && notice?.reason && [STATUS.historical, STATUS.needsConfig].includes(notice.status) && state.key !== 'archived' && (
+        <Alert className="mx-4 mt-4 w-auto md:mx-6" role="status">
+          <Info className="h-4 w-4" aria-hidden="true" />
+          <div><AlertTitle>{STATUS_LABEL[notice.status]}</AlertTitle><AlertDescription>{notice.reason}</AlertDescription></div>
         </Alert>
       )}
       <section className="min-w-0 flex-1" aria-label={SECTIONS.find((item) => item.id === current)?.label}>{body}</section>

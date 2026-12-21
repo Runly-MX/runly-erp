@@ -175,7 +175,7 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
             const current = stepIndex === index
             return (
               <li key={step.key} className="flex flex-1 items-center gap-2" aria-current={current ? 'step' : undefined}>
-                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold transition-colors ${complete ? 'bg-emerald-500 text-white' : current ? (phase === 'failed' ? 'bg-rose-500 text-white' : 'bg-orange-500 text-white') : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>
+                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold transition-colors ${complete ? 'bg-emerald-500 text-white' : current ? (phase === 'failed' ? 'bg-rose-500 text-white' : 'bg-blue-500 text-white') : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>
                   {complete ? <Check className="h-3.5 w-3.5" aria-hidden /> : index + 1}
                 </span>
                 <span className={`truncate ${current ? 'font-semibold text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))]'}`}>{step.label}</span>
@@ -236,7 +236,7 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
               )}
 
               <SitePanel id="publish-pages" icon={FileText} tone="blue" title="Páginas" description="Elige qué páginas guardadas entran en esta versión."
-                action={pageTotal > 1 && <button type="button" className="text-xs font-medium text-orange-600 underline-offset-2 hover:underline dark:text-orange-400" onClick={() => setShowPages((prev) => !prev)}>{showPages ? 'Ocultar' : 'Elegir páginas'}</button>}>
+                action={pageTotal > 1 && <button type="button" className="text-xs font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-400" onClick={() => setShowPages((prev) => !prev)}>{showPages ? 'Ocultar' : 'Elegir páginas'}</button>}>
                 <label className={`${ROW_CARD} flex items-center gap-3 text-sm`}>
                   <Checkbox checked={selectedIds.length === pageTotal} onCheckedChange={(value) => setExcluded(value ? new Set() : new Set(publicPages.map((page) => page.id)))} aria-label="Todas las páginas guardadas" />
                   <span className="font-medium">Todas las páginas guardadas</span>
@@ -295,9 +295,9 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
           )}
 
           {(phase === 'preparing' || phase === 'activating') && (
-            <div className="space-y-4 rounded-2xl border border-orange-500/25 bg-gradient-to-br from-orange-500/10 via-[hsl(var(--card))] to-[hsl(var(--card))] p-5" role="status">
+            <div className="space-y-4 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 p-5" role="status">
               <div className="flex items-center gap-3">
-                <span className="grid h-11 w-11 place-items-center rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400"><Loader2 className="h-5 w-5 animate-spin" aria-hidden /></span>
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400"><Loader2 className="h-5 w-5 animate-spin" aria-hidden /></span>
                 <div>
                   <p className="font-semibold">{phase === 'preparing' ? 'Preparando tu versión' : 'Activando la versión'}</p>
                   <p className="text-sm text-[hsl(var(--muted-foreground))]">{phase === 'preparing' ? 'Comprobando páginas, verificando imágenes y sellando la versión…' : 'Cambiando tu sitio público a la nueva versión…'}</p>
@@ -308,7 +308,7 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
           )}
 
           {phase === 'ready' && release && (
-            <div className="flex items-center gap-4 rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-[hsl(var(--card))] to-[hsl(var(--card))] p-5">
+            <div className="flex items-center gap-4 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 p-5">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"><ShieldCheck className="h-6 w-6" aria-hidden /></span>
               <div className="min-w-0">
                 <p className="font-semibold">La versión está lista</p>
@@ -334,7 +334,7 @@ export function PublishSheet({ open, onOpenChange, site, pages = [], activeRelea
           })()}
 
           {phase === 'done' && (
-            <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 via-[hsl(var(--card))] to-[hsl(var(--card))] p-5">
+            <div className="space-y-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 p-5">
               <div className="flex items-center gap-4">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-500 text-white"><CheckCircle2 className="h-6 w-6" aria-hidden /></span>
                 <div className="min-w-0">

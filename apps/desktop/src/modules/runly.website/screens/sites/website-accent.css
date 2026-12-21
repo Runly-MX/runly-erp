@@ -1,0 +1,15 @@
+/* Website identity: blue accent over neutral surfaces. Set on <body> while a Website screen is mounted so portaled
+   dialogs, menus and popovers pick it up too (same pattern as the Builder workspace). Contrast: white on #2563EB 5.2:1;
+   #1D4ED8 link text on white 6.7:1; dark mode text and focus use #60A5FA (7.2:1 on the dark card). */
+body.website-accent {
+  --brand-primary: #2563eb;
+  --brand-primary-hover: #1d4ed8;
+  --brand-primary-foreground: #ffffff;
+  --brand-soft: rgba(37, 99, 235, 0.12);
+  --ring: 221 83% 53%;
+}
+body.website-accent.dark {
+  --brand-primary-computed: #2563eb;
+  --brand-soft: rgba(96, 165, 250, 0.16);
+  --ring: 213 94% 68%;
+}
