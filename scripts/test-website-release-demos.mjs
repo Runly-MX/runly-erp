@@ -175,7 +175,7 @@ async function publish(site, postTitles = []) {
   await dialog.getByRole('button', { name: 'Listo', exact: true }).click()
   const row = await call('GET', `/website/sites/${site.siteId}`)
   const release = await call('GET', `/website/sites/${site.siteId}/releases/${row.activeReleaseId}`)
-  assert.equal(release.manifest.runtime.rendererVersion, '0.14.0')
+  assert.equal(release.manifest.runtime.rendererVersion, '0.15.0')
   return release
 }
 async function step(name, fn) {

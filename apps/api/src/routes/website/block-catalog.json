@@ -4,7 +4,8 @@
   "capabilities": {
     "motion": 2,
     "responsive": 1,
-    "binding": 2
+    "binding": 2,
+    "themeColors": 1
   },
   "universalProps": {
     "_animation": {
@@ -189,11 +190,13 @@
         },
         "backgroundColor": {
           "type": "string",
-          "pattern": "^$|^#[0-9a-fA-F]{6}$"
+          "pattern": "^$|^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|var\\(--atlas-color-[a-zA-Z][a-zA-Z0-9]{0,40}(, ?#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?)?\\))$",
+          "maxLength": 80
         },
         "textColor": {
           "type": "string",
-          "pattern": "^$|^#[0-9a-fA-F]{6}$"
+          "pattern": "^$|^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|var\\(--atlas-color-[a-zA-Z][a-zA-Z0-9]{0,40}(, ?#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?)?\\))$",
+          "maxLength": 80
         },
         "focus": {
           "type": "boolean"
@@ -351,6 +354,9 @@
         "fallback": {
           "type": "text",
           "maxLength": 120
+        },
+        "link": {
+          "type": "boolean"
         }
       }
     },
@@ -650,6 +656,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -2016,6 +2023,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -2176,6 +2184,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -2188,6 +2197,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -2400,6 +2410,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -3663,6 +3674,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -3823,6 +3835,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -3835,6 +3848,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -4047,6 +4061,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -5310,6 +5325,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -5470,6 +5486,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -5482,6 +5499,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -5694,6 +5712,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -7021,6 +7040,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -8331,6 +8351,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -8491,6 +8512,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -8503,6 +8525,7 @@
             "inherit",
             "var(--atlas-font-sans)",
             "var(--atlas-font-serif)",
+            "var(--atlas-font-heading)",
             "system-ui",
             "serif",
             "monospace"
@@ -8715,6 +8738,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -9977,7 +10001,9 @@
             "fg",
             "muted",
             "accent",
-            "danger"
+            "danger",
+            "surface",
+            "border"
           ]
         },
         "decorative": {
@@ -10071,6 +10097,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -11373,6 +11400,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -12672,6 +12700,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -13969,6 +13998,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -15322,6 +15352,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -16599,6 +16630,7 @@
             "accent",
             "dark",
             "pill",
+            "outlinePill",
             "glass"
           ]
         },
@@ -18541,7 +18573,9 @@
             "fg",
             "muted",
             "accent",
-            "danger"
+            "danger",
+            "surface",
+            "border"
           ]
         },
         "size": {
@@ -18689,7 +18723,9 @@
             "fg",
             "muted",
             "accent",
-            "danger"
+            "danger",
+            "surface",
+            "border"
           ]
         },
         "align": {
@@ -18822,7 +18858,9 @@
             "fg",
             "muted",
             "accent",
-            "danger"
+            "danger",
+            "surface",
+            "border"
           ]
         }
       }
@@ -19311,7 +19349,9 @@
             "fg",
             "muted",
             "accent",
-            "danger"
+            "danger",
+            "surface",
+            "border"
           ]
         },
         "focalX": {
@@ -19656,7 +19696,9 @@
             "fg",
             "muted",
             "accent",
-            "danger"
+            "danger",
+            "surface",
+            "border"
           ]
         },
         "thickness": {
@@ -19758,7 +19800,9 @@
             "fg",
             "muted",
             "accent",
-            "danger"
+            "danger",
+            "surface",
+            "border"
           ]
         },
         "size": {
@@ -19801,7 +19845,8 @@
         "loop": true,
         "color": "fg",
         "size": "2xl",
-        "align": "center"
+        "align": "center",
+        "tag": "div"
       },
       "fields": {
         "prefix": {
@@ -19851,7 +19896,9 @@
             "fg",
             "muted",
             "accent",
-            "danger"
+            "danger",
+            "surface",
+            "border"
           ]
         },
         "size": {
@@ -19874,6 +19921,16 @@
             "left",
             "center",
             "right"
+          ]
+        },
+        "tag": {
+          "type": "select",
+          "label": "Nivel del texto",
+          "options": [
+            "div",
+            "h1",
+            "h2",
+            "p"
           ]
         }
       }
@@ -20059,6 +20116,10 @@
         "showCategoryFilter": {
           "type": "toggle",
           "label": "Filtro por categoría"
+        },
+        "ignoreUrl": {
+          "type": "toggle",
+          "label": "Ignorar filtros de la dirección (?category=…)"
         },
         "columns": {
           "type": "number",
@@ -21644,6 +21705,14 @@
         "cue": {
           "type": "text",
           "label": "Indicador de scroll (vacío para ocultar)"
+        },
+        "titleTag": {
+          "type": "select",
+          "label": "Nivel del título",
+          "options": [
+            "h1",
+            "h2"
+          ]
         }
       }
     },
@@ -25120,6 +25189,10 @@
           "type": "toggle",
           "label": "Filtro por categoría"
         },
+        "ignoreUrl": {
+          "type": "toggle",
+          "label": "Ignorar filtros de la dirección (?category=…)"
+        },
         "columns": {
           "type": "number",
           "label": "Columnas en escritorio",
@@ -25303,6 +25376,10 @@
         "pagination": {
           "type": "toggle",
           "label": "Paginación"
+        },
+        "ignoreUrl": {
+          "type": "toggle",
+          "label": "Ignorar filtros de la dirección (?category=…)"
         },
         "columns": {
           "type": "number",

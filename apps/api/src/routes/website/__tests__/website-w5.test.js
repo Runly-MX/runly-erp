@@ -14,8 +14,8 @@ const run = (source, version) => {
 test('0.14.0 published catalogs: dynamic content blocks are ERP-only and binding v2 is declared', () => {
   const require = createRequire(import.meta.url)
   const canonical = require('../builder-catalogs/0.14.0.json'), erp = require('../builder-catalogs/0.14.0-erp.json')
-  // The active ERP catalog is the adopted 0.14.0 one.
-  assert.deepEqual(require('../block-catalog.json').capabilities, erp.capabilities)
+  // The active ERP catalog is the adopted 0.15.0 one (0.14.0 plus theme color references).
+  assert.deepEqual(require('../block-catalog.json').capabilities, { ...erp.capabilities, themeColors: 1 })
   const erpOnly = erp.blocks.filter((block) => !canonical.blocks.some((other) => other.type === block.type)).map((block) => block.type).sort()
   // W5 dynamic blocks plus the W6 store, portal and services blocks (all read this ERP's data).
   const w6 = ['BookingManageBlock', 'CartCouponBlock', 'CartLinesBlock', 'CartShippingBlock', 'CartSummaryBlock', 'CheckoutDetailsBlock', 'CustomerAddressesBlock', 'CustomerBookingsBlock', 'CustomerFavoritesBlock', 'CustomerOrdersBlock', 'CustomerRequestsBlock', 'FavoriteToggleBlock', 'OrderReceiptBlock', 'ServiceBookingBlock', 'ServicesCollectionBlock']

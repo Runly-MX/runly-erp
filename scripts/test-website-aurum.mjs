@@ -313,7 +313,7 @@ async function build() {
     await dialog.getByRole('button', { name: 'Listo', exact: true }).click()
     const row = await call('GET', `/website/sites/${site.siteId}`)
     const release = await call('GET', `/website/sites/${site.siteId}/releases/${row.activeReleaseId}`)
-    assert.equal(release.manifest.runtime.rendererVersion, process.env.AURUM_EXPECT_RENDERER ?? '0.14.0')
+    assert.equal(release.manifest.runtime.rendererVersion, process.env.AURUM_EXPECT_RENDERER ?? '0.15.0')
     return release
   }
   await step('publish: preview, prepare and activate the release', async () => {
