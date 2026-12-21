@@ -2040,6 +2040,14 @@ Spec: `docs/superpowers/specs/2026-11-02-canvas-dwg-viewer-design.md`. Plan: `do
 - [ ] Browser smoke test of a DWG insertion on a real board, and a test with a customer DWG (only public samples were used)
 - [ ] Publish the image (`pnpm docker:release:dwg`) before enabling `DWG_CONVERTER_MODE=local` on an instance
 
+## Runly Website: Atlas Next template standard
+
+Spec and acceptance: `docs/website/ATLAS_NEXT_TEMPLATE_STANDARD.md`, package `.artifacts/atlas-next-standard/index.html`. Closed locally, unpushed, Atlas 0.15.0 is a local candidate.
+
+- [x] Common template contract (descriptor over built-in templates and Hub packages), theme color references, same-origin web fonts, commerce availability/URL filters/radii, original catalog defects, Tienda test 38, Aurum on the standard. Verified: 2026-12-21 (Postgres templates suite 38/0, Atlas vitest 409/409, Aurum lab in Chromium and WebKit at 390/834/1440)
+- [ ] Owner: publish and adopt Atlas 0.15.0; decide Aurum category pages; Nexora Digital (Hub read returns INTERNAL_ERROR)
+- [ ] Next renewal: Mercado, only when asked (checklist in the spec)
+
 ## Runly Website: backlog after the W1-W6 release
 
 Release record: `docs/website/WEBSITE_RELEASE_ACCEPTANCE.md` (section 12). No new phase is open; these items come from the release acceptance run (section 5.3) and are not blockers for the pilot.
