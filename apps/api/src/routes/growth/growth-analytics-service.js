@@ -188,6 +188,7 @@ export function createGrowthAnalyticsService({
       domain: p.domain,
       kind: p.kind,
       status: p.status,
+      websiteSiteId: p.websiteSiteId ?? null,
     }));
   }
 

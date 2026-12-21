@@ -166,6 +166,7 @@ describe("createGrowthAnalyticsService", () => {
         domain: "example.com",
         kind: "website_module",
         status: "active",
+        websiteSiteId: SITE_ID,
       },
     ]);
   });

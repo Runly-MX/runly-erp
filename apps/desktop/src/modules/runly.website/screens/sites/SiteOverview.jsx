@@ -1,90 +1,128 @@
-import { draftType } from '../../lib/websiteMode.js'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, AlertDescription, AlertTitle, StatusPill } from '@runly/ui'
-import { AlertTriangle, Eye, FileText, Globe, History, LayoutTemplate, Mail, Pencil, Rocket, ShoppingBag } from 'lucide-react'
-import { useDomains } from '../../hooks/useWebsite.js'
-import { sitePath, editorPath } from '../../lib/pageRoute.js'
-import { CapabilityButton } from '../../components/CapabilityButton.jsx'
-import { SetupChecklist } from '../../components/SetupChecklist.jsx'
-import { SiteAddress } from '../../components/SiteAddress.jsx'
-import { SiteMetric } from '../../components/SiteMetric.jsx'
+import { Alert, AlertDescription, AlertTitle, Button, EmptyState } from '@runly/ui'
+import { AlertTriangle, ExternalLink, FileText, Globe } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { draftType } from '../../lib/websiteMode.js'
+import { describeSite } from '../../lib/siteModel.js'
+import { editorPath, sitePath } from '../../lib/pageRoute.js'
+import { useDomains, useWebsiteScope, websiteKeys } from '../../hooks/useWebsite.js'
+import { useFormsCount, useReadiness, useSiteGrowth } from '../../hooks/useSiteDashboard.js'
+import { SiteSectionHeader } from '../../components/SiteSectionHeader.jsx'
+import { SitePanel } from '../../components/SitePanel.jsx'
+import { SiteReadiness } from '../../components/dashboard/SiteReadiness.jsx'
+import { SiteTraffic } from '../../components/dashboard/SiteTraffic.jsx'
+
+const GROWTH_PATH = '/app/m/runly.growth'
 
 function formatDate(value) {
   if (!value) return ''
   try { return new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) } catch { return '' }
 }
 
-const dismissKey = (siteId) => `runly-website-dismissed:${siteId}`
-function readDismissed(siteId) {
-  try { return new Set(JSON.parse(localStorage.getItem(dismissKey(siteId)) ?? '[]')) } catch { return new Set() }
-}
-function writeDismissed(siteId, set) {
-  try { localStorage.setItem(dismissKey(siteId), JSON.stringify([...set])) } catch { /* storage blocked: stays in memory only */ }
+function ContentList({ pages, siteId, caps }) {
+  const navigate = useNavigate()
+  const recent = [...pages].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 5)
+  return (
+    <SitePanel id="recent-title" title="Contenido reciente" description="Las páginas que editaste últimamente."
+      action={<Button size="sm" variant="ghost" onClick={() => navigate(sitePath(siteId, 'pages'))}>Ver todas</Button>}>
+      {recent.length === 0 ? (
+        <EmptyState icon={FileText} title="Todavía no hay páginas" description="Crea la primera página desde Páginas, con una plantilla o en blanco." action={caps.pagesCreate?.allowed ? { label: 'Ir a Páginas', onClick: () => navigate(sitePath(siteId, 'pages')) } : undefined} />
+      ) : (
+        <ul className="divide-y divide-[hsl(var(--border))]">
+          {recent.map((page) => (
+            <li key={page.id}>
+              <button type="button" onClick={() => navigate(editorPath(siteId, page.id))} className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md px-1 py-2.5 text-left hover:bg-[hsl(var(--muted))]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">
+                <span className="min-w-0"><span className="block break-words text-sm font-medium">{page.title}</span><span className="block break-all text-xs text-[hsl(var(--muted-foreground))]">{page.routePath}</span></span>
+                <span className="text-xs text-[hsl(var(--muted-foreground))]">{formatDate(page.updatedAt)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SitePanel>
+  )
 }
 
-export default function SiteOverview({ site, siteId, state, release, caps, pages, onPublish, onPreview }) {
+function PublicationPanel({ site, release, state, domains, siteId }) {
+  const navigate = useNavigate()
+  const info = describeSite(site, release)
+  const live = (domains.data ?? []).find((domain) => domain.ready)
+  const rows = [
+    ['Fuente publicada', info.publicationLabel],
+    ['Versión actual', release ? formatDate(release.createdAt) : site.activeReleaseId ? '—' : 'Sin publicar'],
+    ['Publicaciones', String(site.publicationRevision ?? 0)],
+    ['Dirección', live ? live.hostname : (domains.data ?? [])[0]?.hostname ? `${domains.data[0].hostname} (pendiente)` : 'Sin dirección pública'],
+  ]
+  return (
+    <SitePanel id="publication-title" title="Publicación" action={<Button size="sm" variant="ghost" onClick={() => navigate(sitePath(siteId, 'publishing'))}>Historial</Button>}>
+      <dl className="space-y-2.5 text-sm">
+        {rows.map(([label, value]) => <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-4"><dt className="text-[hsl(var(--muted-foreground))]">{label}</dt><dd className="min-w-0 break-all text-right font-medium">{value}</dd></div>)}
+      </dl>
+      {state.hasPending === true && (
+        <Alert variant="warning" className="mt-4" role="status">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          <div><AlertTitle>Hay cambios sin publicar</AlertTitle><AlertDescription>Los visitantes siguen viendo la versión publicada.</AlertDescription></div>
+        </Alert>
+      )}
+    </SitePanel>
+  )
+}
+
+export default function SiteOverview({ site, siteId, state, release, caps, pages, resolved }) {
   const navigate = useNavigate()
   const domains = useDomains(siteId)
-  const [dismissed, setDismissed] = useState(() => readDismissed(siteId))
+  const [days, setDays] = useState(30)
+  const published = Boolean(site.activeReleaseId)
   const pageList = pages.data ?? []
-  const firstPage = pageList[0]
-  const readyDomain = (domains.data ?? []).find((domain) => domain.ready)
+  const publicPages = pageList.filter((page) => page.visibility === 'public')
+  const growth = useSiteGrowth(siteId, days)
+  const readiness = useReadiness(siteId, { enabled: !published && publicPages.length > 0 && caps.publish.allowed, pageIds: publicPages.map((page) => page.id) })
+  const forms = useFormsCount(siteId, !published && Boolean(caps.formsRead?.allowed))
+  const { api, companyId, ready } = useWebsiteScope()
+  const store = draftType(site) === 'ecommerce' && resolved?.catalog?.status === 'available'
+  const products = useQuery({
+    queryKey: [...websiteKeys.site(companyId, siteId), 'catalog-count'],
+    queryFn: async ({ signal }) => (await api.listCatalogProducts(siteId, { pageSize: 1 }, { signal })),
+    enabled: ready && !published && store,
+    staleTime: 30_000,
+    retry: false,
+  })
   const hasDomain = (domains.data ?? []).length > 0
 
   const items = [
-    { id: 'pages', label: 'Crear tus páginas', icon: FileText, hint: 'Empieza con una plantilla o una página en blanco.', done: pageList.length > 0, action: () => navigate(sitePath(siteId, 'pages')), cta: 'Ir a Páginas' },
-    { id: 'content', label: 'Agregar contenido en el editor', icon: Pencil, hint: 'Escribe tus textos y agrega imágenes y secciones.', done: Number(site.draftRevision ?? 0) > 0, action: () => firstPage && navigate(editorPath(siteId, firstPage.id)), cta: 'Abrir el editor', disabled: !firstPage },
-    { id: 'catalog', label: 'Conectar tu Catálogo', icon: ShoppingBag, hint: 'Muestra tus productos en el sitio.', optional: true, done: false, action: () => navigate(sitePath(siteId, 'catalog')), cta: 'Abrir Catálogo' },
-    { id: 'form', label: 'Agregar un formulario de contacto', icon: Mail, hint: 'Recibe mensajes de tus visitantes.', optional: true, done: false, action: () => navigate(sitePath(siteId, 'forms')), cta: 'Ir a Formularios' },
-    { id: 'domain', label: 'Elegir la dirección del sitio', icon: Globe, hint: 'El nombre con el que te encuentran.', optional: true, done: hasDomain, action: () => navigate(sitePath(siteId, 'domains')), cta: 'Ir a Dominios' },
-    { id: 'preview', label: 'Ver una vista previa', icon: Eye, hint: 'Revisa cómo se ve antes de publicar.', done: false, action: onPreview, cta: 'Ver vista previa', disabled: !caps.previewSite.allowed },
-    { id: 'publish', label: 'Publicar', icon: Rocket, hint: 'Haz visible tu sitio para todos.', done: Boolean(site.activeReleaseId), action: onPublish, cta: 'Publicar', disabled: !caps.publish.allowed },
-  ].filter((item) => !dismissed.has(item.id) && (item.id !== 'catalog' || (draftType(site) === 'ecommerce' && caps.sections?.catalog?.allowed)))
-  const doneCount = items.filter((item) => item.done).length
-
-  function dismiss(id) {
-    const next = new Set(dismissed); next.add(id); setDismissed(next); writeDismissed(siteId, next)
-  }
-
-  const tone = site.activeReleaseId ? (state.hasPending === true ? 'warning' : 'success') : 'neutral'
-  const address = readyDomain ?? (domains.data ?? [])[0]
+    { id: 'pages', label: 'Páginas públicas', hint: publicPages.length ? `${publicPages.length} lista${publicPages.length === 1 ? '' : 's'} para publicar.` : 'Crea al menos una página pública.', done: publicPages.length > 0, cta: 'Ir a Páginas', action: () => navigate(sitePath(siteId, 'pages')) },
+    { id: 'review', label: 'Revisión de publicación', hint: 'La valida el servidor antes de publicar.', done: readiness.data?.canPublish === true, loading: readiness.isFetching && !readiness.data, cta: 'Revisar páginas', action: () => navigate(sitePath(siteId, 'pages')), disabled: publicPages.length === 0 },
+    { id: 'domain', label: 'Dirección del sitio', hint: 'El nombre con el que te encuentran.', done: hasDomain, optional: true, loading: domains.isPending, cta: 'Ir a Dominios', action: () => navigate(sitePath(siteId, 'domains')) },
+    ...(caps.formsRead?.allowed ? [{ id: 'forms', label: 'Formulario de contacto', hint: 'Recibe mensajes de tus visitantes.', done: (forms.data ?? 0) > 0, optional: true, loading: forms.isPending, cta: 'Ir a Formularios', action: () => navigate(sitePath(siteId, 'forms')) }] : []),
+    ...(store ? [{ id: 'catalog', label: 'Productos en el Catálogo', hint: 'Elige qué productos muestra el sitio.', done: Number((products.data?.meta?.total ?? products.data?.data?.length) ?? 0) > 0, optional: true, loading: products.isPending, cta: 'Abrir Catálogo', action: () => navigate(sitePath(siteId, 'catalog')) }] : []),
+    { id: 'analytics', label: 'Medición de visitas', hint: 'Activa la analítica para ver estadísticas.', done: site.analyticsMode && site.analyticsMode !== 'off', optional: true, cta: 'Abrir configuración', action: () => navigate(sitePath(siteId, 'advanced')) },
+  ]
+  const live = (domains.data ?? []).find((domain) => domain.ready)
 
   return (
-    <div className="space-y-5 p-4 md:p-6">
-      <section className="relative overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-gradient-to-br from-[hsl(var(--ring))]/12 via-[hsl(var(--card))] to-[hsl(var(--card))] p-5 md:p-7">
-        <LayoutTemplate className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 text-[hsl(var(--ring))]/10" aria-hidden />
-        <div className="relative space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusPill tone={tone}>{state.label}</StatusPill>
-            {release && <span className="text-xs text-[hsl(var(--muted-foreground))]">Versión actual: {formatDate(release.createdAt)}</span>}
+    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
+      <SiteSectionHeader
+        title="Vista general"
+        description={published ? 'Cómo le va a tu sitio y qué hay pendiente.' : 'Tu borrador es privado hasta que lo publiques.'}
+        meta={live && (<a className="inline-flex items-center gap-1 text-sm text-sky-700 underline-offset-2 hover:underline dark:text-sky-400" href={`https://${live.hostname}`} target="_blank" rel="noreferrer noopener"><Globe className="h-3.5 w-3.5" aria-hidden />{live.hostname}<ExternalLink className="h-3 w-3" aria-hidden /></a>)}
+      />
+      {published ? (
+        <>
+          <SiteTraffic growth={growth} days={days} onDays={setDays} analyticsMode={site.analyticsMode} onOpenSettings={() => navigate(sitePath(siteId, 'advanced'))} onOpenGrowth={() => navigate(`${GROWTH_PATH}?${growth.property ? `siteId=${growth.property.id}&` : ''}range=${days}`)} />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <PublicationPanel site={site} release={release} state={state} domains={domains} siteId={siteId} />
+            <ContentList pages={pageList} siteId={siteId} caps={caps} />
           </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{site.name}</h1>
-            <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{site.activeReleaseId ? 'Tu sitio está en línea.' : 'Tu borrador es privado hasta que lo publiques.'}</p>
-          </div>
-          {address ? <SiteAddress hostname={address.hostname} ready={address.ready} /> : <p className="text-sm text-[hsl(var(--muted-foreground))]">Todavía no tiene una dirección pública.</p>}
-          <div className="flex flex-wrap gap-2">
-            <CapabilityButton capability={caps.publish} onClick={onPublish}><Rocket className="mr-1.5 h-4 w-4" aria-hidden />Publicar</CapabilityButton>
-            <CapabilityButton capability={caps.previewSite} variant="outline" onClick={onPreview}><Eye className="mr-1.5 h-4 w-4" aria-hidden />Vista previa</CapabilityButton>
+        </>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <SiteReadiness items={items} preflight={readiness.data} preflightLoading={readiness.isFetching && !readiness.data} onPreflightAction={() => navigate(sitePath(siteId, 'pages'))} />
+          <div className="min-w-0 space-y-6">
+            <ContentList pages={pageList} siteId={siteId} caps={caps} />
           </div>
         </div>
-      </section>
-      {state.hasPending === true && (
-        <Alert variant="warning" role="status">
-          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          <div>
-            <AlertTitle>Hay cambios guardados sin publicar</AlertTitle>
-            <AlertDescription>Tus visitantes siguen viendo la versión publicada. Se calcula comparando revisiones, por lo que es aproximado.</AlertDescription>
-          </div>
-        </Alert>
       )}
-      <section aria-label="Contenido" className="grid gap-3 sm:grid-cols-3">
-        <SiteMetric icon={FileText} tone="blue" label="Páginas" value={pageList.length} loading={pages.isPending} onClick={() => navigate(sitePath(siteId, 'pages'))} />
-        <SiteMetric icon={History} tone="violet" label="Publicaciones" value={site.publicationRevision ?? 0} onClick={() => navigate(sitePath(siteId, 'publishing'))} />
-        <SiteMetric icon={Globe} tone="emerald" label="Direcciones" value={(domains.data ?? []).length} loading={domains.isPending} onClick={() => navigate(sitePath(siteId, 'domains'))} />
-      </section>
-      <SetupChecklist items={items} onDismiss={dismiss} />
     </div>
   )
 }
