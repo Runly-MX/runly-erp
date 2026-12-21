@@ -90,7 +90,20 @@ See section 6 of the brief and `results/` in the review package: functional jour
 - Public site rendering was verified through the release manifest (routes and theme tokens), not through a public host, for the same reason. The preview "Vista previa" stays disabled in the lab with the explanation popover (`needsConfig`).
 - An archived site returns 404 on direct reads (existing server behaviour), so its read-only status is unreachable in the UI today; the model supports it for when that changes.
 - The editor's inner chrome (Atlas Web Builder) is out of scope and unchanged.
-- Orders and revenue are not on the dashboard: Growth has no report for them and none was invented.
-- Shared defect, not fixed in `@runly/ui`: the `destructive` Button variant is white on `#fb2c36` (3.81:1, below AA 4.5:1) in light mode. Website uses a local `bg-red-600` override on its five destructive buttons; the shared variant needs its own change and a consumer check.
-- Older `.e2e/website-*` drivers that click sidebar labels may need `Vista general` and `Diseño` instead of `Resumen` and `Apariencia`.
+- Store dashboard sales come from the site's own paid orders through `GET /sites/:siteId/orders-summary` (permission `website.orders.read`), not from Growth. Refunds are counted on the orders paid in the window, not by refund date. Reservations (Bookings) have no per-site aggregate, so they are not shown.
+- Shared `Button` destructive variant fixed in `@runly/ui`: `bg-red-600 hover:bg-red-700` (4.83:1). Other consumers keep the same shape and only get a slightly darker red.
+- `.e2e/wx-ui.mjs`, `wx-shots.mjs`, `wx2-ui.mjs` use the new labels; older `.e2e/website-*` drivers (not run) may still use `Resumen`/`Apariencia`.
 - Touch-device QA of the popover reasons and the segmented range control is pending on a real phone.
+
+## 6. Corrections after the owner review (APTO CON CORRECCIONES)
+
+- **Mobile tables**: every `DataTable` of the module renders record cards below 768 px (Pedidos, Solicitudes, cupones, entregas, catalogo, cuentas, paginas). Clipping is measured per element, not only page overflow (`.e2e/wx2-ui.mjs`).
+- **Tabs, wizard, header**: Diseno tabs on their own row; wizard shows the full label of the current step; the context bar is compact on phones (name clamped, full name in the site menu); the workspace keeps bottom padding so the floating chat button does not cover content.
+- **Duplicated actions**: one Publicar (context bar); Blog and Formularios show their header action only when the list has items.
+- **Layouts**: Dominios (address list + connection panel, two columns), Importar ZIP (5 guided steps + history), Configuracion split into Correo / Medicion / Proteccion / Cuentas de clientes, Tienda y servicios in tabs, theme picker as one selector.
+- **Source coherence**: "En el sitio publico" was a real model defect (it ignored the active source). With a ZIP active the column says "No visible - sitio ZIP" and Atlas pages show "Solo borrador Atlas". The publish sheet states the source and, when it replaces a ZIP, requires an explicit confirmation. Versions and history are untouched.
+- **Theme contract**: one resolver (`apps/desktop/src/website/siteTheme.js`) is used by the public renderer, preview and editors: per-group merge, flat legacy themes, base font size, heading weight (applies only where a block does not set its own), reset to the Atlas defaults. Verified on real template pages (atlas-aurora, atlas-maya, atlas-negocio) rendered in Chromium: 17/17 (`scripts/test-website-theme-render.mjs`).
+- **Real preview**: embedded preview of the page would need the isolated origin; it was NOT relaxed. Diseno shows a checklist (saved + chosen) and opens the draft in a secure tab.
+- **Dashboard**: legend and units, KPI definitions, compact KPIs, store sales from orders, a warning when a release is active but no address is ready.
+- **Mis sitios**: no stored site screenshots exist, so the fake browser thumbnail was removed instead of inventing one.
+- **Still not certified**: real ZIP activation and public rendering through a public host need the isolated HTTPS origins (single blocker, infrastructure). Touch-device QA is pending.
