@@ -2,8 +2,8 @@
 import { C, HEAD, R, band, h2, small, body, primary, arrowLink, page } from './kit.js'
 import { compactCard, featuredCard, promoCard, editorialCard } from './cards.js'
 import {
-  CATEGORIES, OFFERS, heroBento, categoryTiles, productCollection, promoBanner, duoPromo, editorial, newsletter,
-  pageHeader, categoryHero, categoryIndex, storyBlock, faq, contactBlock, legalBody,
+  OFFERS, catHref, heroBento, categoryTiles, productCollection, promoBanner, duoPromo, editorial, newsletter,
+  pageHeader, categoryIndex, storyBlock, faq, contactBlock, legalBody,
 } from './sections.js'
 
 const T = 'atlas-mercado-next'
@@ -20,7 +20,7 @@ const FAQ = [
   ['¿Cuánto tarda mi pedido?', 'Texto de ejemplo: indica aquí tus plazos de preparación y entrega por zona.'],
   ['¿Cuánto cuesta el envío?', 'El costo de envío se calcula en el carrito según la opción de entrega que elijas.'],
   ['¿Puedo cambiar o devolver un producto?', 'Texto de ejemplo: describe aquí el plazo, las condiciones y cómo solicitar un cambio.'],
-  ['¿Qué formas de pago aceptan?', 'Pago con tarjeta procesado por el proveedor de pagos. La tienda no almacena los datos de tu tarjeta.'],
+  ['¿Qué formas de pago aceptan?', 'Texto de ejemplo: indica los medios de pago que aceptas. Los pagos con tarjeta los procesa el proveedor de pagos que configures.'],
   ['¿Cómo sé si un producto está disponible?', 'Cada producto muestra su disponibilidad al día. Si está agotado, no podrás agregarlo al carrito.'],
   ['¿Necesito una cuenta para comprar?', 'Texto de ejemplo: indica si se puede comprar como invitado. Con una cuenta consultas tus pedidos, direcciones y favoritos.'],
 ]
@@ -29,12 +29,12 @@ const FAQ = [
 const home = page(T, 'home', 'Inicio', '/', 'Tienda en línea con tecnología, hogar, cocina, moda, belleza, deportes, mascotas y niños.', (a) => shell(a,
   heroBento(a),
   categoryTiles(a),
-  productCollection(a, { kick: 'Novedades', title: 'Recién llegados', link: ['Ver todo', '/catalogo'], limit: 10, columns: 5, name: 'Novedades' }),
+  productCollection(a, { kick: 'Novedades', title: 'Recién llegados', link: ['Ver todo', '/catalogo'], limit: 8, columns: 4, tabletColumns: 4, name: 'Novedades' }),
   promoBanner(a),
   duoPromo(a),
-  productCollection(a, { kick: 'Hogar', title: 'Para tu espacio', link: ['Ver hogar', '/hogar'], card: featuredCard, categorySlug: 'hogar', limit: 4, columns: 4, tabletColumns: 2, background: C.surface, name: 'Colección destacada' }),
-  editorial(a),
-  productCollection(a, { kick: 'Tecnología', title: 'Lo más nuevo en tecnología', link: ['Ver tecnología', '/tecnologia'], card: editorialCard, categorySlug: 'tecnologia', limit: 4, columns: 2, tabletColumns: 2, mobileColumns: 1, name: 'Colección editorial' }),
+  productCollection(a, { kick: 'Hogar', title: 'Para tu espacio', link: ['Ver hogar', catHref('hogar')], card: featuredCard, categorySlug: 'hogar', limit: 4, columns: 4, tabletColumns: 4, background: C.surface, name: 'Colección destacada' }),
+  editorial(a, { phone: false }), // on phones the home goes from offers straight to products
+  productCollection(a, { kick: 'Tecnología', title: 'Lo más nuevo en tecnología', link: ['Ver tecnología', catHref('tecnologia')], card: editorialCard, categorySlug: 'tecnologia', limit: 4, columns: 2, tabletColumns: 2, mobileColumns: 1, name: 'Colección editorial' }),
   newsletter(a),
 ))
 
@@ -50,11 +50,11 @@ const search = page(T, 'search', 'Buscar', '/buscar', 'Busca productos por nombr
   categoryTiles(a, { title: 'O explora por categoría' }),
 ))
 
-// The collection reads ?oferta=1 (every link here carries it): only products whose catalog compare price is above the
+// The collection is set to «Solo productos en oferta», so the page works opened directly: only products whose catalog compare price is above the
 // selling price. Without discounts in the catalog the empty state says so; nothing is invented.
 const offers = page(T, 'offers', 'Ofertas', '/ofertas', 'Productos con descuento vigente en el catálogo.', (a) => shell(a,
   pageHeader(a, { kick: 'Ofertas', title: 'Ofertas y promociones', text: 'Productos con un precio rebajado vigente. Los descuentos y la disponibilidad vienen del catálogo, al día.', background: C.bg }),
-  productCollection(a, { filters: true, categoryFilter: true, card: promoCard, limit: 20, columns: 4, tabletColumns: 3, paddingTop: 20, emptyTitle: 'No hay ofertas vigentes por ahora', name: 'Productos en oferta' }),
+  productCollection(a, { filters: true, categoryFilter: true, onSale: true, card: promoCard, limit: 20, columns: 4, tabletColumns: 3, paddingTop: 20, emptyTitle: 'No hay ofertas vigentes por ahora', name: 'Productos en oferta' }),
   promoBanner(a, { kick: 'Explora', title: 'Descubre todo el catálogo', text: 'Cientos de productos en todas las categorías.', href: '/catalogo', label: 'Ver el catálogo', image: 'editorial-gift' }),
 ))
 
@@ -64,16 +64,6 @@ const categories = page(T, 'categories', 'Categorías', '/categorias', 'Todas la
   categoryIndex(a),
   duoPromo(a),
 ))
-
-// One page per category: the collection filters by the catalog category with the same slug (edit it in the block).
-const categoryPages = CATEGORIES.map((c) => ({
-  id: `category-${c.slug}`, label: `Categoría: ${c.name}`, routePath: `/${c.slug}`,
-  page: page(T, `cat-${c.slug}`, c.name, `/${c.slug}`, `${c.name}: ${c.line}`, (a) => shell(a,
-    categoryHero(a, c),
-    productCollection(a, { filters: true, categoryFilter: false, categorySlug: c.slug, limit: 20, columns: 4, tabletColumns: 3, paddingTop: 20, name: `Productos de ${c.name.toLowerCase()}` }),
-    promoBanner(a, { kick: 'Ofertas', title: 'Descuentos en todas las categorías', text: 'Mira los productos con precio rebajado vigente.', href: OFFERS, label: 'Ver ofertas', image: 'promo-wide' }),
-  )),
-}))
 
 // ---- Ficha dinámica de producto ---------------------------------------------------------------------------------------
 const product = page(T, 'product', 'Producto', '/producto', 'Ficha del producto: fotos, precio, variantes, disponibilidad y compra.', (a) => shell(a,
@@ -190,7 +180,6 @@ export const MERCADO_PAGES = [
   { id: 'home', label: 'Inicio', routePath: '/', required: true, page: home },
   { id: 'catalog', label: 'Catálogo', routePath: '/catalogo', page: catalog },
   { id: 'categories', label: 'Categorías', routePath: '/categorias', page: categories },
-  ...categoryPages,
   { id: 'search', label: 'Resultados de búsqueda', routePath: '/buscar', page: search },
   { id: 'offers', label: 'Ofertas y promociones', routePath: '/ofertas', page: offers },
   { id: 'product', label: 'Ficha de producto', routePath: '/producto', page: product },

@@ -9,6 +9,7 @@ import * as atlasBuilder from '@raulbellosom/atlas-web-builder'
 import { checkoutBlocks } from './checkoutBlocks.jsx'
 import { portalBlocks } from './portalBlocks.jsx'
 import { serviceBlocks } from './serviceBlocks.jsx'
+import { CatalogSearchBlock } from './catalogSearchBlock.jsx'
 // W6 store, portal and services blocks need Atlas 0.14 (same gate as the W5 dynamic blocks).
 const w6 = Boolean(atlasBuilder.DataScopeContext && atlasBuilder.useScopePreview)
 import { postBlocks } from './postBlocks.jsx'
@@ -145,7 +146,7 @@ export const ecommerceRunlyBlocks = [
   ProductCardBlock,
   CartBlock,
   ...mercadoBlocks,
-  ...(w6 ? [...checkoutBlocks, ...portalBlocks] : []),
+  ...(w6 ? [...checkoutBlocks, ...portalBlocks, CatalogSearchBlock] : []),
 ]
 
 export const bookingsRunlyBlocks = [

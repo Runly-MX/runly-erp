@@ -55,5 +55,5 @@ test('contract: installable on ecommerce sites with Atlas 0.15.0, coexisting wit
   assert.ok(checkTemplateCompatibility(descriptor, { atlasVersion: '0.14.0', siteType: 'ecommerce' }).length > 0)
   assert.ok(allTemplates.some((t) => t.id === 'atlas-mercado') && allTemplates.some((t) => t.id === 'atlas-mercado-next'))
   assert.equal(new Set(allTemplates.map((t) => t.label)).size, allTemplates.length, 'template names are unique in the picker')
-  assert.equal(T.pages.length, 24)
+  assert.equal(T.pages.length, 16) // categories open /catalogo?category=: no page per demo category
 })

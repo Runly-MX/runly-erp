@@ -14,7 +14,10 @@ export const CATEGORIES = [
   { slug: 'mascotas', name: 'Mascotas', line: 'Comederos, camas y juguetes.' },
   { slug: 'ninos', name: 'Niños', line: 'Juguetes de madera y juegos para aprender.' },
 ]
-export const OFFERS = '/ofertas?oferta=1' // the collection there reads ?oferta=1: only real discounts from the catalog
+// Categories open the catalog filtered by the real catalog category: a business with other categories edits the slugs
+// here (one synced shop bar plus the home tiles) and never has to keep a page per category.
+export const catHref = (slug) => `/catalogo?category=${slug}`
+export const OFFERS = '/ofertas' // its collection is set to offers only: real discounts from the catalog, even opened directly
 
 // ---- Global regions ---------------------------------------------------------------------------------------------------
 export const announcement = (a) => a.named('Barra promocional', a.box(
@@ -31,28 +34,25 @@ export const header = (a) => a.named('Navegación principal', a.node('NavbarBloc
 }))
 
 // Search and categories one tap away on every page: a search field that opens the results page and a category rail
-// (scrolls sideways on phones). Atlas has no form-input element, so the field is a link styled as one.
+// (scrolls sideways on phones). The field is the Website catalog search block, a real form.
 // A chip's label width (14 px text, 14 px side padding) as a floor: flex items in the scrolling rail must not shrink.
 const chipWidth = (label) => Math.ceil(label.length * 8.6 + 30)
 
 export const shopBar = (a) => a.named('Búsqueda y categorías', a.box(
   { fullBleed: true, containerPreset: '2xl', backgroundColor: C.card, borderColor: C.line, layout: 'row', tabletLayout: 'column', gap: 20, tabletGap: 10, align: 'center', tabletAlign: 'stretch', paddingTop: 12, paddingBottom: 12, paddingLeft: 32, paddingRight: 32, tabletPaddingLeft: 28, tabletPaddingRight: 28, mobilePaddingLeft: 16, mobilePaddingRight: 16, mobilePaddingTop: 10, mobilePaddingBottom: 10 },
   a.box({ widthMode: 'percent', widthPercent: 34, tabletWidthMode: 'fill', layout: 'row', tabletLayout: 'row', mobileLayout: 'row', gap: 8, align: 'center' },
-    a.box({ widthMode: 'fill', minWidth: 0, position: 'relative', gap: 0 },
-      a.box({ layout: 'row', mobileLayout: 'row', gap: 10, align: 'center', backgroundColor: C.bg, borderWidth: 1, borderColor: C.line, cornerRadius: R.md, minHeight: 44, paddingLeft: 14, paddingRight: 14 },
-        a.icon('search', { size: 18, strokeWidth: 2, textColor: C.muted, widthMode: 'auto' }),
-        a.text('Buscar productos, marcas y más', { fontSize: 14, textColor: C.muted, whiteSpace: 'nowrap', overflow: 'hidden' })),
-      a.link('Buscar productos', '/buscar', { position: 'absolute', anchorX: 'left', anchorY: 'top', offsetX: 0, offsetY: 0, widthMode: 'fill', heightMode: 'fixed', height: 44, textColor: '#00000000', fontSize: 8, layer: 2 })),
+    // Real search: the catalog search block submits ?q= to /buscar (Enter or the keyboard's search key).
+    a.box({ widthMode: 'fill', minWidth: 0, gap: 0 }, a.named('Buscar en el catálogo', a.node('CatalogSearchBlock', { action: '/buscar', placeholder: 'Buscar productos, marcas y más', buttonLabel: 'Buscar', showButton: false, height: 44, cornerRadius: R.md }))),
     // The header folds its Carrito button into the menu below 1024 px: tablets and phones keep the cart one tap away here.
     a.link('Carrito', '/carrito', { widthMode: 'auto', minWidth: chipWidth('Carrito'), whiteSpace: 'nowrap', fontSize: 14, fontWeight: '600', textColor: C.onDark, textDecoration: 'none', backgroundColor: C.green, cornerRadius: R.md, paddingTop: 12, paddingBottom: 12, paddingLeft: 14, paddingRight: 14, minHeight: 44, visibility: 'collapsed', tabletVisibility: 'visible', mobileVisibility: 'visible' })),
   a.box({ widthMode: 'fill', layout: 'row', mobileLayout: 'row', tabletLayout: 'row', wrap: 'nowrap', gap: 8, overflow: 'auto', align: 'center' },
-    ...CATEGORIES.map((c) => a.link(c.name, `/${c.slug}`, { widthMode: 'auto', minWidth: chipWidth(c.name), whiteSpace: 'nowrap', fontSize: 14, fontWeight: '500', textColor: C.fg, textDecoration: 'none', backgroundColor: C.bg, cornerRadius: 200, paddingTop: 9, paddingBottom: 9, paddingLeft: 14, paddingRight: 14, minHeight: 40, _hover: { scale: '', shadow: '', brightness: 100, duration: 150, easing: 'ease', backgroundColor: '#DDE6D5', focus: true } })),
+    ...CATEGORIES.map((c) => a.link(c.name, catHref(c.slug), { widthMode: 'auto', minWidth: chipWidth(c.name), whiteSpace: 'nowrap', fontSize: 14, fontWeight: '500', textColor: C.fg, textDecoration: 'none', backgroundColor: C.bg, cornerRadius: 200, paddingTop: 9, paddingBottom: 9, paddingLeft: 14, paddingRight: 14, minHeight: 40, _hover: { scale: '', shadow: '', brightness: 100, duration: 150, easing: 'ease', backgroundColor: '#DDE6D5', focus: true } })),
     a.link('Ofertas', OFFERS, { widthMode: 'auto', minWidth: chipWidth('Ofertas'), whiteSpace: 'nowrap', fontSize: 14, fontWeight: '600', textColor: C.coral, textDecoration: 'none', backgroundColor: C.coralWash, cornerRadius: 200, paddingTop: 9, paddingBottom: 9, paddingLeft: 14, paddingRight: 14, minHeight: 40 }))))
 
 export const services = (a) => a.named('Promesas de servicio', a.box(
   { ...band({ paddingTop: 40, paddingBottom: 40 }), backgroundColor: C.surface },
   a.box({ layout: 'grid', columns: 4, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'grid', mobileColumns: 2, gap: 20, mobileGap: 14 },
-    ...[['truck', 'Envíos', 'Texto de ejemplo: zonas y plazos de entrega.'], ['package', 'Cambios', 'Texto de ejemplo: tu política de cambios.'], ['lock', 'Pago seguro', 'Pago con tarjeta procesado por el proveedor de pagos.'], ['message', 'Atención', 'Texto de ejemplo: horario y canales de ayuda.']]
+    ...[['truck', 'Envíos', 'Texto de ejemplo: zonas y plazos de entrega.'], ['package', 'Cambios', 'Texto de ejemplo: tu política de cambios.'], ['lock', 'Pago seguro', 'Texto de ejemplo: los medios de pago que aceptas.'], ['message', 'Atención', 'Texto de ejemplo: horario y canales de ayuda.']]
       .map(([icon, title, text], i) => a.box({ layout: 'row', mobileLayout: 'column', gap: 12, mobileGap: 8, align: 'start', ...reveal(i * 80, 'fade-in') },
         a.icon(icon, { size: 22, strokeWidth: 1.75, textColor: C.green, widthMode: 'auto', backgroundColor: C.card, cornerRadius: R.md, paddingTop: 10, paddingBottom: 10, paddingLeft: 10, paddingRight: 10 }),
         a.box({ gap: 2 }, a.text(title, { fontSize: 15, fontWeight: '600', textColor: C.fg }), small(a, text)))))))
@@ -97,8 +97,8 @@ export const heroBento = (a) => a.named('Portada bento', a.box(
         body(a, 'Tecnología, hogar, cocina, moda y más, con precios y disponibilidad al día.', { textColor: C.fg, maxWidth: 380 }),
         a.box({ layout: 'row', mobileLayout: 'row', wrap: 'wrap', gap: 10 }, primary(a, 'Comprar ahora', '/catalogo'), outline(a, 'Ver ofertas', OFFERS))),
       a.box({ widthMode: 'fill', gap: 0, overflow: 'hidden' }, a.image(img('hero-main'), 'Bocina inteligente, taza de cerámica y florero con ramas sobre pedestales', { aspectRatio: '0.75', mobileAspectRatio: '1.333333', _animation: { preset: 'fade-in', duration: 900, delay: 0, easing: 'ease-out', once: true } }))),
-    tile(a, { title: 'Tecnología', text: 'Audífonos, relojes y bocinas.', href: '/tecnologia', label: 'Explorar', image: 'hero-tech', alt: 'Estuche de audífonos inalámbricos y reloj inteligente', bg: C.butter }),
-    tile(a, { title: 'Hogar', text: 'Luz cálida y aromas.', href: '/hogar', label: 'Explorar', image: 'hero-home', alt: 'Lámpara de cerámica y vela aromática', bg: C.surface }),
+    tile(a, { title: 'Tecnología', text: 'Audífonos, relojes y bocinas.', href: catHref('tecnologia'), label: 'Explorar', image: 'hero-tech', alt: 'Estuche de audífonos inalámbricos y reloj inteligente', bg: C.butter }),
+    tile(a, { title: 'Hogar', text: 'Luz cálida y aromas.', href: catHref('hogar'), label: 'Explorar', image: 'hero-home', alt: 'Lámpara de cerámica y vela aromática', bg: C.surface }),
     a.box({ gridColumnSpan: 2, tabletGridColumnSpan: 2, mobileGridColumnSpan: 2, position: 'relative', backgroundColor: C.coral, cornerRadius: R.lg, layout: 'row', mobileLayout: 'row', align: 'center', justify: 'space-between', gap: 16, ...pad(26, 28, { tablet: 22, mobile: 18, tabletX: 22, mobileX: 18 }), ...lift },
       a.box({ gap: 6, widthMode: 'fill' },
         a.text('Ofertas', { tag: 'h2', fontFamily: HEAD, fontSize: 28, mobileFontSize: 20, fontWeight: '700', textColor: '#FFFFFF' }),
@@ -113,35 +113,35 @@ export const categoryTiles = (a, { title = 'Compra por categoría', items = CATE
     ...items.map((c, i) => a.box({ gap: 10, position: 'relative', mobileWidthMode: 'fixed', mobileWidth: 116, minWidth: 0, ...reveal(i * 50, 'fade-in') },
       a.box({ gap: 0, overflow: 'hidden', cornerRadius: R.lg, backgroundColor: C.surface }, a.image(img(`cat-${c.slug}`), `Categoría ${c.name}`, { aspectRatio: '1', ...zoom })),
       a.text(c.name, { fontSize: 14, fontWeight: '600', textAlign: 'center', textColor: C.fg }),
-      cover(a, `Ver ${c.name}`, `/${c.slug}`, '1'))))))
+      cover(a, `Ver ${c.name}`, catHref(c.slug), '1'))))))
 
-/** Dynamic product collection; `card` picks one of the card designs. Offers pages pass the URL filter (?oferta=1). */
-export const productCollection = (a, { kick, title, text, link = ['Ver todo', '/catalogo'], card = compactCard, limit = 10, columns = 5, tabletColumns = 3, mobileColumns = 2, filters = false, categoryFilter = true, categorySlug = '', sort = '', background = C.bg, paddingTop = 56, emptyTitle = 'Aún no hay productos aquí', name = 'Colección de productos' } = {}) => a.named(name, a.box(
+/** Dynamic product collection; `card` picks one of the card designs. Offers pages set `onSale` (the block field «Solo productos en oferta»). */
+export const productCollection = (a, { kick, title, text, link = ['Ver todo', '/catalogo'], card = compactCard, limit = 10, columns = 5, tabletColumns = 3, mobileColumns = 2, filters = false, categoryFilter = true, categorySlug = '', sort = '', onSale = false, background = C.bg, paddingTop = 56, emptyTitle = 'Aún no hay productos aquí', name = 'Colección de productos' } = {}) => a.named(name, a.box(
   { ...band({ paddingTop, paddingBottom: 64, mobilePaddingTop: Math.round(paddingTop * 0.4) }), backgroundColor: background },
   title && headRow(a, title, link, { kick, text }),
-  a.slots('ProductCollectionBlock', { limit, columns, tabletColumns, mobileColumns, gap: 18, pagination: filters, showSearch: filters, showSort: filters, showCategoryFilter: filters && categoryFilter, showStockFilter: filters, showBrandFilter: filters, categorySlug, brand: '', sort, detailHref: '/producto' },
+  a.slots('ProductCollectionBlock', { limit, columns, tabletColumns, mobileColumns, gap: 18, pagination: filters, showSearch: filters, showSort: filters, showCategoryFilter: filters && categoryFilter, showStockFilter: filters, showBrandFilter: filters, categorySlug, brand: '', sort, onSale, detailHref: '/producto' },
     { card: [card(a)], empty: [a.box({ paddingTop: 40, paddingBottom: 40, align: 'center', gap: 12 }, h3(a, emptyTitle, { textAlign: 'center' }), small(a, 'Prueba otra búsqueda o explora todo el catálogo.', { textAlign: 'center' }), primary(a, 'Ver el catálogo', '/catalogo'))] })))
 
-export const promoBanner = (a, { kick = 'Temporada', title = 'Cocina que se disfruta', text = 'Tazas, hervidores y tablas para el día a día.', href = '/cocina', label = 'Ver cocina', image = 'promo-wide' } = {}) => a.named('Banner asimétrico', a.box(
+export const promoBanner = (a, { kick = 'Temporada', title = 'Cocina que se disfruta', text = 'Tazas, hervidores y tablas para el día a día.', href = catHref('cocina'), label = 'Ver cocina', image = 'promo-wide' } = {}) => a.named('Banner asimétrico', a.box(
   { ...band({ paddingTop: 24, paddingBottom: 56 }) },
   a.box({ position: 'relative', overflow: 'hidden', cornerRadius: R.lg, backgroundColor: C.bg, layout: 'row', tabletLayout: 'row', mobileLayout: 'column', gap: 0, align: 'stretch', borderWidth: 1, borderColor: C.line },
-    a.box({ widthMode: 'percent', widthPercent: 64, mobileWidthMode: 'fill', gap: 0, overflow: 'hidden' }, a.image(img(image), title, { aspectRatio: '1.777778', mobileAspectRatio: '1.333333', _parallax: { speed: 0.05 } })),
+    a.box({ widthMode: 'percent', widthPercent: 64, mobileWidthMode: 'fill', gap: 0, overflow: 'hidden' }, a.image(img(image), title, { aspectRatio: '1.777778', mobileAspectRatio: '1.777778', _parallax: { speed: 0.05 } })),
     a.box({ widthMode: 'fill', justify: 'center', gap: 14, ...pad(40, 36, { tablet: 28, mobile: 22, tabletX: 24, mobileX: 18 }), ...reveal(120) },
       kicker(a, kick), h2(a, title), body(a, text), primary(a, label, href)))))
 
 export const duoPromo = (a) => a.named('Promociones dobles', a.box(
   { ...band({ paddingTop: 24, paddingBottom: 56 }) },
   a.box({ layout: 'grid', columns: 5, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'column', gap: 16, mobileGap: 12 },
-    ...[{ span: 3, bg: C.deep, dark: true, image: 'promo-sport', alt: 'Botella térmica, mancuernas y tapete de yoga', kick: 'Deportes', title: 'Entrena a tu ritmo', href: '/deportes' }, { span: 2, bg: C.sage, image: 'promo-beauty', alt: 'Perfume, sérum y crema facial', kick: 'Belleza', title: 'Tu rutina, completa', href: '/belleza' }]
+    ...[{ span: 3, bg: C.deep, dark: true, image: 'promo-sport', alt: 'Botella térmica, mancuernas y tapete de yoga', kick: 'Deportes', title: 'Entrena a tu ritmo', href: catHref('deportes') }, { span: 2, bg: C.sage, image: 'promo-beauty', alt: 'Perfume, sérum y crema facial', kick: 'Belleza', title: 'Tu rutina, completa', href: catHref('belleza') }]
       .map((p, i) => a.box({ gridColumnSpan: p.span, tabletGridColumnSpan: 1, position: 'relative', overflow: 'hidden', backgroundColor: p.bg, cornerRadius: R.lg, layout: 'row', mobileLayout: 'row', align: 'center', gap: 0, ...lift, ...reveal(i * 100) },
         a.box({ widthMode: 'percent', widthPercent: 50, gap: 10, ...pad(28, 26, { tablet: 22, mobile: 18, tabletX: 20, mobileX: 16 }) },
           kicker(a, p.kick, { textColor: p.dark ? C.butter : C.green }), h3(a, p.title, { fontSize: 26, mobileFontSize: 19, textColor: p.dark ? '#FFFFFF' : C.fg }),
           arrowLink(a, 'Comprar', p.href, { textColor: p.dark ? '#FFFFFF' : C.green })),
         linkedImage(a, img(p.image), p.alt, '1', p.href, `${p.kick}: comprar`, { box: { widthMode: 'fill' }, image: zoom }))))))
 
-export const editorial = (a, { kick = 'Guía de regalos', title = 'Ideas para regalar, de todas las categorías', text = 'Una selección para cualquier ocasión: accesorios, aromas y detalles que se usan todos los días.', image = 'editorial-gift', alt = 'Cartera, lentes de sol, perfume y vela sobre tela doblada', cta = ['Ver la selección', '/catalogo'], flip = false } = {}) => a.named('Imagen y texto', a.box(
-  { ...band(), layout: 'row', tabletLayout: 'column', gap: 56, tabletGap: 28, align: 'center' },
-  a.box({ widthMode: 'percent', widthPercent: 55, tabletWidthMode: 'fill', gap: 0, overflow: 'hidden', cornerRadius: R.lg, order: flip ? 2 : 0, tabletOrder: 0 }, a.image(img(image), alt, { aspectRatio: '1.333333', ...zoom, ...reveal(0, 'fade-in') })),
+export const editorial = (a, { kick = 'Guía de regalos', title = 'Ideas para regalar, de todas las categorías', text = 'Una selección para cualquier ocasión: accesorios, aromas y detalles que se usan todos los días.', image = 'editorial-gift', alt = 'Cartera, lentes de sol, perfume y vela sobre tela doblada', cta = ['Ver la selección', '/catalogo'], flip = false, phone = true } = {}) => a.named('Imagen y texto', a.box(
+  { ...band(), ...(!phone && { mobileVisibility: 'collapsed' }), layout: 'row', tabletLayout: 'row', mobileLayout: 'column', gap: 56, tabletGap: 28, mobileGap: 20, align: 'center' },
+  a.box({ widthMode: 'percent', widthPercent: 55, tabletWidthPercent: 50, mobileWidthMode: 'fill', gap: 0, overflow: 'hidden', cornerRadius: R.lg, order: flip ? 2 : 0, mobileOrder: 0 }, a.image(img(image), alt, { aspectRatio: '1.333333', mobileAspectRatio: '1.777778', ...zoom, ...reveal(0, 'fade-in') })),
   a.box({ widthMode: 'fill', gap: 16, ...reveal(120) }, kicker(a, kick), h2(a, title), body(a, text), cta && primary(a, cta[0], cta[1]))))
 
 export const newsletter = (a) => a.named('Newsletter', a.box(
@@ -149,9 +149,9 @@ export const newsletter = (a) => a.named('Newsletter', a.box(
   a.box({ backgroundColor: C.butter, cornerRadius: R.lg, overflow: 'hidden', layout: 'row', tabletLayout: 'row', mobileLayout: 'column', gap: 0, align: 'stretch' },
     a.box({ widthMode: 'percent', widthPercent: 58, mobileWidthMode: 'fill', justify: 'center', gap: 14, ...pad(44, 44, { tablet: 32, mobile: 24, tabletX: 28, mobileX: 18 }), ...reveal() },
       kicker(a, 'Boletín', { textColor: C.green }), h2(a, 'Novedades y ofertas en tu correo'),
-      body(a, 'Te avisamos de productos nuevos y promociones vigentes. Sin saturar tu bandeja.', { textColor: C.fg, maxWidth: 440 }),
-      a.node('ContactFormBlock', { formId: '@newsletter', buttonLabel: 'Suscribirme', successMessage: 'Listo. Te escribiremos con las próximas novedades.' }),
-      small(a, 'Puedes darte de baja cuando quieras. Consulta el aviso de privacidad.', { fontSize: 12, textColor: C.fg })),
+      body(a, 'Déjanos tu correo y la tienda te escribirá con productos nuevos y promociones vigentes.', { textColor: C.fg, maxWidth: 440 }),
+      a.node('ContactFormBlock', { formId: '@newsletter', buttonLabel: 'Suscribirme', successMessage: 'Recibimos tu correo. Gracias por tu interés.' }),
+      small(a, 'Tu correo llega a la tienda, que lo usa para contactarte. Consulta el aviso de privacidad.', { fontSize: 12, textColor: C.fg })),
     a.box({ widthMode: 'fill', gap: 0, overflow: 'hidden', mobileVisibility: 'collapsed' }, a.image(img('newsletter'), 'Juguete de aros apilables y bloques de madera', { aspectRatio: '1' })))))
 
 // ---- Interior pages ---------------------------------------------------------------------------------------------------
@@ -172,8 +172,8 @@ export const categoryIndex = (a) => a.named('Índice de categorías', a.box(
   { ...band({ paddingTop: 24 }) },
   a.box({ layout: 'grid', columns: 4, tabletLayout: 'grid', tabletColumns: 2, mobileLayout: 'grid', mobileColumns: 2, gap: 18, mobileGap: 10 },
     ...CATEGORIES.map((c, i) => a.box({ position: 'relative', gap: 0, backgroundColor: C.card, cornerRadius: R.lg, overflow: 'hidden', borderWidth: 1, borderColor: C.line, ...lift, ...reveal(i * 50, 'fade-in') },
-      linkedImage(a, img(`cat-${c.slug}`), `Categoría ${c.name}`, '1.333333', `/${c.slug}`, `Ver ${c.name}`, { box: { backgroundColor: C.surface }, image: zoom }),
-      a.box({ gap: 4, ...pad(16, 16, { tablet: 14, mobile: 12, tabletX: 14, mobileX: 12 }) }, h3(a, c.name, { mobileFontSize: 15 }), small(a, c.line, { mobileVisibility: 'collapsed' }), arrowLink(a, 'Ver productos', `/${c.slug}`, { fontSize: 13 })))))))
+      linkedImage(a, img(`cat-${c.slug}`), `Categoría ${c.name}`, '1.333333', catHref(c.slug), `Ver ${c.name}`, { box: { backgroundColor: C.surface }, image: zoom }),
+      a.box({ gap: 4, ...pad(16, 16, { tablet: 14, mobile: 12, tabletX: 14, mobileX: 12 }) }, h3(a, c.name, { mobileFontSize: 15 }), small(a, c.line, { mobileVisibility: 'collapsed' }), arrowLink(a, 'Ver productos', catHref(c.slug), { fontSize: 13 })))))))
 
 export const storyBlock = (a) => a.named('Historia de la tienda', a.box(
   { ...band(), layout: 'row', tabletLayout: 'column', gap: 56, tabletGap: 28, align: 'center' },
@@ -202,7 +202,7 @@ export const contactBlock = (a) => a.named('Contacto', a.box(
     small(a, 'Dirección, horario y datos de contacto de ejemplo: reemplázalos por los de tu negocio.', { fontStyle: 'italic' })),
   a.box({ widthMode: 'fill', gap: 16, backgroundColor: C.card, cornerRadius: R.lg, borderWidth: 1, borderColor: C.line, ...pad(36, 36, { tablet: 28, mobile: 20, tabletX: 28, mobileX: 16 }), ...reveal(120) },
     h3(a, 'Envíanos un mensaje'), small(a, 'Para dudas sobre productos, pedidos o ventas a empresas.'),
-    a.node('ContactFormBlock', { formId: '@contact', buttonLabel: 'Enviar mensaje', successMessage: 'Gracias. Te responderemos pronto.' }))))
+    a.node('ContactFormBlock', { formId: '@contact', buttonLabel: 'Enviar mensaje', successMessage: 'Recibimos tu mensaje. La tienda te responderá por correo.' }))))
 
 export const legalBody = (a, { sections }) => a.named('Contenido legal provisional', a.box(
   { ...band({ paddingTop: 24 }), gap: 32, contentMaxWidth: 820, containerPreset: 'custom' },

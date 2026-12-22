@@ -5,6 +5,7 @@
 // categories, brands, variants, stock and compare prices; store settings). No page document is written by code.
 //   PHASE=build  RUNLY_WEBSITE_PRIVATE_DIR=<lab dir> node scripts/test-website-mercado.mjs      (Chromium, creates the site)
 //   PHASE=visit  WEBSITE_TEST_BROWSER=chromium|webkit node scripts/test-website-mercado.mjs     (visitor + buyer)
+//   PHASE=volume WEBSITE_TEST_BROWSER=chromium|webkit node scripts/test-website-mercado.mjs     (after both visits: +120 products)
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -21,7 +22,7 @@ const stamp = Date.now().toString(36)
 const results = [], serverErrors = [], browserErrors = [], abortedOnNavigation = []
 const PAY = 'https://127.0.0.1:4292'
 const CATEGORIES = [['tecnologia', 'Tecnología'], ['hogar', 'Hogar'], ['cocina', 'Cocina'], ['moda', 'Moda'], ['belleza', 'Belleza'], ['deportes', 'Deportes'], ['mascotas', 'Mascotas'], ['ninos', 'Niños']]
-const PAGES = ['/', '/catalogo', '/categorias', ...CATEGORIES.map(([s]) => `/${s}`), '/buscar', '/ofertas', '/producto', '/carrito', '/cuenta', '/pedidos', '/gracias', '/nosotros', '/contacto', '/ayuda', '/envios', '/privacidad', '/terminos']
+const PAGES = ['/', '/catalogo', '/categorias', '/buscar', '/ofertas', '/producto', '/carrito', '/cuenta', '/pedidos', '/gracias', '/nosotros', '/contacto', '/ayuda', '/envios', '/privacidad', '/terminos']
 const BRAND = 'Brote Market'
 
 const login = await fetch(`${lab.urls.api}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: lab.admin.email, password: lab.admin.password }) }).then((r) => r.json())
@@ -129,17 +130,22 @@ async function build() {
   await page.getByRole('button', { name: /^(Acceder al sistema|Iniciar sesión)$/ }).click(); await page.waitForURL((url) => !url.pathname.includes('/login'))
 
   const draftOf = (path) => call('GET', `/website/sites/${site.siteId}/pages/${site.pages[path]}/draft`)
-  await step('wizard: Sitio con Catálogo, choose Mercado Next, all 24 pages', async () => {
+  await step('wizard: Sitio con Catálogo, choose Mercado Next, all 16 pages', async () => {
     await page.goto(`${lab.urls.web}/app/m/runly.website/sites/new`)
     await page.getByRole('radio', { name: /^Sitio con Catálogo/ }).click()
     await page.getByRole('button', { name: 'Siguiente', exact: true }).click()
     await page.getByLabel('Nombre del sitio').fill(BRAND)
     await page.getByRole('button', { name: 'Siguiente', exact: true }).last().click()
     const card = page.getByRole('button', { name: 'Previsualizar plantilla Mercado · General Commerce' })
-    await card.waitFor(); await card.scrollIntoViewIfNeeded(); await shot('wizard-template-cards')
+    await card.waitFor(); await card.scrollIntoViewIfNeeded()
+    const cover = card.locator('img').first()
+    await cover.evaluate((img) => img.decode()).catch(() => {})
+    const coverSize = await cover.evaluate((img) => ({ w: img.naturalWidth, src: img.getAttribute('src') }))
+    assert.ok(coverSize.w >= 800 && /mercado\/cover\.webp$/.test(coverSize.src), `the Mercado card shows its real preview before install: ${JSON.stringify(coverSize)}`)
+    await shot('wizard-template-cards')
     await card.click()
     await page.getByText('Páginas a incluir').waitFor(); await shot('wizard-mercado-pages')
-    await page.getByRole('button', { name: 'Crear con 24 páginas' }).click()
+    await page.getByRole('button', { name: 'Crear con 16 páginas' }).click()
     await page.waitForURL((url) => /\/sites\/[0-9a-f-]{36}\/overview/.test(url.pathname), { timeout: 180000 })
     site.siteId = page.url().match(/sites\/([0-9a-f-]{36})/)[1]
     const pages = await call('GET', `/website/sites/${site.siteId}/pages`)
@@ -151,7 +157,9 @@ async function build() {
     const { components } = await call('GET', `/website/sites/${site.siteId}/components`)
     assert.deepEqual(Object.keys(components).sort(), ['mercado-announcement', 'mercado-footer', 'mercado-footer-compact', 'mercado-header', 'mercado-services', 'mercado-shop-bar'])
     for (const path of PAGES) {
-      const blocks = Object.values((await draftOf(path)).document.blocks)
+      const draft = await draftOf(path)
+      assert.deepEqual(draft.issues, [], `${path}: the editor reports no draft issue (synced components expand before the block check)`)
+      const blocks = Object.values(draft.document.blocks)
       assert.ok(!blocks.some((b) => b.type === 'NavbarBlock'), `${path} carries no header copy`)
       assert.ok(blocks.some((b) => b.type === 'ComponentRefBlock' && b.props.componentId === 'mercado-header'), `${path} references the header`)
     }
@@ -203,6 +211,7 @@ async function build() {
 
   await step('editor: layers, inline text, image replacement, animation, section order; save, close, reopen', async () => {
     await openEditor('/')
+    assert.equal(await page.getByText('Bloques desconocidos', { exact: true }).count(), 0, 'no unknown-blocks warning on a template page')
     await shot('editor-home-desktop')
     await leftTab('Capas'); await page.waitForTimeout(400); await shot('editor-home-layers')
     for (const name of ['Portada bento', 'Categorías visuales', 'Banner asimétrico', 'Promociones dobles']) await page.getByText(name, { exact: true }).first().waitFor({ state: 'attached' })
@@ -240,11 +249,17 @@ async function build() {
   await step('editor: saved Mercado designs (card family) insert as editable blocks', async () => {
     await openEditor('/nosotros')
     await leftTab('Mis diseños'); await page.waitForTimeout(400); await shot('editor-saved-designs')
-    const before = Object.keys((await draftOf('/nosotros')).document.blocks).length
-    await page.getByRole('button', { name: /Mercado · Colección con tarjeta promocional/ }).first().click()
+    const original = (await draftOf('/nosotros')).document, before = Object.keys(original.blocks).length
+    const hidden = (doc) => JSON.stringify(doc).split('"mobileVisibility":"collapsed"').length
+    const shown = await page.locator('[data-block-id]').count()
+    await page.getByRole('button', { name: /^Insertar Mercado · Colección con tarjeta promocional/ }).first().click()
+    // The promo card hides its options line on phones, so the editor asks how to keep that visibility.
+    await page.getByRole('group', { name: 'Visibilidad del diseño guardado' }).getByRole('button', { name: 'Conservar visibilidad e insertar' }).click()
+    await page.waitForFunction((n) => document.querySelectorAll('[data-block-id]').length > n, shown)
     const draft = await save('/nosotros')
     assert.ok(Object.keys(draft.document.blocks).length > before, 'the design added blocks')
     assert.ok(Object.values(draft.document.blocks).some((b) => b.type === 'ProductCollectionBlock'), 'a live product collection was inserted')
+    assert.ok(hidden(draft.document) > hidden(original), 'the inserted card keeps its phone visibility')
     await shot('editor-saved-design-inserted')
     return { added: Object.keys(draft.document.blocks).length - before }
   })
@@ -381,6 +396,25 @@ async function build() {
     return { v1: site.releaseId, v2: v2.id }
   })
 
+  // After the last publish: a throwaway page whose reference points at a component the site lacks is a legitimate warning.
+  await step('editor: a reference to a missing component is reported as such (not as unknown blocks)', async () => {
+    const created = await call('POST', `/website/sites/${site.siteId}/pages`, { title: 'Prueba de componente', slug: `prueba-${stamp}`, routePath: `/prueba-${stamp}` })
+    try {
+      const document = structuredClone((await draftOf('/terminos')).document)
+      const ref = Object.values(document.blocks).find((b) => b.type === 'ComponentRefBlock')
+      ref.props = { ...ref.props, componentId: 'mercado-ghost' }
+      const fresh = await call('GET', `/website/sites/${site.siteId}/pages/${created.id}/draft`)
+      await call('PUT', `/website/sites/${site.siteId}/pages/${created.id}/draft`, { document, expectedRevision: fresh.revision })
+      const issues = (await call('GET', `/website/sites/${site.siteId}/pages/${created.id}/draft`)).issues
+      assert.deepEqual(issues, ['component_unresolved'])
+      await page.goto(`${lab.urls.web}/app/editor/sites/${site.siteId}/pages/${created.id}`)
+      await page.getByText('Componente no disponible', { exact: true }).waitFor({ timeout: 90000 })
+      assert.equal(await page.getByText('Bloques desconocidos', { exact: true }).count(), 0)
+      await shot('editor-component-unresolved')
+      return { issues }
+    } finally { await call('DELETE', `/website/pages/${created.id}`).catch(() => {}) }
+  })
+
   writeFileSync(siteFile, JSON.stringify({ ...site, products: catalog?.products ?? [] }, null, 2))
   await context.close()
 }
@@ -403,10 +437,10 @@ async function visit() {
   const settle = async (page) => { await page.waitForLoadState('networkidle').catch(() => {}); await page.evaluate(() => document.fonts.ready); await scrollThrough(page); await page.waitForTimeout(1200) }
   const shown = (locator) => locator.evaluate((el) => { let o = 1; for (let n = el; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); const r = el.getBoundingClientRect(); return o > 0.98 && r.width > 0 && r.height > 0 })
   const cardNames = (page) => page.locator('[data-atlas-page] li h3').allInnerTexts()
-  const query = { '/producto': `?p=${encodeURIComponent(bySlug('Reloj Inteligente Pulso'))}`, '/ofertas': '?oferta=1' }
+  const query = { '/producto': `?p=${encodeURIComponent(bySlug('Reloj Inteligente Pulso'))}`, }
 
   for (const width of [390, 834, 1440]) {
-    await step(`visitor ${width}: all 24 pages render, no overflow, no console errors`, async () => {
+    await step(`visitor ${width}: all 16 pages render, no overflow, no console errors`, async () => {
       const { ctx, page, consoleErrors } = await newVisitor(width)
       const timings = {}
       for (const path of PAGES) {
@@ -424,13 +458,13 @@ async function visit() {
     })
   }
 
-  await step('phone 390: search, categories and cart one tap away; touch targets; the category rail scrolls inside itself', async () => {
+  await step('phone 390: header search works (type, send, results), categories and cart one tap away; touch targets; the category rail scrolls inside itself', async () => {
     const { ctx, page } = await newVisitor(390, { hasTouch: true, isMobile: engine === 'chromium' })
     await page.goto(`${origin}/`); await settle(page)
     const fold = await page.evaluate(() => {
       const visible = (el) => { const r = el.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight) || getComputedStyle(el).visibility !== 'visible') return false; const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return Boolean(hit && (hit === el || el.contains(hit) || hit.closest('a') === el)) }
       const links = [...document.querySelectorAll('[data-atlas-page] a, [data-atlas-page] button')]
-      const search = links.find((a) => a.getAttribute('href') === '/buscar' && visible(a))
+      const search = [...document.querySelectorAll('[data-atlas-page] form[role="search"][action="/buscar"] input[name="q"]')].find(visible)
       const cart = links.find((a) => a.getAttribute('href') === '/carrito' && visible(a))
       // WCAG 2.2 SC 2.5.8: a target under 24x24 passes when a 24 px circle on its center touches no other target (nor another small target's circle).
       const targets = links.filter((a) => { const r = a.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(a).visibility !== 'hidden' }).map((a) => ({ a, r: a.getBoundingClientRect() }))
@@ -444,18 +478,31 @@ async function visit() {
     assert.ok(fold.search, 'the search field is visible above the fold')
     assert.ok(fold.cart, 'the cart is visible in the header without opening the menu')
     assert.deepEqual(fold.small, [], `touch targets under 24 px without WCAG spacing: ${JSON.stringify(fold.small)}`)
-    const rail = await page.evaluate(() => { const chip = [...document.querySelectorAll('[data-atlas-page] a')].find((a) => a.getAttribute('href') === '/ninos'); let n = chip; while (n && !(n.scrollWidth > n.clientWidth + 4 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowX))) n = n.parentElement; return Boolean(n) })
+    const rail = await page.evaluate(() => { const chip = [...document.querySelectorAll('[data-atlas-page] a')].find((a) => a.getAttribute('href') === '/catalogo?category=ninos'); let n = chip; while (n && !(n.scrollWidth > n.clientWidth + 4 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowX))) n = n.parentElement; return Boolean(n) })
     assert.ok(rail, 'the category chips scroll sideways inside their own rail')
-    const squeezed = await page.evaluate(() => { const chips = ['/tecnologia', '/hogar', '/cocina', '/moda', '/belleza', '/deportes', '/mascotas', '/ninos'].map((h) => [...document.querySelectorAll(`[data-atlas-page] a[href="${h}"]`)].find((a) => a.closest('[style*="overflow"]') && a.getBoundingClientRect().height < 60)).filter(Boolean); return chips.filter((a, i) => a.scrollWidth > a.clientWidth + 1 || (i && a.getBoundingClientRect().left < chips[i - 1].getBoundingClientRect().right)).map((a) => a.textContent.trim()) })
+    const squeezed = await page.evaluate(() => { const chips = ['tecnologia', 'hogar', 'cocina', 'moda', 'belleza', 'deportes', 'mascotas', 'ninos'].map((c) => `/catalogo?category=${c}`).map((h) => [...document.querySelectorAll(`[data-atlas-page] a[href="${h}"]`)].find((a) => a.closest('[style*="overflow"]') && a.getBoundingClientRect().height < 60)).filter(Boolean); return chips.filter((a, i) => a.scrollWidth > a.clientWidth + 1 || (i && a.getBoundingClientRect().left < chips[i - 1].getBoundingClientRect().right)).map((a) => a.textContent.trim()) })
     assert.deepEqual(squeezed, [], 'no category chip is squeezed under its label or overlaps the previous one')
     await page.screenshot({ path: resolve(shots, 'mobile-home-fold-390.png') })
-    await page.locator('a[href="/buscar"]:visible').first().click()
-    await page.waitForURL((u) => u.pathname === '/buscar', { waitUntil: 'commit' }); await settle(page)
-    await page.getByRole('searchbox', { name: 'Buscar' }).fill('taza'); await page.getByRole('button', { name: 'Buscar', exact: true }).click()
-    await page.waitForURL((u) => u.searchParams.get('q') === 'taza')
+    // The header search is a real form: type, send with the keyboard's search key, land on the results.
+    const header = page.locator('form[role="search"][action="/buscar"] input[name="q"]:visible').first()
+    await header.tap(); await header.fill('taza'); await header.press('Enter')
+    await page.waitForURL((u) => u.pathname === '/buscar' && u.searchParams.get('q') === 'taza', { waitUntil: 'commit' })
     await page.getByText('Taza de Cerámica').first().waitFor(); await settle(page)
     assert.deepEqual(await cardNames(page), ['Taza de Cerámica'])
+    assert.equal(await page.locator('form[role="search"][action="/buscar"] input[name="q"]:visible').first().inputValue(), 'taza', 'the header field shows the query being viewed')
     await page.screenshot({ path: resolve(shots, 'flow-search-taza-390.png'), fullPage: true })
+    await ctx.close()
+  })
+
+  await step('desktop 1440: the header search sends any query to the results page and the list answers it', async () => {
+    const { ctx, page } = await newVisitor(1440)
+    await page.goto(`${origin}/nosotros`); await page.locator('[data-atlas-page]').first().waitFor()
+    const header = page.locator('form[role="search"][action="/buscar"] input[name="q"]:visible').first()
+    await header.fill('bocina'); await header.press('Enter')
+    await page.waitForURL((u) => u.pathname === '/buscar' && u.searchParams.get('q') === 'bocina', { waitUntil: 'commit' })
+    await page.getByText('Bocina Inteligente Nube').first().waitFor(); await settle(page)
+    assert.deepEqual(await cardNames(page), ['Bocina Inteligente Nube'])
+    await page.screenshot({ path: resolve(shots, 'flow-header-search-1440.png') })
     await ctx.close()
   })
 
@@ -480,14 +527,14 @@ async function visit() {
     return { pages: PAGES.length }
   })
 
-  await step('visitor: home category tile → category page (only its products) → product page by the bound name', async () => {
+  await step('visitor: home category tile → catalog filtered by the real category (only its products) → product page by the bound name', async () => {
     const { ctx, page } = await newVisitor(1440)
     await page.goto(`${origin}/`)
     await page.getByText('Lo de cada día, a un clic.').first().waitFor()
     const accent = await page.evaluate(() => getComputedStyle(document.querySelector('[data-atlas-page]') ?? document.documentElement).getPropertyValue('--atlas-color-accent').trim())
     assert.equal(accent.toLowerCase(), '#1f6f8b', 'the accent changed in Apariencia reaches the public site')
-    await page.locator('a[href="/tecnologia"]').filter({ hasText: /Ver Tecnología/ }).first().click()
-    await page.waitForURL((u) => u.pathname === '/tecnologia')
+    await page.locator('a[href="/catalogo?category=tecnologia"]').filter({ hasText: /Ver Tecnología/ }).first().click()
+    await page.waitForURL((u) => u.pathname === '/catalogo' && u.searchParams.get('category') === 'tecnologia')
     await page.getByText('Bocina Inteligente Nube').first().waitFor(); await settle(page)
     assert.deepEqual((await cardNames(page)).sort(), ['Audífonos Inalámbricos Brisa', 'Bocina Inteligente Nube', 'Reloj Inteligente Pulso'])
     const cards = page.locator('[data-atlas-page] li h3')
@@ -521,14 +568,17 @@ async function visit() {
     await ctx.close()
   })
 
-  await step('visitor: /ofertas lists only real discounts; the chip clears the filter', async () => {
+  await step('visitor: /ofertas opened directly lists only real discounts (the collection is set to offers); ?oferta=1 elsewhere adds a removable chip', async () => {
     const { ctx, page } = await newVisitor(1440)
-    await page.goto(`${origin}/`); await page.locator('a[href="/ofertas?oferta=1"]').first().click()
-    await page.waitForURL((u) => u.pathname === '/ofertas' && u.searchParams.get('oferta') === '1')
-    await page.getByText('Bocina Inteligente Nube').first().waitFor(); await settle(page)
-    assert.deepEqual((await cardNames(page)).sort(), [...ON_SALE].sort(), 'exactly the products whose compare price is above the price')
-    assert.ok(await page.getByRole('button', { name: 'Solo ofertas ×' }).isVisible())
+    await page.goto(`${origin}/ofertas`); await page.getByText('Bocina Inteligente Nube').first().waitFor(); await settle(page)
+    assert.deepEqual((await cardNames(page)).sort(), [...ON_SALE].sort(), 'exactly the products whose compare price is above the price, with no address parameter')
+    assert.equal(await page.getByRole('button', { name: 'Solo ofertas ×' }).count(), 0, 'the offers page has no removable chip: the filter is its design')
     await page.screenshot({ path: resolve(shots, 'flow-offers-1440.png'), fullPage: true })
+    await page.goto(`${origin}/`); await page.locator('a[href="/ofertas"]:visible').first().click()
+    await page.waitForURL((u) => u.pathname === '/ofertas' && !u.search, { waitUntil: 'commit' }); await page.getByText('Bocina Inteligente Nube').first().waitFor(); await settle(page)
+    assert.deepEqual((await cardNames(page)).sort(), [...ON_SALE].sort(), 'the template links reach the same list')
+    await page.goto(`${origin}/catalogo?oferta=1`); await page.getByText('Bocina Inteligente Nube').first().waitFor(); await settle(page)
+    assert.deepEqual((await cardNames(page)).sort(), [...ON_SALE].sort(), 'the address filter works on any collection')
     await page.getByRole('button', { name: 'Solo ofertas ×' }).click()
     await page.waitForURL((u) => !u.searchParams.has('oferta'))
     await page.getByText('Vela Aromática Ámbar').first().waitFor()
@@ -563,6 +613,93 @@ async function visit() {
     assert.equal(running, 0)
     await ctx.close()
   })
+
+  await step('categories: the catalog lists the company\'s real categories; no link of the site targets a missing page', async () => {
+    const { ctx, page } = await newVisitor(1440)
+    await page.goto(`${origin}/catalogo`); await page.locator('[data-atlas-page] li h3').first().waitFor(); await settle(page)
+    const chips = (await page.locator('[data-atlas-page] [role="group"][aria-label="Categorías"] button').allInnerTexts()).map((t) => t.trim())
+    assert.deepEqual(chips.filter((t) => t !== 'Todas').sort(), CATEGORIES.map(([, name]) => name).sort(), 'the catalog filter comes from the catalog categories, not from the template')
+    await page.locator('[data-atlas-page] [role="group"][aria-label="Categorías"] button', { hasText: 'Mascotas' }).click()
+    await page.waitForURL((u) => u.searchParams.get('category') === 'mascotas'); await settle(page)
+    assert.deepEqual((await cardNames(page)).sort(), ['Cama Redonda', 'Plato de Cerámica para Mascota'])
+    const broken = []
+    for (const path of PAGES) {
+      await page.goto(`${origin}${path}${query[path] ?? ''}`); await page.waitForLoadState('networkidle').catch(() => {})
+      for (const href of await page.$$eval('a[href^="/"]', (links) => links.map((l) => l.getAttribute('href')))) if (!PAGES.includes(new URL(href, origin).pathname)) broken.push(`${path} → ${href}`)
+    }
+    assert.deepEqual([...new Set(broken)], [], 'every internal link targets a page of the site')
+    await ctx.close()
+    return { categories: chips.length - 1, pagesCrawled: PAGES.length }
+  })
+
+  await step('newsletter: an invalid address never shows a confirmation; a valid one is recorded in the site form before the honest message', async () => {
+    const { ctx, page } = await newVisitor(1440)
+    await page.goto(`${origin}/`); await page.getByText('Novedades y ofertas en tu correo').first().waitFor()
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Suscribirme' }) }).first()
+    await form.scrollIntoViewIfNeeded(); await page.waitForTimeout(600)
+    const email = form.locator('input[type="email"]')
+    await email.fill('no-es-un-correo'); await form.getByRole('button', { name: 'Suscribirme' }).click()
+    assert.equal(await email.evaluate((el) => el.validity.valid), false, 'the browser blocks a malformed address')
+    // Without browser validation the server is the one that refuses it.
+    await form.evaluate((el) => { el.noValidate = true })
+    await form.getByRole('button', { name: 'Suscribirme' }).click(); await page.waitForTimeout(2500)
+    assert.equal(await page.getByText('Recibimos tu correo. Gracias por tu interés.').count(), 0, 'no confirmation for an address the server refused')
+    const address = `boletin-${engine}-${stamp}@example.test`
+    await email.fill(address); await form.getByRole('button', { name: 'Suscribirme' }).click()
+    await page.getByText('Recibimos tu correo. Gracias por tu interés.').first().waitFor({ timeout: 20000 })
+    await page.screenshot({ path: resolve(shots, 'flow-newsletter-1440.png') })
+    const forms = await call('GET', `/website/forms?siteId=${site.siteId}`)
+    const newsletter = (forms.data ?? forms).find((f) => f.name === 'Newsletter')
+    assert.ok(newsletter, 'the newsletter is a real form of the site')
+    const subs = await call('GET', `/website/forms/${newsletter.id}/submissions?pageSize=100`)
+    const rows = JSON.stringify(subs)
+    assert.ok(rows.includes(address), 'the valid address is stored as a submission')
+    assert.ok(!rows.includes('no-es-un-correo'), 'the malformed address was not stored')
+    await ctx.close()
+    return { form: newsletter.id }
+  })
+
+  await step('home: tablet and phone are shorter than the accepted-design baseline (9,068 px at 834, 7,775 px at 390)', async () => {
+    const heights = {}
+    for (const width of [834, 390]) {
+      const { ctx, page } = await newVisitor(width)
+      await page.goto(`${origin}/`); await page.locator('[data-atlas-page] li h3').first().waitFor(); await settle(page)
+      heights[width] = await page.evaluate(() => document.documentElement.scrollHeight)
+      await ctx.close()
+    }
+    assert.ok(heights[834] <= 9068 * 0.75, `834: ${heights[834]} px`); assert.ok(heights[390] <= 7775 * 0.9, `390: ${heights[390]} px`)
+    return { heights }
+  })
+
+  for (const width of [1440, 834, 390]) {
+    await step(`cards ${width}: in every row the price and the add button line up (long names, discounts, brands, options)`, async () => {
+      const { ctx, page } = await newVisitor(width)
+      const report = {}
+      for (const path of ['/catalogo', '/ofertas']) {
+        await page.goto(`${origin}${path}`); await page.locator('[data-atlas-page] li h3').first().waitFor(); await settle(page)
+        const rows = await page.evaluate(() => {
+          const items = [...document.querySelectorAll('[data-atlas-page] ul > li')].filter((li) => li.querySelector('h3'))
+          const byRow = new Map()
+          for (const li of items) {
+            const top = Math.round(li.getBoundingClientRect().top)
+            // The card's own action, whatever it says (Agregar, Elegir opción, Agotado): the last link or button.
+            const button = [...li.querySelectorAll('a, button')].filter((el) => el.textContent.trim() && !el.closest('h3')).at(-1)
+            const price = [...li.querySelectorAll('*')].find((el) => /^\$[\d,]+\.\d{2}$/.test(el.textContent.trim()) && !el.children.length)
+            if (!button || !price) continue
+            const row = byRow.get(top) ?? []; row.push({ name: li.querySelector('h3').textContent.trim(), button: Math.round(button.getBoundingClientRect().top), price: Math.round(price.getBoundingClientRect().top) }); byRow.set(top, row)
+          }
+          return [...byRow.values()].filter((r) => r.length > 1)
+        })
+        const off = rows.filter((r) => Math.max(...r.map((c) => c.button)) - Math.min(...r.map((c) => c.button)) > 2 || Math.max(...r.map((c) => c.price)) - Math.min(...r.map((c) => c.price)) > 2)
+        assert.deepEqual(off, [], `${path}: cards in one row do not line up`)
+        report[path] = rows.length
+        await page.locator('[data-atlas-page] ul > li h3').first().scrollIntoViewIfNeeded(); await page.waitForTimeout(400)
+        await page.screenshot({ path: resolve(shots, `cards-aligned${path.replace('/', '-')}-${width}.png`) })
+      }
+      await ctx.close()
+      return { rows: report }
+    })
+  }
 
   await step('isolation: another company cannot read or change this site', async () => {
     const other = { Authorization: headers().Authorization, 'X-Runly-Company-Id': lab.other }
@@ -619,7 +756,7 @@ async function visit() {
       await settle(page); await page.screenshot({ path: resolve(shots, `flow-product-option-${width}.png`), fullPage: true })
       await page.getByRole('button', { name: 'Agregar al carrito' }).first().click()
       // A simple product straight from a card.
-      await page.goto(`${origin}/hogar`); await page.getByText('Vela Aromática Ámbar').first().waitFor()
+      await page.goto(`${origin}/catalogo?category=hogar`); await page.getByText('Vela Aromática Ámbar').first().waitFor()
       await page.locator('[data-atlas-page] li').filter({ has: page.locator('h3', { hasText: 'Vela Aromática Ámbar' }) }).getByRole('button', { name: 'Agregar' }).click()
       await page.goto(`${origin}/carrito`)
       await page.getByText('Botella Térmica').first().waitFor(); await page.getByText('Vela Aromática Ámbar').first().waitFor()
@@ -644,8 +781,96 @@ async function visit() {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// PHASE volume: a larger catalog in the same store (120 more products in one category, three brands, every fifth one
+// discounted). The first engine seeds and republishes; both measure pagination, search, filters, sorting and timing.
+// ---------------------------------------------------------------------------------------------------------------------
+const VOLUME = 120
+const volumeName = (i) => `Artículo de volumen ${String(i).padStart(3, '0')}`
+async function volume() {
+  const site = JSON.parse(readFileSync(siteFile, 'utf8'))
+  const origin = `http://${site.hostname}:${publicPort}`
+  await step(`volume: ${VOLUME} more products in the store, selected and published`, async () => {
+    const found = await call('GET', '/catalog/products?limit=200&search=volumen')
+    const ids = (found.items ?? found.data ?? found).filter((p) => /^Artículo de volumen \d{3}$/.test(p.name)).map((p) => p.id)
+    const category = (await call('GET', '/catalog/categories')).find?.((c) => c.slug === 'volumen') ?? await call('POST', '/catalog/categories', { name: 'Volumen', slug: 'volumen', position: 20 })
+    const cover = ids.length ? null : await upload('p-blocks')
+    for (let i = 1; i <= VOLUME && ids.length < VOLUME; i++) {
+      const price = 100 + i * 7
+      const row = await call('POST', '/catalog/products', { name: volumeName(i), slug: `articulo-volumen-${i}-${stamp}`, description: 'Producto de volumen del laboratorio: no se vende ni se cobra.', product_type: 'SIMPLE', price, ...(i % 5 === 0 && { compare_price: Math.round(price * 1.25) }), sku: `MV-${i}-${stamp}`, currency: 'MXN', published: true, cover_asset_id: cover, images: [cover], track_stock: false, category_id: category.id })
+      ids.push(row.id)
+    }
+    if (cover) {
+    const csv = ['SKU,Nombre,Marca', ...ids.map((_, k) => `MV-${k + 1}-${stamp},"${volumeName(k + 1)}","${['Norte', 'Sur', 'Este'][k % 3]}"`)].join('\n')
+    const form = new FormData(); form.set('file', new File([csv], 'marcas.csv', { type: 'text/csv' }))
+    assert.ok((await fetch(`${lab.urls.api}/catalog/import/apply`, { method: 'POST', headers: headers(), body: form })).ok, 'brand import')
+    }
+    assert.equal(ids.length, VOLUME)
+    let fresh = await call('GET', `/website/sites/${site.siteId}`)
+    await call('PUT', `/website/sites/${site.siteId}/catalog/selection`, { productIds: [...site.products.map((p) => p.id), ...ids], expectedRevision: Number(fresh.draftRevision) })
+    fresh = await call('GET', `/website/sites/${site.siteId}`)
+    const created = await call('POST', `/website/sites/${site.siteId}/releases`, { kind: 'builder', baseReleaseId: fresh.activeReleaseId ?? null, expectedDraftRevision: String(fresh.draftRevision), expectedPublicationRevision: String(fresh.publicationRevision), changes: { publishPageIds: [site.pages['/catalogo']], unpublishPageIds: [], includeThemeAndMenus: false } })
+    let release = created
+    for (let i = 0; release.state === 'preparing' && i < 80; i++) { await new Promise((r) => setTimeout(r, 1500)); release = await call('GET', `/website/sites/${site.siteId}/releases/${created.id}`) }
+    assert.equal(release.state, 'ready', `release ${release.failureCode ?? ''}`)
+    await call('POST', `/website/sites/${site.siteId}/publication/activate`, { releaseId: release.id, manifestHash: release.manifestHash, expectedDraftRevision: String(release.draftRevision), expectedPublicationRevision: String(release.publicationRevision) })
+    return { seeded: ids.length }
+  })
+
+  const total = site.products.length + VOLUME, pages = Math.ceil(total / 20)
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'es-MX' }), page = await ctx.newPage(); watch(page); lastPage = page
+  const names = () => page.locator('[data-atlas-page] li h3').allInnerTexts()
+  const timed = async (url, until) => { const t = Date.now(); await page.goto(url); await until(); return Date.now() - t }
+  await step(`volume ${engine}: ${total} products paginate (20 a page), every page answers fast`, async () => {
+    const first = await timed(`${origin}/catalogo`, () => page.getByText(`Página 1 de ${pages}`).waitFor({ timeout: 20000 }))
+    assert.equal((await names()).length, 20)
+    const seen = new Set(await names())
+    const turns = []
+    for (let n = 2; n <= pages; n++) {
+      const before = await names(), t = Date.now()
+      await page.getByRole('button', { name: 'Siguiente', exact: true }).click(); await page.getByText(`Página ${n} de ${pages}`).waitFor()
+      // The page label updates first; the turn ends when the new cards are on screen.
+      await page.waitForFunction((prev) => { const now = [...document.querySelectorAll('[data-atlas-page] li h3')].map((h) => h.innerText); return now.length > 0 && now.every((n) => !prev.includes(n)) }, before); turns.push(Date.now() - t)
+      assert.equal(new URL(page.url()).searchParams.get('page'), String(n), 'the page number is in the address')
+      for (const name of await names()) seen.add(name)
+    }
+    assert.equal(seen.size, total, 'every product appears exactly once across the pages')
+    assert.equal((await names()).length, total - (pages - 1) * 20, 'the last page holds the rest')
+    const reload = await timed(page.url(), () => page.getByText(`Página ${pages} de ${pages}`).waitFor())
+    assert.ok(first < 6000 && Math.max(...turns) < 4000, `first ${first} ms, slowest page turn ${Math.max(...turns)} ms`)
+    return { firstMs: first, slowestTurnMs: Math.max(...turns), reloadLastPageMs: reload, pages }
+  })
+  await step(`volume ${engine}: search, category and brand filters, offers and sorting stay exact at volume`, async () => {
+    const search = await timed(`${origin}/buscar?q=${encodeURIComponent(volumeName(77))}`, () => page.getByText(volumeName(77)).first().waitFor())
+    assert.deepEqual(await names(), [volumeName(77)])
+    await page.goto(`${origin}/catalogo?category=volumen&sort=price-asc`); await page.getByText(`Página 1 de ${VOLUME / 20}`).waitFor()
+    assert.deepEqual((await names()).slice(0, 3), [volumeName(1), volumeName(2), volumeName(3)])
+    await page.goto(`${origin}/catalogo?category=volumen&sort=price-desc`); await page.getByText(volumeName(VOLUME)).first().waitFor()
+    assert.equal((await names())[0], volumeName(VOLUME))
+    await page.goto(`${origin}/catalogo?category=volumen&brand=Sur&sort=name`); await page.getByText(volumeName(2)).first().waitFor()
+    const sur = await names()
+    assert.ok(sur.length === 20 && sur.every((n) => (Number(n.slice(-3)) - 2) % 3 === 0), 'brand filter: only Sur')
+    assert.deepEqual(sur, [...sur].sort((a, b) => a.localeCompare(b, 'es')), 'sorted by name')
+    await page.goto(`${origin}/ofertas`); await page.getByText(/Página 1 de \d+/).waitFor({ timeout: 20000 })
+    const offerPages = Number((await page.getByText(/Página 1 de \d+/).textContent()).match(/de (\d+)/)[1])
+    assert.equal(offerPages, Math.ceil((VOLUME / 5 + 7) / 20), '/ofertas pages through every real discount')
+    await page.screenshot({ path: resolve(shots, 'volume-catalog-1440.png') })
+    return { searchMs: search, offerPages }
+  })
+  await ctx.close()
+  if (engine === 'webkit') await removeVolume() // the last engine leaves the lab catalog as the build phase expects it
+}
+async function removeVolume() {
+  await step('volume: remove the lab volume products', async () => {
+    const found = await call('GET', '/catalog/products?limit=500&search=volumen')
+    const rows = (found.items ?? found.data ?? found).filter((p) => /^Artículo de volumen \d{3}$/.test(p.name))
+    for (const row of rows) await call('DELETE', `/catalog/products/${row.id}`)
+    return { removed: rows.length }
+  })
+}
+
 try {
-  if (phase === 'build') await build(); else await visit()
+  if (phase === 'build') await build(); else if (phase === 'volume') await volume(); else if (phase === 'volume-clean') await removeVolume(); else await visit()
 } finally {
   await browser.close()
   const out = { phase, engine, at: new Date().toISOString(), results, serverErrors, browserErrors, abortedOnNavigation, payments: 'simulated' }

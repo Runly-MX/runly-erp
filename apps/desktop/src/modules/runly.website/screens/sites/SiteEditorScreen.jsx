@@ -397,12 +397,12 @@ export default function SiteEditorScreen({ siteId, pageId, standalone = false })
             <div><AlertTitle>Solo lectura</AlertTitle><AlertDescription>No tienes permiso para guardar cambios en esta página. Puedes mirarla, pero el editor no guardará.</AlertDescription></div>
           </Alert>
         )}
-        {draftIssues.includes('unknown_block_type') && (
-          <Alert variant="warning" className="m-3 w-auto" role="status">
+        {['unknown_block_type', 'component_unresolved'].filter((code) => draftIssues.includes(code)).map((code) => (
+          <Alert key={code} variant="warning" className="m-3 w-auto" role="status">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            <div><AlertTitle>{describeCode('unknown_block_type').title}</AlertTitle><AlertDescription>{describeCode('unknown_block_type').message}</AlertDescription></div>
+            <div><AlertTitle>{describeCode(code).title}</AlertTitle><AlertDescription>{describeCode(code).message}</AlertDescription></div>
           </Alert>
-        )}
+        ))}
         {incompatibleDraft && (
           <Alert variant="warning" className="m-3 w-auto" role="status">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />

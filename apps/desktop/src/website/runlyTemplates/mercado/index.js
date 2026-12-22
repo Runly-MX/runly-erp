@@ -53,7 +53,7 @@ export const mercadoNextTemplate = {
   label: 'Mercado · General Commerce',
   description: 'Tienda generalista multicategoría: portada bento, categorías visuales, búsqueda, ofertas reales, ficha, carrito, cuenta y pedidos sobre el catálogo real.',
   color: '#14432F',
-  cover: img('hero-main'),
+  cover: img('cover'), // a real 800x500 capture of the published home (16:10 like the wizard card)
   premium: true,
   themeTokens: MERCADO_THEME,
   assetRoot: ASSET_ROOT,

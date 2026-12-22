@@ -25134,7 +25134,8 @@
         "sort": "",
         "detailHref": "/producto",
         "showBrandFilter": false,
-        "showStockFilter": false
+        "showStockFilter": false,
+        "onSale": false
       },
       "fields": {
         "categorySlug": {
@@ -25154,6 +25155,10 @@
             "price-desc",
             "name"
           ]
+        },
+        "onSale": {
+          "type": "toggle",
+          "label": "Solo productos en oferta"
         },
         "detailHref": {
           "type": "link",
@@ -26375,6 +26380,76 @@
         "accountHref": {
           "type": "link",
           "label": "Página de inicio de sesión"
+        }
+      }
+    },
+    {
+      "type": "CatalogSearchBlock",
+      "label": "Búsqueda del catálogo",
+      "category": "atlas-ecommerce",
+      "group": "ecommerce",
+      "slots": [],
+      "defaultProps": {
+        "action": "/buscar",
+        "placeholder": "Buscar productos, marcas y más",
+        "buttonLabel": "Buscar",
+        "showButton": true,
+        "height": 44,
+        "cornerRadius": 12,
+        "backgroundColor": "",
+        "borderColor": "",
+        "textColor": "",
+        "buttonColor": "",
+        "buttonTextColor": ""
+      },
+      "fields": {
+        "action": {
+          "type": "link",
+          "label": "Página de resultados"
+        },
+        "placeholder": {
+          "type": "text",
+          "label": "Texto de ayuda"
+        },
+        "buttonLabel": {
+          "type": "text",
+          "label": "Texto del botón"
+        },
+        "showButton": {
+          "type": "toggle",
+          "label": "Mostrar botón"
+        },
+        "height": {
+          "type": "number",
+          "label": "Altura (px)",
+          "min": 36,
+          "max": 64
+        },
+        "cornerRadius": {
+          "type": "number",
+          "label": "Radio de las esquinas",
+          "min": 0,
+          "max": 200
+        },
+        "backgroundColor": {
+          "type": "color",
+          "label": "Fondo del campo"
+        },
+        "borderColor": {
+          "type": "color",
+          "label": "Borde del campo"
+        },
+        "textColor": {
+          "type": "color",
+          "label": "Color del texto"
+        },
+        "buttonColor": {
+          "type": "color",
+          "label": "Fondo del botón"
+        },
+        "buttonTextColor": {
+          "type": "color",
+          "label": "Texto del botón"
         }
       }
     },

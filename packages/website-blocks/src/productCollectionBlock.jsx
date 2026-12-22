@@ -21,7 +21,8 @@ export async function loadProducts({ props, query, ctx, edit, related }) {
     sort: query.sort || props.sort || undefined,
     search: query.search || undefined,
     inStock: query.inStock ? 'true' : undefined,
-    onSale: query.onSale ? 'true' : undefined,
+    // A collection set to offers only (an offers page opened directly) and the ?oferta=1 address filter both ask for real discounts.
+    onSale: query.onSale || props.onSale === true ? 'true' : undefined,
     limit: props.limit,
     offset: (query.page - 1) * props.limit,
   }
@@ -52,17 +53,18 @@ const engineCollection = atlas.useScopePreview ? createCollectionBlock({
   category: 'atlas-ecommerce',
   source: 'product',
   starterCardId: 'atlas-composed-product-card',
-  defaultProps: { categorySlug: '', brand: '', sort: '', detailHref: '/producto', showBrandFilter: false, showStockFilter: false },
+  defaultProps: { categorySlug: '', brand: '', sort: '', detailHref: '/producto', showBrandFilter: false, showStockFilter: false, onSale: false },
   fields: {
     categorySlug: { type: 'text', label: 'Slug de categoría (opcional)' },
     brand: { type: 'text', label: 'Marca (opcional)' },
     sort: { type: 'select', label: 'Orden inicial', options: PRODUCT_SORTS },
+    onSale: { type: 'toggle', label: 'Solo productos en oferta' },
     detailHref: { type: 'link', label: 'Página de detalle del producto' },
     showBrandFilter: { type: 'toggle', label: 'Filtro por marca' },
     showStockFilter: { type: 'toggle', label: 'Filtro «solo disponibles»' },
   },
   groups: [
-    { label: 'Catálogo', fields: ['categorySlug', 'brand', 'sort', 'limit', 'detailHref'] },
+    { label: 'Catálogo', fields: ['categorySlug', 'brand', 'onSale', 'sort', 'limit', 'detailHref'] },
     { label: 'Búsqueda y filtros', fields: ['showSearch', 'showSort', 'showCategoryFilter', 'showBrandFilter', 'showStockFilter', 'pagination'] },
   ],
   sorts: PRODUCT_SORTS,

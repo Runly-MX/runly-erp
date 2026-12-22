@@ -1,5 +1,6 @@
 import { normalizeWebsiteDocument, websiteDocumentHash } from '../../services/website-draft-service.js'
 import { BLOCK_CATALOG } from './page-document.js'
+import { expandSyncedComponents } from '../../services/website-release-service.js'
 import { websiteAccessFromRequest, websiteErrorHandler } from '../../services/website-authorization-service.js'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -189,7 +190,14 @@ export function createPagesRouter({ websiteSvc, requirePermission }) {
     let document = page.draftBuilderData, issues = []
     try { document = normalizeWebsiteDocument(document ?? {}, { strict: true }) } catch (error) { issues = [error.code ?? 'validation_failed'] }
     const known = new Set(BLOCK_CATALOG.blocks.map(block => block.type))
-    if (document && typeof document === 'object' && Object.values(document.blocks ?? {}).some(block => !known.has(block?.type))) issues.push('unknown_block_type')
+    // Check the tree the release checks: synced-component references expand to their definitions first, and a
+    // reference the site cannot resolve is reported as such instead of as an unknown block.
+    let checked = document
+    if (!issues.length && document && typeof document === 'object') {
+      try { checked = expandSyncedComponents(document, (await websiteSvc.getSiteComponents({ access: websiteAccessFromRequest(c), companyId: c.get('companyId'), siteId: c.req.param('siteId') })).components) }
+      catch (error) { if (error?.code !== 'component_unresolved') throw error; issues.push('component_unresolved'); checked = { ...document, blocks: Object.fromEntries(Object.entries(document.blocks ?? {}).filter(([, block]) => block?.type !== 'ComponentRefBlock')) } }
+    }
+    if (checked && typeof checked === 'object' && Object.values(checked.blocks ?? {}).some(block => !known.has(block?.type))) issues.push('unknown_block_type')
     c.header('Cache-Control', 'no-store')
     return c.json({ data: { pageId: page.id, siteId: page.siteId, revision: page.revision, document, documentHash: websiteDocumentHash(document), metadata: page.draftMetadata, seo: page.draftSeo, issues } })
   })

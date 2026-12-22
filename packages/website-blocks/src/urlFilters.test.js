@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readUrlFilters, writeUrlFilters } from './urlFilters.js'
+import { readUrlFilters, writeUrlFilters, searchAction } from './urlFilters.js'
 
 const sorts = [{ value: '' }, { value: 'price-asc' }]
 test('URL filters are read only when valid', () => {
@@ -17,4 +17,10 @@ test('offers: ?oferta=1 only, and clearing it removes the key', () => {
   assert.deepEqual(readUrlFilters('?oferta=1&category=hogar', { sorts }), { category: 'hogar', onSale: true })
   assert.deepEqual(readUrlFilters('?oferta=si', { sorts }), {})
   assert.equal(writeUrlFilters('?oferta=1&category=hogar', { category: 'hogar', search: '', brand: '', sort: '', page: 1, inStock: false, onSale: false }), '?category=hogar')
+})
+
+test('a search form only targets a page of the same site', () => {
+  assert.equal(searchAction('/buscar'), '/buscar')
+  assert.equal(searchAction(' /catalogo '), '/catalogo')
+  for (const bad of ['https://otro.example/buscar', '//otro.example', 'javascript:alert(1)', '/buscar?q=x', '', null]) assert.equal(searchAction(bad), '/buscar')
 })

@@ -62,7 +62,7 @@ export function createCollectionBlock(config) {
     const [state, setState] = useState({ status: live || edit ? 'loading' : 'design', items: [], total: 0 })
     const [facets, setFacets] = useState({})
     const [attempt, setAttempt] = useState(0)
-    const key = JSON.stringify([props.categorySlug, props.brand, props.sort, pageSize, props.detailHref, props.bookingPage, query, parentScope?.values?.detailLink?.href ?? null])
+    const key = JSON.stringify([props.categorySlug, props.brand, props.sort, props.onSale, pageSize, props.detailHref, props.bookingPage, query, parentScope?.values?.detailLink?.href ?? null])
 
     useEffect(() => {
       if (!live && !edit) return undefined
@@ -93,7 +93,8 @@ export function createCollectionBlock(config) {
     const hasEmptyDesign = (ctx.childIds?.('empty') ?? []).length > 0
     // ?oferta=1 (links to an offers page) has no field of its own: a removable chip says the list only shows discounts.
     // The server cannot see the address filter, so the chip appears after hydration (an extra node would break it).
-    const saleChip = hydrated && config.source === 'product' && query.onSale && <button type="button" className="rdc-ctl rdc-chip" aria-pressed="true" onClick={() => set({ onSale: false })}>Solo ofertas ×</button>
+    // A collection set to offers only has no chip: that filter is part of its design, not of the address.
+    const saleChip = hydrated && config.source === 'product' && query.onSale && props.onSale !== true && <button type="button" className="rdc-ctl rdc-chip" aria-pressed="true" onClick={() => set({ onSale: false })}>Solo ofertas ×</button>
     const toolbar = ((props.showSearch && config.search !== false) || props.showSort || wantsFacets || (config.source === 'product' && props.showStockFilter) || saleChip) && (
       <div role="group" aria-label="Buscar y filtrar" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 20 }}>
         {props.showSearch && config.search !== false && <form role="search" onSubmit={(e) => { e.preventDefault(); set({ search: draft.trim().slice(0, 100) }) }} style={{ display: 'flex', gap: 8, flex: '1 1 220px' }}>

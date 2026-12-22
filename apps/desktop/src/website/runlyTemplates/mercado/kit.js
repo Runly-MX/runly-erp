@@ -25,7 +25,12 @@ export const pad = (y, x = 40, { tablet = Math.round(y * 0.75), mobile = Math.ro
   mobilePaddingTop: mobile, mobilePaddingBottom: mobile, mobilePaddingLeft: mobileX, mobilePaddingRight: mobileX,
 })
 /** Full-bleed band, content held to the 2xl container. */
-export const band = (props = {}) => ({ fullBleed: true, containerPreset: '2xl', gap: 32, mobileGap: 20, ...pad(72), ...props })
+// Tablet and phone spacing follows the section's own desktop spacing (60 % and 45 %), so a tight section stays tight
+// on small screens instead of falling back to the default band rhythm.
+export const band = (props = {}) => {
+  const top = props.paddingTop ?? 72, bottom = props.paddingBottom ?? 72
+  return { fullBleed: true, containerPreset: '2xl', gap: 32, tabletGap: 24, mobileGap: 20, ...pad(72), tabletPaddingTop: Math.round(top * 0.6), tabletPaddingBottom: Math.round(bottom * 0.6), mobilePaddingTop: Math.round(top * 0.45), mobilePaddingBottom: Math.round(bottom * 0.45), ...props }
+}
 export const reveal = (delay = 0, preset = 'slide-fade-up') => ({ _animation: { preset, duration: 600, delay, easing: 'ease-out', distance: 16, once: true }, _scrollReveal: true })
 export const lift = { _hover: { scale: '', shadow: 'md', brightness: 100, duration: 250, easing: 'ease-out', lift: 3, focus: true } }
 export const zoom = { _hover: { scale: '1.04', shadow: '', brightness: 100, duration: 500, easing: 'ease-out', focus: true } }

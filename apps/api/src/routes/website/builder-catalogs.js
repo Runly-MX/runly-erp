@@ -35,6 +35,9 @@ export const WEBSITE_BUILDER_CATALOG_IDENTITIES=Object.freeze({
   '0.15.0': Object.freeze({
     '693d0ade45c5ddb066b35c4818b6be3dcf83e1b0896c40f987ee792d577aea96':require('./builder-catalogs/0.15.0.json'),
     '6652dcfac2f3e6c323d1faca0dbd0af459bb15cfa5aebdfdc54f931ee74c2c8e':require('./builder-catalogs/0.15.0-erp.json'),
+    // Same Atlas 0.15.0 renderer; the ERP store blocks gain «Solo productos en oferta» on the product collection and the
+    // catalog search field (Mercado Next). The earlier digests stay valid, so existing packages keep opening.
+    'ff0229b599bf6c8e795743b3be30fd95ff9d2d5bd47a4e1d6f8e6b41adff6ec4':require('./builder-catalogs/0.15.0-erp-commerce.json'),
   }),
   '0.14.0': Object.freeze({
     '54ba76096c5027ad9c8583020bfd9315ae36d9a7befd18e012ed6125b84592d6':require('./builder-catalogs/0.14.0.json'),

@@ -20,3 +20,6 @@ export function writeUrlFilters(search, query) {
   const out = params.toString()
   return out ? `?${out}` : ''
 }
+
+/** Results page of a search form: same-site paths only, so a query is never sent to another origin. */
+export const searchAction = (value) => (typeof value === 'string' && /^\/(?!\/)[^?#\s]*$/.test(value.trim()) ? value.trim() : '/buscar')
