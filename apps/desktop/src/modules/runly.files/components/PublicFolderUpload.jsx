@@ -4,6 +4,26 @@ import { CheckCircle2, CircleAlert, Loader2, Upload } from "lucide-react";
 import { getApiUrl } from "../../../lib/runtimeConfig.js";
 
 const CONCURRENCY = 3;
+const REASONS = { agotado: "El enlace ya no acepta más archivos.", vencido: "El enlace ya venció.", revocado: "El enlace fue revocado." };
+
+async function postJson(url, body) {
+  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(REASONS[json.reason] ?? json.error ?? "No se pudo subir.");
+  return json;
+}
+
+function putWithProgress(url, file, type, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    xhr.setRequestHeader("Content-Type", type);
+    xhr.upload.onprogress = (event) => event.lengthComputable && onProgress(Math.round((event.loaded / event.total) * 100));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(xhr.status === 413 ? "El servidor rechazó el archivo por su tamaño." : "La subida no se completó.")));
+    xhr.onerror = () => reject(new Error("Se perdió la conexión durante la subida."));
+    xhr.send(file);
+  });
+}
 const dateLabel = (value) => new Date(value).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 // Anonymous upload page of a runly.files folder link (spec 2026-12-23-files-folder-upload-links-design).
@@ -17,23 +37,20 @@ export function PublicFolderUpload({ token, data }) {
   const imagesOnly = data.mode === "upload_images";
   const patch = (id, change) => setItems((list) => list.map((item) => (item.id === id ? { ...item, ...change } : item)));
 
+  // Three steps: permission (start), bytes straight to Storage with progress, then confirmation (complete).
   async function sendOne(item) {
     if (item.file.size > data.maxBytes) return patch(item.id, { state: "error", error: `Supera el límite de ${formatBytes(data.maxBytes)}.` });
-    patch(item.id, { state: "uploading" });
-    const form = new FormData();
-    form.append("file", item.file);
-    if (name.trim()) form.append("name", name.trim());
+    patch(item.id, { state: "uploading", progress: 0, error: null });
+    const base = `${getApiUrl()}/public/folders/${encodeURIComponent(token)}/upload`;
+    const type = item.file.type || "application/octet-stream";
     try {
-      const response = await fetch(`${getApiUrl()}/public/folders/${encodeURIComponent(token)}/upload`, { method: "POST", body: form });
-      const json = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const message = json.reason === "agotado" ? "El enlace ya no acepta más archivos." : json.reason === "vencido" ? "El enlace ya venció." : json.error;
-        return patch(item.id, { state: "error", error: message ?? "No se pudo subir." });
-      }
-      if (json.data?.remaining != null) setRemaining(json.data.remaining);
+      const started = await postJson(`${base}/start`, { name: item.file.name, type, size: item.file.size, senderName: name.trim() || undefined });
+      if (started.data?.remaining != null) setRemaining(started.data.remaining);
+      await putWithProgress(started.data.uploadUrl, item.file, type, (progress) => patch(item.id, { progress }));
+      await postJson(`${base}/complete`, { ticket: started.data.ticket });
       patch(item.id, { state: "done" });
-    } catch {
-      patch(item.id, { state: "error", error: "Sin conexión. Intenta de nuevo." });
+    } catch (error) {
+      patch(item.id, { state: "error", error: error.message || "No se pudo subir." });
     }
   }
 
@@ -111,7 +128,7 @@ export function PublicFolderUpload({ token, data }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm" title={item.file.name}>{item.file.name}</p>
                   <p className={cn("text-xs", item.error ? "text-[hsl(var(--destructive))]" : "text-[hsl(var(--muted-foreground))]")}>
-                    {item.error ?? `${formatBytes(item.file.size)} · ${item.state === "done" ? "Enviado" : item.state === "uploading" ? "Subiendo" : "En espera"}`}
+                    {item.error ?? `${formatBytes(item.file.size)} · ${item.state === "done" ? "Enviado" : item.state === "uploading" ? `Subiendo ${item.progress ?? 0}%` : "En espera"}`}
                   </p>
                 </div>
                 {item.state === "error" && !closed && (

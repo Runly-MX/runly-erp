@@ -207,7 +207,9 @@ services:
       DATABASE_URL: postgres://supabase_storage_admin:${SUPABASE_POSTGRES_PASSWORD}@supabase-db:5432/postgres
       STORAGE_PUBLIC_URL: ${RUNLY_SUPABASE_PUBLIC_URL:-http://localhost:8000}
       REQUEST_ALLOW_X_FORWARDED_PATH: "true"
-      FILE_SIZE_LIMIT: "52428800"
+      # Global upload ceiling of Storage (bytes). Raise it with RUNLY_STORAGE_FILE_SIZE_LIMIT in the instance env file
+      # (plus the host proxy body limit) before raising FILES_PUBLIC_UPLOAD_MAX_MB on the API.
+      FILE_SIZE_LIMIT: "${RUNLY_STORAGE_FILE_SIZE_LIMIT:-52428800}"
       STORAGE_BACKEND: file
       GLOBAL_S3_BUCKET: stub
       FILE_STORAGE_BACKEND_PATH: /var/lib/storage

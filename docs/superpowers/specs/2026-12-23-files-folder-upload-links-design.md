@@ -40,3 +40,16 @@ sender, files larger than the normal 10 MB cap.
 
 Route tests: upload link hides contents, upload stores into the folder and counts one use, image-only mode refuses a
 PDF, an exhausted or trashed-folder link refuses. Lint, web build.
+
+## Revision 2026-12-23: direct upload, larger files
+
+The single multipart `POST /public/folders/:token/upload` (bytes through the API, 10 MB) is replaced by:
+
+- `POST .../upload/start { name, type, size, senderName }`: validates the link, size and type, reserves one use and
+  returns a ticket plus a Storage signed upload URL (rewritten to the public Supabase domain).
+- The browser PUTs the file to that URL with progress.
+- `POST .../upload/complete { ticket }`: checks the stored object exists with the declared size, then creates the
+  FileAsset (folder scope rules, owner = link creator, `files.file.created`). A ticket not completed in 2 hours gives
+  its use back and its object is removed. Tickets live in the API process (single API container).
+- The per-file cap is `FILES_PUBLIC_UPLOAD_MAX_MB` (default 50), bounded in practice by Storage's `FILE_SIZE_LIMIT`
+  (`RUNLY_STORAGE_FILE_SIZE_LIMIT` on installer instances) and the proxy body limit in front of Supabase.

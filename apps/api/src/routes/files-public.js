@@ -2,6 +2,7 @@
 // as one use, returns short-lived signed URLs and, in "view" mode, no download
 // URL. Path-scoped only; never add a root use('*') (see the load-bearing note
 // next to the chat/calls routers in index.js).
+import { randomBytes } from "node:crypto";
 import { Hono } from "hono";
 import { createTokenBucketLimiter } from "../lib/token-bucket-limiter.js";
 import { linkStatus } from "../services/module-public-links-service.js";
@@ -15,8 +16,9 @@ const PUBLIC_URL_SECONDS = 300;
 const WEBSITE_BUCKET_NAME = "runly-website";
 const FOLDER_PAGE_FILES = 200;
 const FOLDER_ZIP_MAX_FILES = 2000;
-// Public upload links: same per-file cap as a normal upload (files-service MAX_FILE_SIZE_BYTES).
-const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+// Public upload links send bytes straight to Storage: the cap is FILES_PUBLIC_UPLOAD_MAX_MB, which must not exceed the
+// storage service's FILE_SIZE_LIMIT (50 MB in a default self-hosted install) nor the proxy body limit in front of it.
+const DEFAULT_UPLOAD_MAX_MB = 50;
 const isMediaUpload = (file) => /^(image|video)\//i.test(file?.type ?? "") || needsDisplayCopy({ mimeType: file?.type, originalName: file?.name });
 
 const clientIp = (c) => sharedClientIp(c)
@@ -28,7 +30,8 @@ export function createFilesPublicRouter({
   filesService = null,
   limiter = createTokenBucketLimiter({ capacity: 30, refillPerSecond: 0.5 }),
   // One request per file: a sender drops dozens of photos at once.
-  uploadLimiter = createTokenBucketLimiter({ capacity: 60, refillPerSecond: 1 }),
+  uploadLimiter = createTokenBucketLimiter({ capacity: 120, refillPerSecond: 2 }),
+  uploadMaxBytes = (Number(process.env.FILES_PUBLIC_UPLOAD_MAX_MB) || DEFAULT_UPLOAD_MAX_MB) * 1024 * 1024,
 }) {
   const app = new Hono();
   const unavailable = (c, status = 404, reason = null) => c.json({ error: "Enlace no disponible", ...(reason ? { reason } : {}) }, status);
@@ -107,7 +110,7 @@ export function createFilesPublicRouter({
     if (FOLDER_UPLOAD_MODES.includes(link.mode)) {
       const target = await uploadFolder(link);
       if (!target) return unavailable(c, 410, "no_disponible");
-      return c.json({ data: { name: target.name, mode: link.mode, label: link.label, expiresAt: link.expiresAt, remaining: link.maxUses == null ? null : Math.max(0, link.maxUses - link.useCount), maxBytes: UPLOAD_MAX_BYTES, company: await companyInfo(link.companyId) } });
+      return c.json({ data: { name: target.name, mode: link.mode, label: link.label, expiresAt: link.expiresAt, remaining: link.maxUses == null ? null : Math.max(0, link.maxUses - link.useCount), maxBytes: uploadMaxBytes, company: await companyInfo(link.companyId) } });
     }
 
     // Folders in the trash are not part of the link (their subtree drops out because its chain breaks).
@@ -211,49 +214,93 @@ export function createFilesPublicRouter({
     });
   });
 
-  // Public upload: POST /public/folders/:token/upload (multipart file + optional sender name). One file per request,
-  // one use per stored file, reserved before storing and returned if storing fails.
-  app.post("/public/folders/:token/upload", async (c) => {
+  // Public upload in two steps (bytes never pass through the API, so the limit is the storage service's):
+  //   POST /public/folders/:token/upload/start    { name, type, size, senderName } -> { ticket, uploadUrl }
+  //   (browser PUTs the file to uploadUrl)
+  //   POST /public/folders/:token/upload/complete { ticket } -> the file is checked and added to the folder.
+  // One use is reserved at start and given back if the upload is never completed.
+  // shortcut: tickets live in this API process (single API container per instance); move them to the DB if the API scales out.
+  const tickets = new Map();
+  const TICKET_MS = 2 * 60 * 60 * 1000;
+  const releaseUse = (linkId) => prisma.$executeRaw`UPDATE module_public_link SET use_count = GREATEST(use_count - 1, 0) WHERE id = ${linkId}::uuid`.catch(() => {});
+  function sweepTickets() {
+    const now = Date.now();
+    for (const [id, ticket] of tickets) {
+      if (ticket.expiresAt > now) continue;
+      tickets.delete(id);
+      releaseUse(ticket.linkId);
+      filesService?.discardPublicUpload(ticket).catch?.(() => {});
+    }
+  }
+
+  async function uploadLink(c) {
     const token = c.req.param("token");
     const rate = uploadLimiter.consume(`${clientIp(c)}:${token}`);
     if (!rate.allowed) {
       c.header("Retry-After", String(rate.retryAfter));
-      return c.json({ error: "Demasiados archivos seguidos. Espera un momento e intenta de nuevo." }, 429);
+      return { response: c.json({ error: "Demasiados archivos seguidos. Espera un momento e intenta de nuevo." }, 429) };
     }
-    if (!filesService || typeof token !== "string" || token.length < 20 || token.length > 100) return unavailable(c);
-    if (Number(c.req.header("content-length") ?? 0) > UPLOAD_MAX_BYTES + 64 * 1024) return c.json({ error: "El archivo supera el límite de 10 MB." }, 413);
+    if (!filesService || typeof token !== "string" || token.length < 20 || token.length > 100) return { response: unavailable(c) };
     const link = await prisma.modulePublicLink.findUnique({ where: { token } });
-    if (!link || link.moduleKey !== FILES_LINK_MODULE || link.resourceKey !== FOLDER_LINK_RESOURCE || !link.recordId || !FOLDER_UPLOAD_MODES.includes(link.mode)) return unavailable(c);
+    if (!link || link.moduleKey !== FILES_LINK_MODULE || link.resourceKey !== FOLDER_LINK_RESOURCE || !link.recordId || !FOLDER_UPLOAD_MODES.includes(link.mode)) return { response: unavailable(c) };
+    if (link.revokedAt) return { response: unavailable(c, 410, "revocado") };
+    if (!(await uploadFolder(link))) return { response: unavailable(c, 410, "no_disponible") };
+    return { link };
+  }
+  const readJson = (c) => c.req.json().catch(() => ({}));
+
+  app.post("/public/folders/:token/upload/start", async (c) => {
+    const { link, response } = await uploadLink(c);
+    if (response) return response;
     const status = linkStatus(link);
     if (status !== "activo") return unavailable(c, 410, status);
-    if (!(await uploadFolder(link))) return unavailable(c, 410, "no_disponible");
-
-    let body;
-    try {
-      body = await c.req.parseBody();
-    } catch {
-      return c.json({ error: "Solicitud inválida." }, 400);
-    }
-    const file = body.file;
-    if (!file || typeof file === "string" || !file.size) return c.json({ error: "Selecciona un archivo." }, 400);
-    if (file.size > UPLOAD_MAX_BYTES) return c.json({ error: "El archivo supera el límite de 10 MB." }, 413);
-    if (link.mode === "upload_images" && !isMediaUpload(file)) return c.json({ error: "Este enlace solo acepta fotos y videos." }, 415);
-    const senderName = typeof body.name === "string" ? body.name.trim().slice(0, 80) || null : null;
-
+    const body = await readJson(c);
+    const name = String(body.name ?? "").trim().slice(0, 255);
+    const type = String(body.type ?? "").trim().slice(0, 200) || "application/octet-stream";
+    const size = Number(body.size);
+    if (!name || !Number.isSafeInteger(size) || size <= 0) return c.json({ error: "Selecciona un archivo." }, 400);
+    if (size > uploadMaxBytes) return c.json({ error: `El archivo supera el límite de ${Math.round(uploadMaxBytes / 1048576)} MB.` }, 413);
+    if (link.mode === "upload_images" && !isMediaUpload({ type, name })) return c.json({ error: "Este enlace solo acepta fotos y videos." }, 415);
+    sweepTickets();
     const reserved = await prisma.$queryRaw`
       UPDATE module_public_link SET use_count = use_count + 1, last_used_at = now(), updated_at = now()
        WHERE id = ${link.id}::uuid AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()) AND (max_uses IS NULL OR use_count < max_uses)
       RETURNING use_count, max_uses`;
     if (!reserved.length) return unavailable(c, 410, "agotado");
     try {
-      const asset = await filesService.storePublicUpload({ link, file, senderName });
+      const prepared = await filesService.preparePublicUpload({ link, name, type });
+      const ticket = randomBytes(24).toString("base64url");
+      const senderName = typeof body.senderName === "string" ? body.senderName.trim().slice(0, 80) || null : null;
+      tickets.set(ticket, { ...prepared, linkId: link.id, token: link.token, name, type, size, senderName, expiresAt: Date.now() + TICKET_MS });
       const { use_count: used, max_uses: max } = reserved[0];
-      return c.json({ data: { name: asset.originalName, sizeBytes: asset.sizeBytes, remaining: max == null ? null : Math.max(0, max - used) } }, 201);
+      return c.json({ data: { ticket, uploadUrl: prepared.uploadUrl, remaining: max == null ? null : Math.max(0, max - used) } }, 201);
     } catch (error) {
-      await prisma.$executeRaw`UPDATE module_public_link SET use_count = GREATEST(use_count - 1, 0) WHERE id = ${link.id}::uuid`.catch(() => {});
+      await releaseUse(link.id);
       if (error?.status && error.status < 500) return c.json({ error: error.message }, error.status);
-      console.error("[runly.files] public upload failed", error?.message);
-      return c.json({ error: "No se pudo subir el archivo. Intenta de nuevo." }, 500);
+      console.error("[runly.files] public upload start failed", error?.message);
+      return c.json({ error: "No se pudo preparar la subida. Intenta de nuevo." }, 502);
+    }
+  });
+
+  app.post("/public/folders/:token/upload/complete", async (c) => {
+    const { link, response } = await uploadLink(c);
+    if (response) return response;
+    const { ticket: id } = await readJson(c);
+    const ticket = typeof id === "string" ? tickets.get(id) : null;
+    if (!ticket || ticket.token !== link.token || ticket.expiresAt <= Date.now()) return c.json({ error: "La subida expiró. Vuelve a enviar el archivo." }, 410);
+    try {
+      const asset = await filesService.registerPublicUpload({ link, ...ticket });
+      tickets.delete(id);
+      return c.json({ data: { name: asset.originalName, sizeBytes: asset.sizeBytes } }, 201);
+    } catch (error) {
+      // Not uploaded yet (409 "no terminó"): the ticket stays so the sender can retry; anything else gives the use back.
+      if (error?.status !== 409 || /incompleto/.test(error.message)) {
+        tickets.delete(id);
+        await releaseUse(link.id);
+      }
+      if (error?.status && error.status < 500) return c.json({ error: error.message }, error.status);
+      console.error("[runly.files] public upload complete failed", error?.message);
+      return c.json({ error: "No se pudo registrar el archivo. Intenta de nuevo." }, 500);
     }
   });
 

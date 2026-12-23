@@ -538,9 +538,43 @@ export function createFilesService({ prisma, supabaseAdmin }) {
 
     // A file sent through a public upload link (spec 2026-12-23-files-folder-upload-links-design): same storage path,
     // into the link's folder, owned by whoever created the link. The caller has already validated the link and folder.
-    async storePublicUpload({ link, file, senderName = null }) {
-      const context = { profileId: link.createdByUserId, companyId: link.companyId, admin: true, permissions: new Set() };
-      return storeAsset(context, file, { folderId: link.recordId, metadata: { publicUpload: { linkId: link.id, senderName } } });
+    // The browser sends the bytes straight to Storage through a signed upload URL (no API memory, so the limit is the
+    // storage service's own); registerPublicUpload then checks the stored object and creates the FileAsset.
+    async preparePublicUpload({ link, name, type }) {
+      if (!isAllowedMimeType(type, name)) throw new FilesServiceError("Tipo de archivo no permitido.", 415);
+      const objectKey = buildModuleObjectKey({ moduleKey: "runly.files", entityType: "AtlasFile", entityId: link.companyId, fileName: name, mimeType: type || "application/octet-stream" });
+      const { data, error } = await supabaseAdmin.storage.from(STORAGE_BUCKET_NAME).createSignedUploadUrl(objectKey);
+      if (error || !data?.signedUrl) throw new FilesServiceError("No se pudo preparar la subida.", 502);
+      return { bucket: STORAGE_BUCKET_NAME, objectKey, uploadUrl: data.signedUrl };
+    },
+
+    async registerPublicUpload({ link, bucket, objectKey, name, type, size, senderName = null }) {
+      const slash = objectKey.lastIndexOf("/");
+      const { data: found } = await supabaseAdmin.storage.from(bucket).list(objectKey.slice(0, slash), { search: objectKey.slice(slash + 1), limit: 5 });
+      const object = (found ?? []).find((item) => item.name === objectKey.slice(slash + 1));
+      if (!object) throw new FilesServiceError("El archivo no terminó de subirse.", 409);
+      const storedSize = Number(object.metadata?.size ?? size);
+      if (storedSize !== Number(size)) {
+        await supabaseAdmin.storage.from(bucket).remove([objectKey]).catch(() => {});
+        throw new FilesServiceError("El archivo llegó incompleto. Intenta de nuevo.", 409);
+      }
+      const folder = await prisma.fileFolder.findFirst({ where: { id: link.recordId, companyId: link.companyId }, select: { id: true, scope: true } });
+      if (!folder) throw new FilesServiceError("Carpeta no encontrada.", 404);
+      const asset = await prisma.fileAsset.create({
+        data: {
+          bucket, objectKey, originalName: name, mimeType: type || "application/octet-stream", sizeBytes: storedSize, checksum: null,
+          visibility: "PRIVATE", moduleKey: "runly.files", entityType: "AtlasFile", entityId: link.companyId,
+          accessScope: folder.scope === "COMPANY" ? "COMPANY" : "RESTRICTED", folderId: folder.id, uploadedById: link.createdByUserId,
+          metadata: { companyId: link.companyId, sourceEntityId: null, publicUpload: { linkId: link.id, senderName } },
+        },
+      });
+      await publishDomainEvent(prisma, { companyId: link.companyId, event: "files.file.created", payload: fileEventPayload(asset) });
+      return asset;
+    },
+
+    // Drops an object a public sender never finished (expired or abandoned ticket).
+    async discardPublicUpload({ bucket, objectKey }) {
+      await supabaseAdmin.storage.from(bucket).remove([objectKey]).catch(() => {});
     },
 
     // Bytes of one of the company's files, for platform-produced mail.
