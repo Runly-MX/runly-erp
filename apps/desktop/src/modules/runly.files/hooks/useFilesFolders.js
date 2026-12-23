@@ -39,6 +39,17 @@ export function useFilesFolders({ token, userId, companyId, enabled }) {
     [queryClient],
   );
 
+  const refresh = () => Promise.all(["files-folders", "files-list", "files-trash"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+  const restoreFolder = async (id) => {
+    try {
+      await runly.files.trash.restore({ folderIds: [id] }, token);
+      toast.success("Carpeta restaurada");
+    } catch (error) {
+      toast.error(filesError(error, "No se pudo restaurar la carpeta."));
+    }
+    await refresh();
+  };
+
   return {
     folders,
     modules,
@@ -50,13 +61,10 @@ export function useFilesFolders({ token, userId, companyId, enabled }) {
       try {
         await runly.files.folders.remove(id, token);
       } catch (error) {
-        return { error: filesError(error, "No se pudo eliminar la carpeta.") };
+        return { error: filesError(error, "No se pudo mover la carpeta a la papelera.") };
       }
-      toast.success("Carpeta eliminada; su contenido pasó a la carpeta superior");
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["files-folders"] }),
-        queryClient.invalidateQueries({ queryKey: ["files-list"] }),
-      ]);
+      toast.success("Carpeta movida a la papelera", { action: { label: "Deshacer", onClick: () => restoreFolder(id) } });
+      await refresh();
       return { ok: true };
     },
     moveFiles: (fileIds, folderId) => run(() => runly.files.folders.moveFiles({ fileIds, folderId }, token), { loading: "Moviendo archivos...", success: "Archivos movidos", error: "No se pudieron mover los archivos" }),

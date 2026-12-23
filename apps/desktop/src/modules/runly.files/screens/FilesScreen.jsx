@@ -39,6 +39,7 @@ import { FILES_WORKSPACES } from "../components/FilesSidebar";
 import { ModuleRecordsBar } from "../components/ModuleRecordsBar";
 import { FilesNavigation } from "../components/FilesNavigation";
 import { FilesFolderManager } from "../components/FilesFolderManager";
+import { FilesTrashView } from "../components/FilesTrashView";
 import { FilesUploadQueue } from "../components/FilesUploadQueue";
 import { buildItemMenu } from "../lib/buildItemMenu";
 import { useFilesUpload } from "../hooks/useFilesUpload";
@@ -146,8 +147,6 @@ export default function FilesScreen() {
   const selectView = ({ workspace: next, folder: nextFolder = "", moduleKey = "", record = "" }) =>
     changeQuery({ workspace: next, folder: nextFolder, moduleKey, record, q: "", kind: "", enabled: "" });
   const [viewerOpen, setViewerOpen] = useState(false);
-  const [toggleTarget, setToggleTarget] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailFile, setDetailFile] = useState(null);
   const [renameTarget, setRenameTarget] = useState(null);
@@ -176,7 +175,7 @@ export default function FilesScreen() {
     initialPageParam: 1,
     getNextPageParam: (last) =>
       last?.pagination ? (last.pagination.page < last.pagination.totalPages ? last.pagination.page + 1 : undefined) : last?.nextCursor ?? undefined,
-    enabled: Boolean(token) && canReadFiles && workspace !== "invitations",
+    enabled: Boolean(token) && canReadFiles && workspace !== "invitations" && workspace !== "trash",
     // Kept fresh by the files.changed push (RealtimeProvider), not by polling.
   });
   // Pages can shift while others upload; keep each file once.
@@ -263,21 +262,27 @@ export default function FilesScreen() {
     staleTime: 0,
     gcTime: 0,
   });
-  const setEnabledMutation = useMutation({
-    mutationFn: ({ id, enabled }) => runly.files.setEnabled(id, enabled, token),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["files-list"] });
-      setToggleTarget(null);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id) => runly.files.delete(id, token),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["files-list"] });
-      setDeleteTarget(null);
-    },
-  });
+  // Papelera: nothing is deleted from the explorer, it goes to the trash (30 days) with an undo in the toast.
+  const refreshTrash = () => Promise.all(["files-list", "files-folders", "files-trash"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+  async function trashItems({ fileIds = [], folderIds = [] }) {
+    if (!fileIds.length && !folderIds.length) return;
+    const id = toast.loading("Moviendo a la papelera...");
+    try {
+      const result = (await runly.files.trash.move({ fileIds, folderIds }, token))?.data ?? {};
+      const done = { fileIds: fileIds.filter((f) => !result.failed?.some((x) => x.id === f)), folderIds: folderIds.filter((f) => !result.failed?.some((x) => x.id === f)) };
+      const count = done.fileIds.length + done.folderIds.length;
+      if (result.failed?.length) toast.error(`${result.failed.length} no se pudieron mover: ${result.failed[0].error}`, { id });
+      else toast.success(count === 1 ? "Movido a la papelera" : `${count} elementos movidos a la papelera`, {
+        id,
+        action: { label: "Deshacer", onClick: () => runly.files.trash.restore(done, token).then(() => toast.success("Restaurado")).catch((error) => toast.error(getApiErrorMessage(error, "No se pudo restaurar"))).finally(refreshTrash) },
+      });
+      explorer.clearSelection();
+      setFolderSelIds([]);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "No se pudo mover a la papelera"), { id });
+    }
+    await refreshTrash();
+  }
 
   const uploads = useFilesUpload({
     token,
@@ -580,13 +585,13 @@ export default function FilesScreen() {
   function deleteItem(item) {
     if (item.type === "folder") {
       if (folderActions.canManage(item.data)) setFolderDialog({ type: "delete", folder: item.data });
-    } else if (hasPermission("files.assets.delete")) setDeleteTarget(item.data);
+    } else if (hasPermission("files.assets.delete")) trashItems({ fileIds: [item.id] });
   }
   const buildMenu = (item, group) =>
     buildItemMenu(item, group, {
       hasPermission, folderActions, isAdmin: userProfile?.isAdmin, profileId: userProfile?.id, canMoveFile,
       openItem, renameItem, deleteItem, openViewer, downloadFile, copyLink, openDetail, handleBulkZip,
-      moveItems, setFolderDialog, setShareFile, setToggleTarget,
+      moveItems, setFolderDialog, setShareFile, trashItems,
     });
 
   return (
@@ -656,7 +661,9 @@ export default function FilesScreen() {
           onDropItems={dropItems}
           hideSubfolders
         />
-        {workspace === "invitations" ? (
+        {workspace === "trash" ? (
+          <FilesTrashView token={token} userId={session?.user?.id} companyId={activeCompanyId} canDelete={hasPermission("files.assets.delete")} />
+        ) : workspace === "invitations" ? (
           <FileInvitations
             token={token}
             userId={session?.user?.id}
@@ -752,7 +759,7 @@ export default function FilesScreen() {
           </>
         )}
           </div>
-          {previewOpen && workspace !== "invitations" && (
+          {previewOpen && workspace !== "invitations" && workspace !== "trash" && (
             <div className="hidden xl:ml-4 xl:block xl:self-stretch">
               <FilesPreviewPane
                 selection={previewSelection}
@@ -806,6 +813,7 @@ export default function FilesScreen() {
           }}
           onDownload={handleBulkDirect}
           onZip={handleBulkZip}
+          onTrash={hasPermission("files.assets.delete") ? () => trashItems({ fileIds: explorer.selectedIds, folderIds: folderSelIds.filter((id) => folderApi.folders.some((f) => f.id === id && folderActions.canManage(f))) }) : null}
           onMove={hasPermission("files.assets.update") ? () => moveItems({ fileIds: explorer.selectedIds, folderIds: folderSelIds.filter((id) => folderApi.folders.some((f) => f.id === id && folderActions.canManage(f))) }) : null}
         />
       )}
@@ -884,55 +892,6 @@ export default function FilesScreen() {
           )
         }
         isPending={renameMutation.isPending}
-      />
-
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(v) => !v && setDeleteTarget(null)}
-        title="¿Eliminar archivo?"
-        description="Esta acción es irreversible. El archivo se eliminará permanentemente del almacenamiento."
-        detail={deleteTarget?.originalName}
-        confirmLabel="Eliminar"
-        onConfirm={() =>
-          toast.promise(deleteMutation.mutateAsync(deleteTarget.id), {
-            loading: "Eliminando archivo...",
-            success: "Archivo eliminado",
-            error: (error) =>
-              getApiErrorMessage(error, "No se pudo eliminar el archivo"),
-          })
-        }
-        loading={deleteMutation.isPending}
-      />
-
-      <ConfirmDialog
-        open={Boolean(toggleTarget)}
-        onOpenChange={(v) => !v && setToggleTarget(null)}
-        title={
-          toggleTarget?.enabled
-            ? "¿Habilitar archivo?"
-            : "¿Deshabilitar archivo?"
-        }
-        description="El archivo cambiara de estado."
-        detail={toggleTarget?.name}
-        confirmLabel={toggleTarget?.enabled ? "Habilitar" : "Deshabilitar"}
-        onConfirm={() =>
-          toast.promise(
-            setEnabledMutation.mutateAsync({
-              id: toggleTarget.id,
-              enabled: toggleTarget.enabled,
-            }),
-            {
-              loading: "Actualizando estado del archivo...",
-              success: "Estado de archivo actualizado",
-              error: (error) =>
-                getApiErrorMessage(
-                  error,
-                  "No se pudo actualizar el estado del archivo",
-                ),
-            },
-          )
-        }
-        loading={setEnabledMutation.isPending}
       />
 
       <div className="px-6 pb-6">

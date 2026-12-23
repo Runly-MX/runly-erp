@@ -11,7 +11,7 @@ const FOLDER = { id: "01900000-0000-7000-8000-0000000000f1", name: "Contratos", 
 function setup({ existing = [], publish }) {
   const members = existing.map((userId) => ({ folderId: FOLDER.id, userId, createdAt: new Date() }));
   const prisma = {
-    fileFolder: { findFirst: async () => FOLDER },
+    fileFolder: { findFirst: async () => FOLDER, findMany: async () => [FOLDER] },
     membership: { findMany: async ({ where }) => where.userId.in.map((userId) => ({ userId })) },
     fileFolderMember: {
       findMany: async () => members,

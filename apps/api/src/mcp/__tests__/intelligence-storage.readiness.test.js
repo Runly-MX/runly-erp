@@ -37,7 +37,7 @@ test('real Storage: approved linked originals, concurrent replay, compensation, 
   fail=false;assert.equal((await retry()).result.files.length,3);
   const failingDelete=createFilesService({prisma:db,supabaseAdmin:{storage:{from:()=>({remove:async()=>({error:new Error('transient delete')})})}}});
   await assert.rejects(failingDelete.delete({...args,id:original.id}),{status:503});assert.ok(await db.fileAsset.findUnique({where:{id:original.id}}));assert.ok(!(await storage.storage.from(original.bucket).download(original.objectKey)).error);
-  await files.delete({...args,id:original.id});assert.equal(await db.fileAsset.findUnique({where:{id:original.id}}),null);assert.ok((await storage.storage.from(original.bucket).download(original.objectKey)).error);
+  await files.delete({...args,id:original.id});await files.delete({...args,id:original.id});assert.equal(await db.fileAsset.findUnique({where:{id:original.id}}),null);assert.ok((await storage.storage.from(original.bucket).download(original.objectKey)).error);
   const content=createContentIntelligence({prisma:db,filesService:files,supabaseAdmin:storage});
   await db.$executeRaw`INSERT INTO runly_content.policy(scope,config) VALUES (${company.id},'{"profile":"SMART"}'::jsonb)`;
   const temp=await content.temp.create({companyId:company.id,profileId:f.profile.id},'expiry-session',{buffer:bytes,name:'expires.png'});

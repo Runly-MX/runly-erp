@@ -150,7 +150,7 @@ const automationWorker = createAutomationWorker({ prisma, resolveModulesDir, mod
 const AUTOMATION_JOBS_INTERVAL_MS = Number(process.env.RUNLY_AUTOMATION_JOBS_INTERVAL_MS ?? 30_000)
 const AUTOMATION_SCHEDULES_INTERVAL_MS = Number(process.env.RUNLY_AUTOMATION_SCHEDULES_INTERVAL_MS ?? 60_000)
 const DOMAIN_EVENTS_INTERVAL_MS = Number(process.env.RUNLY_DOMAIN_EVENTS_INTERVAL_MS ?? 15_000)
-const trashRegistry = createTrashRegistry({ prisma, supabaseAdmin: workerSupabaseAdmin })
+const trashRegistry = createTrashRegistry({ prisma, supabaseAdmin: workerSupabaseAdmin, filesService: createFilesService({ prisma, supabaseAdmin: workerSupabaseAdmin }) })
 const TRASH_RETENTION_INTERVAL_MS = Number(process.env.RUNLY_TRASH_RETENTION_INTERVAL_MS ?? 12 * 60 * 60 * 1000)
 const projectsNotifService = createProjectsNotificationService({
   prisma,

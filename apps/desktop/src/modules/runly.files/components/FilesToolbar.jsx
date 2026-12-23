@@ -8,7 +8,7 @@ import {
   SearchInput,
   cn,
 } from "@runly/ui";
-import { ArrowUpDown, Boxes, Check, CheckSquare, Columns3, File, LayoutGrid, List, PanelRight, ToggleRight, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpDown, Boxes, Check, CheckSquare, Columns3, File, LayoutGrid, List, PanelRight, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from 'react';
 
 
@@ -43,15 +43,6 @@ const FILTERS = [
     { value: 'metadata', label: 'Solo nombre y metadatos' },
     { value: 'content', label: 'Solo contenido del archivo' }, { value: 'ocr', label: 'Solo texto OCR' },
   ] },
-  {
-    key: "enabled",
-    label: "Estado",
-    icon: ToggleRight,
-    options: [
-      { value: "true", label: "Activo" },
-      { value: "false", label: "Deshabilitado" },
-    ],
-  },
   {
     key: "kind",
     label: "Tipo",

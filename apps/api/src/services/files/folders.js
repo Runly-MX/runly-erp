@@ -44,9 +44,17 @@ export function createFilesFolders({ prisma, filesService, people, notifications
 
   const visibleWhere = (context) => folderVisibleWhere(prisma, context);
 
+  // Folders in the trash: the trashed roots and everything under them.
+  function trashedIds(all) {
+    const roots = all.filter((f) => f.trashedAt);
+    return new Set(roots.flatMap((f) => descendantIds(all, f.id)));
+  }
+
   async function visibleFolder(context, id) {
     const folder = id ? await prisma.fileFolder.findFirst({ where: { id, ...(await visibleWhere(context)) } }) : null;
-    if (!folder) throw new FilesServiceError("Carpeta no encontrada.", 404);
+    if (!folder || trashedIds((await chain(context.companyId, folder.id)).all).has(folder.id)) {
+      throw new FilesServiceError("Carpeta no encontrada.", 404);
+    }
     return folder;
   }
 
@@ -60,7 +68,7 @@ export function createFilesFolders({ prisma, filesService, people, notifications
 
   // Ancestor chain (root first) of a folder, bounded to survive bad data.
   async function chain(companyId, folderId) {
-    const all = await prisma.fileFolder.findMany({ where: { companyId }, select: { id: true, parentId: true, name: true, scope: true } });
+    const all = await prisma.fileFolder.findMany({ where: { companyId }, select: { id: true, parentId: true, name: true, scope: true, trashedAt: true } });
     const byId = new Map(all.map((f) => [f.id, f]));
     const path = [];
     let cursor = byId.get(folderId);
@@ -86,7 +94,7 @@ export function createFilesFolders({ prisma, filesService, people, notifications
 
   async function assertNameFree(companyId, parentId, name, exceptId = null) {
     const clash = await prisma.fileFolder.findFirst({
-      where: { companyId, parentId: parentId ?? null, name: { equals: name, mode: "insensitive" }, ...(exceptId ? { NOT: { id: exceptId } } : {}) },
+      where: { companyId, parentId: parentId ?? null, trashedAt: null, name: { equals: name, mode: "insensitive" }, ...(exceptId ? { NOT: { id: exceptId } } : {}) },
       select: { id: true },
     });
     if (clash) throw new FilesServiceError("Ya existe una carpeta con ese nombre aquí.", 409);
@@ -104,7 +112,9 @@ export function createFilesFolders({ prisma, filesService, people, notifications
   // files each holds, and the per-module virtual folders with their counts.
   async function tree({ authUserId, activeContext }) {
     const context = await contextFor(authUserId, activeContext);
-    const folders = await prisma.fileFolder.findMany({ where: await visibleWhere(context), orderBy: { name: "asc" }, include: { _count: { select: { members: true } } } });
+    const hidden = trashedIds((await chain(context.companyId, null)).all);
+    const folders = (await prisma.fileFolder.findMany({ where: await visibleWhere(context), orderBy: { name: "asc" }, include: { _count: { select: { members: true } } } }))
+      .filter((f) => !hidden.has(f.id));
     const visibleIds = new Set(folders.map((f) => f.id));
     const filesOrigin = { entityType: "AtlasFile", OR: [{ moduleKey: null }, { moduleKey: { in: FILES_ORIGIN_MODULES } }] };
     const readable = await filesService.visibility.listWhere(context);
@@ -274,24 +284,83 @@ export function createFilesFolders({ prisma, filesService, people, notifications
     return serialize(updated);
   }
 
-  // Deleting a folder never deletes files: contents move up to its parent.
+  // Papelera: deleting a folder sends it to the trash with its whole subtree. Its active files are disabled and remember
+  // the folder (trashFolderId), so restoring it brings back exactly them. Public links of the subtree are revoked.
   async function remove({ authUserId, activeContext, id }) {
     const context = await contextFor(authUserId, activeContext);
     need(context, "files.assets.delete");
     const folder = await manageableFolder(context, id);
-    // Batch (not interactive) transaction: a large folder (744 files in production) outlived the 5 s interactive timeout and
-    // rolled back. The statements do not depend on each other, so one atomic batch has no such cap.
-    await prisma.$transaction([
-      prisma.fileFolder.updateMany({ where: { parentId: folder.id }, data: { parentId: folder.parentId } }),
-      prisma.fileAsset.updateMany({ where: { folderId: folder.id }, data: { folderId: folder.parentId } }),
+    const subtree = descendantIds((await chain(context.companyId, folder.id)).all, folder.id);
+    // Batch (not interactive) transaction: a 744-file folder outlived the 5 s interactive timeout in production.
+    const [, files] = await prisma.$transaction([
+      prisma.fileFolder.update({ where: { id: folder.id }, data: { trashedAt: new Date(), trashedById: context.profileId } }),
+      prisma.fileAsset.updateMany({ where: { entityId: context.companyId, folderId: { in: subtree }, enabled: true }, data: { enabled: false, trashFolderId: folder.id, trashedById: context.profileId } }),
       prisma.modulePublicLink.updateMany({
-        where: { companyId: context.companyId, moduleKey: FILES_LINK_MODULE, resourceKey: FOLDER_LINK_RESOURCE, recordId: folder.id, revokedAt: null },
+        where: { companyId: context.companyId, moduleKey: FILES_LINK_MODULE, resourceKey: FOLDER_LINK_RESOURCE, recordId: { in: subtree }, revokedAt: null },
         data: { revokedAt: new Date() },
       }),
-      prisma.fileFolder.delete({ where: { id: folder.id } }),
     ]);
-    await audit(context, folder.id, "files.folder.delete", { name: folder.name });
-    return { id: folder.id };
+    await audit(context, folder.id, "files.folder.trash", { name: folder.name, files: files.count });
+    return { id: folder.id, trashed: true, files: files.count };
+  }
+
+  // A trashed folder the caller may restore or purge: admins, whoever deleted it and its creator.
+  async function trashedFolder(context, id) {
+    const folder = id ? await prisma.fileFolder.findFirst({ where: { id, companyId: context.companyId, trashedAt: { not: null } } }) : null;
+    if (!folder || (!context.admin && ![folder.trashedById, folder.createdById].includes(context.profileId))) {
+      throw new FilesServiceError("La carpeta no está en tu papelera.", 404);
+    }
+    return folder;
+  }
+
+  async function listTrash({ authUserId, activeContext }) {
+    const context = await contextFor(authUserId, activeContext);
+    const rows = await prisma.fileFolder.findMany({
+      where: { companyId: context.companyId, trashedAt: { not: null }, ...(context.admin ? {} : { OR: [{ trashedById: context.profileId }, { createdById: context.profileId }] }) },
+      orderBy: { trashedAt: "desc" },
+    });
+    const counts = rows.length ? await prisma.fileAsset.groupBy({ by: ["trashFolderId"], where: { trashFolderId: { in: rows.map((f) => f.id) } }, _count: { _all: true } }) : [];
+    return rows.map((f) => ({ ...serialize(f), trashedAt: f.trashedAt, trashedById: f.trashedById, fileCount: counts.find((c) => c.trashFolderId === f.id)?._count._all ?? 0 }));
+  }
+
+  // Restores a folder and the files that went with it. Its parent gone or in the trash: it comes back at the root;
+  // a name already taken there gets " (restaurada)".
+  async function restore({ authUserId, activeContext, id }) {
+    const context = await contextFor(authUserId, activeContext);
+    need(context, "files.assets.delete");
+    const folder = await trashedFolder(context, id);
+    const { all } = await chain(context.companyId, folder.id);
+    const parentOk = folder.parentId && all.some((f) => f.id === folder.parentId) && !trashedIds(all).has(folder.parentId);
+    const parentId = parentOk ? folder.parentId : null;
+    const taken = await prisma.fileFolder.findFirst({ where: { companyId: context.companyId, parentId, trashedAt: null, name: { equals: folder.name, mode: "insensitive" } }, select: { id: true } });
+    const [, files] = await prisma.$transaction([
+      prisma.fileFolder.update({ where: { id: folder.id }, data: { trashedAt: null, trashedById: null, parentId, ...(taken ? { name: `${folder.name} (restaurada)`.slice(0, 120) } : {}) } }),
+      prisma.fileAsset.updateMany({ where: { trashFolderId: folder.id, enabled: false }, data: { enabled: true, trashFolderId: null, trashedById: null } }),
+    ]);
+    await audit(context, folder.id, "files.folder.restore", { name: folder.name, files: files.count });
+    return { id: folder.id, restored: true, files: files.count };
+  }
+
+  // Permanent delete of a trashed folder: the files that went with it, then the folders (children first: the parent FK
+  // restricts). Office/versioned files keep their history and stay in the trash on their own.
+  async function purgeById(companyId, folderId) {
+    const { all } = await chain(companyId, folderId);
+    const subtree = descendantIds(all, folderId);
+    const files = await prisma.fileAsset.findMany({ where: { entityId: companyId, trashFolderId: { in: subtree }, enabled: false } });
+    const { purged, kept } = await filesService.purgeAssets(files);
+    if (purged.length + kept.length < files.length) throw new FilesServiceError("No se pudieron eliminar todos los archivos. Intenta de nuevo.", 503);
+    if (kept.length) await prisma.fileAsset.updateMany({ where: { id: { in: kept.map((f) => f.id) } }, data: { trashFolderId: null, folderId: null } });
+    for (const id of [...subtree].reverse()) await prisma.fileFolder.delete({ where: { id } });
+    return { id: folderId, purged: purged.length, kept: kept.length };
+  }
+
+  async function purge({ authUserId, activeContext, id }) {
+    const context = await contextFor(authUserId, activeContext);
+    need(context, "files.assets.delete");
+    const folder = await trashedFolder(context, id);
+    const result = await purgeById(context.companyId, folder.id);
+    await audit(context, folder.id, "files.folder.purge", { name: folder.name, files: result.purged });
+    return result;
   }
 
   // Files-origin documents the caller owns (or any, for admins) go into a
@@ -366,5 +435,6 @@ export function createFilesFolders({ prisma, filesService, people, notifications
   return {
     tree, records, create, update, remove, moveFiles, listLinks, createLink, revokeLink,
     listMembers, memberCandidates, addMembers, removeMember, descendantIds, linkStatus,
+    listTrash, restore, purge, purgeById,
   };
 }

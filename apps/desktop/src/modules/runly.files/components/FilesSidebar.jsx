@@ -21,7 +21,7 @@ import { useAuth } from "../../../auth/AuthProvider";
 import { ROOT_FOLDER, childrenOf, folderPath, moduleLabel } from "../lib/folders";
 import { useItemDropTarget } from "../lib/dnd";
 
-export const FILES_WORKSPACES = ["mine", "folders", "shared", "modules", "invitations", "all"];
+export const FILES_WORKSPACES = ["mine", "folders", "shared", "modules", "invitations", "all", "trash"];
 
 const MAX_RECORDS = 150;
 const LINE = "bg-[hsl(var(--border))]";
@@ -228,7 +228,7 @@ export function FilesSidebar({ workspace, folder, moduleKey, record, folders, mo
                       className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                     >
                       <Trash2 />
-                      Eliminar
+                      Mover a la papelera
                     </ContextMenuItem>
                   </>
                 )}
@@ -305,6 +305,8 @@ export function FilesSidebar({ workspace, folder, moduleKey, record, folders, mo
             </div>
           );
         })}
+      <div role="separator" className="mx-1 my-1.5 h-px bg-[hsl(var(--border))]" />
+      <Row icon={Trash2} label="Papelera" title="Lo que eliminas se guarda aquí 30 días antes de borrarse definitivamente." active={workspace === "trash"} onClick={() => onSelect({ workspace: "trash" })} />
     </nav>
   );
 }

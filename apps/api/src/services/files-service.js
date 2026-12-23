@@ -198,6 +198,11 @@ function isAllowedMimeType(mimeType, fileName = "") {
   return ALLOWED_MIME_PREFIXES.some((prefix) => mimeType.startsWith(prefix));
 }
 
+// Whose trash a file is in: who deleted it; files disabled before the Papelera existed belong to their uploader.
+export function trashOwnerWhere(context) {
+  return { OR: [{ trashedById: context.profileId }, { trashedById: null, uploadedById: context.profileId }] };
+}
+
 function emptyListResponse(page, pageSize) {
   return {
     data: [],
@@ -233,6 +238,24 @@ export function createFilesService({ prisma, supabaseAdmin }) {
       }
       return db.fileAsset.update({ where: { id }, data });
     });
+  }
+
+  // Permanent delete of trashed files (already authorized by the caller): Storage objects first, then the rows. Office or
+  // versioned files keep their recovery history and stay in the trash (`kept`); a failed object removal keeps the row.
+  async function purgeAssets(files) {
+    const kept = files.filter((file) => getOfficeFormat(file) || file.contentRevision > 1);
+    const purged = [];
+    for (const [bucket, group] of Map.groupBy(files.filter((file) => !kept.includes(file) && !file.enabled), (file) => file.bucket)) {
+      for (let i = 0; i < group.length; i += 500) {
+        const chunk = group.slice(i, i + 500);
+        const { error } = await supabaseAdmin.storage.from(bucket).remove(chunk.map((file) => file.objectKey));
+        if (error && !purged.length) throw new FilesServiceError("No se pudo eliminar el original. Intenta de nuevo.", 503);
+        if (error) return { purged, kept };
+        await prisma.fileAsset.deleteMany({ where: { id: { in: chunk.map((file) => file.id) }, enabled: false } });
+        purged.push(...chunk);
+      }
+    }
+    return { purged, kept };
   }
 
   async function getCompanyAssets({ authUserId, activeContext, fileIds }) {
@@ -574,7 +597,12 @@ export function createFilesService({ prisma, supabaseAdmin }) {
       // Per-record folder inside a module ("Project:<id>", "HrEmployee:<id>").
       if (query.record) where.AND.push(await recordFilesWhere(prisma, companyId, String(query.record)));
       if (query.kind) where.AND.push(fileKindWhere(query.kind));
-      if (enabled !== undefined) where.enabled = enabled;
+      // Papelera: a disabled file is in the trash. Lists hide it unless asked (`enabled=false`, or `all` for both);
+      // the trash view shows what was deleted one by one (files that went with a folder show under that folder).
+      if (workspace === "trash") {
+        where.enabled = false;
+        where.AND.push({ trashFolderId: null }, ...(context.admin ? [] : [trashOwnerWhere(context)]));
+      } else if (String(query.enabled ?? "").toLowerCase() !== "all") where.enabled = enabled ?? true;
       if (moduleKey) where.moduleKey = moduleKey;
       if (entityType) where.entityType = entityType;
       if (mime) {
@@ -839,23 +867,14 @@ export function createFilesService({ prisma, supabaseAdmin }) {
       });
 
       if (file.accessScope === "RESTRICTED") await access.assertAccess(file, context, "manage");
-      // Keep Office recovery objects; serializes with WOPI before disabling.
-      if (getOfficeFormat(file) || file.contentRevision > 1) {
-        await mutateUnlockedFile(id, { enabled: false });
-        if (isFilesOrigin(file)) await publishDomainEvent(prisma, { companyId, event: "files.file.deleted", payload: fileEventPayload(file) });
-        return { ok: true };
+      // Papelera: an active file goes to the trash (enabled=false, serialized with WOPI); deleting it again from the
+      // trash removes it for good.
+      if (!file.enabled) {
+        const { kept } = await purgeAssets([file]);
+        if (kept.length) throw new FilesServiceError("Los documentos de Office conservan su historial de versiones y no se pueden eliminar definitivamente.", 409);
+        return { ok: true, purged: true };
       }
-
-      const { error: storageError } = await supabaseAdmin.storage
-        .from(file.bucket)
-        .remove([file.objectKey]);
-
-      if (storageError) {
-        // Keep the metadata and ACL reachable so a failed object removal can be retried.
-        throw new FilesServiceError("No se pudo eliminar el original. Intenta de nuevo.", 503);
-      }
-
-      await prisma.fileAsset.delete({ where: { id: file.id } });
+      await mutateUnlockedFile(id, { enabled: false, trashFolderId: null, trashedById: context.profileId });
       if (isFilesOrigin(file)) await publishDomainEvent(prisma, { companyId, event: "files.file.deleted", payload: fileEventPayload(file) });
 
       // Audit log for HR employee file deletions
@@ -885,8 +904,11 @@ export function createFilesService({ prisma, supabaseAdmin }) {
         }
       }
 
-      return { ok: true };
+      return { ok: true, trashed: true };
     },
+
+    purgeAssets,
+    access,
 
     async setFileCover({ authUserId, activeContext, id }) {
       const context = await getUserCompanyContext(authUserId, activeContext);

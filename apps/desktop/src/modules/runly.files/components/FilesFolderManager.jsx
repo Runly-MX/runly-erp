@@ -119,11 +119,11 @@ export function FilesFolderManager({
           setRemoval({ busy: false, error: null });
           close();
         }}
-        title="¿Eliminar carpeta?"
+        title="¿Mover la carpeta a la papelera?"
         icon={Trash2}
-        description="Los archivos y subcarpetas que contiene no se borran: pasan a la carpeta superior. Sus enlaces públicos dejan de funcionar."
+        description="La carpeta se va a la papelera con sus subcarpetas y archivos. Puedes restaurarla durante 30 días; después se elimina definitivamente. Sus enlaces públicos dejan de funcionar."
         detail={deleteCount ? `${dialog?.folder?.name} · ${deleteCount} ${deleteCount === 1 ? "archivo" : "archivos"}` : dialog?.folder?.name}
-        confirmLabel={removal.error ? "Reintentar" : "Eliminar"}
+        confirmLabel={removal.error ? "Reintentar" : "Mover a la papelera"}
         loading={removal.busy}
         onConfirm={async () => {
           const target = dialog.folder;
@@ -140,8 +140,8 @@ export function FilesFolderManager({
           <p role="status" className="flex items-center gap-2 text-sm text-[hsl(var(--muted-foreground))]">
             <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
             {deleteCount > 100
-              ? `Moviendo ${deleteCount} archivos a la carpeta superior. En carpetas grandes puede tardar hasta un minuto; no cierres esta ventana.`
-              : "Eliminando la carpeta..."}
+              ? `Moviendo ${deleteCount} archivos a la papelera. En carpetas grandes puede tardar unos segundos; no cierres esta ventana.`
+              : "Moviendo a la papelera..."}
           </p>
         ) : removal.error ? (
           <p role="alert" className="text-sm text-[hsl(var(--destructive))]">{removal.error}</p>

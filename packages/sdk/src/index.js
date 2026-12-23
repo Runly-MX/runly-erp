@@ -1174,6 +1174,14 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
         createLink: (id, data, token) => request(`/files/folders/${encodeURIComponent(id)}/links`, { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify(data), onlineOnly: true }),
         revokeLink: (id, linkId, token) => request(`/files/folders/${encodeURIComponent(id)}/links/${encodeURIComponent(linkId)}/revoke`, { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }),
       },
+      // Papelera: items = { fileIds, folderIds }.
+      trash: {
+        folders: (token) => request('/files/folders/trash', { headers: withAuthHeaders(token), onlineOnly: true }),
+        move: (items, token) => request('/files/trash', { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify(items), onlineOnly: true }),
+        restore: (items, token) => request('/files/trash/restore', { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify(items), onlineOnly: true }),
+        purge: (items, token) => request('/files/trash/purge', { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify(items), onlineOnly: true }),
+        empty: (token) => request('/files/trash/empty', { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }),
+      },
       officeStatus: (token) => request('/files/office/status', { headers: withAuthHeaders(token) }),
       downloadOfficeFile: (id, token) => requestBlob(`/files/${encodeURIComponent(id)}/office/download`, { headers: withAuthHeaders(token) }),
       createOfficeSession: (id, mode = 'auto', token) => request(`/files/${encodeURIComponent(id)}/office/session`, {

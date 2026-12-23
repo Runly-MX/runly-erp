@@ -1017,6 +1017,10 @@ model FileAsset {
   sortOrder     Int     @default(0) @map("sort_order")
   folderId      String? @db.Uuid @map("folder_id")
   folder        FileFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  // Set when the file went to the trash with this folder (the trash root); restoring the folder restores the file.
+  trashFolderId String? @db.Uuid @map("trash_folder_id")
+  // Who sent it to the trash (they see it in their Papelera; admins see all).
+  trashedById   String? @db.Uuid @map("trashed_by_id")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
   calendarFiles      CalendarEventFile[]
@@ -1042,6 +1046,9 @@ model FileFolder {
   name        String
   scope       String   @default("PRIVATE")
   createdById String   @db.Uuid @map("created_by_id")
+  // Papelera: set on the folder that was deleted; its subtree is hidden with it.
+  trashedAt   DateTime? @map("trashed_at") @db.Timestamptz(3)
+  trashedById String?   @db.Uuid @map("trashed_by_id")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
   company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)

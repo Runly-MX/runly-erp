@@ -47,7 +47,7 @@ export function FolderExplorerBar({ folders, folder, canCreate, canManage, onOpe
     { label: "Compartir", icon: Link2, onClick: () => onShare(item) },
     { label: "Renombrar", icon: Pencil, onClick: () => onRename(item) },
     { label: "Mover a...", icon: FolderSymlink, onClick: () => onMove(item) },
-    { label: "Eliminar", icon: Trash2, variant: "destructive", onClick: () => onDelete(item) },
+    { label: "Mover a la papelera", icon: Trash2, variant: "destructive", onClick: () => onDelete(item) },
     // Dialogs opened in the tick a Radix menu closes leave the page unclickable.
   ].map((entry) => ({ ...entry, onClick: () => setTimeout(entry.onClick, 80) }));
   return (

@@ -1,4 +1,4 @@
-import { Download, FolderOpen, FolderSymlink, Info, Link2, Pencil, Power, Trash2, Users } from "lucide-react";
+import { Download, FolderOpen, FolderSymlink, Info, Link2, Pencil, Trash2, Users } from "lucide-react";
 
 // Right-click / row menu entries of the explorer list. `group` is the current
 // selection when the item is part of it, so multi-selection gets bulk actions.
@@ -11,6 +11,7 @@ export function buildItemMenu(item, group, c) {
         ? [{ label: `Mover ${movableIds.length + movableFolders.length} a carpeta...`, icon: FolderSymlink, onClick: () => c.moveItems({ fileIds: movableIds, folderIds: movableFolders }) }]
         : []),
       ...(group.some((i) => i.type === "file") ? [{ label: "Descargar como ZIP", icon: Download, onClick: () => c.handleBulkZip(group.filter((i) => i.type === "file").map((i) => i.id)) }] : []),
+      ...(c.hasPermission("files.assets.delete") ? [{ label: `Mover ${group.length} a la papelera`, icon: Trash2, variant: "destructive", onClick: () => c.trashItems({ fileIds: group.filter((i) => i.type === "file").map((i) => i.id), folderIds: movableFolders }) }] : []),
     ];
   }
   const f = item.data;
@@ -24,7 +25,7 @@ export function buildItemMenu(item, group, c) {
         { label: "Mover a...", icon: FolderSymlink, onClick: () => c.setFolderDialog({ type: "move", folder: f }) },
       ] : []),
       { label: "Propiedades", icon: Info, onClick: () => c.setFolderDialog({ type: "properties", folder: f }) },
-      ...(manage ? [{ label: "Eliminar", icon: Trash2, variant: "destructive", onClick: () => c.deleteItem(item) }] : []),
+      ...(manage ? [{ label: "Mover a la papelera", icon: Trash2, variant: "destructive", onClick: () => c.deleteItem(item) }] : []),
     ];
   }
   const manageable = f.accessScope !== "RESTRICTED" || c.isAdmin || f.uploadedById === c.profileId;
@@ -34,11 +35,8 @@ export function buildItemMenu(item, group, c) {
     { label: "Copiar enlace", icon: Link2, onClick: () => c.copyLink(f) },
     { label: "Compartir y permisos", icon: Users, onClick: () => c.setShareFile(f) },
     ...(c.canMoveFile(f) ? [{ label: "Mover a carpeta...", icon: FolderSymlink, onClick: () => c.moveItems({ fileIds: [f.id] }) }] : []),
-    ...(c.hasPermission("files.assets.update") && manageable ? [
-      { label: "Renombrar", icon: Pencil, onClick: () => c.renameItem(item) },
-      { label: f.enabled ? "Deshabilitar" : "Habilitar", icon: Power, onClick: () => c.setToggleTarget({ id: f.id, enabled: !f.enabled, name: f.originalName }) },
-    ] : []),
+    ...(c.hasPermission("files.assets.update") && manageable ? [{ label: "Renombrar", icon: Pencil, onClick: () => c.renameItem(item) }] : []),
     { label: "Propiedades", icon: Info, onClick: () => c.openDetail(f, true) },
-    ...(c.hasPermission("files.assets.delete") && manageable ? [{ label: "Eliminar", icon: Trash2, variant: "destructive", onClick: () => c.deleteItem(item) }] : []),
+    ...(c.hasPermission("files.assets.delete") && manageable ? [{ label: "Mover a la papelera", icon: Trash2, variant: "destructive", onClick: () => c.deleteItem(item) }] : []),
   ];
 }

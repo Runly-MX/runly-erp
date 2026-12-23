@@ -83,7 +83,8 @@ export function createFilesPublicRouter({
     const status = linkStatus(link);
     if (status !== "activo") return unavailable(c, 410, status);
 
-    const all = await prisma.fileFolder.findMany({ where: { companyId: link.companyId }, select: { id: true, parentId: true, name: true } });
+    // Folders in the trash are not part of the link (their subtree drops out because its chain breaks).
+    const all = await prisma.fileFolder.findMany({ where: { companyId: link.companyId, trashedAt: null }, select: { id: true, parentId: true, name: true } });
     const byId = new Map(all.map((f) => [f.id, f]));
     const root = byId.get(link.recordId);
     if (!root) return unavailable(c, 410, "no_disponible");
@@ -148,7 +149,7 @@ export function createFilesPublicRouter({
     if (status !== "activo") return unavailable(c, 410, status);
     if (link.mode !== "download") return unavailable(c, 403, "solo_vista");
 
-    const all = await prisma.fileFolder.findMany({ where: { companyId: link.companyId }, select: { id: true, parentId: true, name: true } });
+    const all = await prisma.fileFolder.findMany({ where: { companyId: link.companyId, trashedAt: null }, select: { id: true, parentId: true, name: true } });
     const byId = new Map(all.map((f) => [f.id, f]));
     const root = byId.get(link.recordId);
     if (!root) return unavailable(c, 410, "no_disponible");

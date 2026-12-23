@@ -4,7 +4,7 @@
 // being installed/enabled for the company.
 import { CORE_TRASH_PROVIDERS } from './core-trash-providers.js'
 import { createRme3TrashProvider } from './rme3-trash-provider.js'
-import { MORE_TRASH_PROVIDERS, createFilesTrashProvider } from './more-trash-providers.js'
+import { MORE_TRASH_PROVIDERS, createFilesTrashProvider, createFilesFolderTrashProvider } from './more-trash-providers.js'
 import { createCanvasTrashProvider } from './canvas-trash-provider.js'
 import { TrashError } from './trash-errors.js'
 
@@ -15,7 +15,7 @@ export function can(user, permission) {
 }
 
 export function createTrashRegistry({ prisma, filesService = null, supabaseAdmin = null }) {
-  const builtIn = [...CORE_TRASH_PROVIDERS, ...MORE_TRASH_PROVIDERS, createFilesTrashProvider({ filesService }), createCanvasTrashProvider({ prisma, supabaseAdmin })].filter(Boolean)
+  const builtIn = [...CORE_TRASH_PROVIDERS, ...MORE_TRASH_PROVIDERS, createFilesTrashProvider({ filesService }), createFilesFolderTrashProvider({ prisma, filesService }), createCanvasTrashProvider({ prisma, supabaseAdmin })].filter(Boolean)
   async function allProviders(companyId) {
     const modules = await prisma.runlyModule.findMany({
       where: { status: 'INSTALLED', enabled: true },
@@ -39,7 +39,7 @@ export function createTrashRegistry({ prisma, filesService = null, supabaseAdmin
 
   // Providers this user can open (restore permission), optionally for one module.
   async function providersFor({ companyId, user, moduleKey = null }) {
-    return (await allProviders(companyId)).filter((provider) => (!moduleKey || provider.moduleKey === moduleKey) && can(user, provider.permissions.restore))
+    return (await allProviders(companyId)).filter((provider) => !provider.purgeOnly && (!moduleKey || provider.moduleKey === moduleKey) && can(user, provider.permissions.restore))
   }
 
   async function providerFor({ companyId, user, providerId }) {

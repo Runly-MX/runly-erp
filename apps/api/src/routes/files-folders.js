@@ -5,6 +5,7 @@ import { z } from "zod";
 import { fileShareLinkCreateSchema } from "@runly/validators";
 import { createFilesFolders } from "../services/files/folders.js";
 import { createFilesWorkspace } from "../services/files/workspace.js";
+import { createFilesTrash } from "../services/files/trash.js";
 import { FileAccessError } from "../services/files/access.js";
 import { FilesServiceError } from "../services/files-service.js";
 import { tenantActiveContext } from "../lib/active-context.js";
@@ -13,6 +14,7 @@ export function createFilesFoldersRouter({ prisma, supabaseAdmin, filesService, 
   const app = new Hono();
   const people = createFilesWorkspace({ prisma, supabaseAdmin, filesService });
   const service = createFilesFolders({ prisma, filesService, people });
+  const trash = createFilesTrash({ prisma, filesService, folders: service });
   const id = z.uuid();
   const scope = z.enum(["PRIVATE", "COMPANY"]);
   const createSchema = z.strictObject({ name: z.string().min(1).max(120), parentId: id.nullable().optional(), scope: scope.optional() });
@@ -51,6 +53,14 @@ export function createFilesFoldersRouter({ prisma, supabaseAdmin, filesService, 
   app.post("/files/folders/move-files", ...auth, handle("No se pudieron mover los archivos.", async (c, base) => service.moveFiles({ ...base, ...moveSchema.parse(await c.req.json()) })));
   app.patch("/files/folders/:id", ...auth, handle("No se pudo actualizar la carpeta.", async (c, base) => service.update({ ...base, id: id.parse(c.req.param("id")), ...updateSchema.parse(await c.req.json()) })));
   app.delete("/files/folders/:id", ...auth, handle("No se pudo eliminar la carpeta.", (c, base) => service.remove({ ...base, id: id.parse(c.req.param("id")) })));
+  // Papelera (spec 2026-12-23-files-trash-design). DELETE /files/folders/:id above sends the folder to the trash.
+  const trashAuth = [authMiddleware, requirePermission("files.assets.delete")];
+  const itemsSchema = z.strictObject({ fileIds: z.array(id).max(2000).default([]), folderIds: z.array(id).max(200).default([]) });
+  app.get("/files/folders/trash", ...auth, handle("No se pudo cargar la papelera.", (c, base) => service.listTrash(base)));
+  app.post("/files/trash", ...trashAuth, handle("No se pudo mover a la papelera.", async (c, base) => trash.trash({ ...base, ...itemsSchema.parse(await c.req.json()) })));
+  app.post("/files/trash/restore", ...trashAuth, handle("No se pudo restaurar.", async (c, base) => trash.restore({ ...base, ...itemsSchema.parse(await c.req.json()) })));
+  app.post("/files/trash/purge", ...trashAuth, handle("No se pudo eliminar definitivamente.", async (c, base) => trash.purge({ ...base, ...itemsSchema.parse(await c.req.json()) })));
+  app.post("/files/trash/empty", ...trashAuth, handle("No se pudo vaciar la papelera.", (c, base) => trash.empty(base)));
   app.get("/files/folders/:id/links", ...auth, handle("No se pudieron cargar los enlaces.", (c, base) => service.listLinks({ ...base, folderId: id.parse(c.req.param("id")) })));
   app.post("/files/folders/:id/links", ...auth, handle("No se pudo crear el enlace.", async (c, base) =>
     service.createLink({ ...base, folderId: id.parse(c.req.param("id")), input: fileShareLinkCreateSchema.parse(await c.req.json().catch(() => ({}))) }), 201));

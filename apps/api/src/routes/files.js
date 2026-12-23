@@ -488,17 +488,18 @@ app.delete(
       const authUserId = c.get("authUserId");
       const id = c.req.param("id");
       const owner = await prisma.fileAsset.findUnique({ where: { id }, select: { entityType: true, metadata: true, originalName: true } }).catch(() => null);
-      await filesService.delete({ authUserId, activeContext: tenantActiveContext(c), id });
-      await publishRecordFileActivity(c, { entityType: owner?.entityType, recordId: owner?.metadata?.sourceEntityId, kind: "remove", fileName: owner?.originalName });
+      // Papelera: an active file goes to the trash; one already there is deleted for good.
+      const result = await filesService.delete({ authUserId, activeContext: tenantActiveContext(c), id });
+      if (result.trashed) await publishRecordFileActivity(c, { entityType: owner?.entityType, recordId: owner?.metadata?.sourceEntityId, kind: "remove", fileName: owner?.originalName });
       const { actorName } = getActivityContext(c);
       await publishActivityFromContext(prisma, c, {
-        type: "files.assets.delete",
+        type: result.trashed ? "files.assets.trash" : "files.assets.delete",
         severity: "warning",
         entityType: "FileAsset",
         entityId: id,
-        summary: `${actorName} eliminó un archivo`,
+        summary: result.trashed ? `${actorName} movió un archivo a la papelera` : `${actorName} eliminó un archivo definitivamente`,
       });
-      return c.json({ ok: true });
+      return c.json({ ok: true, trashed: Boolean(result.trashed) });
     } catch (err) {
       if (err instanceof FilesServiceError || err instanceof FileAccessError) {
         return c.json({ error: err.message }, err.status);
