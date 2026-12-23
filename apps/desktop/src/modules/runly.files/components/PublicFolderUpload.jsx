@@ -72,9 +72,9 @@ export function PublicFolderUpload({ token, data }) {
       <header className="flex items-center gap-3">
         {data.company?.logoUrl ? <img src={data.company.logoUrl} alt={data.company.name} className="h-8 w-8 shrink-0 rounded-md object-contain" /> : null}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-semibold">{data.label || `Enviar archivos a «${data.name}»`}</h1>
+          <h1 className="truncate text-base font-semibold">{data.label || `Subir archivos a «${data.name}»`}</h1>
           <p className="text-xs text-[hsl(var(--muted-foreground))]">
-            {data.company?.name ? `${data.company.name} te pidió estos archivos.` : "Te pidieron estos archivos."} No necesitas cuenta.
+            {data.company?.name ? `${data.company.name} te invita a subir archivos a esta carpeta.` : "Te invitan a subir archivos a esta carpeta."} No necesitas cuenta y no verás lo que ya contiene.
           </p>
         </div>
       </header>
@@ -86,7 +86,7 @@ export function PublicFolderUpload({ token, data }) {
         {data.expiresAt && <Badge variant="outline">Disponible hasta {dateLabel(data.expiresAt)}</Badge>}
       </div>
 
-      <TextField label="Tu nombre (opcional)" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="Así sabrán quién envió los archivos" />
+      <TextField label="Tu nombre (opcional)" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="Así sabrán quién subió los archivos" />
 
       <button
         type="button"
@@ -102,8 +102,8 @@ export function PublicFolderUpload({ token, data }) {
         )}
       >
         <Upload className="h-8 w-8 text-primary" />
-        <span className="text-sm font-medium">{closed ? "Este enlace ya no acepta más archivos" : "Toca para elegir archivos o arrástralos aquí"}</span>
-        <span className="text-xs text-[hsl(var(--muted-foreground))]">Puedes enviar varios a la vez.</span>
+        <span className="text-sm font-medium">{closed ? "Este enlace ya no acepta más archivos" : "Toca para elegir archivos o arrástralos aquí para subirlos"}</span>
+        <span className="text-xs text-[hsl(var(--muted-foreground))]">Puedes subir varios a la vez.</span>
       </button>
       <input
         ref={inputRef}
@@ -115,9 +115,9 @@ export function PublicFolderUpload({ token, data }) {
       />
 
       {items.length > 0 && (
-        <section aria-label="Archivos enviados" className="grid gap-2">
+        <section aria-label="Archivos subidos" className="grid gap-2">
           <p role="status" className="text-sm text-[hsl(var(--muted-foreground))]">
-            {busy ? "Subiendo..." : `${done} de ${items.length} ${items.length === 1 ? "archivo enviado" : "archivos enviados"}`}
+            {busy ? "Subiendo..." : `${done} de ${items.length} ${items.length === 1 ? "archivo subido" : "archivos subidos"}`}
           </p>
           <ul className="divide-y divide-[hsl(var(--border))] rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
             {items.map((item) => (
@@ -128,7 +128,7 @@ export function PublicFolderUpload({ token, data }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm" title={item.file.name}>{item.file.name}</p>
                   <p className={cn("text-xs", item.error ? "text-[hsl(var(--destructive))]" : "text-[hsl(var(--muted-foreground))]")}>
-                    {item.error ?? `${formatBytes(item.file.size)} · ${item.state === "done" ? "Enviado" : item.state === "uploading" ? `Subiendo ${item.progress ?? 0}%` : "En espera"}`}
+                    {item.error ?? `${formatBytes(item.file.size)} · ${item.state === "done" ? "Subido" : item.state === "uploading" ? `Subiendo ${item.progress ?? 0}%` : "En espera"}`}
                   </p>
                 </div>
                 {item.state === "error" && !closed && (

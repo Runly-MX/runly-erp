@@ -21,11 +21,18 @@ const SCOPES = [
   { value: "PRIVATE", label: "Privada: tú y las personas que elijas" },
   { value: "COMPANY", label: "Toda la empresa" },
 ];
+// Upload links: anyone sends files into the folder without seeing it (spec 2026-12-23-files-folder-upload-links-design).
+const UPLOAD_TEXTS = {
+  usesLabel: "Máximo de archivos",
+  usedLabel: "Archivos subidos",
+  usesHint: "Si lo dejas vacío acepta hasta 200 archivos (máximo 1000).",
+  expiryHint: "Si no eliges fecha, el enlace funciona 7 días (máximo 30).",
+};
 const LINK_MODES = [
-  { value: "view", label: "Solo ver" },
-  { value: "download", label: "Ver y descargar" },
-  { value: "upload", label: "Recibir archivos" },
-  { value: "upload_images", label: "Recibir solo fotos y videos" },
+  { value: "view", label: "Ver los archivos", hint: "Ven los archivos de la carpeta y sus subcarpetas, pero no los descargan." },
+  { value: "download", label: "Ver y descargar los archivos", hint: "Ven los archivos y pueden descargarlos uno por uno o todos en un ZIP." },
+  { value: "upload", label: "Subir archivos a la carpeta", hint: "Pueden subir fotos, PDF y documentos a esta carpeta. No ven lo que ya contiene.", ...UPLOAD_TEXTS },
+  { value: "upload_images", label: "Subir solo fotos y videos", hint: "Pueden subir fotos y videos a esta carpeta. No ven lo que ya contiene.", ...UPLOAD_TEXTS },
 ];
 
 // Create / rename. `folder` is the folder being renamed (null = create).
@@ -173,7 +180,7 @@ export function FolderShareDialog({ folder, token, pending, onChangeScope, onOpe
           <div className="border-t pt-4">
             <PublicLinksPanel title="Enlaces públicos" api={linksApi} modes={LINK_MODES} />
             <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">
-              Ver o descargar: quien tenga el enlace ve los archivos de esta carpeta y de sus subcarpetas, aunque no tenga cuenta en Runly. Recibir: cualquiera puede subir archivos a esta carpeta sin ver lo que contiene; dura hasta 30 días (7 si no eliges fecha) y acepta hasta 200 archivos salvo que indiques otro máximo de usos (hasta 1000).
+              Comparte la carpeta con personas sin cuenta en Runly: para que vean o descarguen sus archivos, o para que te suban archivos a ella sin ver lo que contiene.
             </p>
           </div>
         </div>

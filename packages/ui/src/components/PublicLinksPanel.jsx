@@ -158,7 +158,7 @@ export function PublicLinksPanel({ apiBaseUrl, token, companyId, moduleKey, reso
                     {modes && link.mode ? <Badge variant="outline">{modes.find((m) => m.value === link.mode)?.label ?? link.mode}</Badge> : null}
                   </div>
                   <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                    Usos: {link.useCount}{link.maxUses ? ` / ${link.maxUses}` : ""}
+                    {modes?.find((m) => m.value === link.mode)?.usedLabel ?? "Usos"}: {link.useCount}{link.maxUses ? ` / ${link.maxUses}` : ""}
                     {link.expiresAt ? ` · Vence ${formatDate(link.expiresAt)}` : " · Sin vencimiento"}
                   </p>
                 </div>

@@ -8,10 +8,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 
 // Creates one public link (label, optional expiry and max uses) and then shows
 // the URL to copy. `onCreate(payload)` must return the created link.
-// `modes` ([{ value, label }]) adds a mode picker; the first one is the default.
+// `modes` ([{ value, label, hint?, usesLabel?, usesHint?, expiryHint? }]) adds a mode picker; the first one is the
+// default. The optional texts explain the chosen mode and rename "Máximo de usos" when a use means something else.
 
 export function ShareLinkDialog({ open, onOpenChange, onCreate, onCreated, title = "Compartir por enlace", modes = null }) {
   const [mode, setMode] = useState(modes?.[0]?.value ?? null);
+  const current = modes?.find((m) => m.value === mode) ?? null;
   const [label, setLabel] = useState("");
   const [expiresOn, setExpiresOn] = useState(undefined);
   const [maxUses, setMaxUses] = useState("");
@@ -82,12 +84,15 @@ export function ShareLinkDialog({ open, onOpenChange, onCreate, onCreated, title
           ) : (
             <>
               {modes?.length ? (
-                <SelectField id="share-link-mode" label="Permiso del enlace" value={mode} options={modes} onChange={setMode} />
+                <div className="grid gap-1.5">
+                  <SelectField id="share-link-mode" label="Qué puede hacer quien abra el enlace" value={mode} options={modes} onChange={setMode} />
+                  {current?.hint ? <p className="text-xs text-[hsl(var(--muted-foreground))]">{current.hint}</p> : null}
+                </div>
               ) : null}
               <TextField label="Nombre (opcional)" icon={Tag} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} placeholder="Ej. Clientes de octubre" />
-              <DatePickerField label="Vence (opcional)" value={expiresOn} onChange={setExpiresOn} />
+              <DatePickerField label="Vence (opcional)" value={expiresOn} onChange={setExpiresOn} hint={current?.expiryHint} />
               <TextField
-                label="Máximo de usos (opcional)"
+                label={`${current?.usesLabel ?? "Máximo de usos"} (opcional)`}
                 icon={Hash}
                 inputMode="numeric"
                 pattern="[0-9]*"
@@ -96,7 +101,7 @@ export function ShareLinkDialog({ open, onOpenChange, onCreate, onCreated, title
                 // Digits only: letters and symbols never reach the field.
                 onChange={(e) => setMaxUses(e.target.value.replace(/\D+/g, "").replace(/^0+/, ""))}
                 placeholder="Sin límite"
-                hint="Solo números. Déjalo vacío para no limitarlo."
+                hint={current?.usesHint ?? "Solo números. Déjalo vacío para no limitarlo."}
               />
             </>
           )}
