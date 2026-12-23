@@ -124,7 +124,8 @@ function resolveFileTypeKind(mimeType, extension) {
   const normalizedMime = String(mimeType ?? "").trim().toLowerCase();
   const normalizedExt = String(extension ?? "").trim().toLowerCase();
 
-  if (normalizedMime.startsWith("image/")) return "image";
+  // HEIC/HEIF/TIFF stored as application/octet-stream are still photos (shown through their display copy).
+  if (normalizedMime.startsWith("image/") || ["heic", "heif", "tif", "tiff"].includes(normalizedExt)) return "image";
   if (normalizedMime.startsWith("video/")) return "video";
   if (normalizedMime === "application/pdf" || normalizedExt === "pdf") return "pdf";
   if (

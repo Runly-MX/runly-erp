@@ -7,6 +7,7 @@ import { publishDomainEvent } from "./domain-events/events.js";
 import { fileKindWhere } from "./files/query.js";
 import { toLocalIso, getOfficeFormat, OFFICE_FORMATS } from "@runly/core";
 import { IMAGE_VARIANTS, imageTransformsEnabled, signedUrlWithVariant, publicUrlWithVariant } from "../lib/image-variants.js";
+import { needsDisplayCopy, signDisplayCopies } from "../lib/display-copy.js";
 import { escapeLike, normalizeSearchText, splitSearchTerms } from '../lib/search-tokens.js';
 import { createFilePreviews } from './files/previews.js';
 import { createPurchaseFilesService, PURCHASE_FILE_KINDS } from './purchase-files-service.js';
@@ -817,6 +818,12 @@ export function createFilesService({ prisma, supabaseAdmin }) {
         context,
         includeDisabled: false,
       });
+
+      // Display variants of HEIC/HEIF/TIFF are their WebP display copy ("full" stays the original, for downloads).
+      if (variant !== "full" && needsDisplayCopy(file)) {
+        const copy = (await signDisplayCopies({ prisma, supabaseAdmin, assets: [file], seconds: SIGNED_URL_SECONDS }))[file.id];
+        if (copy) return { signedUrl: copy, expiresIn: SIGNED_URL_SECONDS, displayCopy: true };
+      }
 
       if (!imageTransformsEnabled() && IMAGE_VARIANTS[variant] && file.mimeType.startsWith('image/')) {
         return { signedUrl: await previews.resolve(file, variant, context.profileId), expiresIn: SIGNED_URL_SECONDS };

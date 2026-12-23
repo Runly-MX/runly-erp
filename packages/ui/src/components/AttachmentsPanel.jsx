@@ -25,6 +25,7 @@ import { OfficeAttachmentAction } from "./OfficeAttachmentAction.jsx";
 import { Alert, AlertDescription, AlertTitle } from "./Alert.jsx";
 import { Input } from "./Input.jsx";
 import { AdvancedFileViewer } from "./AdvancedFileViewer.jsx";
+import { needsDisplayCopy } from "@runly/core/browser";
 import {
   resolveAttachmentFileType,
   useAttachmentsController,
@@ -51,10 +52,9 @@ function formatBytes(sizeBytes) {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function isMediaMimeType(mimeType) {
-  const m = String(mimeType ?? "");
-  return m.startsWith("image/") || m.startsWith("video/");
-}
+// HEIC/HEIF/TIFF count as images (shown through their display copy) even when stored as application/octet-stream.
+const isImageItem = (item) => String(item?.mimeType ?? "").startsWith("image/") || needsDisplayCopy(item);
+const isMediaItem = (item) => isImageItem(item) || String(item?.mimeType ?? "").startsWith("video/");
 
 function normalizePlacement(value) {
   const placement = String(value ?? "embedded")
@@ -489,8 +489,8 @@ function AssociatedFilesList({
   onMoveImage,
 }) {
   if (localView === "grid") {
-    const images = items.filter((i) => isMediaMimeType(i.mimeType));
-    const others = items.filter((i) => !isMediaMimeType(i.mimeType));
+    const images = items.filter(isMediaItem);
+    const others = items.filter((i) => !isMediaItem(i));
     return (
       <div className="space-y-3">
         {images.length > 0 && (
@@ -677,7 +677,7 @@ export function AttachmentsPanel({
   useEffect(() => {
     let cancelled = false;
     const missingIds = controller.associatedItems
-      .filter((item) => String(item?.mimeType ?? "").startsWith("image/"))
+      .filter(isImageItem)
       .map((item) => item.fileAssetId)
       .filter((id) => id && !requestedThumbIdsRef.current.has(id));
     if (missingIds.length === 0) return () => {};
@@ -789,7 +789,7 @@ export function AttachmentsPanel({
   };
 
   const handleMoveImage = async (item, direction) => {
-    const mediaItems = controller.associatedItems.filter((i) => isMediaMimeType(i.mimeType));
+    const mediaItems = controller.associatedItems.filter(isMediaItem);
     const idx = mediaItems.findIndex((i) => i.id === item.id);
     if (idx < 0) return;
     const targetIdx = idx + direction;
@@ -1016,6 +1016,8 @@ export function AttachmentsPanel({
           if (!item?.fileAssetId) return null;
           return controller.resolveSignedUrl(item.fileAssetId);
         }}
+        // Medium copy first (the original only on zoom); for HEIC/HEIF/TIFF it is the display copy, the only one that shows.
+        onResolveImageVariant={(item, variant) => (item?.fileAssetId ? controller.resolveSignedUrl(item.fileAssetId, { variant }).catch(() => null) : null)}
       />
     </div>
   );

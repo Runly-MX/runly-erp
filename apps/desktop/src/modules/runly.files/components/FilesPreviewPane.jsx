@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, FileVisual, formatBytes, formatDate, getFileKind, getKindLabel } from "@runly/ui";
 import { Download, Folder, Info, MousePointerClick, PanelRightClose, Share2 } from "lucide-react";
 import { childrenOf, folderPath } from "../lib/folders";
+import { thumbMimeType } from "../lib/content-causes";
 import { usePaneWidth } from "../hooks/usePaneWidth";
 
 function Row({ label, value }) {
@@ -17,12 +18,15 @@ function Row({ label, value }) {
 // signed URL; anything else shows its kind tile.
 function FilePreview({ file, resolveUrl, onOpen }) {
   const [url, setUrl] = useState(null);
-  const mime = String(file.mimeType ?? "");
+  // HEIC/HEIF/TIFF (also stored as application/octet-stream) preview as images through their display copy.
+  const mime = thumbMimeType(file) ?? String(file.mimeType ?? "");
+  const image = mime.startsWith("image/");
   const previewable = /^(image|video|audio)\//.test(mime) || mime === "application/pdf";
   useEffect(() => {
     let cancelled = false;
     setUrl(null);
-    if (previewable) resolveUrl(file).then((next) => !cancelled && setUrl(next)).catch(() => {});
+    // Images use the 1600px "content" copy, not the original: faster, and the only one a HEIC can show.
+    if (previewable) resolveUrl(file, image ? "content" : "full").then((next) => !cancelled && setUrl(next)).catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -35,7 +39,7 @@ function FilePreview({ file, resolveUrl, onOpen }) {
       </div>
     );
   if (!url) return <div className={`${frame} animate-pulse`} aria-label="Cargando vista previa" />;
-  if (mime.startsWith("image/")) return <div className={frame}><img src={url} alt={file.originalName} onClick={onOpen} title="Abrir" className="max-h-[calc(100vh-22rem)] w-full cursor-zoom-in object-contain" /></div>;
+  if (image) return <div className={frame}><img src={url} alt={file.originalName} onClick={onOpen} title="Abrir" className="max-h-[calc(100vh-22rem)] w-full cursor-zoom-in object-contain" /></div>;
   if (mime.startsWith("video/")) return <div className={frame}><video src={url} controls className="max-h-[calc(100vh-22rem)] w-full" /></div>;
   if (mime.startsWith("audio/")) return <div className={frame}><audio src={url} controls className="w-full px-3" /></div>;
   return <iframe title={file.originalName} src={url} className="h-[calc(100vh-22rem)] min-h-72 w-full rounded-xl border border-[hsl(var(--border))] bg-white" />;

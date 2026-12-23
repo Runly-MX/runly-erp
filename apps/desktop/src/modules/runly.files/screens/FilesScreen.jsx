@@ -313,10 +313,11 @@ export default function FilesScreen() {
   });
 
   const resolveSignedUrl = useCallback(
-    async (file) => {
+    async (file, requested) => {
       if (!file?.id || !token) return null;
-      return cachedUrl(`${file.id}|${file.contentRevision ?? 1}|full`, async () => {
-        const response = await runly.files.getSignedUrl(file.id, token);
+      const variant = typeof requested === "string" ? requested : "full";
+      return cachedUrl(`${file.id}|${file.contentRevision ?? 1}|${variant}`, async () => {
+        const response = await runly.files.getSignedUrl(file.id, token, variant === "full" ? {} : { variant });
         return response?.data?.signedUrl ?? null;
       }, mediaScope);
     },

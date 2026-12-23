@@ -37,7 +37,7 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from "./ContextMenu.jsx";
-import { getOfficeFormat } from "@runly/core/browser";
+import { getOfficeFormat, needsDisplayCopy } from "@runly/core/browser";
 import { getFileKind, formatBytes } from "../lib/file-kind";
 import { useHlsPlayback } from "../lib/useHlsPlayback";
 import {
@@ -440,7 +440,8 @@ export function AdvancedFileViewerBase({
   // with its natural size so the fit-relative scale keeps the same on-screen size
   // (swapping src directly painted it at full size for a frame). It stays after that.
   const [originalShown, setOriginalShown] = useState(null);
-  const wantsOriginal = Boolean(contentUrl) && t.zoom > 1 && Boolean(signedUrl);
+  // HEIC/HEIF/TIFF originals do not decode in browsers: they stay on the display copy when zoomed.
+  const wantsOriginal = Boolean(contentUrl) && t.zoom > 1 && Boolean(signedUrl) && !needsDisplayCopy(file);
   const { setNaturalSize } = t;
   useEffect(() => {
     if (!wantsOriginal || originalShown === signedUrl) return undefined;

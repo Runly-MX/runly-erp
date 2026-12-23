@@ -107,6 +107,7 @@ export function EntityAttachments({ entityType, recordId, className, viewing: vi
             activeIndex={viewing}
             onIndexChange={setViewing}
             onResolveSignedUrl={async (f) => (await runly.files.getSignedUrl(f.id, token).catch(() => null))?.data?.signedUrl ?? null}
+            onResolveImageVariant={async (f, variant) => (await runly.files.getSignedUrl(f.id, token, { variant }).catch(() => null))?.data?.signedUrl ?? null}
           />
         </Suspense>
       )}

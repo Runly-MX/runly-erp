@@ -110,3 +110,10 @@ export function fileKindWhereClauses() {
   }
   return clauses;
 }
+
+// Images a browser cannot render (HEIC/HEIF/TIFF, often stored as application/octet-stream): show their WebP display
+// copy (any signed-url variant other than "full"), never the original. Same rule as apps/api/src/lib/display-copy.js.
+export function needsDisplayCopy(file = {}) {
+  return /^image\/(heic|heif|heic-sequence|heif-sequence|tiff)$/i.test(String(file?.mimeType ?? ''))
+    || /\.(heic|heif|tiff?)$/i.test(String(file?.originalName ?? file?.fileName ?? file?.name ?? ''));
+}

@@ -19,6 +19,7 @@ import { ColumnResizeHandle } from "./ColumnResizeHandle.jsx";
 import { useColumnResize } from "../hooks/useColumnResize.js";
 import { useMarqueeSelect } from "../hooks/useMarqueeSelect.jsx";
 import { WindowedCollection } from './WindowedCollection.jsx';
+import { needsDisplayCopy } from "@runly/core/browser";
 
 // Reusable multimedia gallery: photos and documents from any record set, with
 // Cuadrícula / Tarjetas / Tabla views, kind filter (todo / imágenes / archivos),
@@ -45,7 +46,8 @@ const KINDS = [
   { key: "file", label: "Archivos" },
 ];
 
-const isImage = (item) => String(item.mimeType ?? "").startsWith("image/");
+// HEIC/HEIF/TIFF (also as application/octet-stream) are photos shown through their display copy.
+const isImage = (item) => String(item.mimeType ?? "").startsWith("image/") || needsDisplayCopy(item);
 
 function iconFor(mime) {
   const type = String(mime ?? "");
