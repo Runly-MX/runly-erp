@@ -5,6 +5,7 @@ import { TextField } from "./FormFieldsInput.jsx";
 import { DatePickerField } from "./DatePickerField.jsx";
 import { SelectField } from "./FormFieldsDateSelect.jsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "./Dialog.jsx";
+import { ChoiceCardGroup } from "./ChoiceCardGroup.jsx";
 
 // Creates one public link (label, optional expiry and max uses) and then shows
 // the URL to copy. `onCreate(payload)` must return the created link.
@@ -66,14 +67,14 @@ export function ShareLinkDialog({ open, onOpenChange, onCreate, onCreated, title
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="md:max-w-lg">
+      <DialogContent className="md:max-w-lg" scrollable>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             Cualquier persona con el enlace podrá abrirlo sin cuenta. Puedes revocarlo cuando quieras.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 p-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           {created ? (
             <div className="space-y-2">
               <TextField label="Enlace" icon={Link2} value={url} readOnly onFocus={(e) => e.target.select()} />
@@ -85,7 +86,15 @@ export function ShareLinkDialog({ open, onOpenChange, onCreate, onCreated, title
             <>
               {modes?.length ? (
                 <div className="grid gap-1.5">
-                  <SelectField id="share-link-mode" label="Qué puede hacer quien abra el enlace" value={mode} options={modes} onChange={setMode} />
+                  {modes.some((m) => m.icon) ? (
+                    // Short cards that wrap on phones; the selected option's longer hint goes below.
+                    <>
+                      <span className="text-sm font-medium">Qué puede hacer quien abra el enlace</span>
+                      <ChoiceCardGroup options={modes} value={mode} onChange={setMode} columns={2} size="sm" ariaLabel="Qué puede hacer quien abra el enlace" />
+                    </>
+                  ) : (
+                    <SelectField id="share-link-mode" label="Qué puede hacer quien abra el enlace" value={mode} options={modes} onChange={setMode} />
+                  )}
                   {current?.hint ? <p className="text-xs text-[hsl(var(--muted-foreground))]">{current.hint}</p> : null}
                 </div>
               ) : null}

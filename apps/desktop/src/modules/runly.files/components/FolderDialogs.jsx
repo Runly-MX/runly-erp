@@ -12,7 +12,7 @@ import {
   SelectField,
   cn,
 } from "@runly/ui";
-import { ChevronRight, Folder, FolderPen, FolderPlus, FolderSymlink, FolderTree, Share2, Users } from "lucide-react";
+import { ChevronRight, Download, Eye, Folder, FolderPen, FolderPlus, FolderSymlink, FolderTree, ImageUp, Share2, Upload, Users } from "lucide-react";
 import { runly } from "../../../lib/runly";
 import { ROOT_FOLDER, childrenOf, descendantIds, folderPath, publicFolderPath } from "../lib/folders";
 import { FolderMembersPanel } from "./FolderMembersPanel";
@@ -29,10 +29,10 @@ const UPLOAD_TEXTS = {
   expiryHint: "Si no eliges fecha, el enlace funciona 7 días (máximo 30).",
 };
 const LINK_MODES = [
-  { value: "view", label: "Ver los archivos", hint: "Ven los archivos de la carpeta y sus subcarpetas, pero no los descargan." },
-  { value: "download", label: "Ver y descargar los archivos", hint: "Ven los archivos y pueden descargarlos uno por uno o todos en un ZIP." },
-  { value: "upload", label: "Subir archivos a la carpeta", hint: "Pueden subir fotos, PDF y documentos a esta carpeta. No ven lo que ya contiene.", ...UPLOAD_TEXTS },
-  { value: "upload_images", label: "Subir solo fotos y videos", hint: "Pueden subir fotos y videos a esta carpeta. No ven lo que ya contiene.", ...UPLOAD_TEXTS },
+  { value: "view", label: "Ver", short: "Ver los archivos", icon: Eye, description: "Sin descargar", hint: "Ven los archivos de la carpeta y sus subcarpetas, pero no los descargan." },
+  { value: "download", label: "Descargar", short: "Ver y descargar", icon: Download, description: "Uno por uno o en ZIP", hint: "Ven los archivos y pueden descargarlos uno por uno o todos en un ZIP." },
+  { value: "upload", label: "Subir archivos", short: "Subir archivos", icon: Upload, description: "Fotos, PDF y documentos", hint: "Pueden subir fotos, PDF y documentos a esta carpeta. No ven lo que ya contiene.", ...UPLOAD_TEXTS },
+  { value: "upload_images", label: "Subir fotos", short: "Subir fotos y videos", icon: ImageUp, description: "Solo fotos y videos", hint: "Pueden subir fotos y videos a esta carpeta. No ven lo que ya contiene.", ...UPLOAD_TEXTS },
 ];
 
 // Create / rename. `folder` is the folder being renamed (null = create).

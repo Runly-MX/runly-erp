@@ -155,7 +155,7 @@ export function PublicLinksPanel({ apiBaseUrl, token, companyId, moduleKey, reso
                   <div className="flex items-center gap-2">
                     <span className="truncate text-sm font-medium">{link.label || "Enlace sin nombre"}</span>
                     <Badge variant={badge.variant}>{badge.label}</Badge>
-                    {modes && link.mode ? <Badge variant="outline">{modes.find((m) => m.value === link.mode)?.label ?? link.mode}</Badge> : null}
+                    {modes && link.mode ? <Badge variant="outline">{(() => { const m = modes.find((item) => item.value === link.mode); return m?.short ?? m?.label ?? link.mode; })()}</Badge> : null}
                   </div>
                   <p className="text-xs text-[hsl(var(--muted-foreground))]">
                     {modes?.find((m) => m.value === link.mode)?.usedLabel ?? "Usos"}: {link.useCount}{link.maxUses ? ` / ${link.maxUses}` : ""}
