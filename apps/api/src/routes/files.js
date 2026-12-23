@@ -379,13 +379,26 @@ app.post(
         fileIds,
       });
 
+      const urlMap = {};
+      // Originals a browser cannot render (HEIC/HEIF/TIFF, often stored as application/octet-stream) show their WebP
+      // display copy, made by Content Intelligence, in grids and the viewer; the original stays downloadable elsewhere.
+      const undisplayable = assets.filter((a) => /^image\/(heic|heif|heic-sequence|heif-sequence|tiff)$/i.test(a.mimeType ?? "") || /\.(heic|heif|tiff?)$/i.test(a.originalName ?? ""));
+      if (undisplayable.length) {
+        const copies = await prisma.$queryRaw`SELECT d.file_id::text AS id, d.bucket, d.storage_key FROM runly_content.derivative d
+          JOIN file_asset f ON f.id = d.file_id AND f.content_revision = d.revision AND f.object_key = d.object_key
+          WHERE d.file_id = ANY(${undisplayable.map((a) => a.id)}::uuid[]) AND d.kind = 'display-image' AND d.state = 'done' AND d.storage_key IS NOT NULL`.catch(() => []);
+        await Promise.all(copies.map(async (copy) => {
+          const { data } = await supabaseAdmin.storage.from(copy.bucket).createSignedUrl(copy.storage_key, 3600);
+          if (data?.signedUrl) urlMap[copy.id] = data.signedUrl;
+        }));
+      }
+
       const byBucket = new Map();
-      for (const asset of assets) {
+      for (const asset of assets.filter((a) => !urlMap[a.id])) {
         if (!byBucket.has(asset.bucket)) byBucket.set(asset.bucket, []);
         byBucket.get(asset.bucket).push(asset);
       }
 
-      const urlMap = {};
       await Promise.all(
         [...byBucket.entries()].map(async ([bucket, bucketAssets]) => {
           if (IMAGE_VARIANTS[variant] && !imageTransformsEnabled()) {

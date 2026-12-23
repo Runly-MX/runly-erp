@@ -292,7 +292,12 @@ export function AdvancedFileViewerBase({
       Promise.resolve(onResolveImageVariant(f, variant))
         .catch(() => null)
         .then((url) => setVariantUrls((prev) => ({ ...prev, [variant]: { ...prev[variant], [f.id]: url || null } })))
-        .finally(() => variantFetching.current.delete(key));
+        .finally(() => {
+          variantFetching.current.delete(key);
+          // The resolver changed while this request was in flight (e.g. a HEIC display copy became known): resolve again,
+          // otherwise the stale answer (the undisplayable original) stays on screen.
+          if (variant === "content" && staleContent.current === f.id) setVariantEpoch((n) => n + 1);
+        });
     }
     // variantUrls omitted like mediaThumbUrls above: only an already-fetched guard.
     // eslint-disable-next-line react-hooks/exhaustive-deps

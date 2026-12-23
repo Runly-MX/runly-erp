@@ -279,15 +279,17 @@ export function createFilesFolders({ prisma, filesService, people, notifications
     const context = await contextFor(authUserId, activeContext);
     need(context, "files.assets.delete");
     const folder = await manageableFolder(context, id);
-    await prisma.$transaction(async (db) => {
-      await db.fileFolder.updateMany({ where: { parentId: folder.id }, data: { parentId: folder.parentId } });
-      await db.fileAsset.updateMany({ where: { folderId: folder.id }, data: { folderId: folder.parentId } });
-      await db.modulePublicLink.updateMany({
+    // Batch (not interactive) transaction: a large folder (744 files in production) outlived the 5 s interactive timeout and
+    // rolled back. The statements do not depend on each other, so one atomic batch has no such cap.
+    await prisma.$transaction([
+      prisma.fileFolder.updateMany({ where: { parentId: folder.id }, data: { parentId: folder.parentId } }),
+      prisma.fileAsset.updateMany({ where: { folderId: folder.id }, data: { folderId: folder.parentId } }),
+      prisma.modulePublicLink.updateMany({
         where: { companyId: context.companyId, moduleKey: FILES_LINK_MODULE, resourceKey: FOLDER_LINK_RESOURCE, recordId: folder.id, revokedAt: null },
         data: { revokedAt: new Date() },
-      });
-      await db.fileFolder.delete({ where: { id: folder.id } });
-    });
+      }),
+      prisma.fileFolder.delete({ where: { id: folder.id } }),
+    ]);
     await audit(context, folder.id, "files.folder.delete", { name: folder.name });
     return { id: folder.id };
   }
