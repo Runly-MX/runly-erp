@@ -6,6 +6,7 @@ import { SEARCH_PROVIDERS } from "../search/index.js";
 import { runSearch } from "../search/run-search.js";
 import { createCustomProviders } from "../search/custom-module-providers.js";
 import { ContentError } from "./service.js";
+import { createFileVisibility } from "../files/visibility.js";
 
 const MAX_IDENTIFIERS = 6;
 const MAX_SUGGESTIONS = 12;
@@ -31,7 +32,7 @@ export function extractIdentifiers(pages = []) {
   return [...out.values()].slice(0, MAX_IDENTIFIERS);
 }
 
-export function createRecordLinks({ prisma, authorized, result, customProviders = createCustomProviders({ prisma }) }) {
+export function createRecordLinks({ prisma, authorized, result, customProviders = createCustomProviders({ prisma }), visibility = createFileVisibility({ prisma }) }) {
   async function searchRecords(ctx, q, { sources = null, limit = 5 } = {}) {
     const extra = await customProviders(ctx.companyId).catch(() => []);
     const providers = [...SEARCH_PROVIDERS, ...extra];
@@ -97,5 +98,20 @@ export function createRecordLinks({ prisma, authorized, result, customProviders 
     return { removed: true };
   }
 
-  return { list, suggest, link, unlink, extractIdentifiers };
+  // The record side: files linked to one record, for the attachments panel of any module. Each link keeps its provider
+  // permission and every file passes the reader's files visibility; what the reader cannot open is never listed.
+  async function filesFor(ctx, recordId) {
+    const links = await prisma.$queryRaw`SELECT file_id AS id, permission FROM runly_content.record_link
+      WHERE company_id=${ctx.companyId}::uuid AND record_id=${String(recordId)} ORDER BY created_at LIMIT 200`;
+    const ids = links.filter((l) => visible(ctx, l)).map((l) => l.id);
+    if (!ids.length) return [];
+    const readable = await visibility.listWhere({ admin: Boolean(ctx.isAdmin), profileId: ctx.profileId, companyId: ctx.companyId, permissions: ctx.permissionSet });
+    const rows = await prisma.fileAsset.findMany({
+      where: { id: { in: ids }, entityId: ctx.companyId, enabled: true, AND: [readable] },
+      select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true },
+    });
+    return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  }
+
+  return { list, suggest, link, unlink, filesFor, extractIdentifiers };
 }

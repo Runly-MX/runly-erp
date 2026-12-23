@@ -354,6 +354,23 @@ export function useAttachmentsController({
         const normalized = extractArrayPayload(payload).map((item) =>
           normalizeAssociatedItem(item, normalizedFields),
         );
+        // Files linked to this record from Archivos (record links) show here too, read-only: they are
+        // unlinked from the file viewer, never through this module's removePath. A failure only hides them.
+        if (config?.recordLinks !== false) {
+          const own = new Set(normalized.map((item) => item.fileAssetId).filter(Boolean));
+          const linkedRes = await fetch(
+            joinUrl(apiBaseUrl, `/content/record-files?recordId=${encodeURIComponent(String(effectiveRecordId))}`),
+            { method: "GET", headers: buildApiHeaders(token, companyId) },
+          ).catch(() => null);
+          const linkedPayload = linkedRes?.ok ? parseJsonSafe(await linkedRes.text()) : null;
+          for (const file of extractArrayPayload(linkedPayload)) {
+            if (own.has(file.id)) continue;
+            normalized.push({
+              ...normalizeAssociatedItem({ id: `link-${file.id}`, file_asset_id: file.id, file_asset: file, created_at: file.createdAt }, DEFAULT_FIELDS),
+              linked: true,
+            });
+          }
+        }
         setAssociatedItems(normalized);
         onChangeRef.current?.({ associated: normalized, pending: pendingItemsRef.current });
         return normalized;
@@ -370,6 +387,7 @@ export function useAttachmentsController({
       apiBaseUrl,
       companyId,
       config?.listPath,
+      config?.recordLinks,
       normalizedFields,
       recordId,
       setGlobalError,

@@ -509,11 +509,11 @@ function AssociatedFilesList({
                     previewUrl={item.fileAssetId ? (thumbUrlsByAssetId[item.fileAssetId] ?? null) : null}
                     loading={!isVideo && Boolean(item.fileAssetId) && !(item.fileAssetId in thumbUrlsByAssetId)}
                     onClick={() => onOpen(item)}
-                    canManageCover={canManageCover}
+                    canManageCover={canManageCover && !item.linked}
                     isCover={canManageCover && item.id === currentCoverId}
                     onSetCover={() => onSetCover?.(item)}
-                    canMoveUp={canManageCover && index > 0}
-                    canMoveDown={canManageCover && index < images.length - 1}
+                    canMoveUp={canManageCover && !item.linked && index > 0 && !images[index - 1].linked}
+                    canMoveDown={canManageCover && !item.linked && index < images.length - 1 && !images[index + 1].linked}
                     onMoveUp={() => onMoveImage?.(item, -1)}
                     onMoveDown={() => onMoveImage?.(item, 1)}
                     canRemove={canWrite && canRemoveItem(item)}
@@ -796,7 +796,7 @@ export function AttachmentsPanel({
     if (targetIdx < 0 || targetIdx >= mediaItems.length) return;
     const a = mediaItems[idx];
     const b = mediaItems[targetIdx];
-    if (!a.associationId || !b.associationId) return;
+    if (!a.associationId || !b.associationId || a.linked || b.linked) return;
     const aOrder = a.sortOrder ?? idx;
     const bOrder = b.sortOrder ?? targetIdx;
     await controller.reorderItems([
@@ -990,7 +990,7 @@ export function AttachmentsPanel({
             downloadingId={downloadingId}
             removingId={removingId}
             canWrite={controller.canWrite}
-            canRemoveItem={canRemoveItem}
+            canRemoveItem={(item) => !item.linked && canRemoveItem(item)}
             canManageCover={controller.canManageCover}
             currentCoverId={currentCoverId}
             onSetCover={handleSetCover}

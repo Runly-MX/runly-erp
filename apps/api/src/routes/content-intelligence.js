@@ -95,6 +95,7 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
   app.get('/content/files/:id/searchable-pdf', authMiddleware, read, wrap(async c => c.json({ data: await service.searchableDownload(args(c)) })));
   // Records a file is linked to (any module, several at once), suggested from the identifiers in its recognized text.
   app.get('/content/files/:id/links', authMiddleware, read, wrap(async c => c.json({ data: await links.list(args(c)) })));
+  app.get('/content/record-files', authMiddleware, read, wrap(async c => c.json({ data: await links.filesFor(tenantActiveContext(c), z.string().min(1).max(100).parse(c.req.query('recordId'))) })));
   app.get('/content/files/:id/link-suggestions', authMiddleware, read, wrap(async c => c.json({ data: await links.suggest(args(c)) })));
   app.post('/content/files/:id/links', authMiddleware, processFiles, wrap(async c => {
     const input = z.strictObject({ source: z.string().regex(/^[a-z0-9._:-]{1,80}$/i), recordId: z.string().min(1).max(100), q: z.string().trim().min(2).max(200) }).parse(await c.req.json());

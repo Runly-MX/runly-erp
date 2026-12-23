@@ -1,6 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extractIdentifiers } from "./record-links.js";
+import { extractIdentifiers, createRecordLinks } from "./record-links.js";
+
+test("filesFor lists a record's linked files, dropping links the reader lacks permission for", async () => {
+  const a = "11111111-1111-1111-1111-111111111111", b = "22222222-2222-2222-2222-222222222222";
+  let where;
+  const prisma = {
+    $queryRaw: async () => [{ id: a, permission: null }, { id: b, permission: "fleet.vehicles.read" }],
+    fileAsset: { findMany: async (q) => { where = q.where; return [{ id: a, originalName: "foto.jpg" }]; } },
+  };
+  const links = createRecordLinks({ prisma, customProviders: async () => [], visibility: { listWhere: async () => ({ visible: true }) } });
+  const rows = await links.filesFor({ companyId: "c", profileId: "p", isAdmin: false, permissionSet: new Set() }, "rec-1");
+  assert.deepEqual(where.id.in, [a]);
+  assert.deepEqual(where.AND, [{ visible: true }]);
+  assert.equal(rows[0].originalName, "foto.jpg");
+});
 
 test("extractIdentifiers keeps serials, codes and long numbers; drops dates, years and words", () => {
   const ids = extractIdentifiers([
