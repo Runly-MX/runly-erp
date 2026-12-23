@@ -2382,6 +2382,7 @@ app.route("/", createLmsPublicRouter({ prisma, documentsHub, signFile: createCac
 app.route("/", createFilesPublicRouter({
   prisma,
   supabaseAdmin,
+  filesService,
   resolveLogoUrl: (fileId) => getSignedUrlByFileId(fileId, "card", { prisma, supabaseAdmin }),
 }));
 

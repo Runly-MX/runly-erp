@@ -12,6 +12,12 @@ import { FilesServiceError } from "../files-service.js";
 export const FILES_LINK_MODULE = "runly.files";
 export const FILE_LINK_RESOURCE = "file.share";
 export const FILE_LINK_MODES = ["view", "download"];
+// Folder links can also receive files from anyone (spec 2026-12-23-files-folder-upload-links-design).
+export const FOLDER_UPLOAD_MODES = ["upload", "upload_images"];
+export const FOLDER_LINK_MODES = [...FILE_LINK_MODES, ...FOLDER_UPLOAD_MODES];
+export const UPLOAD_LINK_MAX_DAYS = 30;
+export const UPLOAD_LINK_DEFAULT_FILES = 200;
+export const UPLOAD_LINK_MAX_FILES = 1000;
 const MAX_LINKS_PER_FILE = 50;
 
 export function serializeFileLink(link) {

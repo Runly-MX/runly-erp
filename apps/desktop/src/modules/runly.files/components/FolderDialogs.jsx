@@ -24,6 +24,8 @@ const SCOPES = [
 const LINK_MODES = [
   { value: "view", label: "Solo ver" },
   { value: "download", label: "Ver y descargar" },
+  { value: "upload", label: "Recibir archivos" },
+  { value: "upload_images", label: "Recibir solo fotos y videos" },
 ];
 
 // Create / rename. `folder` is the folder being renamed (null = create).
@@ -171,7 +173,7 @@ export function FolderShareDialog({ folder, token, pending, onChangeScope, onOpe
           <div className="border-t pt-4">
             <PublicLinksPanel title="Enlaces públicos" api={linksApi} modes={LINK_MODES} />
             <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">
-              Quien tenga el enlace ve los archivos de esta carpeta y de sus subcarpetas, aunque no tenga cuenta en Runly.
+              Ver o descargar: quien tenga el enlace ve los archivos de esta carpeta y de sus subcarpetas, aunque no tenga cuenta en Runly. Recibir: cualquiera puede subir archivos a esta carpeta sin ver lo que contiene; dura hasta 30 días (7 si no eliges fecha) y acepta hasta 200 archivos salvo que indiques otro máximo de usos (hasta 1000).
             </p>
           </div>
         </div>

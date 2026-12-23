@@ -525,7 +525,8 @@ export const fileBulkDownloadSchema = z.object({
 
 // POST /files/:id/links — public view/download link to one file.
 export const fileShareLinkCreateSchema = z.object({
-  mode: z.enum(["view", "download"]).default("view"),
+  // upload / upload_images: folder links only (file links refuse them in the service).
+  mode: z.enum(["view", "download", "upload", "upload_images"]).default("view"),
   label: z.string().trim().max(120).optional(),
   expiresAt: z.union([z.number().int().positive(), z.string().datetime()]).optional(),
   maxUses: z.number().int().min(1).max(1_000_000).optional(),

@@ -107,3 +107,47 @@ describe("file public links", () => {
     assert.equal((await app.request(`/public/folders/${links[1].token}/zip`)).status, 403);
   });
 });
+
+describe("public upload links to a folder", () => {
+  const FOLDER = { id: "01900000-0000-7000-8000-0000000000d1", parentId: null, name: "Obra", trashedAt: null };
+  function uploadSetup({ mode = "upload", useCount = 0, maxUses = 2, trashed = false } = {}) {
+    const link = { id: "l1", token: "t".repeat(43), companyId: COMPANY, moduleKey: "runly.files", resourceKey: "folder.share", recordId: FOLDER.id, mode, useCount, maxUses, expiresAt: new Date(Date.now() + 86_400_000), revokedAt: null, createdByUserId: OWNER };
+    const stored = [];
+    const prisma = {
+      modulePublicLink: { findUnique: async () => link },
+      fileFolder: { findMany: async () => [{ ...FOLDER, trashedAt: trashed ? new Date() : null }] },
+      fileAsset: { findMany: async () => { throw new Error("must not list the folder"); } },
+      company: { findUnique: async () => ({ name: "Acme", brandingConfig: null }) },
+      $queryRaw: async () => (link.useCount < link.maxUses ? [{ use_count: ++link.useCount, max_uses: link.maxUses }] : []),
+      $executeRaw: async () => { link.useCount--; },
+    };
+    const filesService = { storePublicUpload: async ({ file, senderName }) => { stored.push({ name: file.name, senderName }); return { originalName: file.name, sizeBytes: file.size }; } };
+    return { app: createFilesPublicRouter({ prisma, supabaseAdmin: {}, filesService }), link, stored };
+  }
+  const send = (app, token, file, name) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (name) form.append("name", name);
+    return app.request(`/public/folders/${token}/upload`, { method: "POST", body: form });
+  };
+
+  it("shows only where files go, stores each file into the folder and counts one use per file", async () => {
+    const { app, link, stored } = uploadSetup();
+    const info = await (await app.request(`/public/folders/${link.token}`)).json();
+    assert.deepEqual([info.data.name, info.data.remaining, "files" in info.data], ["Obra", 2, false]);
+    const res = await send(app, link.token, new File(["x"], "foto.jpg", { type: "image/jpeg" }), "Ana");
+    assert.equal(res.status, 201);
+    assert.equal((await res.json()).data.remaining, 1);
+    assert.deepEqual(stored, [{ name: "foto.jpg", senderName: "Ana" }]);
+    await send(app, link.token, new File(["x"], "b.jpg", { type: "image/jpeg" }));
+    assert.equal((await send(app, link.token, new File(["x"], "c.jpg", { type: "image/jpeg" }))).status, 410);
+  });
+
+  it("image-only links refuse a PDF but take an octet-stream HEIC; a trashed folder closes the link", async () => {
+    const { app, link } = uploadSetup({ mode: "upload_images" });
+    assert.equal((await send(app, link.token, new File(["x"], "a.pdf", { type: "application/pdf" }))).status, 415);
+    assert.equal((await send(app, link.token, new File(["x"], "IMG.HEIC", { type: "application/octet-stream" }))).status, 201);
+    const closed = uploadSetup({ trashed: true });
+    assert.equal((await send(closed.app, closed.link.token, new File(["x"], "a.jpg", { type: "image/jpeg" }))).status, 410);
+  });
+});

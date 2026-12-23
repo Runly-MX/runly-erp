@@ -4,11 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, EmptyState, FileVisual, Skeleton, formatBytes } from "@runly/ui";
 import { ChevronRight, Download, ExternalLink, Folder, FolderOpen, LinkIcon } from "lucide-react";
 import { getApiUrl } from "../../../lib/runtimeConfig.js";
+import { PublicFolderUpload } from "../components/PublicFolderUpload.jsx";
 
 const UNAVAILABLE = {
   revocado: "El propietario revocó este enlace.",
   vencido: "Este enlace ya venció.",
-  agotado: "Este enlace alcanzó su número máximo de usos.",
+  agotado: "Este enlace alcanzó su número máximo de usos o de archivos.",
   no_disponible: "Esta carpeta ya no está disponible.",
 };
 
@@ -49,6 +50,8 @@ export default function PublicFolderScreen() {
       </div>
     );
   }
+
+  if (data?.mode === "upload" || data?.mode === "upload_images") return <PublicFolderUpload token={token} data={data} />;
 
   const empty = data && !data.folders.length && !data.files.length;
   return (

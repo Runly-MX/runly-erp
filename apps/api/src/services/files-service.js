@@ -536,6 +536,13 @@ export function createFilesService({ prisma, supabaseAdmin }) {
       return storeAsset({ profileId: null, companyId, admin: false, permissions: new Set() }, file, fields);
     },
 
+    // A file sent through a public upload link (spec 2026-12-23-files-folder-upload-links-design): same storage path,
+    // into the link's folder, owned by whoever created the link. The caller has already validated the link and folder.
+    async storePublicUpload({ link, file, senderName = null }) {
+      const context = { profileId: link.createdByUserId, companyId: link.companyId, admin: true, permissions: new Set() };
+      return storeAsset(context, file, { folderId: link.recordId, metadata: { publicUpload: { linkId: link.id, senderName } } });
+    },
+
     // Bytes of one of the company's files, for platform-produced mail.
     async readForCompany({ companyId, id }) {
       const asset = await prisma.fileAsset.findFirst({

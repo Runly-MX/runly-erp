@@ -8,7 +8,7 @@
 import crypto from "node:crypto";
 import { linkStatus } from "../module-public-links-service.js";
 import { FilesServiceError } from "../files-service.js";
-import { FILES_LINK_MODULE, FILE_LINK_MODES, serializeFileLink } from "./public-links.js";
+import { FILES_LINK_MODULE, FOLDER_LINK_MODES, FOLDER_UPLOAD_MODES, UPLOAD_LINK_DEFAULT_FILES, UPLOAD_LINK_MAX_DAYS, UPLOAD_LINK_MAX_FILES, serializeFileLink } from "./public-links.js";
 import { FILES_ORIGIN_MODULES, folderVisibleWhere } from "./visibility.js";
 import { recordGroups, visibleProjectsWhere } from "./record-folders.js";
 import { createNotificationService } from "../notification-service.js";
@@ -404,11 +404,17 @@ export function createFilesFolders({ prisma, filesService, people, notifications
     const context = await contextFor(authUserId, activeContext);
     const folder = await manageableFolder(context, folderId);
     const mode = input.mode ?? "view";
-    if (!FILE_LINK_MODES.includes(mode)) throw new FilesServiceError("El modo del enlace no es válido.", 400);
-    const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
+    if (!FOLDER_LINK_MODES.includes(mode)) throw new FilesServiceError("El modo del enlace no es válido.", 400);
+    const upload = FOLDER_UPLOAD_MODES.includes(mode);
+    if (upload) need(context, "files.assets.create");
+    // Upload links always expire (default 7 days, at most 30) and accept a bounded number of files (maxUses).
+    const expiresAt = input.expiresAt ? new Date(input.expiresAt) : upload ? new Date(Date.now() + 7 * 86_400_000) : null;
     if (expiresAt && (Number.isNaN(expiresAt.getTime()) || expiresAt <= new Date())) throw new FilesServiceError("La fecha de vencimiento debe ser futura.", 400);
-    const maxUses = input.maxUses == null || input.maxUses === "" ? null : Number(input.maxUses);
-    if (maxUses != null && (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1_000_000)) throw new FilesServiceError("El máximo de usos no es válido.", 400);
+    if (upload && expiresAt > new Date(Date.now() + (UPLOAD_LINK_MAX_DAYS + 1) * 86_400_000)) throw new FilesServiceError(`Un enlace para subir archivos dura como máximo ${UPLOAD_LINK_MAX_DAYS} días.`, 400);
+    const maxUses = input.maxUses == null || input.maxUses === "" ? (upload ? UPLOAD_LINK_DEFAULT_FILES : null) : Number(input.maxUses);
+    if (maxUses != null && (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > (upload ? UPLOAD_LINK_MAX_FILES : 1_000_000))) {
+      throw new FilesServiceError(upload ? `Un enlace para subir archivos acepta de 1 a ${UPLOAD_LINK_MAX_FILES} archivos.` : "El máximo de usos no es válido.", 400);
+    }
     const active = await prisma.modulePublicLink.count({ where: { ...linkScope(context.companyId, folder.id), revokedAt: null } });
     if (active >= MAX_LINKS_PER_FOLDER) throw new FilesServiceError("Esta carpeta alcanzó el máximo de enlaces activos.", 409);
     const link = await prisma.modulePublicLink.create({
