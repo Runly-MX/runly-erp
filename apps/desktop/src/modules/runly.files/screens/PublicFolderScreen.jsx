@@ -65,6 +65,14 @@ export default function PublicFolderScreen() {
             <Skeleton className="h-4 w-48" />
           )}
         </div>
+        {data?.mode === "download" && !empty && (
+          <Button asChild size="sm">
+            <a href={`${getApiUrl()}/public/folders/${encodeURIComponent(token)}/zip${folderId ? `?folder=${encodeURIComponent(folderId)}` : ""}`} rel="noopener noreferrer">
+              <Download className="h-4 w-4" />
+              Descargar todo (ZIP)
+            </a>
+          </Button>
+        )}
       </header>
 
       {data && data.breadcrumbs.length > 1 && (

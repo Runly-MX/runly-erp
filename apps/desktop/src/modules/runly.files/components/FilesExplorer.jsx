@@ -18,7 +18,7 @@ import { FilesListRow, MenuEntries, afterMenuClose } from "./FilesListRow";
 import { FilesTile } from "./FilesTile";
 import { filesInArea } from '../lib/files-window';
 
-const MAX_FILES = 50; // bulk download limit; the selection of files is capped to it
+const MAX_FILES = 2000; // ZIP download limit; the selection of files is capped to it
 const isCoarse = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 
 // ONE explorer for every view of Files: details list, grid and mosaic share the

@@ -8,7 +8,7 @@ import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { runly } from '../../../lib/runly'
 
 const PAGE_SIZE = 120
-const ZIP_CHUNK = 50 // the files API accepts up to 50 files per ZIP
+const ZIP_CHUNK = 2000 // the files API streams up to 2000 files per ZIP
 const GROUPINGS = [{ key: 'group', label: 'Por inventario' }]
 
 export default function InventoryMediaScreen() {

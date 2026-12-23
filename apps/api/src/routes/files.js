@@ -8,6 +8,7 @@ import { FileAccessError } from "../services/files/access.js";
 import { getActivityContext, publishActivityFromContext } from "../services/activity-publisher.js";
 import { tenantActiveContext } from "../lib/active-context.js";
 import { IMAGE_VARIANTS, imageTransformsEnabled, publicUrlWithVariant, signedUrlWithVariant } from "../lib/image-variants.js";
+import { storageZipResponse } from "../lib/zip-stream.js";
 
 export function createFilesRouter({ prisma, supabaseAdmin, filesService, authMiddleware, requirePermission, broadcaster = null }) {
   const app = new Hono();
@@ -326,6 +327,13 @@ app.post(
   },
 );
 
+// Browser download of a ZIP authorized by POST /files/bulk-download: the short-lived ticket is the credential.
+app.get("/files/zip/:ticket", (c) => {
+  const entry = filesService.openZipTicket(c.req.param("ticket"));
+  if (!entry) return c.json({ error: "El enlace de descarga venció. Vuelve a preparar el ZIP." }, 410);
+  return storageZipResponse({ supabaseAdmin, files: entry.files, fileName: entry.fileName });
+});
+
 app.get(
   "/files/:id/signed-url",
   authMiddleware,
@@ -482,6 +490,7 @@ app.delete(
       if (err instanceof FilesServiceError || err instanceof FileAccessError) {
         return c.json({ error: err.message }, err.status);
       }
+      console.error("[runly.files] delete route error", err);
       return c.json({ error: "No se pudo eliminar el archivo." }, 500);
     }
   },

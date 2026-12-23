@@ -1241,12 +1241,16 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
           headers: withAuthHeaders(token),
           body: JSON.stringify(data),
         }),
-      bulkDownload: (payload, token) =>
-        request("/files/bulk-download", {
+      // A ZIP comes back as an API path streamed by the server; expose it as an absolute signedUrl like before.
+      bulkDownload: async (payload, token) => {
+        const response = await request("/files/bulk-download", {
           method: "POST",
           headers: withAuthHeaders(token),
           body: JSON.stringify(payload),
-        }),
+        });
+        if (response?.data?.path) response.data.signedUrl = new URL(`${baseUrl}${response.data.path}`, globalThis.location?.href).href;
+        return response;
+      },
       setEnabled: (id, enabled, token) =>
         request(`/files/${encodeURIComponent(id)}/enabled`, {
           method: "PATCH",

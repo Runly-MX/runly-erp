@@ -8,10 +8,12 @@ import { linkStatus } from "../services/module-public-links-service.js";
 import { FILES_LINK_MODULE, FILE_LINK_RESOURCE } from "../services/files/public-links.js";
 import { FOLDER_LINK_RESOURCE } from "../services/files/folders.js";
 import { clientIp as sharedClientIp } from "../lib/client-ip.js";
+import { storageZipResponse, ZIP_MAX_BYTES } from "../lib/zip-stream.js";
 
 const PUBLIC_URL_SECONDS = 300;
 const WEBSITE_BUCKET_NAME = "runly-website";
 const FOLDER_PAGE_FILES = 200;
+const FOLDER_ZIP_MAX_FILES = 2000;
 
 const clientIp = (c) => sharedClientIp(c)
 
@@ -127,6 +129,57 @@ export function createFilesPublicRouter({
         files: signed,
         company: { name: company?.name ?? "", logoUrl: await resolveLogoUrl(company?.brandingConfig?.logoFileId ?? null).catch(() => null) },
       },
+    });
+  });
+
+  // Public folder as one ZIP: GET /public/folders/:token/zip[?folder=<subfolderId>]. Download-mode links only; the
+  // archive mirrors the subfolder tree. Not counted as a use (like navigating inside the link).
+  app.get("/public/folders/:token/zip", async (c) => {
+    const token = c.req.param("token");
+    const rate = limiter.consume(`${clientIp(c)}:${token}`);
+    if (!rate.allowed) {
+      c.header("Retry-After", String(rate.retryAfter));
+      return c.json({ error: "Demasiadas solicitudes. Intenta más tarde." }, 429);
+    }
+    if (typeof token !== "string" || token.length < 20 || token.length > 100) return unavailable(c);
+    const link = await prisma.modulePublicLink.findUnique({ where: { token } });
+    if (!link || link.moduleKey !== FILES_LINK_MODULE || link.resourceKey !== FOLDER_LINK_RESOURCE || !link.recordId) return unavailable(c);
+    const status = linkStatus(link);
+    if (status !== "activo") return unavailable(c, 410, status);
+    if (link.mode !== "download") return unavailable(c, 403, "solo_vista");
+
+    const all = await prisma.fileFolder.findMany({ where: { companyId: link.companyId }, select: { id: true, parentId: true, name: true } });
+    const byId = new Map(all.map((f) => [f.id, f]));
+    const root = byId.get(link.recordId);
+    if (!root) return unavailable(c, 410, "no_disponible");
+    const start = byId.get(c.req.query("folder") || root.id);
+    const inside = (folder) => {
+      for (let cursor = folder, depth = 0; cursor && depth < 12; cursor = byId.get(cursor.parentId), depth++) if (cursor.id === root.id) return true;
+      return false;
+    };
+    if (!start || !inside(start)) return unavailable(c, 404);
+
+    // Relative path of every folder of the subtree, breadth-first, depth-capped like the page.
+    const paths = new Map([[start.id, ""]]);
+    for (let level = [start.id], depth = 0; level.length && depth < 12; depth++) {
+      level = all.filter((f) => level.includes(f.parentId) && !paths.has(f.id)).map((f) => {
+        paths.set(f.id, `${paths.get(f.parentId)}${f.name.replace(/[/\\]/g, "_")}/`);
+        return f.id;
+      });
+    }
+    const files = await prisma.fileAsset.findMany({
+      where: { folderId: { in: [...paths.keys()] }, entityId: link.companyId, enabled: true },
+      select: { bucket: true, objectKey: true, originalName: true, folderId: true, sizeBytes: true },
+      orderBy: { originalName: "asc" },
+      take: FOLDER_ZIP_MAX_FILES + 1,
+    });
+    const totalBytes = files.reduce((sum, file) => sum + Number(file.sizeBytes ?? 0), 0);
+    if (!files.length) return unavailable(c, 404, "vacia");
+    if (files.length > FOLDER_ZIP_MAX_FILES || totalBytes > ZIP_MAX_BYTES) return unavailable(c, 413, "demasiado_grande");
+    return storageZipResponse({
+      supabaseAdmin,
+      fileName: `${start.name}.zip`,
+      files: files.map((file) => ({ ...file, zipName: `${paths.get(file.folderId)}${file.originalName}` })),
     });
   });
 

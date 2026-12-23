@@ -59,6 +59,7 @@ function useFileIdFromPath(pathname) {
 }
 
 const PAGE_SIZE = 50; // rows per request; further pages load while scrolling
+const MAX_SELECTION = 2000; // ZIP limit (streamed by the API); loose downloads stay at 50
 
 export default function FilesScreen() {
   const office = useOfficeActions();
@@ -227,9 +228,9 @@ export default function FilesScreen() {
   };
   const resetSelection = explorerState.setSelectedIds;
   explorer.selectVisible = () => {
-    resetSelection(files.slice(0, 50).map((file) => file.id));
-    if (files.length > 50)
-      toast.info("Se seleccionaron los primeros 50 archivos de esta página.");
+    resetSelection(files.slice(0, MAX_SELECTION).map((file) => file.id));
+    if (files.length > MAX_SELECTION)
+      toast.info(`Se seleccionaron los primeros ${MAX_SELECTION} archivos.`);
   };
   const lastToggled = useRef(null);
   explorer.rangeSelect = (id) => {
@@ -238,14 +239,14 @@ export default function FilesScreen() {
     const to = ids.indexOf(id);
     if (from < 0 || to < 0) return explorer.toggleSelect(id);
     const range = ids.slice(Math.min(from, to), Math.max(from, to) + 1);
-    if (range.length > 50) toast.info("Puedes seleccionar hasta 50 archivos por descarga.");
-    resetSelection(Array.from(new Set([...explorer.selectedIds, ...range])).slice(0, 50));
+    if (range.length > MAX_SELECTION) toast.info(`Puedes seleccionar hasta ${MAX_SELECTION} archivos.`);
+    resetSelection(Array.from(new Set([...explorer.selectedIds, ...range])).slice(0, MAX_SELECTION));
     lastToggled.current = id;
   };
   explorer.toggleSelect = (id) => {
     lastToggled.current = id;
-    if (!explorer.selectedSet.has(id) && explorer.selectedCount >= 50) {
-      toast.info("Puedes seleccionar hasta 50 archivos por descarga.");
+    if (!explorer.selectedSet.has(id) && explorer.selectedCount >= MAX_SELECTION) {
+      toast.info(`Puedes seleccionar hasta ${MAX_SELECTION} archivos.`);
       return;
     }
     explorerState.toggleSelect(id);
@@ -484,7 +485,13 @@ export default function FilesScreen() {
         toast.error("No se pudo preparar el ZIP");
         return;
       }
-      window.open(url, "_blank", "noopener,noreferrer");
+      // A link click, not window.open: after the await the browser treats a new window as a blocked popup.
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.rel = "noopener";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
     } catch {
       // handled by toast.promise
     }
@@ -930,7 +937,7 @@ export default function FilesScreen() {
 
       <div className="px-6 pb-6">
         <Badge variant="outline">
-          Limite descarga masiva: 50 archivos o 250 MB por solicitud
+          Descarga en ZIP: hasta 2000 archivos o 4 GB. Descarga suelta: hasta 50 archivos
         </Badge>
       </div>
     </div>

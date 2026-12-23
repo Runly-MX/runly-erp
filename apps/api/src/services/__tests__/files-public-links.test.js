@@ -81,4 +81,29 @@ describe("file public links", () => {
     const gone = await app.request(`/public/files/${view.token}`);
     assert.equal(gone.status, 410);
   });
+
+  it("download folder links stream the subtree as one ZIP; view links refuse it", async () => {
+    const root = "01900000-0000-7000-8000-0000000000d1";
+    const sub = "01900000-0000-7000-8000-0000000000d2";
+    const link = (mode) => ({ id: mode, token: `${mode}-token-0123456789abcdef`, mode, companyId: COMPANY, moduleKey: "runly.files", resourceKey: "folder.share", recordId: root });
+    const links = [link("download"), link("view")];
+    const prisma = {
+      modulePublicLink: { findUnique: async ({ where }) => links.find((l) => l.token === where.token) ?? null },
+      fileFolder: { findMany: async () => [{ id: root, parentId: null, name: "Obra" }, { id: sub, parentId: root, name: "Fotos" }] },
+      fileAsset: {
+        findMany: async ({ where }) => {
+          assert.deepEqual(where.folderId.in.sort(), [root, sub].sort());
+          return [{ bucket: "b", objectKey: "1", originalName: "plano.pdf", folderId: root, sizeBytes: 3 }, { bucket: "b", objectKey: "2", originalName: "IMG.heic", folderId: sub, sizeBytes: 3 }];
+        },
+      },
+    };
+    const supabaseAdmin = { storage: { from: () => ({ download: async (key) => ({ data: new Blob([`f${key}`]) }) }) } };
+    const app = createFilesPublicRouter({ prisma, supabaseAdmin });
+    const res = await app.request(`/public/folders/${links[0].token}/zip`);
+    assert.equal(res.status, 200);
+    const { default: JSZip } = await import("jszip");
+    const zip = await JSZip.loadAsync(Buffer.from(await res.arrayBuffer()));
+    assert.deepEqual(Object.keys(zip.files).filter((name) => !zip.files[name].dir).sort(), ["Fotos/IMG.heic", "plano.pdf"]);
+    assert.equal((await app.request(`/public/folders/${links[1].token}/zip`)).status, 403);
+  });
 });

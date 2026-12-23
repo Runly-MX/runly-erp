@@ -1,8 +1,8 @@
 ﻿import { createFileAccess } from "./files/access.js";
 import { createFileVisibility, describeFile, folderVisibleWhere, isFilesOrigin, FILES_ORIGIN_MODULES } from "./files/visibility.js";
 import { recordFilesWhere } from "./files/record-folders.js";
-import JSZip from "jszip";
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { ZIP_MAX_BYTES } from "../lib/zip-stream.js";
 import { publishDomainEvent } from "./domain-events/events.js";
 import { fileKindWhere } from "./files/query.js";
 import { toLocalIso, getOfficeFormat, OFFICE_FORMATS } from "@runly/core";
@@ -17,9 +17,10 @@ const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 const SIGNED_URL_SECONDS = 3600;
 const BULK_DOWNLOAD_MAX_FILE_IDS = 50;
 const BULK_DOWNLOAD_MAX_TOTAL_BYTES = 250 * 1024 * 1024;
+const BULK_ZIP_MAX_FILES = 2000;
+const ZIP_TICKET_SECONDS = 15 * 60;
 const STORAGE_BUCKET_NAME = "runly-files";
 const WEBSITE_BUCKET_NAME = "runly-website";
-const BULK_ZIP_FOLDER = "system/bulk-downloads";
 const ALLOWED_FILE_ENTITY_TYPES = [
   "AtlasFile",
   "BrandingConfig",
@@ -209,23 +210,6 @@ function emptyListResponse(page, pageSize) {
   };
 }
 
-function getUniqueZipEntryName(originalName, usedNames) {
-  const trimmedName = String(originalName ?? "").trim();
-  const fallbackName = `archivo-${Date.now()}`;
-  const baseName = trimmedName || fallbackName;
-
-  const lastDot = baseName.lastIndexOf(".");
-  const hasExtension = lastDot > 0 && lastDot < baseName.length - 1;
-  const stem = hasExtension ? baseName.slice(0, lastDot) : baseName;
-  const extension = hasExtension ? baseName.slice(lastDot) : "";
-
-  const currentCount = usedNames.get(baseName) ?? 0;
-  usedNames.set(baseName, currentCount + 1);
-  if (currentCount === 0) return baseName;
-
-  return `${stem} (${currentCount + 1})${extension}`;
-}
-
 export function createFilesService({ prisma, supabaseAdmin }) {
   async function customOrigins(context) {
     if (typeof prisma.runlyModule?.findMany !== 'function') return [];
@@ -235,6 +219,8 @@ export function createFilesService({ prisma, supabaseAdmin }) {
     const can = key => context.admin || context.permissions.has(key);
     return modules.filter(m => !disabled.has(m.id) && canReadModule(m, can)).map(m => ({ moduleKey: m.key, entityType: { in: (m.manifest?.permissions ?? []).filter(p => p.key?.endsWith('.read') && can(p.key)).map(p => p.key.slice(0, -5)) } }));
   }
+  // shortcut: ZIP tickets live in this process (one API container per instance); move them to the DB if the API is replicated.
+  const zipTickets = new Map();
   const previews = createFilePreviews({ supabaseAdmin });
   const access = createFileAccess({ prisma });
   const visibility = createFileVisibility({ prisma });
@@ -673,9 +659,11 @@ export function createFilesService({ prisma, supabaseAdmin }) {
           400,
         );
       }
-      if (fileIds.length > BULK_DOWNLOAD_MAX_FILE_IDS) {
+      if (fileIds.length > (mode === "zip" ? BULK_ZIP_MAX_FILES : BULK_DOWNLOAD_MAX_FILE_IDS)) {
         throw new FilesServiceError(
-          "No puedes seleccionar mas de 50 archivos por solicitud.",
+          mode === "zip"
+            ? `No puedes incluir mas de ${BULK_ZIP_MAX_FILES} archivos en un ZIP.`
+            : "No puedes descargar mas de 50 archivos sueltos a la vez. Usa la descarga en ZIP.",
           400,
         );
       }
@@ -721,9 +709,9 @@ export function createFilesService({ prisma, supabaseAdmin }) {
         (sum, file) => sum + Math.max(0, Number(file.sizeBytes ?? 0)),
         0,
       );
-      if (totalBytes > BULK_DOWNLOAD_MAX_TOTAL_BYTES) {
+      if (mode === "zip" ? totalBytes > ZIP_MAX_BYTES : totalBytes > BULK_DOWNLOAD_MAX_TOTAL_BYTES) {
         throw new FilesServiceError(
-          "La descarga supera el limite de 250 MB por solicitud.",
+          mode === "zip" ? "El ZIP supera el limite de 4 GB. Divide la seleccion." : "La descarga supera el limite de 250 MB por solicitud.",
           400,
         );
       }
@@ -763,72 +751,33 @@ export function createFilesService({ prisma, supabaseAdmin }) {
         };
       }
 
-      const zip = new JSZip();
-      const usedNames = new Map();
-
-      for (const fileId of requestedFileIds) {
-        const file = fileById.get(fileId);
-        const { data, error } = await supabaseAdmin.storage
-          .from(file.bucket)
-          .download(file.objectKey);
-
-        if (error || !data) {
-          throw new FilesServiceError(
-            "No se pudo preparar la descarga masiva.",
-            500,
-          );
-        }
-
-        const entryName = getUniqueZipEntryName(file.originalName, usedNames);
-        const fileBuffer = Buffer.from(await data.arrayBuffer());
-        zip.file(entryName, fileBuffer);
-      }
-
-      const zipBuffer = await zip.generateAsync({
-        type: "nodebuffer",
-        compression: "DEFLATE",
-        compressionOptions: { level: 6 },
-      });
-
+      // The ZIP is streamed by GET /files/zip/:ticket (a plain browser download, no auth header): the ticket carries the
+      // selection already authorized here. Nothing is buffered in the API nor uploaded back to Storage.
       const zipFileName = `runly-archivos-${toLocalIso()}.zip`;
-      const zipObjectKey = `${BULK_ZIP_FOLDER}/${sanitizeSegment(companyId, "company")}/${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 10)}.zip`;
-
-      const { error: uploadZipError } = await supabaseAdmin.storage
-        .from(STORAGE_BUCKET_NAME)
-        .upload(zipObjectKey, zipBuffer, {
-          contentType: "application/zip",
-          upsert: false,
-        });
-
-      if (uploadZipError) {
-        throw new FilesServiceError(
-          "No se pudo preparar la descarga masiva.",
-          500,
-        );
-      }
-
-      const { data: signedZipData, error: signedZipError } =
-        await supabaseAdmin.storage
-          .from(STORAGE_BUCKET_NAME)
-          .createSignedUrl(zipObjectKey, SIGNED_URL_SECONDS, {
-            download: zipFileName,
-          });
-
-      if (signedZipError || !signedZipData?.signedUrl) {
-        throw new FilesServiceError(
-          "No se pudo generar el enlace de descarga.",
-          500,
-        );
-      }
+      const now = Date.now();
+      for (const [key, value] of zipTickets) if (value.expiresAt < now) zipTickets.delete(key);
+      const ticket = randomBytes(24).toString("base64url");
+      zipTickets.set(ticket, {
+        expiresAt: now + ZIP_TICKET_SECONDS * 1000,
+        fileName: zipFileName,
+        files: [...new Set(requestedFileIds)].map((fileId) => {
+          const { bucket, objectKey, originalName } = fileById.get(fileId);
+          return { bucket, objectKey, originalName };
+        }),
+      });
 
       return {
         mode: "zip",
-        signedUrl: signedZipData.signedUrl,
-        expiresIn: SIGNED_URL_SECONDS,
+        path: `/files/zip/${ticket}`,
+        expiresIn: ZIP_TICKET_SECONDS,
         fileName: zipFileName,
+        fileCount: uniqueRequestedFileIds.length,
       };
+    },
+
+    openZipTicket(ticket) {
+      const entry = zipTickets.get(String(ticket ?? ""));
+      return entry && entry.expiresAt > Date.now() ? entry : null;
     },
 
     async getSignedUrl({ authUserId, activeContext, id, variant = "full" }) {

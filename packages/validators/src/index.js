@@ -518,7 +518,8 @@ export const fileBulkDownloadSchema = z.object({
       z.string().uuid("Cada identificador de archivo debe ser UUID valido."),
     )
     .min(1, "Debes seleccionar al menos un archivo.")
-    .max(50, "No puedes seleccionar más de 50 archivos."),
+    // ZIP streams up to 2000; "direct" (one tab per file) stays at 50 in the service.
+    .max(2000, "No puedes seleccionar más de 2000 archivos."),
   mode: z.enum(["direct", "zip"]),
 });
 
