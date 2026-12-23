@@ -541,7 +541,8 @@ export function createFilesService({ prisma, supabaseAdmin }) {
     // The browser sends the bytes straight to Storage through a signed upload URL (no API memory, so the limit is the
     // storage service's own); registerPublicUpload then checks the stored object and creates the FileAsset.
     async preparePublicUpload({ link, name, type }) {
-      if (!isAllowedMimeType(type, name)) throw new FilesServiceError("Tipo de archivo no permitido.", 415);
+      // Upload links also take video and audio (phone clips): they go straight to Storage, not through API memory.
+      if (!isAllowedMimeType(type, name) && !/^(video|audio)\//i.test(type ?? "")) throw new FilesServiceError("Tipo de archivo no permitido.", 415);
       const objectKey = buildModuleObjectKey({ moduleKey: "runly.files", entityType: "AtlasFile", entityId: link.companyId, fileName: name, mimeType: type || "application/octet-stream" });
       const { data, error } = await supabaseAdmin.storage.from(STORAGE_BUCKET_NAME).createSignedUploadUrl(objectKey);
       if (error || !data?.signedUrl) throw new FilesServiceError("No se pudo preparar la subida.", 502);

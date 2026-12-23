@@ -31,8 +31,8 @@ const UPLOAD_TEXTS = {
 const LINK_MODES = [
   { value: "view", label: "Ver", short: "Ver los archivos", icon: Eye, description: "Sin descargar", hint: "Ven los archivos de la carpeta y sus subcarpetas, pero no los descargan." },
   { value: "download", label: "Descargar", short: "Ver y descargar", icon: Download, description: "Uno por uno o en ZIP", hint: "Ven los archivos y pueden descargarlos uno por uno o todos en un ZIP." },
-  { value: "upload", label: "Subir archivos", short: "Subir archivos", icon: Upload, description: "Fotos, PDF y documentos", hint: "Pueden subir fotos, PDF y documentos a esta carpeta. No ven lo que ya contiene.", ...UPLOAD_TEXTS },
-  { value: "upload_images", label: "Subir fotos", short: "Subir fotos y videos", icon: ImageUp, description: "Solo fotos y videos", hint: "Pueden subir fotos y videos a esta carpeta. No ven lo que ya contiene.", ...UPLOAD_TEXTS },
+  { value: "upload", label: "Subir archivos", short: "Subir archivos", icon: Upload, description: "Fotos, videos, PDF y más", hint: "Pueden subir cualquier archivo: fotos, videos, PDF, Excel, Word y más. No ven lo que ya contiene la carpeta.", ...UPLOAD_TEXTS },
+  { value: "upload_images", label: "Solo fotos", short: "Subir solo fotos y videos", icon: ImageUp, description: "Fotos y videos, nada más", hint: "Solo aceptan fotos y videos; cualquier otro archivo se rechaza. No ven lo que ya contiene la carpeta.", ...UPLOAD_TEXTS },
 ];
 
 // Create / rename. `folder` is the folder being renamed (null = create).

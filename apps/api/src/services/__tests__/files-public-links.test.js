@@ -157,3 +157,15 @@ describe("public upload links to a folder", () => {
     assert.equal((await start(closed, { name: "a.jpg", type: "image/jpeg", size: 10 })).status, 410);
   });
 });
+
+describe("public upload preparation", () => {
+  it("accepts phone videos and documents but not executables", async () => {
+    const { createFilesService } = await import("../files-service.js");
+    const supabaseAdmin = { storage: { from: () => ({ createSignedUploadUrl: async (key) => ({ data: { signedUrl: `https://s/${key}` } }) }) } };
+    const files = createFilesService({ prisma: {}, supabaseAdmin });
+    const link = { companyId: COMPANY };
+    assert.ok((await files.preparePublicUpload({ link, name: "clip.mov", type: "video/quicktime" })).uploadUrl);
+    assert.ok((await files.preparePublicUpload({ link, name: "plano.pdf", type: "application/pdf" })).uploadUrl);
+    await assert.rejects(files.preparePublicUpload({ link, name: "x.exe", type: "application/x-msdownload" }), /no permitido/);
+  });
+});

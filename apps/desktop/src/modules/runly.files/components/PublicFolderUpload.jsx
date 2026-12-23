@@ -80,7 +80,7 @@ export function PublicFolderUpload({ token, data }) {
       </header>
 
       <div className="flex flex-wrap gap-2 text-xs">
-        <Badge variant="outline">{imagesOnly ? "Solo fotos y videos" : "Fotos, PDF, documentos y más"}</Badge>
+        <Badge variant="outline">{imagesOnly ? "Solo fotos y videos" : "Fotos, videos, PDF, documentos y más"}</Badge>
         <Badge variant="outline">Hasta {formatBytes(data.maxBytes)} por archivo</Badge>
         {remaining != null && <Badge variant="outline">Quedan {remaining} {remaining === 1 ? "archivo" : "archivos"}</Badge>}
         {data.expiresAt && <Badge variant="outline">Disponible hasta {dateLabel(data.expiresAt)}</Badge>}
