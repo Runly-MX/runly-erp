@@ -29,6 +29,10 @@ export function createFilesFoldersRouter({ prisma, supabaseAdmin, filesService, 
       if (error instanceof z.ZodError || error instanceof SyntaxError) return c.json({ error: "Solicitud inválida." }, 400);
       if (error instanceof FilesServiceError || error instanceof FileAccessError) return c.json({ error: error.message }, error.status);
       console.error("[runly.files] folders route error", error);
+      // Transaction expired / connection pool or DB timeout: say so, nothing was changed (the transaction rolled back).
+      if (["P2028", "P2024", "P1008", "P2034"].includes(error?.code)) {
+        return c.json({ error: "La operación tardó demasiado y no se aplicó ningún cambio. Intenta de nuevo en unos minutos; si se repite, avisa al administrador." }, 503);
+      }
       return c.json({ error: fallback }, 500);
     }
   };

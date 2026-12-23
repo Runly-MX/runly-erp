@@ -45,7 +45,20 @@ export function useFilesFolders({ token, userId, companyId, enabled }) {
     isLoading: treeQuery.isLoading,
     createFolder: (data) => run(() => runly.files.folders.create(data, token), { loading: "Creando carpeta...", success: "Carpeta creada", error: "No se pudo crear la carpeta" }),
     updateFolder: (id, data) => run(() => runly.files.folders.update(id, data, token), { loading: "Guardando carpeta...", success: "Carpeta actualizada", error: "No se pudo actualizar la carpeta" }),
-    removeFolder: (id) => run(() => runly.files.folders.remove(id, token), { loading: "Eliminando carpeta...", success: "Carpeta eliminada; su contenido pasó a la carpeta superior", error: "No se pudo eliminar la carpeta" }),
+    // No toast while running: the confirmation dialog shows progress and keeps the error on screen.
+    removeFolder: async (id) => {
+      try {
+        await runly.files.folders.remove(id, token);
+      } catch (error) {
+        return { error: filesError(error, "No se pudo eliminar la carpeta.") };
+      }
+      toast.success("Carpeta eliminada; su contenido pasó a la carpeta superior");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["files-folders"] }),
+        queryClient.invalidateQueries({ queryKey: ["files-list"] }),
+      ]);
+      return { ok: true };
+    },
     moveFiles: (fileIds, folderId) => run(() => runly.files.folders.moveFiles({ fileIds, folderId }, token), { loading: "Moviendo archivos...", success: "Archivos movidos", error: "No se pudieron mover los archivos" }),
   };
 }

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { ConfirmDialog } from "@runly/ui";
-import { Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { FolderExplorerBar } from "./FolderExplorerBar";
 import { FolderNameDialog, FolderPickerDialog, FolderPropertiesDialog, FolderShareDialog } from "./FolderDialogs";
 import { ROOT_FOLDER } from "../lib/folders";
@@ -29,6 +30,8 @@ export function FilesFolderManager({
   const current = folder && folder !== ROOT_FOLDER ? folders.find((f) => f.id === folder) : null;
   const createParentId = dialog?.parentId !== undefined ? dialog.parentId : current?.id ?? null;
   const close = () => setDialog(null);
+  const [removal, setRemoval] = useState({ busy: false, error: null });
+  const deleteCount = dialog?.type === "delete" ? (folders.find((f) => f.id === dialog.folder?.id)?.fileCount ?? 0) : 0;
 
   return (
     <>
@@ -111,20 +114,39 @@ export function FilesFolderManager({
       )}
       <ConfirmDialog
         open={dialog?.type === "delete"}
-        onOpenChange={(open) => !open && close()}
+        onOpenChange={(open) => {
+          if (open || removal.busy) return;
+          setRemoval({ busy: false, error: null });
+          close();
+        }}
         title="¿Eliminar carpeta?"
         icon={Trash2}
         description="Los archivos y subcarpetas que contiene no se borran: pasan a la carpeta superior. Sus enlaces públicos dejan de funcionar."
-        detail={dialog?.folder?.name}
-        confirmLabel="Eliminar"
+        detail={deleteCount ? `${dialog?.folder?.name} · ${deleteCount} ${deleteCount === 1 ? "archivo" : "archivos"}` : dialog?.folder?.name}
+        confirmLabel={removal.error ? "Reintentar" : "Eliminar"}
+        loading={removal.busy}
         onConfirm={async () => {
           const target = dialog.folder;
-          if (await api.removeFolder(target.id)) {
+          setRemoval({ busy: true, error: null });
+          const result = await api.removeFolder(target.id);
+          setRemoval({ busy: false, error: result?.error ?? null });
+          if (result?.ok) {
             close();
             if (folder === target.id) onOpen(target.parentId ?? ROOT_FOLDER);
           }
         }}
-      />
+      >
+        {removal.busy ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-[hsl(var(--muted-foreground))]">
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+            {deleteCount > 100
+              ? `Moviendo ${deleteCount} archivos a la carpeta superior. En carpetas grandes puede tardar hasta un minuto; no cierres esta ventana.`
+              : "Eliminando la carpeta..."}
+          </p>
+        ) : removal.error ? (
+          <p role="alert" className="text-sm text-[hsl(var(--destructive))]">{removal.error}</p>
+        ) : null}
+      </ConfirmDialog>
     </>
   );
 }
