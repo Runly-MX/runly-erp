@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.12.13.1",
+  "version": "2026.12.23.1",
   "files": {
     ".env.local.example": {
       "sha256": "459c1d99bb69d0c0d87343e6aea4735a26634f02967f591a5056a9443094ab3a",
@@ -577,13 +577,14 @@
       ]
     },
     "supabase/docker-compose.supabase.yml": {
-      "sha256": "c1892b70a5671a1e6be8bc7fc2a96f7545fae3bb2f52dfc2b2ea18131c501dfc",
+      "sha256": "17709e9c8add9013935daa1333db902bce81700d52fa747bd5d7623d3e02901e",
       "modes": [
         "local"
       ],
       "legacyGitBlobs": [
         "04e3805b214c85e856cad9f27c8314aa58869230",
         "431bb6730200fae1d99c3b5aaaf1a447937e1e49",
+        "dbb121040e28a96fca7002f7cf51aa8c8df1e4bc",
         "ec80a1e0e62b98c5b8924a1f15eb00d71439b9ba",
         "ee763a22b988b647b64e86b503a3874ad7fb0295"
       ]
