@@ -16,6 +16,7 @@ import {
 } from "@runly/ui";
 import { Folder, GripVertical, Users } from "lucide-react";
 import { useItemDropTarget } from "../lib/dnd";
+import { thumbMimeType } from "../lib/content-causes";
 import { gridTemplate } from "../hooks/useFilesColumns";
 import { ContentMatchSnippet } from './ContentMatchSnippet';
 
@@ -72,7 +73,8 @@ export function FilesListRow({
   const { data } = item;
   const isFolder = item.type === "folder";
   const name = isFolder ? data.name : data.originalName;
-  const isImage = !isFolder && String(data.mimeType ?? "").startsWith("image/");
+  const imageMime = isFolder ? null : thumbMimeType(data);
+  const isImage = Boolean(imageMime);
   const when = data.updatedAt ?? data.createdAt;
   const row = (
     <div
@@ -104,7 +106,7 @@ export function FilesListRow({
           </span>
         ) : isImage ? (
           <MediaThumb
-            item={{ fileAssetId: data.id, mimeType: data.mimeType, contentRevision: data.contentRevision }}
+            item={{ fileAssetId: data.id, mimeType: imageMime, contentRevision: data.contentRevision }}
             resolveSignedUrl={thumbResolver}
             variant="card"
             className="pointer-events-none h-10 w-10 shrink-0 rounded-lg"

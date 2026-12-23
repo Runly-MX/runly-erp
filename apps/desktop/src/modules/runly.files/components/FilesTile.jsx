@@ -8,6 +8,7 @@ import {
 } from "@runly/ui";
 import { Folder, GripVertical, Users } from "lucide-react";
 import { useItemDropTarget } from "../lib/dnd";
+import { thumbMimeType } from "../lib/content-causes";
 
 const HOVER =
   "[&[data-drop-hover=true]]:bg-[var(--brand-primary)]/25 [&[data-drop-hover=true]]:ring-2 [&[data-drop-hover=true]]:ring-inset [&[data-drop-hover=true]]:ring-[var(--brand-primary)]";
@@ -41,7 +42,8 @@ export function FilesTile({
   const { data } = item;
   const isFolder = item.type === "folder";
   const name = isFolder ? data.name : data.originalName;
-  const isImage = !isFolder && String(data.mimeType ?? "").startsWith("image/");
+  const imageMime = isFolder ? null : thumbMimeType(data);
+  const isImage = Boolean(imageMime);
   const disabled = !isFolder && data.enabled === false;
   const tile = (
     <div
@@ -86,7 +88,7 @@ export function FilesTile({
           <>
             {isImage ? (
               <MediaThumb
-                item={{ fileAssetId: data.id, mimeType: data.mimeType, contentRevision: data.contentRevision }}
+                item={{ fileAssetId: data.id, mimeType: imageMime, contentRevision: data.contentRevision }}
                 resolveSignedUrl={thumbResolver}
                 variant={mosaic ? "tilefit" : "tile"}
                 fit={mosaic}

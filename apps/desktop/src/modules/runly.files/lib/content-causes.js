@@ -38,3 +38,10 @@ export function needsDisplayCopy(file, media) {
   if (['heic', 'heif', 'tiff'].includes(media?.format)) return true;
   return /^image\/(heic|heif|heic-sequence|heif-sequence|tiff)$/i.test(file?.mimeType ?? '') || /\.(heic|heif|tiff?)$/i.test(file?.originalName ?? '');
 }
+
+// MIME to treat a file as for thumbnails: photos stored as application/octet-stream (OneDrive, iOS "Files") but named
+// .heic/.heif/.tiff are images whose thumbnail the server signs from the display copy. null = not an image.
+export function thumbMimeType(file) {
+  if (String(file?.mimeType ?? '').startsWith('image/')) return file.mimeType;
+  return needsDisplayCopy(file) ? 'image/heic' : null;
+}
