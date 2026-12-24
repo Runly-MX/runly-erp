@@ -146,7 +146,8 @@ export function FilesListRow({
           <GripVertical className="h-5 w-5" />
         </button>
       )}
-      <div onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      {/* Like right-click: the menu of an unchecked row selects only that row, so single actions never sit next to a group selection. */}
+      <div onPointerDownCapture={onContextMenu} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
         <ActionMenu label={`Acciones de ${name}`} items={menu} triggerClassName="h-11 w-11 md:h-8 md:w-8" />
       </div>
     </div>

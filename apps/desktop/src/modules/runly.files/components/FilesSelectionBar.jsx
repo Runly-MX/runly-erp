@@ -1,8 +1,8 @@
 import { Button } from "@runly/ui";
-import { Archive, Download, FolderSymlink, Trash2, X } from "lucide-react";
+import { Download, FolderSymlink, Trash2, X } from "lucide-react";
 
 // Floating bar shown while rows are selected (thumb-reachable on phones).
-export function FilesSelectionBar({ count, hasFiles = true, loading, onClear, onDownload, onZip, onMove, onTrash }) {
+export function FilesSelectionBar({ count, hasFiles = true, loading, onClear, onDownload, onMove, onTrash }) {
   if (!count) return null;
   return (
     <div
@@ -30,16 +30,10 @@ export function FilesSelectionBar({ count, hasFiles = true, loading, onClear, on
         </Button>
       )}
       {hasFiles && (
-        <>
-          <Button variant="outline" size="sm" aria-label="Descargar seleccionados" onClick={onDownload} disabled={loading}>
-            <Download className="h-4 w-4" />
-            <span className="max-sm:sr-only">Descargar</span>
-          </Button>
-          <Button size="sm" aria-label="Descargar ZIP" onClick={onZip} disabled={loading}>
-            <Archive className="h-4 w-4" />
-            ZIP
-          </Button>
-        </>
+        <Button size="sm" aria-label={count > 1 ? "Descargar ZIP" : "Descargar"} onClick={onDownload} disabled={loading}>
+          <Download className="h-4 w-4" />
+          <span className="max-sm:sr-only">{count > 1 ? "Descargar ZIP" : "Descargar"}</span>
+        </Button>
       )}
     </div>
   );

@@ -302,11 +302,11 @@ export default function FilesScreen() {
   });
 
   const bulkDownloadMutation = useMutation({
-    mutationFn: ({ mode, fileIds }) =>
+    mutationFn: (fileIds) =>
       runly.files.bulkDownload(
         {
           fileIds: fileIds ?? explorer.selectedIds,
-          mode,
+          mode: "zip",
         },
         token,
       ),
@@ -391,11 +391,12 @@ export default function FilesScreen() {
     try {
       const url = await resolveSignedUrl(file);
       if (!url) throw new Error("missing url");
+      // Cross-origin URLs ignore `anchor.download`; Storage's `download` param sends it as an attachment instead of opening it.
+      const attachment = new URL(url);
+      attachment.searchParams.set("download", file.originalName);
       const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = file.originalName;
-      anchor.target = "_blank";
-      anchor.rel = "noopener noreferrer";
+      anchor.href = attachment.href;
+      anchor.rel = "noopener";
       anchor.click();
     } catch {
       toast.error("No se pudo descargar el archivo");
@@ -444,41 +445,17 @@ export default function FilesScreen() {
     }
   }
 
-  async function handleBulkDirect() {
-    try {
-      const response = await toast.promise(
-        bulkDownloadMutation.mutateAsync({ mode: "direct" }),
-        {
-          loading: "Preparando enlaces de descarga...",
-          success: "Descarga iniciada",
-          error: (error) =>
-            getApiErrorMessage(error, "No se pudo descargar la seleccion"),
-        },
-      ).unwrap(); // sonner 2: toast.promise returns { unwrap }, not the result
-      const filesData = response?.data?.files ?? [];
-      if (!filesData.length) {
-        toast.error("No se encontraron archivos para descargar");
-        return;
-      }
-      filesData.forEach((item) => {
-        if (!item?.signedUrl) return;
-        const anchor = document.createElement("a");
-        anchor.href = item.signedUrl;
-        anchor.download = item.originalName;
-        anchor.target = "_blank";
-        anchor.rel = "noopener noreferrer";
-        anchor.click();
-      });
-    } catch {
-      // handled by toast.promise
-    }
+  // One file downloads as itself; several go together in a ZIP.
+  function handleDownloadSelection() {
+    const one = explorer.selectedCount === 1 && files.find((f) => f.id === explorer.selectedIds[0]);
+    return one ? downloadFile(one) : handleBulkZip();
   }
 
   // `ids` lets menus zip a selection that lives outside `explorer` (the gallery keeps its own).
   async function handleBulkZip(ids) {
     try {
       const response = await toast.promise(
-        bulkDownloadMutation.mutateAsync({ mode: "zip", fileIds: Array.isArray(ids) ? ids : undefined }),
+        bulkDownloadMutation.mutateAsync(Array.isArray(ids) ? ids : undefined),
         {
           loading: "Construyendo ZIP...",
           success: "ZIP preparado",
@@ -812,8 +789,7 @@ export default function FilesScreen() {
             explorer.clearSelection();
             setFolderSelIds([]);
           }}
-          onDownload={handleBulkDirect}
-          onZip={handleBulkZip}
+          onDownload={handleDownloadSelection}
           onTrash={hasPermission("files.assets.delete") ? () => trashItems({ fileIds: explorer.selectedIds, folderIds: folderSelIds.filter((id) => folderApi.folders.some((f) => f.id === id && folderActions.canManage(f))) }) : null}
           onMove={hasPermission("files.assets.update") ? () => moveItems({ fileIds: explorer.selectedIds, folderIds: folderSelIds.filter((id) => folderApi.folders.some((f) => f.id === id && folderActions.canManage(f))) }) : null}
         />
