@@ -454,7 +454,7 @@ export default function FilesScreen() {
           error: (error) =>
             getApiErrorMessage(error, "No se pudo descargar la seleccion"),
         },
-      );
+      ).unwrap(); // sonner 2: toast.promise returns { unwrap }, not the result
       const filesData = response?.data?.files ?? [];
       if (!filesData.length) {
         toast.error("No se encontraron archivos para descargar");
@@ -485,7 +485,7 @@ export default function FilesScreen() {
           error: (error) =>
             getApiErrorMessage(error, "No se pudo preparar el ZIP"),
         },
-      );
+      ).unwrap(); // sonner 2: toast.promise returns { unwrap }, not the result
       const url = response?.data?.signedUrl;
       if (!url) {
         toast.error("No se pudo preparar el ZIP");
