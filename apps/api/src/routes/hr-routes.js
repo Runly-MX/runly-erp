@@ -509,7 +509,6 @@ export function createHrRouter({ prisma, supabaseAdmin, requirePermission }) {
           companyId: c.get("companyId"),
           id,
           payload: parsed.data,
-          afterWrite,
         });
         return c.json({ data: row });
       } catch (err) {
@@ -628,7 +627,6 @@ export function createHrRouter({ prisma, supabaseAdmin, requirePermission }) {
           companyId: c.get("companyId"),
           id,
           payload: parsed.data,
-          afterWrite,
         });
         return c.json({ data: row });
       } catch (err) {

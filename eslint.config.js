@@ -1,5 +1,16 @@
 // Minimal ESLint config: one guardrail rule, no style linting.
 // `toISOString()` is always UTC; deriving a local date/month from it is a bug.
+// A name nobody declared only fails when that line runs: it broke the POS charge keypad and three other screens unnoticed.
+// Node's own globals plus the browser ones the code uses; a new browser API is added here the first time it appears.
+const KNOWN_GLOBALS = Object.fromEntries([
+  ...Object.getOwnPropertyNames(globalThis),
+  ..."window document localStorage sessionStorage indexedDB caches location history navigation screen self clients visualViewport innerWidth innerHeight devicePixelRatio require".split(" "),
+  ..."requestAnimationFrame cancelAnimationFrame getComputedStyle matchMedia scrollTo addEventListener removeEventListener dispatchEvent createImageBitmap reportError CSS".split(" "),
+  ..."Node Element HTMLElement HTMLInputElement HTMLCanvasElement HTMLImageElement HTMLMediaElement HTMLVideoElement NodeFilter Storage DOMParser XMLSerializer XMLHttpRequest FileReader DataTransfer".split(" "),
+  ..."KeyboardEvent MouseEvent PointerEvent TouchEvent WheelEvent ClipboardEvent ClipboardItem ResizeObserver MutationObserver IntersectionObserver Notification IDBRequest".split(" "),
+  ..."Image ImageData ImageDecoder OffscreenCanvas Path2D DOMMatrix DOMPoint DOMRect FontFace BarcodeDetector Audio AudioContext MediaRecorder MediaStream VideoEncoder VideoFrame DOMPurify".split(" "),
+].map((name) => [name, "readonly"]));
+
 export default [
   {
     ignores: [
@@ -65,5 +76,11 @@ export default [
         },
       ],
     },
+  },
+  {
+    files: ["apps/*/src/**/*.{js,jsx,mjs}", "apps/local-runtime/ui/*.js", "packages/*/src/**/*.{js,jsx,mjs}"],
+    ignores: ["packages/pos-ui/src/kit.js"], // template: its build fills __ICONS__
+    languageOptions: { globals: KNOWN_GLOBALS },
+    rules: { "no-undef": "error" },
   },
 ];

@@ -347,6 +347,7 @@
     function startRealtimeAndPolling(token, conversationId, realtimeToken) {
       stopRealtimeAndPolling()
       pollTimer = global.setInterval(pollOnce, 8000)
+      var typingTimer = null
       unsubscribeRealtime = chatApi.subscribeToReplies(conversationId, realtimeToken, {
         onMessage: function (payload) {
           if (!state.session || String(payload.messageId).indexOf('temp-') === 0) return
@@ -364,8 +365,8 @@
         },
         onTyping: function () {
           setState({ operatorTyping: true })
-          global.clearTimeout(subscribeToReplies._typingTimer)
-          subscribeToReplies._typingTimer = global.setTimeout(function () { setState({ operatorTyping: false }) }, 4000)
+          global.clearTimeout(typingTimer)
+          typingTimer = global.setTimeout(function () { setState({ operatorTyping: false }) }, 4000)
         },
         onRead: function (payload) {
           setState({ operatorLastReadAt: (payload && payload.at) || new Date().toISOString() })
