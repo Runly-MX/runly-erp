@@ -13,39 +13,39 @@ Status: APPROVED by the owner on 2026-12-28, to run without step-by-step check-i
 Work on `main`, one verified commit per block, one heavy operation at a time, no push or deploy without authorization.
 
 ## P1. Fixes that block use
-- [ ] Declare the missing keypad state in `ChargeDialog.jsx`; test keypad, quick amounts and typing (W1).
-- [ ] Renewal screen wired to `identity_renew`, including the revoked answer and a notice before expiry (L1).
-- [ ] Validate PINs before linking; return and show failed enrolments (L2).
-- [ ] Reproduce L8 in the lab first (link, revoke, relink, sell, sync), then request a new range for the new device and never sell from the previous device's ranges. Cover registers already in that state and unsent sales made before the revocation.
-- [ ] Friendlier messages with a next action on linking, sign-in and readiness (L10); theme switch there (L11).
-- [ ] Warn before creating a device series that the register will no longer open on the web (L9).
-- [ ] Resolve the API base from a pasted address; distinct messages for wrong address, credentials, certificate and network (L3).
-- [ ] Correct wizard texts (L5); hide the Edge fingerprint behind its option (L6).
+- [x] Declare the missing keypad state in `ChargeDialog.jsx`; test keypad, quick amounts and typing (W1). Verified: 2026-12-28 (qa/fix.mjs 11/11 by clicks, runly.pos tests)
+- [x] Renewal screen wired to `identity_renew`, including the revoked answer and a notice before expiry (L1). Verified: 2026-12-28 (setup-lab S9, https-lab H11, pos-lab E1)
+- [x] Validate PINs before linking; return and show failed enrolments (L2). Verified: 2026-12-28 (setup-lab S5, S8)
+- [x] Reproduce L8 in the lab first (link, revoke, relink, sell, sync), then request a new range for the new device and never sell from the previous device's ranges. Cover registers already in that state and unsent sales made before the revocation. Verified: 2026-12-28 (relink-lab R1-R7, two-registers-lab T1-T3)
+- [x] Friendlier messages with a next action on linking, sign-in and readiness (L10); theme switch there (L11). Verified: 2026-12-28 (setup-lab S2-S3, first-time-user walk)
+- [x] Warn before creating a device series that the register will no longer open on the web (L9). Verified: 2026-12-28 (first-time-user walk of "Conectar una caja")
+- [x] Resolve the API base from a pasted address; distinct messages for wrong address, credentials, certificate and network (L3). Verified: 2026-12-28 (setup-lab S3-S4, https-lab certificate cases)
+- [x] Correct wizard texts (L5); hide the Edge fingerprint behind its option (L6). Verified: 2026-12-28 (setup-lab S1, edge-lab 23/23)
 - Gate: unit tests, `cargo test`, and the full flow by clicks in the lab build on Windows and the Android emulator.
 
 ## P2. Navigation and mode coherence (web)
-- [ ] One navigation function with tests for mode x role x appointments x unknown/error (W2, W3).
-- [ ] Rail and bottom bar in the ERP and the standalone shell; remove `PosNav` and the duplicate list.
-- [ ] Guard for restaurant URLs; `/reservas` ends in an explanation; fast context error (W5, W9).
-- [ ] Outlet mode visible in Administración, with mismatch notice (W4). "Ventas" label (W6).
+- [x] One navigation function with tests for mode x role x appointments x unknown/error (W2, W3). Verified: 2026-12-28 (posNavigation tests)
+- [x] Rail and bottom bar in the ERP and the standalone shell; remove `PosNav` and the duplicate list. Verified: 2026-12-28 (QA at 390, 768, 1440 and 1920)
+- [x] Guard for restaurant URLs; `/reservas` ends in an explanation; fast context error (W5, W9). Verified: 2026-12-28 (qa/fix.mjs, QA screenshots)
+- [x] Outlet mode visible in Administración, with mismatch notice (W4). "Ventas" label (W6). Verified: 2026-12-28 (QA screenshots of Administración)
 - Gate: Sonnet repeats the 2026-12-28 matrix; both shells must match.
 
 ## P3. Visual redesign (web first, then local)
-- [ ] Sonnet prepares Caja, Ventas and Administración on desktop and phone from the AirFlow pieces, using the installed design skills. The orchestrator picks; the owner sees these three before the rest is built.
-- [ ] Tokens, single accent and new icon (W8).
-- [ ] Caja and charge; Ventas, Clientes, Cotizaciones y apartados; Conciliación and Analítica; Mesas, Cocina, Reservas, Citas; Administración (split `PosSettingsScreen.jsx`, 945 lines, first).
-- [ ] "Cajas conectadas", guided connection and receipt screen, replacing the current Dispositivos offline page (W10).
-- [ ] Phone fixes: Conciliación row, chat button, reachable navigation (W7). Empty drafts leave the list (W9).
-- [ ] Same accent and icon in the local register, plus the local flaws found: toast over tiles, unlabelled icons, delete beside plus.
+- [ ] (built without waiting, the owner asked to continue alone; their OK on the look is still pending) Sonnet prepares Caja, Ventas and Administración on desktop and phone from the AirFlow pieces, using the installed design skills. The orchestrator picks; the owner sees these three before the rest is built.
+- [x] Tokens, single accent and new icon (W8). Verified: 2026-12-28 (QA in both themes; dark accent #B93CC6 with white text 4.64:1. The installed register keeps the Runly "R" as its icon)
+- [x] Caja and charge; Ventas, Clientes, Cotizaciones y apartados; Conciliación and Analítica; Mesas, Cocina, Reservas, Citas; Administración (split `PosSettingsScreen.jsx`, 945 lines, first). Verified: 2026-12-28 (QA by a Sonnet agent, its findings fixed and photographed again)
+- [x] "Cajas conectadas", guided connection and receipt screen, replacing the current Dispositivos offline page (W10). Verified: 2026-12-28 (devices tests, first-time-user walk)
+- [x] Phone fixes: Conciliación row, chat button, reachable navigation (W7). Empty drafts leave the list (W9). Verified: 2026-12-28 (qa/fix.mjs on 390x844)
+- [x] Same accent and icon in the local register, plus the local flaws found: toast over tiles, unlabelled icons, delete beside plus. Verified: 2026-12-28 (register photographed in both themes, shell-lab 14/14)
 - Gate: a Sonnet agent with no prior context connects a register following only the screens; any step it cannot explain is redesigned.
 - Gate: gallery at four widths and two themes, contrast measured, keyboard pass.
 
 ## P4. Register configuration
-- [ ] Wizard with Back and Review (L4).
-- [ ] Configuración screen: connection, PIN change, renewal, devices, appearance.
-- [ ] Export and import with a versioned, validated file.
-- [ ] Offline help and links from every blocking message (L7).
-- [ ] Reset with its guards. Server change for operators on an existing device.
+- [x] Wizard with Back and Review (L4). Verified: 2026-12-28 (setup-lab S4b, S6, S15)
+- [x] Configuración screen: connection, PIN change, renewal, devices, appearance. Verified: 2026-12-28 (setup-lab S8, S9, S12)
+- [x] Export and import with a versioned, validated file. Verified: 2026-12-28 (setup-lab S12, S13, S16)
+- [x] Offline help and links from every blocking message (L7). Verified: 2026-12-28 (setup-lab S11, first-time-user walk)
+- [x] Reset with its guards. Server change for operators on an existing device. Verified: 2026-12-28 (setup-lab S14, S16, instance-lab I6, cargo test 193)
 - Gate: tests for every refusal (pending sales, open session, bad file) and the P5 loss cases.
 
 ## P5. Connection campaign
