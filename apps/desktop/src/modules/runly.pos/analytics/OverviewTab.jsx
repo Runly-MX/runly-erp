@@ -1,6 +1,6 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Banknote, Coins, Percent, Receipt, RotateCcw, ShoppingBag, Store, Tag, TrendingUp, Ban, CreditCard, Boxes, Monitor } from 'lucide-react'
-import { EmptyState, Skeleton, StatCard } from '@runly/ui'
+import { Receipt, ShoppingBag, Store, TrendingDown, TrendingUp, CreditCard, Boxes, Monitor } from 'lucide-react'
+import { EmptyState, Skeleton } from '@runly/ui'
 import { ChartTooltip, Panel, vizColor } from '../../runly.inventory/components/dashboard/dashboard-theme.jsx'
 import { UNIT_LABELS, deltaPct, fmtCompact, fmtInt, fmtMoney, fmtQuantities } from './analytics-format'
 
@@ -8,9 +8,21 @@ const axis = { fontSize: 11, fill: 'hsl(var(--muted-foreground))' }
 const DAY = new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', timeZone: 'UTC' })
 const dayLabel = (k) => (/^\d{4}-\d{2}-\d{2}$/.test(k) ? DAY.format(new Date(`${k}T00:00:00Z`)) : k)
 
-function Kpi({ onOpen, ...props }) {
-  const card = <StatCard {...props} className="h-full text-left" />
-  return onOpen ? <button type="button" onClick={onOpen} className="block rounded-2xl text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" aria-label={`${props.label}: ver detalle`}>{card}</button> : card
+// lead: the few figures an owner reads first. No icons: they clipped on phones and added nothing.
+function Kpi({ label, value, trend, lead, onOpen }) {
+  const body = (
+    <>
+      <span className="block text-xs text-[hsl(var(--muted-foreground))] sm:text-sm">{label}</span>
+      <span className={`block break-words font-bold tabular-nums ${lead ? 'mt-1 text-2xl sm:text-3xl' : 'text-base'}`}>{value}</span>
+      {lead && trend != null ? (
+        <span className={`mt-1 flex items-center gap-1 text-xs font-medium ${trend >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
+          {trend >= 0 ? <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> : <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />}{Math.abs(trend)}%<span className="sr-only">{trend >= 0 ? ' más' : ' menos'} que el periodo anterior</span>
+        </span>
+      ) : null}
+    </>
+  )
+  const box = `rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-left ${lead ? 'p-4 sm:p-5' : 'px-4 py-3'}`
+  return onOpen ? <button type="button" onClick={onOpen} className={`${box} transition-colors hover:bg-[hsl(var(--muted))]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]`} aria-label={`${label}: ver detalle`}>{body}</button> : <div className={box}>{body}</div>
 }
 
 function Breakdown({ title, icon, rows, labelOf, onPick }) {
@@ -37,31 +49,34 @@ export default function OverviewTab({ data, loading, onOpenReport, onFilter, can
   const trend = (k) => deltaPct(c[k], p[k])
   return (
     <div className="flex flex-col gap-4">
-      {/* Two per row on phones (smaller figures there): the four priority figures fit the first screen. */}
-      <div className="grid grid-cols-2 gap-3 max-sm:[&_.text-3xl]:text-xl sm:gap-4 xl:grid-cols-4">
-        <Kpi label="Ventas netas" value={fmtMoney(c.netTotal)} icon={Banknote} trend={trend('netTotal')} onOpen={() => onOpenReport('ventas')} />
-        <Kpi label="Ventas brutas" value={fmtMoney(c.salesTotal)} icon={TrendingUp} trend={trend('salesTotal')} onOpen={() => onOpenReport('ventas')} />
-        <Kpi label="Transacciones" value={fmtInt(c.transactions)} icon={Receipt} trend={deltaPct(c.transactions, p.transactions)} onOpen={() => onOpenReport('transacciones')} />
-        <Kpi label="Ticket promedio" value={c.avgTicket == null ? '-' : fmtMoney(c.avgTicket)} icon={ShoppingBag} trend={deltaPct(c.avgTicket, p.avgTicket)} />
-        <Kpi label="Descuentos" value={fmtMoney(c.discounts)} icon={Tag} trend={trend('discounts')} />
-        <Kpi label="Devoluciones" value={fmtMoney(c.returns.total)} icon={RotateCcw} onOpen={() => onOpenReport('devoluciones')} />
-        <Kpi label="Cancelaciones" value={fmtMoney(c.cancellations.total)} icon={Ban} onOpen={() => onOpenReport('cancelaciones')} />
-        <Kpi label="Impuestos (netos)" value={fmtMoney(c.netTax)} icon={Percent} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi lead label="Ventas netas" value={fmtMoney(c.netTotal)} trend={trend('netTotal')} onOpen={() => onOpenReport('ventas')} />
+        <Kpi lead label="Transacciones" value={fmtInt(c.transactions)} trend={deltaPct(c.transactions, p.transactions)} onOpen={() => onOpenReport('transacciones')} />
+        <Kpi lead label="Ticket promedio" value={c.avgTicket == null ? '-' : fmtMoney(c.avgTicket)} trend={deltaPct(c.avgTicket, p.avgTicket)} />
+        {data.cost
+          ? <Kpi lead label="Utilidad bruta" value={data.cost.grossProfit == null ? 'No disponible' : fmtMoney(data.cost.grossProfit)} onOpen={() => onOpenReport('rentabilidad')} />
+          : <Kpi lead label="Ventas brutas" value={fmtMoney(c.salesTotal)} trend={trend('salesTotal')} onOpen={() => onOpenReport('ventas')} />}
       </div>
-      {data.cost ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi label="Costo histórico" value={data.cost.cost == null ? 'No disponible' : fmtMoney(data.cost.cost)} icon={Coins} onOpen={() => onOpenReport('rentabilidad')} />
-          <Kpi label="Utilidad bruta" value={data.cost.grossProfit == null ? 'No disponible' : fmtMoney(data.cost.grossProfit)} icon={TrendingUp} onOpen={() => onOpenReport('rentabilidad')} />
-          <Kpi label="Margen" value={data.cost.margin == null ? '-' : `${data.cost.margin}%`} icon={Percent} onOpen={() => onOpenReport('rentabilidad')} />
-          <Kpi label="Cobertura de costo" value={data.cost.coverage == null ? '-' : `${data.cost.coverage}%`} icon={Tag} onOpen={() => onOpenReport('costos')} />
-          {data.cost.status !== 'COMPLETE' ? (
-            <p className="text-xs text-[hsl(var(--muted-foreground))] sm:col-span-2 xl:col-span-4" role="status">
-              {data.cost.status === 'UNAVAILABLE' ? 'Ninguna venta del periodo tiene costo histórico; la utilidad no se calcula.' : 'Utilidad y margen consideran solo las ventas con costo histórico; las demás se excluyen, no se cuentan como costo cero.'}
-            </p>
-          ) : null}
-        </div>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {data.cost ? <Kpi label="Ventas brutas" value={fmtMoney(c.salesTotal)} onOpen={() => onOpenReport('ventas')} /> : null}
+        <Kpi label="Descuentos" value={fmtMoney(c.discounts)} />
+        <Kpi label="Devoluciones" value={fmtMoney(c.returns.total)} onOpen={() => onOpenReport('devoluciones')} />
+        <Kpi label="Cancelaciones" value={fmtMoney(c.cancellations.total)} onOpen={() => onOpenReport('cancelaciones')} />
+        <Kpi label="Impuestos (netos)" value={fmtMoney(c.netTax)} />
+        {data.cost ? (
+          <>
+            <Kpi label="Costo histórico" value={data.cost.cost == null ? 'No disponible' : fmtMoney(data.cost.cost)} onOpen={() => onOpenReport('rentabilidad')} />
+            <Kpi label="Margen" value={data.cost.margin == null ? '-' : `${data.cost.margin}%`} onOpen={() => onOpenReport('rentabilidad')} />
+            <Kpi label="Cobertura de costo" value={data.cost.coverage == null ? '-' : `${data.cost.coverage}%`} onOpen={() => onOpenReport('costos')} />
+          </>
+        ) : null}
+      </div>
+      {data.cost && data.cost.status !== 'COMPLETE' ? (
+        <p className="text-xs text-[hsl(var(--muted-foreground))]" role="status">
+          {data.cost.status === 'UNAVAILABLE' ? 'Ninguna venta del periodo tiene costo histórico; la utilidad no se calcula.' : 'Utilidad y margen consideran solo las ventas con costo histórico; las demás se excluyen, no se cuentan como costo cero.'}
+        </p>
       ) : null}
-      {!hasSales ? <EmptyState icon={Receipt} title="Sin ventas en el periodo" description="Cuando haya ventas confirmadas veras aqui su evolucion, formas de pago y productos." /> : (
+      {!hasSales ? <EmptyState icon={Receipt} title="Sin ventas en el periodo" description="Cuando haya ventas confirmadas verás aquí su evolucion, formas de pago y productos." /> : (
         <>
           <Panel title="Evolución de ventas" subtitle={`Comparado con ${data.previousPeriod.from} a ${data.previousPeriod.to}: ${fmtMoney(p.netTotal)} netas`} icon={TrendingUp} tone="#0ea5e9">
             <div className="h-64 min-w-0" role="img" aria-label="Ventas brutas y netas por día">
@@ -81,7 +96,7 @@ export default function OverviewTab({ data, loading, onOpenReport, onFilter, can
             <Panel title="Formas de pago" subtitle="Cobros menos devoluciones" icon={CreditCard} tone="#10b981">
               {data.payments.length ? (
                 <div className="grid items-center gap-4 sm:grid-cols-[10rem_1fr]">
-                  <div className="h-40" role="img" aria-label="Distribucion por forma de pago">
+                  <div className="h-40" role="img" aria-label="Distribución por forma de pago">
                     <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 1, height: 1 }}>
                       <PieChart><Pie data={data.payments.map((x) => ({ name: x.name, value: Math.max(0, Number(x.net)) }))} dataKey="value" innerRadius={38} outerRadius={64} paddingAngle={2}>
                         {data.payments.map((x, i) => <Cell key={x.id} fill={vizColor(i)} />)}</Pie><Tooltip content={<ChartTooltip formatter={(v) => fmtMoney(v)} />} /></PieChart>

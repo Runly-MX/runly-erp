@@ -7,7 +7,7 @@ export default function ReportTable({ columns, rows, total = 0, page, pageSize, 
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
   return (
     <div className="flex flex-col gap-3">
-      {onSearch ? <SearchInput value={search} onChange={(e) => onSearch(e.target.value)} onClear={() => onSearch('')} placeholder="Buscar por folio, numero o cliente..." className="max-w-sm" /> : null}
+      {onSearch ? <SearchInput value={search} onChange={(e) => onSearch(e.target.value)} onClear={() => onSearch('')} placeholder="Buscar por folio, número o cliente..." className="max-w-sm" /> : null}
       {error ? <ErrorState title="No se pudo cargar el reporte" description={error.message} onRetry={onRetry} /> : (
         <div className="overflow-x-auto rounded-xl border border-[hsl(var(--border))]">
           <Table>

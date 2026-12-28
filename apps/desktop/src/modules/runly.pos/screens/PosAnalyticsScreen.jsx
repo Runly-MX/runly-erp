@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { BarChart3, ChevronDown, Download, Printer, RotateCcw, SlidersHorizontal, X, CloudOff, Info } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  Badge, Button, DateRangeFilter, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ErrorState, PageHeader, SegmentedControl, SelectField,
+  Button, DateRangeFilter, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ErrorState, SegmentedControl, SelectField,
 } from '@runly/ui'
 import { useAuth } from '../../../auth/AuthProvider'
 import { usePosOutlets, usePosTerminals, usePosPaymentMethods } from '../hooks/usePosSettings'
+import PosListPage, { POS_CARD } from '../components/PosListPage.jsx'
 import OverviewTab from '../analytics/OverviewTab'
 import ReportsTab from '../analytics/ReportsTab'
 import { useAnalytics, downloadReport } from '../analytics/useAnalytics'
@@ -20,12 +21,11 @@ const EXPORTABLE = { ventas: 'sales', transacciones: 'transactions', devolucione
 function ScopeNotice({ scope }) {
   if (!scope) return null
   const bits = []
-  if (scope.pendingSync > 0) bits.push(`${scope.pendingSync} operaciones de cajas sin conexion aun no se consolidan; las cifras pueden cambiar`)
-  if (scope.rejectedSync > 0) bits.push(`${scope.rejectedSync} operaciones rechazadas esperan revision en Conciliacion`)
-  if (scope.restrictedToOwn) bits.push('muestras solo tus propias operaciones')
+  if (scope.pendingSync > 0) bits.push(`${scope.pendingSync} operaciones de cajas sin conexión aún no llegan; las cifras pueden cambiar`)
+  if (scope.rejectedSync > 0) bits.push(`${scope.rejectedSync} operaciones rechazadas esperan revisión en Conciliación`)
+  if (scope.restrictedToOwn) bits.push('solo ves tus propias ventas')
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]" role="status">
-      <Badge variant="outline">Consolidado central</Badge>
       <span>Actualizado {fmtDate(scope.generatedAt)}{scope.lastSyncAt ? ` · última sincronización ${fmtDate(scope.lastSyncAt)}` : ''}</span>
       {bits.length ? <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400"><CloudOff className="h-3.5 w-3.5" />Información parcial: {bits.join('; ')}.</span> : null}
     </div>
@@ -39,8 +39,9 @@ export default function PosAnalyticsScreen() {
   const can = (k) => Boolean(userProfile?.isAdmin) || userProfile?.permissions?.includes(k)
   const [filters, setFilters] = useState(initial)
   const [tab, setTab] = useState('resumen')
-  // Advanced filters start folded on phones and tablets so the KPIs lead; open on wide screens.
-  const [advanced, setAdvanced] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches)
+  const [advanced, setAdvanced] = useState(false)
+  // Dates appear only for a custom period: the chips already name the common ones.
+  const [custom, setCustom] = useState(false)
   const patch = (p) => setFilters((f) => ({ ...f, ...p }))
   const outlets = usePosOutlets().data ?? [], terminals = usePosTerminals().data ?? [], methods = usePosPaymentMethods().data ?? []
   const overview = useAnalytics('overview', filters)
@@ -58,6 +59,7 @@ export default function PosAnalyticsScreen() {
     outletId: outlets.find((o) => o.id === v)?.name, terminalId: terminals.find((t) => t.id === v)?.name, paymentMethodId: methods.find((m) => m.id === v)?.name,
     operatorId: operators.data?.rows?.find((r) => r.key === v)?.label, categoryId: categories.find((c) => c.key === v)?.label, productId: products.data?.rows?.find((r) => r.key === v)?.label,
   }[key] ?? v)
+  const period = custom ? 'custom' : PRESETS.find((p) => { const [a, b] = p.range(); return a === filters.from && b === filters.to })?.key ?? 'custom'
   const active = Object.keys(FILTER_LABELS).filter((k) => filters[k])
   const pick = (key) => (v) => patch({ [key]: v === ALL ? '' : v })
 
@@ -66,29 +68,29 @@ export default function PosAnalyticsScreen() {
   }
 
   return (
-    <div className="min-h-full bg-[hsl(var(--background))] p-4 sm:p-6 lg:p-8 print:p-0">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
-        <PageHeader eyebrow="Punto de venta" title="Analítica comercial" description="Ventas, devoluciones, cancelaciones, caja e inventario del periodo, con las fórmulas del contrato analytics-v1."
-          actions={<div className="flex gap-2 print:hidden">
-            {EXPORTABLE[tab] && can('pos.analytics.export') ? (
-              <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline"><Download className="mr-1.5 h-4 w-4" />Exportar</Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => doExport('xlsx')}>Excel (.xlsx)</DropdownMenuItem><DropdownMenuItem onSelect={() => doExport('csv')}>CSV</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-            ) : null}
-            <Button type="button" variant="outline" onClick={() => window.print()}><Printer className="mr-1.5 h-4 w-4" />Imprimir / PDF</Button>
-          </div>} />
+    <PosListPage title="Analítica comercial"
+      actions={<>
+        {EXPORTABLE[tab] && can('pos.analytics.export') ? (
+          <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="pointer-coarse:h-11"><Download className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:sr-only">Exportar</span></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => doExport('xlsx')}>Excel (.xlsx)</DropdownMenuItem><DropdownMenuItem onSelect={() => doExport('csv')}>CSV</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+        ) : null}
+        <Button type="button" variant="outline" className="pointer-coarse:h-11" onClick={() => window.print()}><Printer className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:sr-only">Imprimir / PDF</span></Button>
+      </>}>
 
-        <section aria-label="Filtros" className="flex flex-col gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]/60 p-3 backdrop-blur-sm print:hidden">
+        <section aria-label="Filtros" className="flex flex-col gap-3 print:hidden">
           <div className="flex flex-wrap items-center gap-2">
-            <SegmentedControl ariaLabel="Periodo" size="sm" value={PRESETS.find((p) => { const [a, b] = p.range(); return a === filters.from && b === filters.to })?.key ?? 'custom'}
-              onChange={(k) => { const p = PRESETS.find((x) => x.key === k); if (p) { const [from, to] = p.range(); patch({ from, to }) } }}
-              options={[...PRESETS.map((p) => ({ value: p.key, label: p.label })), { value: 'custom', label: 'Personalizado' }]} />
-            <DateRangeFilter filter={{ key: 'range', label: 'Fechas', fromKey: 'from', toKey: 'to' }} value={{ from: filters.from, to: filters.to }} onChange={(v) => patch({ from: v.from || filters.from, to: v.to || v.from || filters.to })} />
-            <Button type="button" variant="ghost" size="sm" className="ml-auto" aria-expanded={advanced} aria-controls="pos-analytics-advanced" onClick={() => setAdvanced((o) => !o)}>
-              <SlidersHorizontal className="mr-1.5 h-4 w-4" aria-hidden="true" />Filtros avanzados{active.length ? ` (${active.length})` : ''}
+            <div className="max-sm:w-36">
+              <SegmentedControl ariaLabel="Periodo" size="sm" value={period}
+                onChange={(k) => { setCustom(k === 'custom'); const p = PRESETS.find((x) => x.key === k); if (p) { const [from, to] = p.range(); patch({ from, to }) } }}
+                options={[...PRESETS.map((p) => ({ value: p.key, label: p.label })), { value: 'custom', label: 'Personalizado' }]} />
+            </div>
+            {period === 'custom' ? <DateRangeFilter filter={{ key: 'range', label: 'Fechas', fromKey: 'from', toKey: 'to' }} value={{ from: filters.from, to: filters.to }} onChange={(v) => patch({ from: v.from || filters.from, to: v.to || v.from || filters.to })} /> : null}
+            <Button type="button" variant="ghost" size="sm" className="ml-auto pointer-coarse:h-11" aria-expanded={advanced} aria-controls="pos-analytics-advanced" onClick={() => setAdvanced((o) => !o)}>
+              <SlidersHorizontal className="mr-1.5 h-4 w-4" aria-hidden="true" /><span>Filtros<span className="max-sm:sr-only"> avanzados</span>{active.length ? ` (${active.length})` : ''}</span>
               <ChevronDown className={`ml-1 h-4 w-4 transition-transform ${advanced ? 'rotate-180' : ''}`} aria-hidden="true" />
             </Button>
           </div>
-          <div id="pos-analytics-advanced" hidden={!advanced} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div id="pos-analytics-advanced" hidden={!advanced} className={`grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3 ${POS_CARD}`}>
             <SelectField label="Sucursal" options={options(outlets)} value={filters.outletId || ALL} onValueChange={pick('outletId')} />
             <SelectField label="Terminal" options={options(terminals.filter((t) => !filters.outletId || t.outletId === filters.outletId))} value={filters.terminalId || ALL} onValueChange={pick('terminalId')} />
             {can('pos.analytics.all') ? <SelectField label="Operador" options={options(operators.data?.rows ?? [], (x) => x.label)} value={filters.operatorId || ALL} onValueChange={pick('operatorId')} /> : null}
@@ -118,7 +120,7 @@ export default function PosAnalyticsScreen() {
           <p className="flex items-start gap-1.5 text-xs text-[hsl(var(--muted-foreground))]"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />Las devoluciones y cancelaciones se restan en el periodo en que ocurren, no en el de la venta original.</p>
         ) : null}
 
-        <div className="overflow-x-auto print:hidden">
+        <div className="print:hidden">
           <SegmentedControl ariaLabel="Reporte" size="sm" value={tab} onChange={setTab} options={tabs.map(([value, label]) => ({ value, label }))} />
         </div>
 
@@ -126,7 +128,6 @@ export default function PosAnalyticsScreen() {
           <OverviewTab data={overview.data} loading={overview.isLoading} canCosts={can('pos.analytics.costs')} onOpenReport={setTab}
             onFilter={(p) => patch(p)} />
         ) : <ReportsTab report={tab} filters={filters} />}
-      </div>
-    </div>
+    </PosListPage>
   )
 }

@@ -3,12 +3,13 @@
 // points and loyalty settings. Balances are the server's append-only books; nothing here edits a balance.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Badge, Button, CurrencyField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorState, PageHeader, SearchInput, SegmentedControl, SelectField, Skeleton, TextField } from '@runly/ui'
-import { Settings2, UserRound, Wallet } from 'lucide-react'
+import { Alert, Button, CurrencyField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, EmptyState, ErrorState, SearchInput, SegmentedControl, SelectField, Skeleton, TextField } from '@runly/ui'
+import { MoreHorizontal, Settings2, UserRound, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { runly } from '../../../lib/runly.js'
 import { fmtDate, fmtMoney } from '../analytics/analytics-format'
+import PosListPage, { POS_CARD, POS_ROW_BUTTON } from '../components/PosListPage.jsx'
 import { useTuckFloatingChat } from '../../../stores/shellLayout.js'
 
 const attempt = () => `abono-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
@@ -60,29 +61,48 @@ export default function PosCustomersScreen() {
   const kind = nonCredit.find((m) => m.id === pay.methodId)?.kind
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <PageHeader title="Clientes" description="Clientes del punto de venta sobre Contactos: lista de precios, crédito, abonos y puntos."
-        actions={canManage ? <Button type="button" variant="outline" onClick={openLoyalty}><Settings2 size={14} /> Puntos</Button> : null} />
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchInput value={text} onChange={(e) => setText(e.target.value)} onClear={() => setText('')} placeholder="Buscar por nombre, teléfono o correo..." className="max-w-sm" />
-        <SegmentedControl ariaLabel="Filtro de clientes" size="sm" value={only} onChange={setOnly} options={[{ value: 'all', label: 'Todos los contactos' }, { value: 'profiles', label: 'Con perfil POS' }]} />
-      </div>
-      {list.isLoading ? <Skeleton className="h-40 w-full" /> : list.error ? <ErrorState title="No se pudieron cargar los clientes" onRetry={list.refetch} /> : rows.length === 0 ? (
-        <EmptyState icon={UserRound} title="Sin clientes" description="Crea contactos en Contactos y asigna aquí su lista de precios y crédito." />
-      ) : (
-        <div className="flex flex-col gap-2">
-          {rows.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3">
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{r.name}</p><p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{[r.phone, r.email].filter(Boolean).join(' · ') || 'Sin datos de contacto'}</p></div>
-              {r.priceGroup && <Badge variant="outline">Lista {r.priceGroup}</Badge>}
-              <span className="text-xs text-[hsl(var(--muted-foreground))]">Límite {fmtMoney(r.creditLimit)}</span>
-              <span className="text-sm font-semibold tabular-nums">Saldo {fmtMoney(r.balance)}</span>
-              <span className="text-xs text-[hsl(var(--muted-foreground))]">{r.points} pts</span>
-              <Button type="button" size="sm" variant="outline" onClick={() => setStmt(r)}>Estado de cuenta</Button>
-              {canManage && <Button type="button" size="sm" variant="outline" onClick={() => openEdit(r)}>Condiciones</Button>}
-            </div>
-          ))}
+    <PosListPage title="Clientes"
+      actions={canManage ? <Button type="button" variant="outline" className="pointer-coarse:h-11" onClick={openLoyalty}><Settings2 size={14} aria-hidden /> Puntos</Button> : null}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <SearchInput value={text} onChange={(e) => setText(e.target.value)} onClear={() => setText('')} placeholder="Nombre, teléfono o correo" aria-label="Buscar por nombre, teléfono o correo" className="w-full sm:flex-1" />
+        <div className="shrink-0">
+          <SegmentedControl ariaLabel="Filtro de clientes" size="sm" layout="row" value={only} onChange={setOnly} options={[{ value: 'all', label: 'Todos los contactos' }, { value: 'profiles', label: 'Con perfil POS' }]} />
         </div>
+      </div>
+      {list.isLoading ? <div className="space-y-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16 rounded-lg" />)}</div> : list.error ? <ErrorState title="No se pudieron cargar los clientes" description={list.error?.message} onRetry={list.refetch} /> : rows.length === 0 ? (
+        <EmptyState icon={UserRound} title={text ? 'Sin resultados' : 'Sin clientes'} description={text ? 'Prueba con otro nombre, teléfono o correo.' : 'Da de alta a tus clientes en Contactos y aquí les pones su crédito y lista de precios.'} />
+      ) : (
+        <ul className={`divide-y divide-[hsl(var(--border))] overflow-hidden ${POS_CARD}`}>
+          {rows.map((r) => {
+            const extra = [r.priceGroup && `Lista ${r.priceGroup}`, Number(r.creditLimit) > 0 && `Límite ${fmtMoney(r.creditLimit)}`, Number(r.points) > 0 && `${r.points} pts`].filter(Boolean).join(' · ')
+            const owes = Number(r.balance) > 0
+            return (
+              <li key={r.id} className="flex items-center">
+                <button type="button" onClick={() => setStmt(r)} className={`min-h-16 min-w-0 flex-1 px-4 py-3 text-left hover:bg-[hsl(var(--muted))]/50 ${POS_ROW_BUTTON}`}>
+                  <span className="sr-only">Estado de cuenta: </span>
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 break-words text-sm font-semibold">{r.name}</span>
+                    <span className={`shrink-0 tabular-nums ${owes ? 'text-base font-bold' : 'text-sm text-[hsl(var(--muted-foreground))]'}`}>Saldo {fmtMoney(r.balance)}</span>
+                  </span>
+                  <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-[hsl(var(--muted-foreground))]">
+                    <span className="min-w-0 break-all">{r.phone || r.email || 'Sin datos de contacto'}</span>
+                    {extra && <span>{extra}</span>}
+                  </span>
+                </button>
+                {canManage && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="mr-2 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`Más acciones de ${r.name}`}><MoreHorizontal size={18} aria-hidden /></Button></DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>{r.name}</DropdownMenuLabel>
+                      <DropdownMenuItem onSelect={() => setStmt(r)}>Estado de cuenta</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => openEdit(r)}>Condiciones</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </li>
+            )
+          })}
+        </ul>
       )}
 
       <Dialog open={Boolean(edit)} onOpenChange={(o) => { if (!o) setEdit(null) }}>
@@ -143,6 +163,6 @@ export default function PosCustomersScreen() {
           <DialogFooter><Button type="button" variant="outline" onClick={() => setLoy(null)}>Cancelar</Button><Button type="button" disabled={saveLoy.isPending} onClick={() => saveLoy.mutate()}>Guardar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PosListPage>
   )
 }

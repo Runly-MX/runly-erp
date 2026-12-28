@@ -12,7 +12,7 @@ const GROUPS = [
   ['day', 'Día'], ['week', 'Semana'], ['month', 'Mes'], ['hour', 'Hora'], ['product', 'Producto'], ['category', 'Categoría'], ['brand', 'Marca'],
   ['outlet', 'Sucursal'], ['terminal', 'Terminal'], ['operator', 'Operador'], ['payment', 'Forma de pago'], ['channel', 'Origen'],
 ]
-const CHANNELS = { 'IN_STORE/ONLINE': 'Mostrador', 'IN_STORE/EDGE': 'Mostrador (Edge)', 'IN_STORE/DEVICE': 'Mostrador (sin conexion)' }
+const CHANNELS = { 'IN_STORE/ONLINE': 'Mostrador', 'IN_STORE/EDGE': 'Mostrador (Edge)', 'IN_STORE/DEVICE': 'Mostrador (sin conexión)' }
 const nested = (k, f) => ({ render: (r) => fmtMoney(r[k][f]) })
 
 const salesCols = (group) => (group === 'payment' ? [
@@ -41,7 +41,7 @@ const docCols = (cancel) => [
 ]
 const cashCols = [
   { key: 'openedAt', label: 'Apertura', render: (r) => fmtDate(r.openedAt) }, { key: 'closedAt', label: 'Cierre', render: (r) => fmtDate(r.closedAt) },
-  { key: 'terminal', label: 'Terminal', render: (r) => `${r.outlet} · ${r.terminal}` }, { key: 'openedBy', label: 'Abrio' },
+  { key: 'terminal', label: 'Terminal', render: (r) => `${r.outlet} · ${r.terminal}` }, { key: 'openedBy', label: 'Abrió' },
   money('opening', 'Apertura $'), money('cashSales', 'Cobros efectivo'), money('cashIn', 'Entradas'), money('cashOut', 'Retiros'), money('refundOut', 'Dev. efectivo'),
   money('expected', 'Esperado'), { key: 'counted', label: 'Contado', ...R, render: (r) => (r.counted == null ? '-' : fmtMoney(r.counted)) },
   { key: 'difference', label: 'Diferencia', ...R, render: (r) => (r.difference == null ? '-' : fmtMoney(r.difference)) },

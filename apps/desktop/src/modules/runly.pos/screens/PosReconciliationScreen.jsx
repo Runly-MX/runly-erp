@@ -4,12 +4,13 @@
 // never a refund); credit and points holds a register took and never used are released. The server decides every change.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorState, PageHeader, SegmentedControl, Skeleton, TextField } from '@runly/ui'
+import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorState, SegmentedControl, Skeleton, StatusPill, TextField } from '@runly/ui'
 import { CreditCard, Landmark, ListChecks, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { runly } from '../../../lib/runly.js'
 import { fmtDate, fmtMoney } from '../analytics/analytics-format'
+import PosListPage, { POS_CARD } from '../components/PosListPage.jsx'
 
 const TABS = [
   { value: 'transfers', label: 'Transferencias por verificar', query: { kind: 'TRANSFER', state: 'PENDING' } },
@@ -18,7 +19,7 @@ const TABS = [
   { value: 'history', label: 'Historial', query: {} },
 ]
 const KIND = { CARD: 'Tarjeta', TRANSFER: 'Transferencia', CREDIT: 'Crédito', POINTS: 'Puntos' }
-const STATE = { PENDING: ['Pendiente', 'warning'], CONFIRMED: ['Confirmada', 'success'], REJECTED: ['Rechazada', 'destructive'], CONSUMED: ['Aplicada', 'outline'], RECONCILED: ['Conciliada', 'success'] }
+const STATE = { PENDING: ['Pendiente', 'warning'], CONFIRMED: ['Confirmada', 'success'], REJECTED: ['Rechazada', 'danger'], CONSUMED: ['Aplicada', 'neutral'], RECONCILED: ['Conciliada', 'success'] }
 const ICON = { CARD: CreditCard, TRANSFER: Landmark, CREDIT: Wallet, POINTS: Wallet }
 
 export default function PosReconciliationScreen() {
@@ -46,46 +47,56 @@ export default function PosReconciliationScreen() {
   const total = rows.filter((r) => picked.includes(r.id)).reduce((a, r) => a + Number(r.amount), 0)
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <PageHeader title="Conciliación" description="Transferencias que esperan confirmación bancaria, cargos con tarjeta por conciliar y autorizaciones de crédito o puntos que una caja no usó." />
+    <PosListPage title="Conciliación">
       <SegmentedControl ariaLabel="Vista de conciliación" size="sm" value={tab} onChange={(v) => { setTab(v); setPicked([]) }} options={TABS.map(({ value, label }) => ({ value, label }))} />
-      {tab === 'transfers' && <p className="text-sm text-[hsl(var(--muted-foreground))]">Confirma solo cuando el movimiento aparezca en el banco. Quien registró la transferencia no puede confirmarla. Mientras esté pendiente, la venta sigue abierta en la caja.</p>}
+      {tab === 'transfers' && <p className="max-w-prose text-sm text-[hsl(var(--muted-foreground))]">Confirma solo cuando veas el dinero en el banco. No puedes confirmar una transferencia que tú registraste.</p>}
       {tab === 'cards' && (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-[hsl(var(--muted-foreground))]">Conciliar marca los cargos como verificados contra el corte de la terminal bancaria. No es una devolución: una devolución a tarjeta la ejecuta el banco.</p>
-          <div className="flex flex-wrap items-end gap-2">
-            <TextField label="Referencia del corte bancario" value={batch} onChange={(e) => setBatch(e.target.value)} className="max-w-xs" />
-            <Button type="button" disabled={!picked.length || !batch.trim() || reconcileM.isPending} onClick={() => reconcileM.mutate()}>Conciliar {picked.length ? `${picked.length} (${fmtMoney(total)})` : ''}</Button>
+        <div className="flex flex-col gap-3">
+          <p className="max-w-prose text-sm text-[hsl(var(--muted-foreground))]">Marca los cargos que aparecen en el corte de la terminal bancaria. Esto no devuelve dinero.</p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <TextField label="Referencia del corte bancario" value={batch} onChange={(e) => setBatch(e.target.value)} className="sm:w-72" />
+            <Button type="button" className="pointer-coarse:h-11" disabled={!picked.length || !batch.trim() || reconcileM.isPending} onClick={() => reconcileM.mutate()}>Conciliar {picked.length ? `${picked.length} (${fmtMoney(total)})` : ''}</Button>
           </div>
         </div>
       )}
-      {tab === 'holds' && <p className="text-sm text-[hsl(var(--muted-foreground))]">Autorizaciones de más de 24 horas que ninguna venta usó. Liberarlas devuelve el crédito o los puntos al cliente; una venta que ya las usó no se puede liberar. Una transferencia confirmada sin venta es dinero recibido: devuélvela al cliente por el banco.</p>}
+      {tab === 'holds' && <p className="max-w-prose text-sm text-[hsl(var(--muted-foreground))]">Crédito o puntos apartados hace más de 24 horas sin venta: al liberarlos regresan al cliente. Si es una transferencia, el dinero ya llegó: devuélvelo por el banco.</p>}
 
-      {list.isLoading ? <Skeleton className="h-40 w-full" /> : list.error ? <ErrorState title="No se pudo cargar la conciliación" description={list.error?.message} onRetry={list.refetch} /> : rows.length === 0 ? (
-        <EmptyState icon={ListChecks} title="Nada pendiente" description={tab === 'history' ? 'Aún no hay movimientos por verificar.' : 'No hay registros en esta vista.'} />
+      {list.isLoading ? <div className="space-y-2">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-20 rounded-lg" />)}</div> : list.error ? <ErrorState title="No se pudo cargar la conciliación" description={list.error?.message} onRetry={list.refetch} /> : rows.length === 0 ? (
+        <EmptyState icon={ListChecks} title="Nada pendiente" description={tab === 'history' ? 'Aún no hay movimientos por verificar.' : 'No hay nada por revisar aquí.'} />
       ) : (
-        <div className="flex flex-col gap-2" role="list">
+        <ul className="flex flex-col gap-2">
           {rows.map((r) => {
             const Icon = ICON[r.kind] ?? ListChecks
-            const [stateLabel, tone] = STATE[r.state] ?? [r.state, 'outline']
+            const [stateLabel, tone] = STATE[r.state] ?? [r.state, 'neutral']
+            const reference = [r.reference && `Ref. ${r.reference}`, r.bankReference && `Banco ${r.bankReference}`].filter(Boolean).join(' · ')
+            const actions = tab === 'transfers' || (tab === 'holds' && r.kind !== 'TRANSFER')
+            const Body = tab === 'cards' ? 'label' : 'div'
             return (
-              <div key={r.id} role="listitem" className="flex flex-wrap items-center gap-3 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3">
-                {tab === 'cards' && <Checkbox checked={picked.includes(r.id)} onCheckedChange={(v) => toggle(r.id, Boolean(v))} aria-label={`Seleccionar cargo de ${fmtMoney(r.amount)}`} />}
-                <Icon size={18} className="text-[hsl(var(--muted-foreground))]" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{KIND[r.kind]} · {r.kind === 'POINTS' ? `${r.points} pts` : fmtMoney(r.amount)}</p>
-                  <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{[fmtDate(r.createdAt), r.kind === 'TRANSFER' && (r.deviceId ? 'Caja' : r.contactId ? 'Abono de cliente' : 'Venta en ERP'), r.reference && `Ref. ${r.reference}`, r.bankReference && `Banco ${r.bankReference}`, r.note].filter(Boolean).join(' · ')}</p>
-                </div>
-                <Badge variant={tone}>{stateLabel}</Badge>
-                {tab === 'transfers' && <>
-                  <Button type="button" size="sm" variant="outline" onClick={() => { setDecide({ row: r, decision: 'REJECT' }); setText('') }}>Rechazar</Button>
-                  <Button type="button" size="sm" onClick={() => { setDecide({ row: r, decision: 'CONFIRM' }); setText('') }}>Confirmar</Button>
-                </>}
-                {tab === 'holds' && r.kind !== 'TRANSFER' && <Button type="button" size="sm" variant="outline" disabled={releaseM.isPending} onClick={() => releaseM.mutate(r.id)}>Liberar</Button>}
-              </div>
+              <li key={r.id} className={`flex flex-col gap-3 p-4 md:flex-row md:items-center md:gap-6 ${POS_CARD}`}>
+                <Body className={`flex min-w-0 flex-1 items-start gap-3 ${tab === 'cards' ? 'cursor-pointer' : ''}`}>
+                  {tab === 'cards' && <Checkbox className="mt-0.5" checked={picked.includes(r.id)} onCheckedChange={(v) => toggle(r.id, Boolean(v))} aria-label={`Seleccionar cargo de ${fmtMoney(r.amount)}`} />}
+                  <Icon size={18} className="mt-0.5 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-3"><span className="text-sm font-semibold">{KIND[r.kind]}</span><span className="text-base font-bold tabular-nums">{r.kind === 'POINTS' ? `${r.points} pts` : fmtMoney(r.amount)}</span></span>
+                    {reference && <span className="mt-0.5 block break-all text-sm">{reference}</span>}
+                    <span className="mt-1 flex items-end justify-between gap-3">
+                      <span className="min-w-0 text-xs text-[hsl(var(--muted-foreground))]">{[fmtDate(r.createdAt), r.kind === 'TRANSFER' && (r.deviceId ? 'Caja' : r.contactId ? 'Abono de cliente' : 'Venta en ERP'), r.note].filter(Boolean).join(' · ')}</span>
+                      <StatusPill size="sm" tone={tone}>{stateLabel}</StatusPill>
+                    </span>
+                  </span>
+                </Body>
+                {actions && (
+                  <div className="flex gap-2 md:w-60 [&>button]:flex-1 pointer-coarse:[&>button]:h-11">
+                    {tab === 'transfers' ? <>
+                      <Button type="button" variant="outline" onClick={() => { setDecide({ row: r, decision: 'REJECT' }); setText('') }}>Rechazar</Button>
+                      <Button type="button" onClick={() => { setDecide({ row: r, decision: 'CONFIRM' }); setText('') }}>Confirmar</Button>
+                    </> : <Button type="button" variant="outline" disabled={releaseM.isPending} onClick={() => releaseM.mutate(r.id)}>Liberar</Button>}
+                  </div>
+                )}
+              </li>
             )
           })}
-        </div>
+        </ul>
       )}
 
       <Dialog open={Boolean(decide)} onOpenChange={(o) => { if (!o) setDecide(null) }}>
@@ -101,6 +112,6 @@ export default function PosReconciliationScreen() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PosListPage>
   )
 }

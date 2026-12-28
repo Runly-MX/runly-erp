@@ -2,11 +2,12 @@
 import { useEffect, useState } from 'react'
 import {useSearchParams} from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Button, EmptyState, ErrorState, FilterBar, MobileFiltersSheet, PageHeader, SearchInput, Skeleton, StatusPill } from '@runly/ui'
+import { Button, EmptyState, ErrorState, FilterBar, MobileFiltersSheet, SearchInput, Skeleton, StatusPill } from '@runly/ui'
 import { ChevronLeft, ChevronRight, Lock, ReceiptText } from 'lucide-react'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { runly } from '../../../lib/runly.js'
+import PosListPage, { POS_CARD, POS_ROW_BUTTON } from '../components/PosListPage.jsx'
 import OrderDetailDialog from './components/OrderDetailDialog.jsx'
 import { classifyPosError } from './lib/retailErrors.js'
 import { ORDER_STATUS_META, formatMoney } from './lib/retailRules.js'
@@ -17,7 +18,7 @@ const STATUS_OPTIONS = [{ value: 'OPEN', label: 'En curso' }, { value: 'SENT', l
 const EXPERIENCE_OPTIONS = [{ value: 'RETAIL', label: 'Tienda' }, { value: 'RESTAURANT', label: 'Restaurante' }]
 
 function when(value) {
-  try { return new Date(value).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) } catch { return '' }
+  try { return new Date(value).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) } catch { return '' }
 }
 
 // Order history on C2 (filters by outlet, register, status, folio and dates,
@@ -75,11 +76,10 @@ function RetailOrdersView() {
   ]
 
   return (
-    <div className="min-h-dvh space-y-5 p-4 md:p-6">
-      <PageHeader title="Ventas" description={retailOnly ? 'Ventas de mostrador: consulta, comprobantes, cancelaciones y devoluciones.' : 'Ventas de mostrador y cuentas de restaurante: consulta, comprobantes, cancelaciones y devoluciones.'} />
+    <PosListPage title="Ventas">
 
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput value={text} onChange={(e) => setText(e.target.value)} onClear={() => setText('')} placeholder="Folio, venta o comprobante" aria-label="Buscar por folio, número de venta o comprobante anterior" className="min-w-48 flex-1" />
+        <SearchInput value={text} onChange={(e) => setText(e.target.value)} onClear={() => setText('')} placeholder="Folio, venta o comprobante" aria-label="Buscar por folio, número de venta o comprobante anterior" className="min-w-60 flex-1" />
         <div className="hidden items-center gap-2 md:flex">
           <FilterBar filters={filterDefs} value={filters} onChange={setFilters} />
         </div>
@@ -91,7 +91,7 @@ function RetailOrdersView() {
 
       <div aria-busy={list.isFetching}>
         {list.isPending ? (
-          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16 rounded-lg" />)}</div>
         ) : error ? (
           error.kind === 'forbidden'
             ? <EmptyState icon={Lock} title="No tienes acceso a las ventas" description={error.message} />
@@ -99,19 +99,32 @@ function RetailOrdersView() {
         ) : rows.length === 0 ? (
           <EmptyState icon={ReceiptText} title="Sin ventas" description={validSearch ? `No hay ventas con el folio ${validSearch}.` : 'No hay ventas con estos filtros.'} />
         ) : (
-          <ul className="divide-y divide-[hsl(var(--border))] overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
+          <ul className={`divide-y divide-[hsl(var(--border))] overflow-hidden ${POS_CARD}`}>
             {rows.map((o) => {
               const meta = ORDER_STATUS_META[o.status] ?? { label: o.status, tone: 'neutral' }
+              const fullRefund = o.refundStatus === 'FULL'
+              const detail = [
+                when(o.openedAt),
+                o.lineCount === 1 ? '1 artículo' : `${o.lineCount} artículos`,
+                o.folioText ? `folio ${o.folioText}` : o.receiptNumber ? `comprobante #${o.receiptNumber}` : null,
+                o.experience === 'RESTAURANT' ? o.waiterName : null,
+                outlets.length > 1 ? outlets.find((x) => x.id === o.outletId)?.name : null,
+                o.source === 'OFFLINE_DEVICE' ? `registrada sin conexión, recibida ${when(o.importedAt)}` : null,
+              ].filter(Boolean).join(' · ')
               return (
                 <li key={o.id}>
-                  <button type="button" onClick={() => setOpenId(o.id)} className="flex min-h-16 w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-[hsl(var(--muted))]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-[hsl(var(--foreground))]">{o.experience === 'RESTAURANT' ? `${o.orderLabel ?? 'Cuenta'} · cuenta #${o.orderNumber}` : `Venta #${o.orderNumber}`}{o.folioText ? ` · folio ${o.folioText}` : o.receiptNumber ? ` · comprobante #${o.receiptNumber}` : ''}</span>
-                      <span className="block text-xs text-[hsl(var(--muted-foreground))]">{when(o.openedAt)}{o.source === 'OFFLINE_DEVICE' ? ` · registrada sin conexion, importada ${when(o.importedAt)}` : ''} · {o.lineCount === 1 ? '1 artículo' : `${o.lineCount} artículos`}{o.waiterName && o.experience === 'RESTAURANT' ? ` · ${o.waiterName}` : ''}{outlets.length > 1 ? ` · ${outlets.find((x) => x.id === o.outletId)?.name ?? ''}` : ''}</span>
+                  <button type="button" onClick={() => setOpenId(o.id)} className={`block min-h-16 w-full px-4 py-3 text-left hover:bg-[hsl(var(--muted))]/50 ${POS_ROW_BUTTON}`}>
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 font-semibold text-[hsl(var(--foreground))]">{o.experience !== 'RESTAURANT' ? `Venta #${o.orderNumber}` : o.orderLabel ? `${o.orderLabel} · cuenta #${o.orderNumber}` : `Cuenta #${o.orderNumber}`}</span>
+                      <span className="shrink-0 text-base font-bold tabular-nums text-[hsl(var(--foreground))]">{o.historicalCurrencyUnknown ? 'Moneda desconocida' : formatMoney(o.totalAmount, o.currency)}</span>
                     </span>
-                    <StatusPill size="sm" tone={o.cancelled ? 'danger' : meta.tone}>{o.cancelled ? 'CANCELADO' : meta.label}</StatusPill>
-                    {o.refundStatus && o.refundStatus !== 'NONE' && <StatusPill size="sm" tone="warning">{o.refundStatus === 'FULL' ? 'Devuelta completa' : 'Devolución parcial'}</StatusPill>}
-                    <span className="w-28 text-right font-bold tabular-nums text-[hsl(var(--foreground))]">{o.historicalCurrencyUnknown ? 'Moneda desconocida' : formatMoney(o.totalAmount, o.currency)}</span>
+                    <span className="mt-1 flex items-end justify-between gap-3">
+                      <span className="min-w-0 text-xs text-[hsl(var(--muted-foreground))]">{detail}</span>
+                      <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row">
+                        {!(o.status === 'REFUNDED' && !o.cancelled && fullRefund) && <StatusPill size="sm" tone={o.cancelled ? 'danger' : meta.tone}>{o.cancelled ? 'Cancelada' : meta.label}</StatusPill>}
+                        {o.refundStatus && o.refundStatus !== 'NONE' && <StatusPill size="sm" tone="warning">{fullRefund ? 'Devuelta completa' : 'Devolución parcial'}</StatusPill>}
+                      </span>
+                    </span>
                   </button>
                 </li>
               )
@@ -146,7 +159,7 @@ function RetailOrdersView() {
           onChanged={() => list.refetch()}
         />
       )}
-    </div>
+    </PosListPage>
   )
 }
 
