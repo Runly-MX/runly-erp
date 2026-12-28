@@ -188,7 +188,6 @@
 :where(.app) .setup-check li { align-items: center; } :where(.app) .setup-check li > .sub { flex-basis: 100%; order: 1; } :where(.app) .setup-check li > .btn { margin-left: auto; }
 :where(.app) .setup-users li { align-items: center; } :where(.app) .setup-users li > small { flex-basis: 100%; } .setup-users li > span.row input { width: 132px; } .setup-users li > span.row[hidden] { display: none; }
 .lg-hint:empty { display: none; }
-@media (max-height: 800px) { .app .lg-pin .keypad button { min-height: 50px; } .lg-pin { gap: 10px; } .lg-main { gap: 14px 60px; } .lg-main h1 { font-size: 28px; } .lg-clock strong { font-size: 76px; } }
 @media (max-width: 639px) { .setup-users li > span.row { width: 100%; } .setup-users li > span.row input { flex: 1; width: 0; } }
 /* Help and register configuration (offline) */
 .help-list, .config-list { display: grid; } .help-q { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 4px; text-align: left; font-weight: 600; border-bottom: 1px solid var(--line); } .help-q span { flex: 1; min-width: 0; } .help-list svg { flex: none; color: var(--ink-2); }

@@ -293,7 +293,7 @@ export function RetailCajaView({ device = null }) {
           className="left-(--pos-nav-w,0px)"
           maxHeight="80dvh"
           action={!cartOpen && !completed && sale.order && activeLines(sale.order).length > 0 && !sale.pending && !sale.failure && Number(sale.order.remainingAmount) > 0 ? (
-            <Button size="lg" className="h-12 min-w-28 text-base font-bold sm:h-12" onClick={() => setDialog({ kind: 'charge' })}>Cobrar</Button>
+            <Button size="lg" className="pos-pay h-12 min-w-28 text-base font-bold sm:h-12" onClick={() => setDialog({ kind: 'charge' })}>Cobrar</Button>
           ) : null}
           handle={(
             <span className="flex w-full items-center justify-between gap-3 text-sm font-semibold text-[hsl(var(--foreground))]">

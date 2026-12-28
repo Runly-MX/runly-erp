@@ -119,7 +119,7 @@ export default function CartPanel({ sale, currency, canDiscount, onCharge, onPar
               {onPark && !sale.failure && <Button variant="outline" className="h-14 w-16 flex-col gap-1 px-0 text-xs" onClick={onPark} disabled={busy} title="Dejar en espera y atender a otra persona"><CirclePause className="h-4 w-4" aria-hidden="true" />Espera</Button>}
             </>
           )}
-          <Button size="lg" className="h-14 flex-1 text-lg font-bold disabled:bg-[hsl(var(--muted))] disabled:text-[hsl(var(--muted-foreground))] disabled:opacity-100" onClick={onCharge} disabled={!canCharge}>
+          <Button size="lg" className="pos-pay h-14 flex-1 text-lg font-bold disabled:bg-[hsl(var(--muted))] disabled:text-[hsl(var(--muted-foreground))] disabled:opacity-100" onClick={onCharge} disabled={!canCharge}>
             Cobrar {canCharge ? money(order.remainingAmount) : ''}
           </Button>
         </div>

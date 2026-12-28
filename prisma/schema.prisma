@@ -7305,6 +7305,7 @@ model PosPrintPolicy {
   copies                Int      @default(1)
   primaryPrinter        String?  @map("primary_printer")
   fallbackPrinter       String?  @map("fallback_printer")
+  mandatorySince        Json?    @map("mandatory_since")
   updatedById           String   @db.Uuid @map("updated_by_id")
   updatedAt             DateTime @default(now()) @map("updated_at")
 

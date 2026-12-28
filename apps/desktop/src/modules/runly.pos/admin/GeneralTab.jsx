@@ -5,8 +5,8 @@ import { settingsPatch } from '../lib/posSettings.js'
 import { MODE_LABELS } from './modes.js'
 import { ModeTiles } from '../retail/components/PosQuickSetup.jsx'
 
-// The operating screens' default AirFlow plum (@runly/pos-ui erp.css) first, then common brand colors (the POS orange among them).
-const POS_DEFAULT_ACCENT = '#A21CAF'
+// The operating screens' default AirFlow blue (@runly/pos-ui erp.css) first, then common brand colors (the POS orange among them).
+const POS_DEFAULT_ACCENT = '#2563EB'
 const POS_ACCENT_SWATCHES = [POS_DEFAULT_ACCENT, '#F5411E', '#E11D48', '#D97706', '#16A34A', '#008C8C', '#4F46E5', '#7C3AED', '#0F172A']
 const HEAD = {
   general: ['Tu negocio', 'Cómo vendes decide qué pantallas aparecen en el punto de venta.'],

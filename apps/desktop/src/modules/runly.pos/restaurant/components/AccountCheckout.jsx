@@ -127,7 +127,7 @@ export default function AccountCheckout({ orderId, token, companyId, session, me
           <div className="space-y-3">
             <SegmentedControl size="lg" ariaLabel="Cómo cobrar" value={mode} onChange={(v) => { setMode(v); setPicked(new Set()) }} options={MODES} />
             {mode === 'full' && (
-              <Button size="lg" className="h-14 w-full text-lg font-bold" onClick={chargeFull}><Banknote className="h-5 w-5" aria-hidden="true" />Cobrar {money(remaining)}</Button>
+              <Button size="lg" className="pos-pay h-14 w-full text-lg font-bold" onClick={chargeFull}><Banknote className="h-5 w-5" aria-hidden="true" />Cobrar {money(remaining)}</Button>
             )}
             {mode === 'seat' && (
               <ul className="space-y-2" aria-label="Comensales">
@@ -138,7 +138,7 @@ export default function AccountCheckout({ orderId, token, companyId, session, me
                       <span className="text-sm text-[hsl(var(--muted-foreground))]">Total {money(seat.totalAmount)} · pagado {money(seat.paidAmount)}</span>
                     </span>
                     {Number(seat.remainingAmount) > 0
-                      ? <Button size="lg" className="h-12 min-w-36 font-bold" onClick={() => openCharge(`Cobrar a ${seat.label}`, seatLines(seat))}>Cobrar {money(seat.remainingAmount)}</Button>
+                      ? <Button size="lg" className="pos-pay h-12 min-w-36 font-bold" onClick={() => openCharge(`Cobrar a ${seat.label}`, seatLines(seat))}>Cobrar {money(seat.remainingAmount)}</Button>
                       : <StatusPill tone="success" icon={CircleCheck}>Cubierto</StatusPill>}
                   </li>
                 ))}
@@ -158,7 +158,7 @@ export default function AccountCheckout({ orderId, token, companyId, session, me
                     </li>
                   ))}
                 </ul>
-                <Button size="lg" className="h-14 w-full text-lg font-bold" disabled={picked.size === 0} onClick={() => openCharge('Cobrar partidas seleccionadas', lines.filter((l) => picked.has(l.id)))}>
+                <Button size="lg" className="pos-pay h-14 w-full text-lg font-bold" disabled={picked.size === 0} onClick={() => openCharge('Cobrar partidas seleccionadas', lines.filter((l) => picked.has(l.id)))}>
                   {picked.size ? `Cobrar ${money(buildAllocations(lines.filter((l) => picked.has(l.id)), allocations).amount)}` : 'Elige las partidas a cobrar'}
                 </Button>
               </>

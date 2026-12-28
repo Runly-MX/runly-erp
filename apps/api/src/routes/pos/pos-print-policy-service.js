@@ -32,7 +32,7 @@ export function printPolicyClaim(rows, target) {
  * R08: mandatory printing. Precedence terminal > outlet > company > default (nothing mandatory). The obligation is derived from the
  * receipt, which is created in the same transaction as the commercial operation, so no print job has to exist for it to be tracked:
  * a receipt stays PENDING until `copies` jobs were handed to the printer (SUBMITTED, never claimed as physical output) or an
- * authorised, audited exception exists. A failed printer never touches the sale; it only keeps the obligation open.
+ * authorised, audited exception exists. A rule only asks for what comes after it was turned on (`mandatorySince`, per kind). A failed printer never touches the sale; it only keeps the obligation open.
  */
 export function createPosPrintPolicyService({ prisma }) {
   const commands = createPosCommandService({ prisma });
@@ -59,8 +59,15 @@ export function createPosPrintPolicyService({ prisma }) {
       }
       const where = { companyId: ctx.companyId, scope: data.scope, ...(data.scope === 'OUTLET' ? { outletId } : {}), ...(data.scope === 'TERMINAL' ? { terminalId } : {}) };
       const before = await tx.posPrintPolicy.findFirst({ where });
+      // A kind that was already mandatory here keeps its date (also when a more specific rule takes over), so editing a rule never drops what is owed.
+      const prior = await resolve(tx, ctx.companyId, { outletId, terminalId });
+      const since = {};
+      for (const [kind, k] of Object.entries(KINDS)) {
+        const date = prior[k] ? prior.mandatorySince?.[kind] : new Date().toISOString();
+        if (data[k] && date) since[kind] = date;
+      }
       const fields = { mandatorySale: data.mandatorySale, mandatoryCancellation: data.mandatoryCancellation, mandatoryRefund: data.mandatoryRefund, copies: data.copies,
-        primaryPrinter: data.primaryPrinter ?? null, fallbackPrinter: data.fallbackPrinter ?? null, updatedById: ctx.actorId, updatedAt: new Date() };
+        primaryPrinter: data.primaryPrinter ?? null, fallbackPrinter: data.fallbackPrinter ?? null, mandatorySince: since, updatedById: ctx.actorId, updatedAt: new Date() };
       const row = before ? await tx.posPrintPolicy.update({ where: { id: before.id }, data: fields })
         : await tx.posPrintPolicy.create({ data: { companyId: ctx.companyId, scope: data.scope, outletId, terminalId, ...fields } });
       await commands.audit(tx, { ...ctx, entityType: 'PosPrintPolicy', entityId: row.id, action: 'pos.print.policy.save', before, after: row });
@@ -76,11 +83,12 @@ export function createPosPrintPolicyService({ prisma }) {
     const session = await prisma.posSession.findFirst({ where: { companyId, terminalId, status: 'OPEN' } });
     const mandatoryKinds = Object.entries(KINDS).filter(([, k]) => policy[k]).map(([kind]) => kind);
     if (!session || !mandatoryKinds.length) return commerceDto({ policy: json(policy), pending: [] });
+    const from = (kind) => new Date(Math.max(new Date(session.openedAt), new Date(policy.mandatorySince?.[kind] ?? 0)));
     // Sales of this register, plus refunds and cancellations compensated from its open session.
     const receipts = await prisma.$queryRaw`
       SELECT r.id::text AS id, r.kind, r.folio_text AS "folioText", r.receipt_number AS "receiptNumber", r.created_at AS "createdAt", r.order_id::text AS "orderId"
       FROM pos_receipt r JOIN pos_order o ON o.id = r.order_id AND o.company_id = r.company_id
-      WHERE r.company_id = ${companyId}::uuid AND r.kind = ANY(${mandatoryKinds}) AND r.created_at >= ${session.openedAt}
+      WHERE r.company_id = ${companyId}::uuid AND r.kind = ANY(${mandatoryKinds}) AND r.created_at >= CASE r.kind WHEN 'SALE' THEN ${from('SALE')}::timestamp WHEN 'CANCELLATION' THEN ${from('CANCELLATION')}::timestamp ELSE ${from('REFUND')}::timestamp END
         AND ((r.kind = 'SALE' AND o.terminal_id = ${terminalId}::uuid)
           OR (r.kind IN ('REFUND','CANCELLATION') AND EXISTS (SELECT 1 FROM pos_refund f WHERE f.order_id = o.id AND f.session_id = ${session.id}::uuid)))
       ORDER BY r.created_at ASC LIMIT 200`;

@@ -170,7 +170,7 @@ function OrderView({ outlet, token, caps, currency, companyId, userProfile, onli
           {sale.pending && <p role="status" className="flex items-center gap-2 text-sm text-[hsl(var(--muted-foreground))]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{sale.pending}…</p>}
           {/* One solid action at a time: send while something is not in the kitchen yet, then charge. */}
           {!lostSend && !draft.length && sentCount > 0 && caps.charge ? (
-            <Button size="lg" className="h-14 w-full text-lg font-bold" onClick={() => navigate(`${CAJA_PATH}?vista=mesas&cuenta=${order.id}`)}><Banknote className="h-5 w-5" aria-hidden="true" />Cobrar</Button>
+            <Button size="lg" className="pos-pay h-14 w-full text-lg font-bold" onClick={() => navigate(`${CAJA_PATH}?vista=mesas&cuenta=${order.id}`)}><Banknote className="h-5 w-5" aria-hidden="true" />Cobrar</Button>
           ) : <Button size="lg" className="h-14 w-full text-lg font-bold" disabled={!canEdit || !online || dispatch.isPending || Boolean(sale.pending) || (!lostSend && draft.length === 0)}
             onClick={() => (lostSend ? dispatch.retry() : setDispatchLines(draft))}>
             <Send className="h-5 w-5" aria-hidden="true" />

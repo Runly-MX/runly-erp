@@ -74,7 +74,7 @@ function PolicyDialog({ initial, outlets, terminals, token, onClose }) {
   })
   const target = form.scope === 'OUTLET' ? form.outletId : form.scope === 'TERMINAL' ? form.terminalId : 'ok'
   return (
-    <FormDialog open onOpenChange={(v) => !v && onClose()} icon={Printer} size="md" title={existing ? 'Editar regla' : 'Nueva regla de impresión'} description="Elige dónde aplica y qué tickets siempre se imprimen."
+    <FormDialog open onOpenChange={(v) => !v && onClose()} icon={Printer} size="md" title={existing ? 'Editar regla' : 'Nueva regla de impresión'} description="Elige dónde aplica y qué tickets siempre se imprimen. Cuenta desde que la guardas: lo que ya vendiste no se pide."
       onSubmit={() => save.mutate()}
       footer={(
         <>

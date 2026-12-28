@@ -196,7 +196,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
               {showAmount && Number(amount) !== Number(order.remainingAmount) && <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">Se aplica {money(toMoneyString(amount) || 0)}</p>}
             </div>
             <span className="flex-1 max-lg:hidden" />
-            <Button type="submit" size="lg" className="h-14 min-w-0 px-3 text-base font-bold max-lg:flex-1 sm:text-lg lg:w-full" disabled={processing || register.isPending || !method || command.failure?.kind === 'lost' || (isTransfer && transferId && tState !== 'CONFIRMED')}>
+            <Button type="submit" size="lg" className="pos-pay h-14 min-w-0 px-3 text-base font-bold max-lg:flex-1 sm:text-lg lg:w-full" disabled={processing || register.isPending || !method || command.failure?.kind === 'lost' || (isTransfer && transferId && tState !== 'CONFIRMED')}>
               {processing ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Procesando pago</> : <>{confirmLabel}<kbd className="ml-2 rounded-sm border border-current/40 px-1.5 text-xs font-medium max-lg:hidden">Enter</kbd></>}
             </Button>
             <Button type="button" variant="ghost" size="lg" className="h-14 px-4 lg:h-11 lg:w-full" onClick={onClose} disabled={processing}>Cancelar</Button>

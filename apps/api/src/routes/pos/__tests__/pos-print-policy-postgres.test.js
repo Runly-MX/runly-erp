@@ -64,15 +64,25 @@ describe('R08: mandatory printing policy, obligations and exceptions',{skip:!url
     const cashier=client(f,f.app,{'X-Test-Permissions':'pos.caja.operate'});
     await assert.rejects(cashier.commerce.savePrintPolicy(policyBody('COMPANY'),'token',options()),{code:'FORBIDDEN'});
     await f.client.commerce.savePrintPolicy(policyBody('COMPANY'),'token',options());
-    assert.deepEqual((await pending(f)).map((p)=>[p.receiptId,p.state,p.kind]),[[paid.receiptId,'PENDING','SALE']]);
+    assert.deepEqual(await pending(f),[],'what was sold before the rule is not asked for');
+    const later=(await sale(f)).paid;assert.notEqual(later.receiptId,paid.receiptId);
+    const owed=async()=>(await pending(f)).map((p)=>[p.receiptId,p.state,p.kind]);
+    assert.deepEqual(await owed(),[[later.receiptId,'PENDING','SALE']]);
+    await f.client.commerce.savePrintPolicy(policyBody('COMPANY',{primaryPrinter:'Otra'}),'token',options());
+    await f.client.commerce.savePrintPolicy(policyBody('TERMINAL',{terminalId:f.terminal.id}),'token',options());
+    assert.deepEqual(await owed(),[[later.receiptId,'PENDING','SALE']],'editing a rule, or a more specific one, keeps what is owed');
+    await db.posPrintPolicy.updateMany({where:{companyId:f.company.id},data:{mandatorySince:{}}});
+    assert.equal((await pending(f)).length,2,'a rule from before the date existed keeps counting the shift');
   });
 
   it('applies terminal over outlet over company and keeps the obligation derived from the receipt (no job needed to track it)',async()=>{
-    const f=await fixture({initial:3}),{paid}=await sale(f);
+    const f=await fixture({initial:3});
     await f.client.commerce.savePrintPolicy(policyBody('COMPANY'),'token',options());
+    await sale(f);assert.equal((await pending(f)).length,1);
     await f.client.commerce.savePrintPolicy(policyBody('OUTLET',{outletId:f.outlet.id,mandatorySale:false}),'token',options());
     assert.deepEqual(await pending(f),[]);
     const terminalPolicy=await f.client.commerce.savePrintPolicy(policyBody('TERMINAL',{terminalId:f.terminal.id,copies:2,primaryPrinter:'Epson TM-T20',fallbackPrinter:'Star TSP143'}),'token',options());
+    const {paid}=await sale(f);
     await f.client.commerce.savePrintPolicy(policyBody('TERMINAL',{terminalId:f.terminal.id,copies:2,primaryPrinter:'Epson TM-T20',fallbackPrinter:'Star TSP143'}),'token',options());
     assert.equal(await db.posPrintPolicy.count({where:{companyId:f.company.id,scope:'TERMINAL'}}),1);
     const list=(await f.client.commerce.printPolicy('token')).data;assert.equal(list.data.length,3);
@@ -82,8 +92,9 @@ describe('R08: mandatory printing policy, obligations and exceptions',{skip:!url
   });
 
   it('tracks job states honestly: queued stays pending, a failure keeps the sale and the obligation, copies are counted from submitted jobs',async()=>{
-    const f=await fixture({initial:3}),{o,paid}=await sale(f);
+    const f=await fixture({initial:3});
     await f.client.commerce.savePrintPolicy(policyBody('COMPANY',{copies:2}),'token',options());
+    const {o,paid}=await sale(f);
     const job1=(await f.client.commerce.createPrintJob(paid.receiptId,{transport:'BLUETOOTH'},'token',options())).data;
     assert.equal((await pending(f))[0].state,'QUEUED');
     await f.client.commerce.finishPrintJob(job1.jobId,{status:'FAILED',errorCode:'PRINTER_ABSENT'},'token',options());
@@ -98,8 +109,9 @@ describe('R08: mandatory printing policy, obligations and exceptions',{skip:!url
   });
 
   it('closes an obligation only with an authorised, audited, idempotent exception; cancellations and refunds are tracked by their own flags',async()=>{
-    const f=await fixture({initial:6}),{o,paid}=await sale(f);
+    const f=await fixture({initial:6});
     await f.client.commerce.savePrintPolicy(policyBody('COMPANY',{mandatoryCancellation:true}),'token',options());
+    const {o,paid}=await sale(f);
     const attempt=options();
     await assert.rejects(f.client.commerce.createPrintException(paid.receiptId,{reason:'Sin papel en la sucursal'},'token',attempt),{code:'FORBIDDEN'});
     const supervisor=client(f,f.app,{'X-Test-Permissions':`${grants},pos.print.exception`});
