@@ -147,6 +147,23 @@ try {
   const clean = await until(async () => (await page.isVisible('#setupUrl')) && !(await inv('identity_status')).v?.provisioned, 30000); await shot('15-como-nueva')
   const revoked = await B.db.offlineDevice.count({ where: { companyId: co, status: 'REVOKED' } })
   step('S14. starting over asks twice, needs the right account, disconnects the register and returns to the first step', !!unsure && !!denied && intact === true && !!clean && revoked === 1, `unsure=${!!unsure} denied=${!!denied} intact=${intact} clean=${!!clean} revoked=${revoked}`)
+  // Closed halfway: the wizard starts over cleanly and the instance has no half-made device.
+  const count = () => B.db.offlineDevice.count({ where: { companyId: co } })
+  const connect = async () => {
+    await until(() => page.isVisible('#setupUrl')); await page.fill('#setupUrl', B.apiUrl); await page.fill('#setupUser', 'admin@example.test'); await page.fill('#setupPass', 'lab-pass'); await press('Conectar')
+    await until(() => page.isVisible('#setupTerminal')); await page.selectOption('#setupTerminal', terminal); await press('Continuar'); await until(() => page.isVisible('.setup-users'))
+  }
+  await connect(); const before = await count(); await kill(); await launch(); await page.addStyleTag({ content: '.labbar{display:none!important}' })
+  const again2 = await until(() => page.isVisible('#setupUrl'))
+  step('S15. closed halfway and reopened, the wizard starts again and no device was created', !!again2 && (await count()) === before && !(await page.inputValue('#setupPass')), `devices=${await count()}`)
+
+  await connect(); const who2 = page.locator('.setup-users li').first(), pin2 = who2.locator('input[type=password]'); await who2.locator('input[type=checkbox]').check(); await pin2.nth(0).fill('602417'); await pin2.nth(1).fill('602417'); await press('Vincular esta caja')
+  const back = await until(async () => /La caja está lista/.test(await body()), 40000); await press('Ir a la caja'); await until(() => page.isVisible('.lg-pin'))
+  await page.locator('#lockPin').pressSequentially('602417'); await page.click('#lockEnter'); await until(async () => (await inv('identity_status')).v?.operator)
+  await openConfig(); await choose(JSON.stringify(cfg)); await until(() => page.locator('dialog[open]').getByText('Cargar configuración').isVisible()); await page.locator('dialog[open] footer .btn-primary').last().click()
+  await until(() => page.isVisible('#configResult')); const restored = await page.textContent('#configResult')
+  const active = await B.db.offlineDevice.count({ where: { companyId: co, status: { not: 'REVOKED' } } })
+  step('S16. started over, linked again by hand and loaded its file: the printer is back and one device is active', !!back && /CocinaAgregado/.test(restored) && active === 1, `${restored} active=${active}`)
 } catch (e) { failed = true; console.error('LAB ERROR', e); await shot('error').catch(() => {}) } finally {
   await kill().catch(() => {})
   await B.stop().catch(() => {})
