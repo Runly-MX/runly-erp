@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import { CreditCard, Pencil } from 'lucide-react'
+import { CreditCard } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, Button, EmptyState, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, TextField, SelectField, SwitchField, Label } from '@runly/ui'
 import { usePosPaymentMethods, useCreatePosPaymentMethod, useUpdatePosPaymentMethod } from '../hooks/usePosSettings'
 import { POS_ADMIN_TOUCH } from '../components/adminTouch.js'
-import EnabledPill from './EnabledPill.jsx'
+import AdminRow from './AdminRow.jsx'
 
 const KIND_OPTIONS = [
   { value: 'CASH', label: 'Efectivo' },
   { value: 'CARD', label: 'Tarjeta' },
   { value: 'TRANSFER', label: 'Transferencia' },
 ]
-const KIND_LABELS = { CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia' }
+const KIND_LABELS = { CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia', CREDIT: 'Crédito de la casa', POINTS: 'Puntos de lealtad' }
 
 export default function PaymentMethodsTab() {
   const { data: methods = [], isLoading } = usePosPaymentMethods()
@@ -54,10 +54,10 @@ export default function PaymentMethodsTab() {
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div>
-          <CardTitle>Métodos de pago</CardTitle>
-          <CardDescription>Efectivo, tarjeta, transferencia y otros métodos aceptados en el POS.</CardDescription>
+          <CardTitle>Formas de pago</CardTitle>
+          <CardDescription>Con qué te pueden pagar tus clientes.</CardDescription>
         </div>
-        <Button size="sm" onClick={() => setDialog(true)}>+ Nuevo método</Button>
+        <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setDialog(true)}>Agregar</Button>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -69,29 +69,8 @@ export default function PaymentMethodsTab() {
             action={{ label: 'Crear método', onClick: () => setDialog(true) }}
           />
         ) : (
-          <ul className="divide-y divide-border">
-            {methods.map((m) => (
-              <li key={m.id} className="flex items-center justify-between py-3.5">
-                <div>
-                  <p className="text-sm font-medium">{m.name}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {KIND_LABELS[m.kind] ?? m.kind}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <EnabledPill active={m.enabled} />
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                    onClick={() => openEdit(m)}
-                    aria-label={`Editar método ${m.name}`}
-                  >
-                    <Pencil size={14} />
-                  </Button>
-                </div>
-              </li>
-            ))}
+          <ul className="-mx-2 flex flex-col">
+            {methods.map((m) => <AdminRow key={m.id} icon={CreditCard} title={m.name} detail={KIND_LABELS[m.kind] === m.name ? null : KIND_LABELS[m.kind]} enabled={m.enabled} label={`Editar método ${m.name}`} onOpen={() => openEdit(m)} />)}
           </ul>
         )}
       </CardContent>

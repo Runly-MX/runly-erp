@@ -14,7 +14,7 @@
     REVOKED: 'Esta caja fue desconectada desde Runly.', RECOVER_PENDING_FIRST: 'Esta caja guarda ventas que todavía no llegan a Runly. Recupéralas primero; después podrás volver a conectarla.',
     COMPANY_CHANGE_PENDING_WORK: 'Hay ventas de otra empresa sin enviar. Sincronízalas antes de cambiar de empresa.', INSTANCE_URL_MISSING: 'Esta caja no tiene guardada la dirección de tu Runly.',
     UNKNOWN_USER: 'Esa persona no tiene acceso a esta caja. Dale permiso en Runly y renueva la autorización.',
-    EXPIRED: 'El permiso para vender venció. Renuévalo y sigue vendiendo.', NO_SERIES: 'Falta crear los folios de esta caja en Runly: Punto de venta > Administración > Cajas y pagos.',
+    EXPIRED: 'El permiso para vender venció. Renuévalo y sigue vendiendo.', NO_SERIES: 'Falta crear los folios de esta caja en Runly: Punto de venta > Administración > Cajas.',
     EDGE_FINGERPRINT_INVALID: 'La huella del servidor lleva 64 letras y números. Cópiala de la administración del servidor local.',
     EDGE_MISMATCH: 'Ese servidor no coincide con la huella o con la empresa. No conectamos nada.', EDGE_LINKED: 'Esta caja ya trabaja con otro servidor local. Un administrador puede desconectarla.',
     EDGE_SCOPE: 'Ese servidor local solo conecta cajas de su propia sucursal.',

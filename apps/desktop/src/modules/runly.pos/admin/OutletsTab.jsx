@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { MonitorSmartphone, Pencil, Store } from 'lucide-react'
+import { MonitorSmartphone, Store } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, Button, EmptyState, Separator, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, TextField, SelectField, SwitchField, Label } from '@runly/ui'
 import { usePosOutlets, useCreatePosOutlet, useUpdatePosOutlet, usePosTerminals, useCreatePosTerminal, useUpdatePosTerminal, usePosStations } from '../hooks/usePosSettings'
 import OutletFlagsFields from '../components/OutletFlagsFields.jsx'
 import { POS_ADMIN_TOUCH } from '../components/adminTouch.js'
 import TerminalFolioSeries from '../components/TerminalFolioSeries.jsx'
-import EnabledPill from './EnabledPill.jsx'
+import AdminRow from './AdminRow.jsx'
+import { MODE_LABELS } from './modes.js'
 
 // section: 'outlets' | 'terminals' | 'both' (the admin screen shows them apart).
 export default function OutletsTab({ section = 'both' }) {
@@ -117,9 +118,9 @@ export default function OutletsTab({ section = 'both' }) {
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
             <CardTitle>Sucursales</CardTitle>
-            <CardDescription>Ubicaciones físicas desde las que opera el POS.</CardDescription>
+            <CardDescription>Los lugares donde vendes.</CardDescription>
           </div>
-          <Button size="sm" onClick={() => setOutletDialog(true)}>+ Nueva sucursal</Button>
+          <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setOutletDialog(true)}>Nueva sucursal</Button>
         </CardHeader>
         <CardContent>
           {loadingOutlets ? (
@@ -127,27 +128,8 @@ export default function OutletsTab({ section = 'both' }) {
           ) : outlets.length === 0 ? (
             <EmptyState title="Sin sucursales" description="Crea la primera sucursal para continuar." />
           ) : (
-            <ul className="divide-y divide-border">
-              {outlets.map((o) => (
-                <li key={o.id} className="flex items-center justify-between py-3.5">
-                  <div>
-                    <p className="text-sm font-medium">{o.name}</p>
-                    {o.code && <p className="text-xs text-muted-foreground mt-0.5">Código: {o.code}</p>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <EnabledPill active={o.enabled} />
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                      onClick={() => openEditOutlet(o)}
-                      aria-label={`Editar sucursal ${o.name}`}
-                    >
-                      <Pencil size={14} />
-                    </Button>
-                  </div>
-                </li>
-              ))}
+            <ul className="-mx-2 flex flex-col">
+              {outlets.map((o) => <AdminRow key={o.id} icon={Store} title={o.name} detail={[MODE_LABELS[o.mode], o.code].filter(Boolean).join(' · ')} enabled={o.enabled} label={`Editar sucursal ${o.name}`} onOpen={() => openEditOutlet(o)} />)}
             </ul>
           )}
         </CardContent>
@@ -159,15 +141,15 @@ export default function OutletsTab({ section = 'both' }) {
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
-            <CardTitle>Terminales</CardTitle>
-            <CardDescription>Puntos de cobro asignados a cada sucursal.</CardDescription>
+            <CardTitle>Cajas</CardTitle>
+            <CardDescription>Cada caja cobra en una sucursal y lleva su propio corte.</CardDescription>
           </div>
-          <Button size="sm" onClick={() => setTerminalDialog(true)} disabled={outlets.length === 0}>
-            + Nueva terminal
+          <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setTerminalDialog(true)} disabled={outlets.length === 0}>
+            Nueva caja
           </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {outlets.length > 0 && (
+          {outlets.length > 1 && (
             <div className="flex flex-col gap-1.5">
               <Label>Filtrar por sucursal</Label>
               <SelectField contentClassName={POS_ADMIN_TOUCH}
@@ -181,37 +163,15 @@ export default function OutletsTab({ section = 'both' }) {
             </div>
           )}
           {loadingTerminals ? (
-            <p className="text-sm text-muted-foreground">Cargando terminales...</p>
+            <p className="text-sm text-muted-foreground">Cargando cajas...</p>
           ) : filteredTerminals.length === 0 ? (
-            <EmptyState title="Sin terminales" description="Crea una terminal para cada punto de venta." />
+            <EmptyState title="Todavía no hay cajas" description="Crea una por cada lugar donde cobras." />
           ) : (
-            <ul className="divide-y divide-border">
-              {filteredTerminals.map((t) => {
-                const outlet = outlets.find((o) => o.id === t.outletId)
-                return (
-                  <li key={t.id} className="flex items-center justify-between py-3.5">
-                    <div>
-                      <p className="text-sm font-medium">{t.name}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {outlet?.name ?? '—'}{t.code ? ` · ${t.code}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <TerminalFolioSeries terminal={t} />
-                      <EnabledPill active={t.enabled} />
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                        onClick={() => openEditTerminal(t)}
-                        aria-label={`Editar terminal ${t.name}`}
-                      >
-                        <Pencil size={14} />
-                      </Button>
-                    </div>
-                  </li>
-                )
-              })}
+            <ul className="-mx-2 flex flex-col">
+              {filteredTerminals.map((t) => (
+                <AdminRow key={t.id} icon={MonitorSmartphone} title={t.name} detail={[outlets.find((o) => o.id === t.outletId)?.name, t.code].filter(Boolean).join(' · ')} enabled={t.enabled}
+                  label={`Editar caja ${t.name}`} onOpen={() => openEditTerminal(t)} extra={<TerminalFolioSeries terminal={t} />} />
+              ))}
             </ul>
           )}
         </CardContent>
@@ -223,7 +183,7 @@ export default function OutletsTab({ section = 'both' }) {
         <DialogContent size="md" className={POS_ADMIN_TOUCH}>
           <DialogHeader icon={Store}>
             <DialogTitle>Nueva sucursal</DialogTitle>
-            <DialogDescription>Registra una ubicación física para el punto de venta.</DialogDescription>
+            <DialogDescription>El lugar donde vas a vender.</DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); handleCreateOutlet() }} className="flex flex-col gap-4 py-2">
             <TextField
@@ -296,8 +256,8 @@ export default function OutletsTab({ section = 'both' }) {
       <Dialog open={terminalDialog} onOpenChange={setTerminalDialog}>
         <DialogContent size="md" className={POS_ADMIN_TOUCH}>
           <DialogHeader icon={MonitorSmartphone}>
-            <DialogTitle>Nueva terminal</DialogTitle>
-            <DialogDescription>Asigna una terminal a la sucursal correspondiente.</DialogDescription>
+            <DialogTitle>Nueva caja</DialogTitle>
+            <DialogDescription>Dale un nombre que tu equipo reconozca, por ejemplo Mostrador.</DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); handleCreateTerminal() }} className="flex flex-col gap-4 py-2">
             <div className="flex flex-col gap-1.5">
@@ -310,7 +270,7 @@ export default function OutletsTab({ section = 'both' }) {
               />
             </div>
             <TextField
-              label="Nombre de la terminal"
+              label="Nombre de la caja"
               required
               placeholder="Ej. Caja 1"
               value={terminalName}
@@ -325,7 +285,7 @@ export default function OutletsTab({ section = 'both' }) {
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setTerminalDialog(false)}>Cancelar</Button>
               <Button type="submit" disabled={!terminalName || !terminalOutletId || createTerminal.isPending}>
-                {createTerminal.isPending ? 'Creando...' : 'Crear terminal'}
+                {createTerminal.isPending ? 'Creando...' : 'Crear caja'}
               </Button>
             </DialogFooter>
           </form>
@@ -336,12 +296,12 @@ export default function OutletsTab({ section = 'both' }) {
       <Dialog open={Boolean(editingTerminal)} onOpenChange={(v) => !v && setEditingTerminal(null)}>
         <DialogContent size="md" className={POS_ADMIN_TOUCH}>
           <DialogHeader icon={MonitorSmartphone}>
-            <DialogTitle>Editar terminal</DialogTitle>
-            <DialogDescription>Modifica el nombre, código o estado de la terminal.</DialogDescription>
+            <DialogTitle>Editar caja</DialogTitle>
+            <DialogDescription>Modifica el nombre, código o estado de la caja.</DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); handleUpdateTerminal() }} className="flex flex-col gap-4 py-2">
             <TextField
-              label="Nombre de la terminal"
+              label="Nombre de la caja"
               required
               value={editTerminalName}
               onChange={(e) => setEditTerminalName(e.target.value)}
@@ -354,8 +314,8 @@ export default function OutletsTab({ section = 'both' }) {
             />
             <SwitchField touchTarget
               id="edit-terminal-enabled"
-              label="Terminal activa"
-              description="Las terminales inactivas no aparecen al abrir sesiones."
+              label="Caja activa"
+              description="Una caja inactiva no se puede elegir al abrir turno."
               checked={editTerminalEnabled}
               onChange={setEditTerminalEnabled}
             />

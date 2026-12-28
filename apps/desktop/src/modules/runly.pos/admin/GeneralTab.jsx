@@ -2,14 +2,19 @@ import { useState } from 'react'
 import { Alert, AlertDescription, Card, CardContent, CardHeader, CardTitle, CardDescription, Button, ErrorState, Skeleton, Separator, TextField, SwitchField, SwatchField } from '@runly/ui'
 import { usePosSettings, useUpdatePosSettings, usePosOutlets } from '../hooks/usePosSettings'
 import { settingsPatch } from '../lib/posSettings.js'
+import { MODE_LABELS } from './modes.js'
 import { ModeTiles } from '../retail/components/PosQuickSetup.jsx'
 
 // The operating screens' default AirFlow plum (@runly/pos-ui erp.css) first, then common brand colors (the POS orange among them).
 const POS_DEFAULT_ACCENT = '#A21CAF'
 const POS_ACCENT_SWATCHES = [POS_DEFAULT_ACCENT, '#F5411E', '#E11D48', '#D97706', '#16A34A', '#008C8C', '#4F46E5', '#7C3AED', '#0F172A']
-const MODE_LABELS = { RETAIL: 'Tienda', RESTAURANT: 'Restaurante', HYBRID: 'Mixto' }
+const HEAD = {
+  general: ['Tu negocio', 'Cómo vendes decide qué pantallas aparecen en el punto de venta.'],
+  look: ['Apariencia', 'El color de los botones y de lo que está seleccionado.'],
+  advanced: ['Impuestos', 'Se aplican a lo que vendes en mesas y mostrador.'],
+}
 
-// part: 'general' (business mode, tips) or 'advanced' (default tax rate).
+// part: 'general' (business mode, tips, appointments), 'look' (accent) or 'advanced' (default tax rate).
 export default function GeneralTab({ part = 'general' }) {
   const { data: settings, isLoading, isError, error, refetch } = usePosSettings()
   const { data: outlets = [] } = usePosOutlets()
@@ -27,7 +32,7 @@ export default function GeneralTab({ part = 'general' }) {
   // Saving a mode applies it to every outlet, but each one can change later: say which ones differ.
   const different = settings?.mode ? outlets.filter((o) => o.enabled !== false && o.mode && o.mode !== settings.mode) : []
   let patch = {}, validationError = null
-  try { patch = settingsPatch(part, {mode,tipsEnabled,taxRate,appointmentsEnabled:appointments,accentColor:accent}) } catch (e) { validationError = e.message }
+  try { patch = settingsPatch(part === 'look' ? 'general' : part, {mode,tipsEnabled,taxRate,appointmentsEnabled:appointments,accentColor:accent}) } catch (e) { validationError = e.message }
 
   if (isLoading) return <Skeleton className="h-48" aria-label="Cargando configuración" />
   if (isError) return <ErrorState title="No se pudo cargar la configuración" description={error?.message} onRetry={refetch} />
@@ -35,8 +40,8 @@ export default function GeneralTab({ part = 'general' }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{part === 'general' ? 'Tu negocio' : 'Opciones avanzadas'}</CardTitle>
-        <CardDescription>{part === 'general' ? 'Cómo vendes: define qué pantallas se ofrecen en el punto de venta.' : 'Reglas poco frecuentes. Cámbialas solo si sabes que las necesitas.'}</CardDescription>
+        <CardTitle>{HEAD[part][0]}</CardTitle>
+        <CardDescription>{HEAD[part][1]}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {part === 'general' && (<>
@@ -68,7 +73,8 @@ export default function GeneralTab({ part = 'general' }) {
           checked={appointments ?? settings?.appointmentsEnabled ?? false}
           onChange={setAppointments}
         />
-        <Separator />
+        </>)}
+        {part === 'look' && (
         <div className="flex flex-col gap-3">
           <SwatchField
             id="pos-accent"
@@ -92,7 +98,7 @@ export default function GeneralTab({ part = 'general' }) {
             {currentAccent && <Button variant="outline" onClick={() => setAccent('')} disabled={update.isPending}>Usar el color predeterminado</Button>}
           </div>
         </div>
-        </>)}
+        )}
         {part === 'advanced' && (
         <TextField
           label="Tasa de impuesto (%)"
@@ -103,7 +109,7 @@ export default function GeneralTab({ part = 'general' }) {
           value={currentTaxRate}
           onChange={(e) => setTaxRate(e.target.value)}
           placeholder="0"
-          hint="Aplica a todas las líneas de orden. Usa 0 para deshabilitar el IVA."
+          hint="Por ejemplo 16. Usa 0 si no cobras IVA."
         />
         )}
         {validationError && <p role="alert" className="text-sm text-destructive">{validationError}</p>}

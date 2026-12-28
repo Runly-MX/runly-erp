@@ -118,3 +118,38 @@ body.pos-theme [data-sonner-toaster] {
   right: auto !important;
   transform: none !important;
 }
+
+/* Tabs and segmented choices in the POS: separate chips at their own width, the chosen one in the soft accent (the same
+   mark as the rail). No stretched track and no solid colour, which is kept for the one action of the screen. */
+.pos-theme [data-presentation="segmented"] > [role="radiogroup"],
+.pos-theme [role="tablist"] {
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.pos-theme [data-presentation="segmented"] > [role="radiogroup"] { width: auto; flex-wrap: wrap; }
+.pos-theme [data-presentation="segmented"] > [role="radiogroup"] > [role="radio"],
+.pos-theme [role="tablist"] > [role="tab"] {
+  flex: none !important;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-md);
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+  box-shadow: none;
+}
+@media (pointer: coarse) {
+  .pos-theme [data-presentation="segmented"] > [role="radiogroup"] > [role="radio"],
+  .pos-theme [role="tablist"] > [role="tab"] { min-height: 44px; }
+}
+.pos-theme [data-presentation="segmented"] > [role="radiogroup"] > [role="radio"][aria-checked="true"],
+.pos-theme [role="tablist"] > [role="tab"][data-state="active"] {
+  border-color: transparent;
+  background: var(--brand-soft);
+  color: var(--brand-primary-text);
+}
+.dark .pos-theme [data-presentation="segmented"] > [role="radiogroup"] > [role="radio"][aria-checked="true"],
+.dark .pos-theme [role="tablist"] > [role="tab"][data-state="active"] { color: var(--brand-primary-on-dark); }
+.pos-theme [role="tablist"] > span[aria-hidden="true"] { display: none; }

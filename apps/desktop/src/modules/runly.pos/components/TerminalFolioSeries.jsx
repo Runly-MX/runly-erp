@@ -34,7 +34,7 @@ export default function TerminalFolioSeries({ terminal }) {
     <>
       <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
         onClick={() => { setCode(suggest(terminal)); setOpen(true) }} aria-label={`Serie de folios de ${terminal.name}`}>
-        <Hash size={13} />{active ? active.code : 'Sin serie'}
+        <Hash size={13} />{active ? active.code : 'Crear folios'}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent size="md" className={POS_ADMIN_TOUCH}>

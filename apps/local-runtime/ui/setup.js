@@ -80,7 +80,7 @@
 
   const toCompany = () => (options.companies.length > 1 ? stepCompany() : stepConnect())
   function stepTerminal() {
-    if (!options.outlets?.length) return show(1, h('div.note', {}, 'Esta empresa todavía no tiene sucursales. Crea una en Runly: Punto de venta > Administración > General. Después vuelve aquí.'), h('div.row', {}, back(toCompany), action('Ya la creé, buscar otra vez', () => pickCompany(options.companyId))))
+    if (!options.outlets?.length) return show(1, h('div.note', {}, 'Esta empresa todavía no tiene sucursales. Crea una en Runly: Punto de venta > Administración > Sucursales. Después vuelve aquí.'), h('div.row', {}, back(toCompany), action('Ya la creé, buscar otra vez', () => pickCompany(options.companyId))))
     const outlet = h('select', { id: 'setupOutlet' }, options.outlets.map((o) => h('option', { value: o.id }, o.name)))
     const terminal = h('select', { id: 'setupTerminal' }), warn = h('div.sub')
     const label = h('input', { id: 'setupLabel', maxLength: 80 })
@@ -90,7 +90,7 @@
     const sync = () => {
       const t = options.terminals.find((x) => x.id === terminal.value)
       label.value = t ? `${t.name} (${/Android/i.test(navigator.userAgent) ? 'Android' : 'Windows'})` : ''
-      warn.textContent = !t ? 'Esta sucursal todavía no tiene cajas. Crea una en Runly: Punto de venta > Administración > Cajas y pagos.' : t.deviceSeries ? `Serie de folios del dispositivo: ${t.deviceSeries}` : 'A esta caja le faltan sus folios. Créalos en Runly: Punto de venta > Administración > Cajas y pagos, botón "Sin serie". Sin ellos no podrá cobrar.'
+      warn.textContent = !t ? 'Esta sucursal todavía no tiene cajas. Crea una en Runly: Punto de venta > Administración > Cajas.' : t.deviceSeries ? `Serie de folios del dispositivo: ${t.deviceSeries}` : 'A esta caja le faltan sus folios. Créalos en Runly: Punto de venta > Administración > Cajas, botón "Crear folios". Sin ellos no podrá cobrar.'
       warn.className = `sub ${t?.deviceSeries ? 'ok' : 'warn'}`; next.disabled = !t
     }
     const fill = () => { terminal.replaceChildren(...options.terminals.filter((t) => t.outletId === outlet.value).map((t) => h('option', { value: t.id }, t.name))); sync() }

@@ -31,7 +31,7 @@
       const s = extra.folio?.series ?? []
       const remaining = s.reduce((n, x) => n + (x.remaining ?? 0), 0)
       add('folio', 'Folios de venta', s.length > 0 && remaining > 0, s.length === 0 ? 'Sin folios' : remaining > 0 ? `${remaining} disponibles` : 'Se terminaron',
-        s.length === 0 ? 'Créalos en Runly: Punto de venta > Administración > Cajas y pagos, botón "Sin serie". Después reintenta la descarga.' : 'Conecta la caja a internet para recibir más.')
+        s.length === 0 ? 'Créalos en Runly: Punto de venta > Administración > Cajas, botón "Crear folios". Después reintenta la descarga.' : 'Conecta la caja a internet para recibir más.')
     }
     if (extra.quotasError) add('quotas', 'Existencias reservadas', false, 'Sin actualizar', 'Conecta la caja para actualizarlas. Mientras tanto puedes vender lo que no lleva control de existencias.', false)
     add('sync', 'Ventas enviadas a Runly', !sync?.reconcile, sync?.reconcile ? 'Hay ventas por revisar' : (sync?.counts?.pending ? `${sync.counts.pending} por enviar` : 'Al día'), 'Un supervisor las revisa en Runly: Punto de venta > Conciliación.', false)

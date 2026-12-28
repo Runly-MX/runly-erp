@@ -93,7 +93,7 @@ function PairingCard({ link, info, onPaired }) {
 
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-6 rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-sm sm:p-8">
-      <Header info={info} subtitle={pending ? 'Pide a un administrador que escriba este código en Administración > Cajas y pagos > Acceso por enlace.' : 'Este dispositivo todavía no está autorizado para usar la caja.'} />
+      <Header info={info} subtitle={pending ? 'Pide a un administrador que escriba este código en Administración > Cajas por enlace.' : 'Este dispositivo todavía no está autorizado para usar la caja.'} />
       {pending ? (
         <>
           <p className="text-center text-5xl font-extrabold tracking-[0.3em] tabular-nums text-[hsl(var(--foreground))]" aria-label={`Código ${pending.code.split('').join(' ')}`}>{pending.code}</p>

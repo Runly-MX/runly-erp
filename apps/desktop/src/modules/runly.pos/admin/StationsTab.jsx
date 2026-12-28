@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ChefHat, Pencil } from 'lucide-react'
+import { ChefHat } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, Button, EmptyState, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, TextField, SelectField, SwitchField, Label } from '@runly/ui'
 import { usePosOutlets, usePosStations, useCreatePosStation, useUpdatePosStation } from '../hooks/usePosSettings'
 import ProductStationsPanel from '../components/ProductStationsPanel.jsx'
 import { POS_ADMIN_TOUCH } from '../components/adminTouch.js'
-import EnabledPill from './EnabledPill.jsx'
+import AdminRow from './AdminRow.jsx'
 
 export default function StationsTab() {
   const { data: outlets = [] } = usePosOutlets()
@@ -54,8 +54,8 @@ export default function StationsTab() {
           <CardTitle>Estaciones de preparación</CardTitle>
           <CardDescription>Cocina, barra, postres — cada área que recibe comandas.</CardDescription>
         </div>
-        <Button size="sm" onClick={() => setDialog(true)} disabled={!outletId}>
-          + Nueva estación
+        <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setDialog(true)} disabled={!outletId}>
+          Nueva estación
         </Button>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -73,27 +73,8 @@ export default function StationsTab() {
         ) : stations.length === 0 ? (
           <EmptyState title="Sin estaciones" description="Crea estaciones como Cocina, Barra o Postres." />
         ) : (
-          <ul className="divide-y divide-border">
-            {stations.map((s) => (
-              <li key={s.id} className="flex items-center justify-between py-3.5">
-                <div>
-                  <p className="text-sm font-medium">{s.name}</p>
-                  {s.code && <p className="text-xs text-muted-foreground mt-0.5">Código: {s.code}</p>}
-                </div>
-                <div className="flex items-center gap-2">
-                  <EnabledPill active={s.enabled} />
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                    onClick={() => openEdit(s)}
-                    aria-label={`Editar estación ${s.name}`}
-                  >
-                    <Pencil size={14} />
-                  </Button>
-                </div>
-              </li>
-            ))}
+          <ul className="-mx-2 flex flex-col">
+            {stations.map((s) => <AdminRow key={s.id} icon={ChefHat} title={s.name} detail={s.code} enabled={s.enabled} label={`Editar estación ${s.name}`} onOpen={() => openEdit(s)} />)}
           </ul>
         )}
       </CardContent>

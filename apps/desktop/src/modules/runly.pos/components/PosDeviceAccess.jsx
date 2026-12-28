@@ -1,6 +1,6 @@
 // apps/desktop/src/modules/runly.pos/components/PosDeviceAccess.jsx
 //
-// Administración > Cajas y pagos: registers opened from a link (no ERP login)
+// Administración > Cajas por enlace: registers opened from a link (no ERP login)
 // and the cashier PINs used on them.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
