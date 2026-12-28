@@ -79,8 +79,9 @@ export default function ConnectRegisterDialog({ open, onClose, outlets, terminal
         </div>
         <DialogFooter className="border-t px-6 py-4">
           <Button type="button" variant="ghost" onClick={step === 0 ? onClose : () => setStep(step - 1)}>{step === 0 ? 'Cancelar' : 'Atrás'}</Button>
+          {/* Distinct keys: a reused button would turn into the submit one mid-click and create the folios unasked. */}
           {step < 2
-            ? creating ? <Button type="submit" form="connect-series">Crear y continuar</Button> : <Button type="button" disabled={step === 0 ? !terminal : !ready} onClick={() => setStep(step + 1)}>Continuar</Button>
+            ? creating ? <Button key="create" type="submit" form="connect-series">Crear y continuar</Button> : <Button key="next" type="button" disabled={step === 0 ? !terminal : !ready} onClick={() => setStep(step + 1)}>Continuar</Button>
             : <Button type="button" onClick={onClose}>Terminar</Button>}
         </DialogFooter>
       </DialogContent>
