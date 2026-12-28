@@ -1,16 +1,17 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Button, DataTable, SelectField } from "@runly/ui";
-import { Eye, LifeBuoy } from "lucide-react";
+import { Badge, Button, Card, EmptyState, ErrorState, SelectField, Skeleton } from "@runly/ui";
+import { CheckCircle2, LifeBuoy } from "lucide-react";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
 import { runly } from "../../../lib/runly";
 import CommerceOpDialog from "./CommerceOpDialog.jsx";
 import CommerceRecoveryDialog from "./CommerceRecoveryDialog.jsx";
 import { KIND_LABELS, OP_LABELS, STATE_LABELS, StateBadge, money, when } from "./commerceSyncShared.jsx";
+import { ago } from "./devices/deviceState.js";
 
 const ALL = "ALL";
-const FILTERS = [{ value: "ATTENTION", label: "Requieren atencion" }, { value: ALL, label: "Todas" }, ...Object.entries(STATE_LABELS).map(([value, [label]]) => ({ value, label }))];
+const FILTERS = [{ value: "ATTENTION", label: "Necesitan revisión" }, { value: ALL, label: "Todas" }, ...Object.entries(STATE_LABELS).map(([value, [label]]) => ({ value, label }))];
 
 // F02-E reconciliation center: what each offline terminal delivered, what is waiting and what needs a person. There is
 // no "force import" and no amount editing: a reviewer can only retry, accept a reviewable reason, reject, or annotate,
@@ -28,44 +29,58 @@ export default function CommerceSyncPanel({ can }) {
   const terminals = useQuery({ queryKey: ["pos-sync", "terminals", activeCompanyId], queryFn: () => runly.posCommercial.syncTerminals(token), enabled, refetchInterval: 30_000 });
   const inbox = useQuery({ queryKey: ["pos-sync", "inbox", activeCompanyId, state, deviceId], queryFn: () => runly.posCommercial.syncInbox({ state: state === ALL ? "" : state, deviceId: deviceId === ALL ? "" : deviceId, limit: 200 }, token), enabled, refetchInterval: 30_000 });
 
-  const terminalColumns = useMemo(() => [
-    { id: "terminal", header: "Terminal", cell: ({ row }) => <div><div className="font-medium">{row.original.terminalName ?? "Sin terminal"}</div><div className="text-xs text-muted-foreground">{row.original.label}</div></div> },
-    { id: "status", header: "Estado", cell: ({ row }) => (row.original.status === "ACTIVE" ? <Badge variant="success">Activo</Badge> : <Badge variant="destructive">Revocado: {KIND_LABELS[row.original.revocationKind ?? "ADMINISTRATIVE"]}</Badge>) },
-    { id: "applied", header: "Consolidadas", cell: ({ row }) => (row.original.byState.APPLIED ?? 0) + (row.original.byState.DUPLICATE ?? 0) },
-    { id: "attention", header: "Requieren atencion", cell: ({ row }) => (row.original.attention ? <Badge variant="warning">{row.original.attention}</Badge> : 0) },
-    { id: "last", header: "Ultima recepcion", cell: ({ row }) => `${when(row.original.lastReceivedAt)}${row.original.lastSeq ? ` (diario ${row.original.lastSeq})` : ""}` },
-    { id: "actions", header: "", cell: ({ row }) => (
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={() => { setDeviceId(row.original.id); setState(ALL); }}>Ver operaciones</Button>
-        {row.original.status !== "ACTIVE" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setRecovering(row.original)}><LifeBuoy className="mr-1 h-4 w-4" />Recuperacion</Button> : null}
-      </div>
-    ) },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [can]);
-
-  const opColumns = useMemo(() => [
-    { id: "op", header: "Operacion", cell: ({ row }) => <div><div className="font-medium">{OP_LABELS[row.original.opType] ?? row.original.opType}{row.original.folio ? ` ${row.original.folio}` : ""}</div><div className="text-xs text-muted-foreground">Diario {row.original.seq}{row.original.channel === "RECOVERY" ? " · recuperacion" : ""}</div></div> },
-    { id: "state", header: "Estado", cell: ({ row }) => <StateBadge state={row.original.state} /> },
-    { id: "reason", header: "Motivo", cell: ({ row }) => <span className="text-sm">{row.original.reason ?? "-"}</span> },
-    { id: "total", header: "Importe", cell: ({ row }) => money(row.original.total) },
-    { id: "dates", header: "Fecha original / recibida", cell: ({ row }) => <div className="text-xs"><div>{when(row.original.localAt)}</div><div className="text-muted-foreground">{when(row.original.receivedAt)}</div></div> },
-    { id: "actions", header: "", cell: ({ row }) => <Button type="button" variant="ghost" size="sm" onClick={() => setOpened(row.original.id)}><Eye className="mr-1 h-4 w-4" />Revisar</Button> },
-  ], []);
-
   if (!can("pos.admin.read")) return null;
   const devices = terminals.data?.data ?? [];
+  const items = inbox.data?.data?.items ?? [];
+  const nameOf = (id) => devices.find((d) => d.id === id)?.terminalName ?? devices.find((d) => d.id === id)?.label;
+  const revoked = devices.filter((d) => d.status !== "ACTIVE" && can("identity.devices.revoke"));
   return (
-    <section className="space-y-3">
-      <div>
-        <h2 className="text-lg font-semibold">Sincronizacion de terminales offline</h2>
-        <p className="text-sm text-muted-foreground">Ventas, cajas y cortes registrados sin conexion. Lo consolidado ya figura en el punto de venta con su fecha original; lo que no cuadra espera una decision documentada.</p>
-      </div>
-      <DataTable columns={terminalColumns} data={devices} isLoading={terminals.isLoading} isError={terminals.isError} onRetry={terminals.refetch} emptyTitle="Sin terminales offline" emptyDescription="Las terminales aparecen aqui cuando un equipo aprovisionado se asigna a una caja." getRowId={(d) => d.id} />
+    <section className="space-y-4" aria-label="Ventas por revisar">
+      <p className="text-sm text-muted-foreground">Ventas y cortes hechos sin internet. Lo que cuadra ya está en tu punto de venta con su fecha original; lo demás espera tu decisión.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
-        <SelectField label="Estado" value={state} onChange={setState} options={FILTERS} />
-        <SelectField label="Terminal" value={deviceId} onChange={setDeviceId} options={[{ value: ALL, label: "Todas" }, ...devices.map((d) => ({ value: d.id, label: d.terminalName ?? d.label }))]} />
+        <SelectField label="Mostrar" value={state} onChange={setState} options={FILTERS} />
+        <SelectField label="Caja" value={deviceId} onChange={setDeviceId} options={[{ value: ALL, label: "Todas" }, ...devices.map((d) => ({ value: d.id, label: d.terminalName ?? d.label }))]} />
       </div>
-      <DataTable columns={opColumns} data={inbox.data?.data?.items ?? []} isLoading={inbox.isLoading} isError={inbox.isError} onRetry={inbox.refetch} emptyTitle={state === "ATTENTION" ? "Nada pendiente" : "Sin operaciones"} emptyDescription={state === "ATTENTION" ? "Todas las operaciones recibidas estan consolidadas o resueltas." : "No hay operaciones con este filtro."} getRowId={(r) => r.id} />
+      {inbox.isLoading ? <Skeleton className="h-32 w-full" /> : inbox.isError ? <ErrorState title="No se pudieron cargar las ventas" onRetry={inbox.refetch} /> : items.length === 0 ? (
+        <EmptyState icon={CheckCircle2} title={state === "ATTENTION" ? "No hay nada por revisar" : "No hay movimientos con este filtro"} description={state === "ATTENTION" ? "Todo lo que han enviado las cajas está en orden." : undefined} />
+      ) : (
+        <Card className="overflow-hidden p-0">
+          <ul className="divide-y divide-[hsl(var(--border))]">
+            {items.map((row) => (
+              <li key={row.id}>
+                <button type="button" onClick={() => setOpened(row.id)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-[hsl(var(--muted))]">
+                  <span className="text-sm font-medium break-words">{OP_LABELS[row.opType] ?? row.opType}{row.folio ? ` ${row.folio}` : ""}</span>
+                  <span className="text-right text-sm font-semibold tabular-nums">{row.total == null ? "" : money(row.total)}</span>
+                  <span className="text-xs text-muted-foreground break-words">{[nameOf(row.deviceId), when(row.localAt), row.reason].filter(Boolean).join(" · ")}</span>
+                  <span className="justify-self-end"><StateBadge state={row.state} /></span>
+                  <span className="sr-only">Revisar</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <h2 className="pt-2 text-sm font-semibold">Lo que ha enviado cada caja</h2>
+      {terminals.isLoading ? <Skeleton className="h-24 w-full" /> : terminals.isError ? <ErrorState title="No se pudieron cargar las cajas" onRetry={terminals.refetch} /> : devices.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Todavía ninguna caja ha enviado ventas.</p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+          {devices.map((d) => (
+            <Card key={d.id} className="space-y-2 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0"><h3 className="font-semibold break-words">{d.terminalName ?? d.label}</h3><p className="text-xs text-muted-foreground break-words">{d.label}</p></div>
+                {d.status !== "ACTIVE" ? <Badge variant="secondary">Revocada: {KIND_LABELS[d.revocationKind ?? "ADMINISTRATIVE"]}</Badge> : d.attention ? <Badge variant="warning">{d.attention} por revisar</Badge> : <Badge variant="success">Al corriente</Badge>}
+              </div>
+              <p className="text-sm text-muted-foreground tabular-nums">{(d.byState.APPLIED ?? 0) + (d.byState.DUPLICATE ?? 0)} en orden · último envío {ago(d.lastReceivedAt)}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={() => { setDeviceId(d.id); setState(ALL); }}>Ver sus movimientos</Button>
+                {revoked.includes(d) ? <Button type="button" variant="outline" size="sm" className="pointer-coarse:h-11" onClick={() => setRecovering(d)}><LifeBuoy className="mr-1 h-4 w-4" />Recuperación</Button> : null}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
       <CommerceOpDialog id={opened} onClose={() => setOpened(null)} can={can} />
       <CommerceRecoveryDialog device={recovering} onClose={() => setRecovering(null)} />
     </section>

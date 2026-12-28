@@ -8,13 +8,13 @@ import { runly } from "../../../lib/runly";
 import { DISPOSITION_LABELS, KIND_LABELS, OP_LABELS, STATE_LABELS, StateBadge, money, when } from "./commerceSyncShared.jsx";
 
 const ACTIONS = {
-  RETRY: ["Reintentar", "Vuelve a evaluar la operacion con las reglas actuales (por ejemplo, despues de llegar su apertura o su cupo)."],
-  ACCEPT_REVIEWED: ["Aceptar tras revision", "Importa la operacion tal como se registro, dejando constancia de que una persona reviso el motivo."],
-  REJECT: ["Rechazar", "La operacion no se importa. Queda en el historial con tu motivo; la terminal la vera como conflicto."],
-  NOTE: ["Agregar nota", "Agrega una observacion al historial sin cambiar el estado."],
+  RETRY: ["Reintentar", "Vuelve a revisarla con las reglas actuales (por ejemplo, después de que llegue su apertura o se aparten existencias)."],
+  ACCEPT_REVIEWED: ["Aceptar tras revisión", "Se importa tal como se registró y queda constancia de que una persona revisó el motivo."],
+  REJECT: ["Rechazar", "No se importa. Queda en el historial con tu motivo; la caja la verá como conflicto."],
+  NOTE: ["Agregar nota", "Agrega una observación al historial sin cambiar el estado."],
 };
 const ACTION_LABELS = { ...Object.fromEntries(Object.entries(ACTIONS).map(([k, [l]]) => [k, l])) };
-const Row = ({ label, children }) => <div className="grid grid-cols-[10rem_1fr] gap-2 py-1 text-sm"><span className="text-muted-foreground">{label}</span><span className="min-w-0 break-words">{children}</span></div>;
+const Row = ({ label, children }) => <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-2 py-1 text-sm"><span className="text-muted-foreground">{label}</span><span className="min-w-0 break-words">{children}</span></div>;
 
 // Detail of one received operation with its evidence and decision trail. Amounts are shown, never edited.
 export default function CommerceOpDialog({ id, onClose, can }) {
@@ -26,8 +26,8 @@ export default function CommerceOpDialog({ id, onClose, can }) {
   const detail = useQuery({ queryKey: ["pos-sync", "op", id], queryFn: () => runly.posCommercial.syncInboxDetail(id, token), enabled: Boolean(id && token) });
   const resolve = useMutation({
     mutationFn: () => runly.posCommercial.resolveSyncOp(id, { action, note }, token),
-    onSuccess: (r) => { toast.success(`Registrado. Estado: ${r?.data?.state ?? "actualizado"}`); setAction(null); setNote(""); queryClient.invalidateQueries({ queryKey: ["pos-sync"] }); },
-    onError: (e) => toast.error(e?.message ?? "No se pudo registrar la decision"),
+    onSuccess: (r) => { toast.success(`Registrado. Estado: ${STATE_LABELS[r?.data?.state]?.[0] ?? "actualizado"}`); setAction(null); setNote(""); queryClient.invalidateQueries({ queryKey: ["pos-sync"] }); },
+    onError: (e) => toast.error(e?.message ?? "No se pudo registrar la decisión"),
   });
 
   const op = detail.data?.data;
@@ -48,8 +48,8 @@ export default function CommerceOpDialog({ id, onClose, can }) {
     <Dialog open={Boolean(id)} onOpenChange={(o) => !o && close()}>
       <DialogContent size="lg" scrollable className="p-0 md:p-0">
         <DialogHeader icon={FileSearch} className="px-6 pt-6">
-          <DialogTitle>{op ? `${OP_LABELS[op.opType] ?? op.opType}${op.folio ? ` ${op.folio}` : ""}` : "Operacion"}</DialogTitle>
-          <DialogDescription>{op ? `Terminal ${op.device?.label ?? op.deviceId} · diario ${op.seq}` : "Cargando..."}</DialogDescription>
+          <DialogTitle>{op ? `${OP_LABELS[op.opType] ?? op.opType}${op.folio ? ` ${op.folio}` : ""}` : "Movimiento"}</DialogTitle>
+          <DialogDescription>{op ? `Caja ${op.device?.label ?? "sin nombre"} · movimiento ${op.seq}` : "Cargando…"}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
           {op ? (
@@ -59,17 +59,17 @@ export default function CommerceOpDialog({ id, onClose, can }) {
                 {op.reason ? <Row label="Motivo">{op.reason}</Row> : null}
                 <Row label="Importe">{money(op.total)}</Row>
                 <Row label="Fecha original">{when(op.localAt)}</Row>
-                <Row label="Recibida">{when(op.receivedAt)}{op.channel === "RECOVERY" ? " (paquete de recuperacion)" : ""}</Row>
-                {op.appliedAt ? <Row label="Consolidada">{when(op.appliedAt)}</Row> : null}
-                {op.device?.status && op.device.status !== "ACTIVE" ? <Row label="Dispositivo">Revocado ({KIND_LABELS[op.device.revocationKind ?? "ADMINISTRATIVE"]}) el {when(op.device.revokedAt)}</Row> : null}
+                <Row label="Recibida">{when(op.receivedAt)}{op.channel === "RECOVERY" ? " (paquete de recuperación)" : ""}</Row>
+                {op.appliedAt ? <Row label="Aplicada">{when(op.appliedAt)}</Row> : null}
+                {op.device?.status && op.device.status !== "ACTIVE" ? <Row label="Dispositivo">Desconectado ({KIND_LABELS[op.device.revocationKind ?? "ADMINISTRATIVE"]}) el {when(op.device.revokedAt)}</Row> : null}
                 {op.opType === "REFUND" || op.opType === "REFUND_RELEASE" ? <Row label="Venta original">{p.saleFolio ?? p.saleId}</Row> : null}
-                {p.reason?.code ? <Row label="Motivo de devolucion">{[p.reason.label, p.reason.text].filter(Boolean).join(": ")}</Row> : null}
-                {p.approvedBy ? <Row label="Autorizo">{doc.approver?.name ?? `Supervisor ${p.approvedBy.slice(-6)}`} (distinto del cajero)</Row> : null}
+                {p.reason?.code ? <Row label="Motivo de devolución">{[p.reason.label, p.reason.text].filter(Boolean).join(": ")}</Row> : null}
+                {p.approvedBy ? <Row label="Autorizó">{doc.approver?.name ?? `Supervisor ${p.approvedBy.slice(-6)}`} (distinto del cajero)</Row> : null}
                 {p.lines?.length ? <Row label="Partidas">{p.lines.map((l) => `${l.quantity} x ${nameOf(l)}${l.disposition ? ` (${DISPOSITION_LABELS[l.disposition] ?? l.disposition}, ${money(l.amount)})` : ""}`).join(", ")}</Row> : null}
-                {op.opType === "REFUND_RELEASE" ? <Row label="Devoluciones">{p.refundIds?.length ?? 0} devolucion(es) declaradas por la caja antes de liberar</Row> : null}
-                {op.dependsOn?.length ? <Row label="Depende de">{op.dependsOn.length} operacion(es) previas del diario</Row> : null}
-                <Row label="Huella">{op.payloadHash?.slice(0, 16)}...</Row>
-                {op.siblings?.length ? <Row label="Otras copias">{op.siblings.map((s) => `${s.state} (${when(s.receivedAt)})`).join("; ")}</Row> : null}
+                {op.opType === "REFUND_RELEASE" ? <Row label="Devoluciones">{p.refundIds?.length ?? 0} devolución(es) declaradas por la caja antes de liberar</Row> : null}
+                {op.dependsOn?.length ? <Row label="Depende de">{op.dependsOn.length} movimiento(s) anteriores</Row> : null}
+                <Row label="Huella (detalle técnico)">{op.payloadHash?.slice(0, 16)}…</Row>
+                {op.siblings?.length ? <Row label="Otras copias">{op.siblings.map((s) => `${STATE_LABELS[s.state]?.[0] ?? s.state} (${when(s.receivedAt)})`).join("; ")}</Row> : null}
               </div>
               <div>
                 <h3 className="mb-1 text-sm font-semibold">Historial de decisiones</h3>
@@ -87,11 +87,11 @@ export default function CommerceOpDialog({ id, onClose, can }) {
               {canResolve && action ? (
                 <div className="space-y-2 rounded-md border p-3">
                   <p className="text-sm">{ACTIONS[action][1]}</p>
-                  <TextareaField label="Motivo de la decision" required rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+                  <TextareaField label="Motivo de la decisión" required rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
                 </div>
               ) : null}
             </div>
-          ) : <p className="text-sm text-muted-foreground">{detail.isError ? "No se pudo cargar la operacion." : "Cargando..."}</p>}
+          ) : <p className="text-sm text-muted-foreground">{detail.isError ? "No se pudo cargar el movimiento." : "Cargando…"}</p>}
         </div>
         <DialogFooter className="border-t px-6 py-4">
           {canResolve && op && !action ? allowed.map((a) => <Button key={a} type="button" variant={a === "REJECT" ? "outline" : a === "NOTE" ? "ghost" : "default"} onClick={() => setAction(a)}>{ACTIONS[a][0]}</Button>) : null}

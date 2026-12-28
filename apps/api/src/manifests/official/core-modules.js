@@ -220,7 +220,7 @@ export const identityMap = createModuleManifest({
       permissionKey: "identity.chat_reports.read",
     },
     {
-      label: "Dispositivos offline",
+      label: "Cajas conectadas",
       path: "/identity/devices",
       icon: "Smartphone",
       layout: "main",

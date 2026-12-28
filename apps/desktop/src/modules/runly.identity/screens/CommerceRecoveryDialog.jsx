@@ -27,13 +27,13 @@ export default function CommerceRecoveryDialog({ device, onClose }) {
   const fail = (e) => toast.error(e?.message ?? "No se pudo completar la operacion");
 
   const authorize = useMutation({ mutationFn: () => runly.posCommercial.authorizeRecovery({ deviceId: device.id, reason }, token), onSuccess: (r) => { setIssued(r.data); setReason(""); refresh(); }, onError: fail });
-  const cancel = useMutation({ mutationFn: (id) => runly.posCommercial.cancelRecovery(id, token), onSuccess: () => { toast.success("Autorizacion cancelada"); setCancelling(null); refresh(); }, onError: fail });
+  const cancel = useMutation({ mutationFn: (id) => runly.posCommercial.cancelRecovery(id, token), onSuccess: () => { toast.success("Autorización cancelada"); setCancelling(null); refresh(); }, onError: fail });
   const upload = useMutation({
     mutationFn: async (file) => {
       if (file.size > MAX_FILE) throw new Error("El archivo es demasiado grande.");
       let pkg;
       try { pkg = JSON.parse(await file.text()); } catch { throw new Error("El archivo no es un paquete de recuperacion."); }
-      if (pkg?.deviceId !== device.id) throw new Error("El paquete es de otra terminal.");
+      if (pkg?.deviceId !== device.id) throw new Error("El paquete es de otra caja.");
       return runly.posCommercial.uploadRecoveryPackage(pkg.recoveryId, pkg, token);
     },
     onSuccess: (r) => { setResult(r.data); refresh(); },
@@ -41,7 +41,7 @@ export default function CommerceRecoveryDialog({ device, onClose }) {
   });
 
   const close = () => { setIssued(null); setResult(null); setReason(""); onClose(); };
-  const copy = () => navigator.clipboard.writeText(issued.token).then(() => toast.success("Autorizacion copiada"), () => toast.error("No se pudo copiar"));
+  const copy = () => navigator.clipboard.writeText(issued.token).then(() => toast.success("Autorización copiada"), () => toast.error("No se pudo copiar"));
   const rows = list.data?.data ?? [];
   const b = result?.summary?.byState ?? {};
 
@@ -49,29 +49,29 @@ export default function CommerceRecoveryDialog({ device, onClose }) {
     <Dialog open={Boolean(device)} onOpenChange={(o) => !o && close()}>
       <DialogContent size="lg" scrollable className="p-0 md:p-0">
         <DialogHeader icon={LifeBuoy} className="px-6 pt-6">
-          <DialogTitle>Recuperacion de terminal revocada</DialogTitle>
-          <DialogDescription>{device ? `${device.terminalName ?? device.label} · revocacion ${KIND_LABELS[device.revocationKind ?? "ADMINISTRATIVE"].toLowerCase()}` : ""}</DialogDescription>
+          <DialogTitle>Recuperar ventas de una caja desconectada</DialogTitle>
+          <DialogDescription>{device ? `${device.terminalName ?? device.label} · motivo: ${KIND_LABELS[device.revocationKind ?? "ADMINISTRATIVE"].toLowerCase()}` : ""}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4 text-sm">
           <p className="text-muted-foreground">
             {device?.revocationKind === "ADMINISTRATIVE" || !device?.revocationKind
-              ? "Las operaciones registradas antes de la revocacion se importan con las reglas normales; las posteriores quedan en conciliacion."
-              : "Por el tipo de revocacion, todas las operaciones recuperadas quedan en conciliacion para revision reforzada."}
+              ? "Lo registrado antes de desconectarla se importa normalmente; lo posterior queda por revisar."
+              : "Por el motivo de la desconexión, todo lo que se recupere queda por revisar."}
           </p>
           {issued ? (
             <div className="space-y-2 rounded-md border p-3">
-              <p className="font-medium">Autorizacion emitida (vence {when(issued.expiresAt)})</p>
-              <p className="text-muted-foreground">Pegala en la terminal, en el recuadro de recuperacion. Solo sirve para esta terminal y para un paquete.</p>
-              <TextareaField label="Autorizacion" rows={4} readOnly value={issued.token} />
+              <p className="font-medium">Autorización emitida (vence {when(issued.expiresAt)})</p>
+              <p className="text-muted-foreground">Pégala en la caja, en el recuadro de recuperación. Solo sirve para esta caja y para un paquete.</p>
+              <TextareaField label="Autorización" rows={4} readOnly value={issued.token} />
               <Button type="button" variant="outline" size="sm" onClick={copy}><Copy className="mr-1 h-4 w-4" />Copiar</Button>
             </div>
           ) : (
-            <TextareaField label="Motivo de la recuperacion" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} hint="Queda en el historial de la terminal." />
+            <TextareaField label="Motivo de la recuperación" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} hint="Queda en el historial de la caja." />
           )}
           {result ? (
             <div className="rounded-md border p-3">
               <p className="font-medium">{result.replayed ? "Paquete ya recibido antes: mismas respuestas" : "Paquete importado"}: {result.summary?.ops ?? 0} operaciones</p>
-              <p className="text-muted-foreground">Consolidadas {(b.APPLIED ?? 0) + (b.DUPLICATE ?? 0)} · en conciliacion {b.RECONCILE ?? 0} · en espera {b.WAITING_DEPENDENCY ?? 0} · rechazadas {(b.REJECTED_INTEGRITY ?? 0) + (b.REJECTED_AUTH ?? 0)}</p>
+              <p className="text-muted-foreground">En orden {(b.APPLIED ?? 0) + (b.DUPLICATE ?? 0)} · por revisar {b.RECONCILE ?? 0} · en espera {b.WAITING_DEPENDENCY ?? 0} · rechazadas {(b.REJECTED_INTEGRITY ?? 0) + (b.REJECTED_AUTH ?? 0)}</p>
             </div>
           ) : null}
           <div>
@@ -95,9 +95,9 @@ export default function CommerceRecoveryDialog({ device, onClose }) {
         </div>
         <DialogFooter className="border-t px-6 py-4">
           <Button type="button" variant="outline" disabled={upload.isPending} onClick={() => fileRef.current?.click()}><Upload className="mr-1 h-4 w-4" />{upload.isPending ? "Importando..." : "Subir paquete"}</Button>
-          {!issued ? <Button type="button" disabled={reason.trim().length < 3 || authorize.isPending} onClick={() => authorize.mutate()}>Autorizar recuperacion</Button> : <Button type="button" onClick={close}>Listo</Button>}
+          {!issued ? <Button type="button" disabled={reason.trim().length < 3 || authorize.isPending} onClick={() => authorize.mutate()}>Autorizar recuperación</Button> : <Button type="button" onClick={close}>Listo</Button>}
         </DialogFooter>
-        <ConfirmDialog open={Boolean(cancelling)} onOpenChange={(o) => !o && setCancelling(null)} title="Cancelar autorizacion" description="La terminal ya no podra entregar un paquete con esta autorizacion. Si ya armo uno, necesitara una nueva." confirmLabel="Cancelar autorizacion" loading={cancel.isPending} onConfirm={() => cancel.mutate(cancelling.id)} />
+        <ConfirmDialog open={Boolean(cancelling)} onOpenChange={(o) => !o && setCancelling(null)} title="Cancelar autorización" description="La caja ya no podrá entregar un paquete con esta autorización. Si ya armó uno, necesitará una nueva." confirmLabel="Cancelar autorización" loading={cancel.isPending} onConfirm={() => cancel.mutate(cancelling.id)} />
       </DialogContent>
     </Dialog>
   );

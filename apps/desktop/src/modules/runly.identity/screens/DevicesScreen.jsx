@@ -1,69 +1,81 @@
-import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, ConfirmDialog, DataTable, ErrorState, PageHeader, SelectField } from "@runly/ui";
-import { Ban } from "lucide-react";
-import { toast } from "sonner";
-import { useAuth } from "../../../auth/AuthProvider";
-import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
-import { runly } from "../../../lib/runly";
-import TerminalAuthorityPanel from "./TerminalAuthorityPanel.jsx";
-import ReceiptProfilePanel from "./ReceiptProfilePanel.jsx";
-import CommerceSyncPanel from "./CommerceSyncPanel.jsx";
-import EdgeEstablishmentsPanel from "./EdgeEstablishmentsPanel.jsx";
-import { KIND_LABELS } from "./commerceSyncShared.jsx";
+import { useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { Alert, AlertDescription, AlertTitle, Button, EmptyState, ErrorState, PageHeader, SegmentedControl, Skeleton } from '@runly/ui'
+import { MonitorSmartphone, Plus, Receipt } from 'lucide-react'
+import { runly } from '../../../lib/runly'
+import { listOf, useRegisters, useSession } from './devices/useDevices.js'
+import { APP_LABELS } from './devices/deviceState.js'
+import RegisterCards, { EmptyRegisters, PreviousDevices } from './devices/RegisterCards.jsx'
+import RegisterDialog from './devices/RegisterDialog.jsx'
+import ConnectRegisterDialog from './devices/ConnectRegisterDialog.jsx'
+import RevokeDialog from './devices/RevokeDialog.jsx'
+import CommerceSyncPanel from './CommerceSyncPanel.jsx'
+import EdgeEstablishmentsPanel from './EdgeEstablishmentsPanel.jsx'
 
-const APP_LABELS = { "runly.pos": "Punto de venta", "runly.inventory": "Inventarios", "runly.attendance": "Asistencia", "runly.ledger": "Contabilidad", "runly.prototype": "Prototipo" };
-const when = (v) => (v ? new Date(v).toLocaleString("es-MX") : "-");
-
-// Offline devices of the company: who holds a signed grant, until when, and the revoke action. Provisioning is
-// started on the device (it proves possession of its own key); this screen never shows keys, PINs or grants.
+// Connected registers: who holds a signed grant and what each one needs next. Provisioning starts on the device (it
+// proves possession of its own key); this screen never shows keys, PINs or grants.
 export default function DevicesScreen() {
-  const { session, userProfile } = useAuth();
-  const token = session?.access_token;
-  const { activeCompanyId } = useActiveCompany();
-  const permissions = userProfile?.permissions ?? [];
-  const can = (key) => Boolean(userProfile?.isAdmin || permissions.includes(key));
-  const queryClient = useQueryClient();
-  const [target, setTarget] = useState(null);
-  const [kind, setKind] = useState("ADMINISTRATIVE");
+  const { token, companyId, can } = useSession()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const [selected, setSelected] = useState(null)
+  const [connecting, setConnecting] = useState(false)
+  const [revoking, setRevoking] = useState(null)
+  const query = useQuery({ queryKey: ['offline-devices', companyId], queryFn: () => runly.offlineDevices.list(token), enabled: Boolean(token && companyId && can('identity.devices.read')) })
+  const registers = useRegisters()
+  const { outlets, terminals, series, sync } = registers
+  const devices = listOf(query)
+  const active = devices.filter((d) => d.status === 'ACTIVE')
+  const attention = sync.reduce((n, t) => n + (t.attention ?? 0), 0)
 
-  const query = useQuery({
-    queryKey: ["offline-devices", activeCompanyId],
-    queryFn: () => runly.offlineDevices.list(token),
-    enabled: Boolean(token && activeCompanyId && can("identity.devices.read")),
-  });
-  const revoke = useMutation({
-    mutationFn: (device) => runly.offlineDevices.revoke(device.id, "Revocado desde Identidad", token, kind),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["offline-devices"] }); queryClient.invalidateQueries({ queryKey: ["pos-sync"] }); setTarget(null); toast.success("Dispositivo revocado. Las operaciones pendientes se conservan en el equipo."); },
-    onError: () => toast.error("No se pudo revocar el dispositivo"),
-  });
+  if (!can('identity.devices.read')) return <ErrorState title="Sin permiso" description="No tienes permiso para ver las cajas conectadas." />
 
-  const columns = useMemo(() => [
-    { accessorKey: "label", header: "Dispositivo", cell: ({ row }) => <span className="font-medium">{row.original.label}</span> },
-    { accessorKey: "appId", header: "Aplicacion", cell: ({ row }) => APP_LABELS[row.original.appId] ?? row.original.appId },
-    { accessorKey: "status", header: "Estado", cell: ({ row }) => (row.original.status === "ACTIVE" ? <Badge variant="success">Activo</Badge> : <Badge variant="destructive">Revocado{row.original.revocationKind && row.original.revocationKind !== "ADMINISTRATIVE" ? `: ${KIND_LABELS[row.original.revocationKind]}` : ""}</Badge>) },
-    { id: "validity", header: "Vigencia de la autorizacion", cell: ({ row }) => `${Math.round((row.original.policy?.deviceValidityMs ?? 0) / 86_400_000)} dias` },
-    { id: "users", header: "Operadores", cell: ({ row }) => row.original.users?.length ?? 0 },
-    { accessorKey: "lastRenewedAt", header: "Ultima renovacion", cell: ({ row }) => when(row.original.lastRenewedAt ?? row.original.createdAt) },
-    { id: "actions", header: "", cell: ({ row }) => (can("identity.devices.revoke") && row.original.status === "ACTIVE" ? <Button type="button" variant="outline" size="sm" onClick={() => { setKind("ADMINISTRATIVE"); setTarget(row.original); }}><Ban className="mr-1 h-4 w-4" />Revocar</Button> : null) },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [userProfile]);
+  const views = [
+    { value: 'cajas', label: 'Cajas' },
+    ...(can('pos.admin.read') ? [{ value: 'ventas', label: attention ? `Ventas por revisar (${attention})` : 'Ventas por revisar' }] : []),
+    { value: 'servidores', label: 'Servidores locales' },
+  ]
+  const view = views.some((v) => v.value === params.get('vista')) ? params.get('vista') : 'cajas'
+  const show = (value) => setParams(value === 'cajas' ? {} : { vista: value }, { replace: true })
+  const canConnect = can('identity.devices.provision') && can('pos.admin.read')
 
-  if (!can("identity.devices.read")) return <ErrorState title="Sin permiso" description="No tienes permiso para ver los dispositivos offline." />;
+  const device = devices.find((d) => d.id === selected?.deviceId) ?? null
+  const terminal = terminals.find((t) => t.id === (selected?.terminalId ?? device?.terminalId)) ?? null
+
   return (
-    <div className="space-y-4">
-      <PageHeader title="Dispositivos offline" description="Equipos con autorizacion firmada para operar sin conexion. Revocar impide nuevas operaciones; el trabajo pendiente del equipo se conserva y se puede recuperar." />
-      {query.error?.code === "SCHEMA_INCOMPATIBLE" && (
-        <ErrorState title="La instancia necesita actualizarse" description={`${query.error.message} Migraciones pendientes: ${(query.error.details?.missing ?? []).join(", ") || "sin detalle"}.`} />
-      )}
-      <DataTable columns={columns} data={query.data?.data ?? []} isLoading={query.isLoading} isError={query.isError} onRetry={query.refetch} emptyTitle="Sin dispositivos" emptyDescription="Los equipos se aprovisionan desde la propia aplicacion local con una cuenta administradora." getRowId={(d) => d.id} />
-      <ConfirmDialog open={Boolean(target)} onOpenChange={(o) => !o && setTarget(null)} title="Revocar dispositivo" description={`El equipo "${target?.label ?? ""}" dejara de poder crear operaciones y de descargar datos. Lo que ya registro se conserva y debera conciliarse.`} confirmLabel="Revocar" loading={revoke.isPending} onConfirm={() => revoke.mutate(target)}>
-        <SelectField label="Motivo de la revocacion" value={kind} onChange={setKind} options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))} hint={kind === "ADMINISTRATIVE" ? "Sus ventas anteriores a la revocacion se podran recuperar normalmente." : "Todo lo que el equipo entregue despues quedara en conciliacion para revision reforzada."} />
-      </ConfirmDialog>
-      <TerminalAuthorityPanel can={can} />
-      <ReceiptProfilePanel can={can} />
-      <CommerceSyncPanel can={can} />
-      <EdgeEstablishmentsPanel can={can} />
+    <div className="p-4 md:p-6">
+      <PageHeader title="Cajas conectadas" description="Las computadoras y tabletas que pueden vender aunque se caiga el internet." className="pb-4"
+        actions={<>
+          {can('pos.admin.read') && <Button type="button" variant="outline" onClick={() => navigate('/app/m/runly.identity/identity/receipt')}><Receipt className="h-4 w-4" aria-hidden="true" />Comprobante de venta</Button>}
+          {canConnect && <Button type="button" onClick={() => setConnecting(true)}><Plus className="h-4 w-4" aria-hidden="true" />Conectar una caja</Button>}
+        </>} />
+      <div className="space-y-4">
+        <SegmentedControl ariaLabel="Sección" value={view} onChange={show} options={views} className="sm:w-fit" />
+
+        {view === 'cajas' && <>
+          {query.error?.code === 'SCHEMA_INCOMPATIBLE' && <ErrorState title="La instancia necesita actualizarse" description={`${query.error.message} Migraciones pendientes: ${(query.error.details?.missing ?? []).join(', ') || 'sin detalle'}.`} />}
+          {attention > 0 && (
+            <Alert variant="warning">
+              <AlertTitle>{attention === 1 ? '1 venta o movimiento necesita revisión' : `${attention} ventas o movimientos necesitan revisión`}</AlertTitle>
+              <AlertDescription><Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => show('ventas')}>Revisar ahora</Button></AlertDescription>
+            </Alert>
+          )}
+          {query.isLoading || registers.loading ? <div className="grid gap-3 md:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-44 w-full" />)}</div>
+            : query.isError ? <ErrorState title="No se pudieron cargar las cajas" description="Revisa tu conexión e inténtalo de nuevo." onRetry={query.refetch} />
+              : active.length === 0 ? <EmptyState icon={MonitorSmartphone} title="Todavía no hay cajas conectadas" description="Conecta una computadora o tableta para cobrar aunque se caiga el internet." action={canConnect ? { label: 'Conectar una caja', onClick: () => setConnecting(true) } : undefined} />
+                : <RegisterCards devices={active} outlets={outlets} terminals={terminals} series={series} sync={sync} onOpen={setSelected} />}
+          <EmptyRegisters terminals={terminals.filter((t) => !active.some((d) => d.terminalId === t.id))} outlets={outlets} onOpen={setSelected} />
+          <PreviousDevices devices={devices.filter((d) => d.status !== 'ACTIVE')} onOpen={setSelected} />
+        </>}
+        {view === 'ventas' && <CommerceSyncPanel can={can} />}
+        {view === 'servidores' && <EdgeEstablishmentsPanel can={can} />}
+      </div>
+
+      <RegisterDialog open={Boolean(device || terminal) && Boolean(selected)} onClose={() => setSelected(null)} device={device} terminal={terminal}
+        outlet={outlets.find((o) => o.id === (terminal?.outletId ?? device?.branchId))} series={series} appName={device ? APP_LABELS[device.appId] ?? device.appId : null} onDisconnect={setRevoking} />
+      {connecting && <ConnectRegisterDialog open onClose={() => setConnecting(false)} outlets={outlets} terminals={terminals} series={series} devices={devices} />}
+      <RevokeDialog device={revoking} onClose={() => setRevoking(null)} onRevoked={() => setSelected(null)} />
     </div>
-  );
+  )
 }

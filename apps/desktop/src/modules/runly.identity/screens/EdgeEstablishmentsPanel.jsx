@@ -1,18 +1,21 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, ConfirmDialog, DataTable, SelectField, TextField, TextareaField } from "@runly/ui";
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ErrorState, SelectField, Skeleton, TextField, TextareaField } from "@runly/ui";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
 import { runly } from "../../../lib/runly";
 import { KIND_LABELS } from "./commerceSyncShared.jsx";
 import EdgeReceiptsPanel from "./EdgeReceiptsPanel.jsx";
+import EdgeFormDialog from "./devices/EdgeForms.jsx";
+import { ago } from "./devices/deviceState.js";
 
 const STATUS = {
-  PENDING_ENROLLMENT: ["secondary", "Esperando vinculacion"],
-  AWAITING_APPROVAL: ["warning", "Esperando aprobacion"],
+  PENDING_ENROLLMENT: ["secondary", "Esperando vinculación"],
+  AWAITING_APPROVAL: ["warning", "Esperando tu aprobación"],
   ACTIVE: ["success", "Activo"],
-  REVOKED: ["destructive", "Revocado"],
+  REVOKED: ["secondary", "Revocado"],
 };
 const when = (v) => (v ? new Date(v).toLocaleString("es-MX") : "Nunca");
 
@@ -23,15 +26,13 @@ export default function EdgeEstablishmentsPanel({ can }) {
   const token = session?.access_token;
   const { activeCompanyId } = useActiveCompany();
   const queryClient = useQueryClient();
-  const [reg, setReg] = useState({ outletId: "", name: "" });
   const [linkCode, setLinkCode] = useState(null);
+  const [opening, setOpening] = useState(null);
   const [action, setAction] = useState(null);
   const [form, setForm] = useState({});
-  const [stock, setStock] = useState({ edgeId: "", productId: "", quantity: "1" });
-  const [folios, setFolios] = useState({ edgeId: "", terminalId: "", code: "" });
   const enabled = Boolean(token && activeCompanyId && can("identity.devices.read"));
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["edge-central"] });
-  const fail = (e) => toast.error(e?.message ?? "No se pudo completar la operacion");
+  const fail = (e) => toast.error(e?.message ?? "No se pudo completar la operación");
 
   const edges = useQuery({ queryKey: ["edge-central", "edges", activeCompanyId], queryFn: () => runly.edgeCentral.list(token), enabled });
   const outlets = useQuery({ queryKey: ["pos-commercial", "outlets", activeCompanyId], queryFn: () => runly.pos.listOutlets(token), enabled });
@@ -39,12 +40,8 @@ export default function EdgeEstablishmentsPanel({ can }) {
   const rows = edges.data?.data ?? [];
   const outletList = outlets.data?.data ?? outlets.data ?? [];
   const terminalList = terminals.data?.data ?? terminals.data ?? [];
-  const outletName = (id) => outletList.find((o) => o.id === id)?.name ?? id?.slice(-6);
-  const activeEdges = rows.filter((e) => e.status === "ACTIVE");
+  const outletName = (id) => outletList.find((o) => o.id === id)?.name ?? "Sucursal";
 
-  const register = useMutation({ mutationFn: () => runly.edgeCentral.register(reg, token), onSuccess: (r) => { setLinkCode(r.data ?? r); setReg({ outletId: "", name: "" }); refresh(); }, onError: fail });
-  const assign = useMutation({ mutationFn: () => runly.edgeCentral.assignStock(stock.edgeId, { productId: stock.productId, quantity: Number(stock.quantity), requestId: crypto.randomUUID() }, token), onSuccess: () => { toast.success("Existencias delegadas"); refresh(); }, onError: fail });
-  const delegate = useMutation({ mutationFn: () => runly.edgeCentral.delegateFolios(folios.edgeId, { terminalId: folios.terminalId, code: folios.code, requestId: crypto.randomUUID() }, token), onSuccess: () => { toast.success("Rango de folios delegado"); refresh(); }, onError: fail });
   const confirm = useMutation({
     mutationFn: () => {
       const id = action.item.id;
@@ -53,7 +50,7 @@ export default function EdgeEstablishmentsPanel({ can }) {
       if (action.kind === "rotate") return runly.edgeCentral.rotateGeneration(id, form.reason, token);
       if (action.kind === "replace") {
         let pkg;
-        try { pkg = JSON.parse(form.replacement ?? ""); } catch { throw new Error("El paquete de reemplazo no es valido: pega el bloque que mostro la restauracion."); }
+        try { pkg = JSON.parse(form.replacement ?? ""); } catch { throw new Error("El paquete de reemplazo no es válido: pega el bloque que mostró la restauración."); }
         return runly.edgeCentral.replaceServer(id, { identity: pkg.identity, signingKey: pkg.signingKey, reason: form.reason }, token);
       }
       return runly.edgeCentral.authorizeRecovery(id, form.reason, token);
@@ -61,84 +58,82 @@ export default function EdgeEstablishmentsPanel({ can }) {
     onSuccess: () => { toast.success("Listo"); setAction(null); setForm({}); refresh(); }, onError: fail,
   });
 
-  const columns = useMemo(() => [
-    { accessorKey: "name", header: "Edge", cell: ({ row }) => <div><div className="font-medium">{row.original.name}</div><div className="text-xs text-muted-foreground">{outletName(row.original.outletId)}</div></div> },
-    { accessorKey: "status", header: "Estado", cell: ({ row }) => { const [v, l] = STATUS[row.original.status] ?? ["secondary", row.original.status]; return <Badge variant={v}>{l}{row.original.revocationKind && row.original.revocationKind !== "ADMINISTRATIVE" ? `: ${KIND_LABELS[row.original.revocationKind]}` : ""}</Badge>; } },
-    { id: "seen", header: "Ultima informacion recibida", cell: ({ row }) => when(row.original.lastSeenAt) },
-    { id: "version", header: "Version", cell: ({ row }) => row.original.edgeVersion ?? "-" },
-    { id: "delegation", header: "Delegacion", cell: ({ row }) => (row.original.delegation ? `Gen. ${row.original.delegation.generation}, vence ${when(row.original.delegation.notAfter)}` : "Sin delegacion") },
-    { id: "stock", header: "Existencias asignadas al Edge", cell: ({ row }) => `${row.original.stock.reduce((s, d) => s + Number(d.held), 0)} unidades en ${row.original.stock.length} articulos` },
-    { id: "folios", header: "Rangos de folios", cell: ({ row }) => row.original.folios.filter((f) => f.status === "ACTIVE").map((f) => `${f.rangeFrom}-${f.rangeTo}`).join(", ") || "Ninguno" },
-    { id: "terminals", header: "Terminales", cell: ({ row }) => terminalList.filter((t) => t.outletId === row.original.outletId).length },
-    { id: "ops", header: "Operaciones", cell: ({ row }) => { const r = row.original.receipts; return `${(r.APPLIED ?? 0) + (r.DUPLICATE ?? 0)} consolidadas${r.RECONCILE ? `, ${r.RECONCILE} en conciliacion` : ""}${r.WAITING_DEPENDENCY ? `, ${r.WAITING_DEPENDENCY} en espera` : ""}`; } },
-    { id: "a", header: "", cell: ({ row }) => {
-      const e = row.original;
-      return (
-        <div className="flex gap-2">
-          {e.status === "AWAITING_APPROVAL" && can("identity.devices.provision") ? <Button type="button" size="sm" onClick={() => setAction({ kind: "approve", item: e })}>Aprobar</Button> : null}
-          {e.status === "ACTIVE" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "rotate", item: e })}>Rotar generacion</Button> : null}
-          {e.status === "ACTIVE" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "replace", item: e })}>Reemplazar servidor</Button> : null}
-          {e.status !== "REVOKED" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "revoke", item: e })}>Revocar</Button> : null}
-          {e.status === "REVOKED" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "recovery", item: e })}>Autorizar recuperacion</Button> : null}
-        </div>
-      );
-    } },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [outletList, terminalList]);
-
   const texts = {
-    approve: ["Aprobar Edge", "Compara la huella que muestra el Edge en la sucursal con la que escribes aqui. Solo un Edge aprobado recibe delegaciones."],
-    revoke: ["Revocar Edge", "El Edge dejara de renovar su delegacion y de sincronizar. Lo sabra en su siguiente contacto; mientras siga desconectado opera hasta que venza su delegacion. Sus existencias asignadas siguen asignadas hasta conciliarlas."],
-    rotate: ["Rotar generacion", "La autoridad del Edge pasa a una generacion nueva. Lo que registro antes de este momento se consolida; lo que firme despues con la generacion anterior queda en conciliacion. No libera existencias ni folios."],
-    replace: ["Reemplazar servidor", "Usalo cuando el Edge se restauro desde un respaldo en otro equipo. La identidad nueva va firmada por la clave raiz del Edge; al confirmar, esta instancia solo acepta la clave nueva, pasa a la siguiente generacion y retira las delegaciones anteriores. El equipo anterior, si vuelve, queda rechazado."],
-    recovery: ["Autorizar recuperacion", "Durante 72 horas el Edge revocado podra entregar una sola vez lo que registro. Todo pasa por la misma validacion y conciliacion."],
+    approve: ["Aprobar servidor", "Compara la huella que muestra el servidor en la sucursal con la que escribes aquí. Solo un servidor aprobado puede vender por ti."],
+    revoke: ["Revocar servidor", "Dejará de renovar su permiso y de sincronizar. Lo sabrá en su siguiente contacto; mientras siga desconectado funciona hasta que venza el permiso. Sus existencias apartadas siguen apartadas hasta revisarlas."],
+    rotate: ["Renovar credencial", "El servidor recibe una credencial nueva. Lo que registró antes se toma en cuenta; lo que firme después con la anterior queda por revisar. No libera existencias ni folios."],
+    replace: ["Reemplazar equipo", "Úsalo cuando el servidor se restauró desde un respaldo en otra computadora. La identidad nueva va firmada por la clave raíz del servidor; al confirmar solo se acepta la clave nueva. El equipo anterior, si vuelve, queda rechazado."],
+    recovery: ["Autorizar recuperación", "Durante 72 horas el servidor revocado podrá entregar una sola vez lo que registró. Todo pasa por la misma validación y revisión."],
   };
   if (!can("identity.devices.read")) return null;
-  const edgeOptions = activeEdges.map((e) => ({ value: e.id, label: e.name }));
+  const actionsFor = (e) => [
+    e.status === "ACTIVE" && can("identity.devices.provision") && ["Apartar existencias", () => setOpening({ kind: "stock", edge: e })],
+    e.status === "ACTIVE" && can("identity.devices.provision") && ["Dar folios", () => setOpening({ kind: "folios", edge: e })],
+    e.status === "ACTIVE" && can("identity.devices.revoke") && ["Renovar credencial", () => setAction({ kind: "rotate", item: e })],
+    e.status === "ACTIVE" && can("identity.devices.revoke") && ["Reemplazar equipo", () => setAction({ kind: "replace", item: e })],
+    e.status !== "REVOKED" && can("identity.devices.revoke") && ["Revocar", () => setAction({ kind: "revoke", item: e })],
+    e.status === "REVOKED" && can("identity.devices.revoke") && ["Autorizar recuperación", () => setAction({ kind: "recovery", item: e })],
+  ].filter(Boolean);
   return (
-    <section className="space-y-4" aria-label="Edge de establecimiento">
-      <div>
-        <h2 className="text-base font-semibold">Edge de establecimiento</h2>
-        <p className="text-sm text-muted-foreground">Un Edge opera las cajas de una sucursal sin internet con la autoridad que esta instancia le delega. Lo que se muestra es lo ultimo que el Edge informo; sus ventas nuevas llegan cuando se reconecta.</p>
+    <section className="space-y-4" aria-label="Servidores locales">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground"><Badge variant="secondary" className="mr-2">Avanzado</Badge>La mayoría de los negocios no lo necesita: es un equipo en la sucursal que mantiene las cajas vendiendo entre sí si se cae el internet.</p>
+        {can("identity.devices.provision") ? <Button type="button" variant="outline" onClick={() => setOpening({ kind: "register" })}><Plus className="h-4 w-4" aria-hidden="true" />Agregar servidor</Button> : null}
       </div>
-      <DataTable columns={columns} data={rows} isLoading={edges.isLoading} isError={edges.isError} onRetry={edges.refetch} emptyTitle="Sin Edge" emptyDescription="Registra el Edge de una sucursal para obtener su codigo de vinculacion." getRowId={(e) => e.id} />
       {linkCode ? (
-        <div className="rounded-md border border-[hsl(var(--border))] p-3 text-sm">
-          <div className="font-medium">Codigo de vinculacion (se muestra una sola vez, vence {when(linkCode.expiresAt)})</div>
-          <div className="mt-1 break-all font-mono text-xs">{linkCode.linkCode}</div>
-          <div className="mt-2 flex gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(linkCode.linkCode).then(() => toast.success("Copiado"))}>Copiar</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setLinkCode(null)}>Ocultar</Button>
-          </div>
-        </div>
+        <Alert>
+          <AlertTitle>Código de vinculación (se muestra una sola vez, vence {when(linkCode.expiresAt)})</AlertTitle>
+          <AlertDescription>
+            <span className="block break-all font-mono text-xs">{linkCode.linkCode}</span>
+            <span className="mt-2 flex gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(linkCode.linkCode).then(() => toast.success("Copiado"))}>Copiar</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setLinkCode(null)}>Ocultar</Button>
+            </span>
+          </AlertDescription>
+        </Alert>
       ) : null}
-      {can("identity.devices.provision") ? (
-        <div className="space-y-3">
-          <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); register.mutate(); }}>
-            <SelectField label="Sucursal" value={reg.outletId} onChange={(v) => setReg({ ...reg, outletId: v })} options={outletList.map((o) => ({ value: o.id, label: o.name }))} />
-            <TextField label="Nombre del Edge" value={reg.name} onChange={(e) => setReg({ ...reg, name: e.target.value })} placeholder="Edge Sucursal Centro" />
-            <div className="flex items-end"><Button type="submit" disabled={!reg.outletId || reg.name.trim().length < 2 || register.isPending}>Registrar Edge</Button></div>
-          </form>
-          <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); assign.mutate(); }}>
-            <SelectField label="Edge" value={stock.edgeId} onChange={(v) => setStock({ ...stock, edgeId: v })} options={edgeOptions} />
-            <TextField label="ID del producto" value={stock.productId} onChange={(e) => setStock({ ...stock, productId: e.target.value.trim() })} placeholder="UUID del articulo" />
-            <TextField label="Cantidad (piezas, kg, L o m)" type="number" min="0.001" step="0.001" value={stock.quantity} onChange={(e) => setStock({ ...stock, quantity: e.target.value })} hint="Sale de las existencias libres de la sucursal." />
-            <div className="flex items-end"><Button type="submit" disabled={!stock.edgeId || !stock.productId || assign.isPending}>Delegar existencias</Button></div>
-          </form>
-          <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); delegate.mutate(); }}>
-            <SelectField label="Edge" value={folios.edgeId} onChange={(v) => setFolios({ ...folios, edgeId: v, terminalId: "" })} options={edgeOptions} />
-            <SelectField label="Terminal" value={folios.terminalId} onChange={(v) => setFolios({ ...folios, terminalId: v })} options={terminalList.filter((t) => t.outletId === rows.find((e) => e.id === folios.edgeId)?.outletId).map((t) => ({ value: t.id, label: t.name }))} />
-            <TextField label="Codigo de serie (si es nueva)" value={folios.code} onChange={(e) => setFolios({ ...folios, code: e.target.value.toUpperCase() })} placeholder="CTR-E01" />
-            <div className="flex items-end"><Button type="submit" disabled={!folios.edgeId || !folios.terminalId || delegate.isPending}>Delegar rango de folios</Button></div>
-          </form>
+      {edges.isLoading ? <Skeleton className="h-32 w-full" /> : edges.isError ? <ErrorState title="No se pudieron cargar los servidores" onRetry={edges.refetch} /> : rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No tienes servidores locales.</p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {rows.map((e) => {
+            const [variant, label] = STATUS[e.status] ?? ["secondary", e.status];
+            const r = e.receipts ?? {};
+            const items = actionsFor(e);
+            const held = e.stock.reduce((s, d) => s + Number(d.held), 0);
+            return (
+              <Card key={e.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><h3 className="font-semibold break-words">{e.name}</h3><p className="text-sm text-muted-foreground">{outletName(e.outletId)} · último aviso {ago(e.lastSeenAt)}</p></div>
+                  <Badge variant={variant}>{label}{e.revocationKind && e.revocationKind !== "ADMINISTRATIVE" ? `: ${KIND_LABELS[e.revocationKind]}` : ""}</Badge>
+                </div>
+                <p className="text-sm tabular-nums">{held} {held === 1 ? "unidad apartada" : "unidades apartadas"} en {e.stock.length} {e.stock.length === 1 ? "artículo" : "artículos"} · {(r.APPLIED ?? 0) + (r.DUPLICATE ?? 0)} movimientos en orden{r.RECONCILE ? `, ${r.RECONCILE} por revisar` : ""}{r.WAITING_DEPENDENCY ? `, ${r.WAITING_DEPENDENCY} en espera` : ""}</p>
+                <details className="text-sm text-muted-foreground">
+                  <summary className="cursor-pointer pointer-coarse:py-2">Detalle técnico</summary>
+                  <p>Versión {e.edgeVersion ?? "sin dato"} · {e.delegation ? `generación ${e.delegation.generation}, vence ${when(e.delegation.notAfter)}` : "sin permiso vigente"}</p>
+                  <p>Folios: {e.folios.filter((f) => f.status === "ACTIVE").map((f) => `${f.rangeFrom}-${f.rangeTo}`).join(", ") || "ninguno"}</p>
+                </details>
+                <div className="flex items-center gap-2">
+                  {e.status === "AWAITING_APPROVAL" && can("identity.devices.provision") ? <Button type="button" onClick={() => setAction({ kind: "approve", item: e })}>Aprobar</Button> : null}
+                  {items.length ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><Button type="button" variant="outline" className="pointer-coarse:h-11" aria-label={`Opciones de ${e.name}`}><MoreHorizontal className="h-4 w-4" aria-hidden="true" />Opciones</Button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">{items.map(([text, run]) => <DropdownMenuItem key={text} onSelect={run}>{text}</DropdownMenuItem>)}</DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : null}
+                </div>
+              </Card>
+            );
+          })}
         </div>
-      ) : null}
-      <EdgeReceiptsPanel can={can} edges={rows} />
+      )}
+      {rows.length ? <EdgeReceiptsPanel can={can} edges={rows} /> : null}
+      {opening ? <EdgeFormDialog form={opening} onClose={() => setOpening(null)} onRegistered={setLinkCode} outlets={outletList} terminals={terminalList} /> : null}
       <ConfirmDialog open={Boolean(action)} onOpenChange={(o) => { if (!o) { setAction(null); setForm({}); } }} title={action ? texts[action.kind][0] : ""} description={action ? texts[action.kind][1] : ""} confirmLabel="Confirmar" loading={confirm.isPending}
         onConfirm={() => confirm.mutate()}>
-        {action?.kind === "approve" ? <TextField label="Huella del Edge" value={form.fingerprint ?? ""} onChange={(e) => setForm({ ...form, fingerprint: e.target.value })} placeholder="ABCD-1234-..." /> : null}
-        {action?.kind === "revoke" ? <SelectField label="Motivo de la revocacion" value={form.kind ?? "ADMINISTRATIVE"} onChange={(v) => setForm({ ...form, kind: v })} options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))} /> : null}
-        {action?.kind === "replace" ? <TextareaField label="Paquete de reemplazo" value={form.replacement ?? ""} onChange={(e) => setForm({ ...form, replacement: e.target.value })} placeholder='{"identity":"...","signingKey":"..."}' hint="Lo muestra el comando de restauracion del Edge. Solo contiene datos publicos." /> : null}
+        {action?.kind === "approve" ? <TextField label="Huella del servidor" value={form.fingerprint ?? ""} onChange={(e) => setForm({ ...form, fingerprint: e.target.value })} placeholder="ABCD-1234-..." /> : null}
+        {action?.kind === "revoke" ? <SelectField label="Motivo de la revocación" value={form.kind ?? "ADMINISTRATIVE"} onChange={(v) => setForm({ ...form, kind: v })} options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))} /> : null}
+        {action?.kind === "replace" ? <TextareaField label="Paquete de reemplazo" value={form.replacement ?? ""} onChange={(e) => setForm({ ...form, replacement: e.target.value })} placeholder='{"identity":"...","signingKey":"..."}' hint="Lo muestra el comando de restauración del servidor. Solo contiene datos públicos." /> : null}
         {action && action.kind !== "approve" ? <TextField label="Detalle" value={form.reason ?? ""} onChange={(e) => setForm({ ...form, reason: e.target.value })} /> : null}
       </ConfirmDialog>
     </section>
