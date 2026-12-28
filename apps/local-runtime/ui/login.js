@@ -4,7 +4,8 @@
   const { h, keypad } = window.RunlyPosUI
   const $ = (id) => document.getElementById(id)
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
-  const ERR = { BAD_PIN: 'PIN incorrecto', LOCKED: 'Demasiados intentos: espera un momento', NOT_ENROLLED: 'Este cajero no tiene PIN en esta caja', EXPIRED: 'Autorización vencida: conecta la caja para renovarla', REVOKED: 'Esta caja fue revocada' }
+  const ERR = { BAD_PIN: 'PIN incorrecto', LOCKED: 'Demasiados intentos: espera un momento', NOT_ENROLLED: 'Esta persona todavía no tiene PIN en esta caja', EXPIRED: 'El permiso para vender venció: renuévalo para entrar', REVOKED: 'Esta caja fue desconectada desde Runly' }
+  const SOON = 3 * 86_400_000 // warn before the authorization runs out, never after
   const MAX = 12
   let who = null, pin = '', busy = false, clock = null, key = ''
 
@@ -17,16 +18,17 @@
     const box = $('lock')
     const users = (s.grant?.users ?? []).filter((u) => u.enrolled)
     if (!users.some((u) => u.userId === who)) who = users[0]?.userId ?? null
-    const k = `${users.map((u) => u.userId).join()}|${s.edge?.name ?? ''}`
+    const left = (s.grant?.exp ?? 0) - Date.now(), expiring = !s.revoked && left < SOON
+    const k = `${users.map((u) => u.userId).join()}|${s.edge?.name ?? ''}|${expiring}|${left <= 0}|${!!s.revoked}`
     if (k === key && box.childElementCount) return dots() // background refreshes keep the digits typed so far
     key = k
     const c = now()
     const clockEl = h('div.lg-clock', {}, h('strong', { id: 'lockTime' }, c.t), h('span', { id: 'lockDate' }, c.d))
     clearInterval(clock); clock = setInterval(() => { const n = now(); $('lockTime').textContent = n.t; $('lockDate').textContent = n.d }, 20_000)
     const aside = h('aside.lg-aside', {},
-      h('div.lg-brand', {}, mark(28), h('span', {}, 'Runly POS')), clockEl,
+      h('div.lg-brand', {}, mark(28), h('span', {}, 'Runly POS'), window.runlyAirflow?.themeButton()), clockEl,
       h('div.lg-store', {}, h('b', {}, s.edge?.name ? `Caja conectada a ${s.edge.name}` : 'Caja de esta tienda'), h('span', {}, `Dispositivo ${s.deviceId ? s.deviceId.slice(-6) : ''}`),
-        s.revoked ? window.RunlyPosUI.state('bad', 'Caja revocada') : window.RunlyPosUI.state(navigator.onLine ? 'ok' : 'warn', navigator.onLine ? 'Red disponible' : 'Sin internet: puedes vender en efectivo')))
+        s.revoked ? window.RunlyPosUI.state('bad', 'Desconectada desde Runly') : window.RunlyPosUI.state(navigator.onLine ? 'ok' : 'warn', navigator.onLine ? 'Red disponible' : 'Sin internet: puedes vender en efectivo')))
     const ops = h('div.lg-ops', { attrs: { role: 'radiogroup', 'aria-label': 'Cajero' } }, users.map((u) => h('button', {
       type: 'button', onclick: () => { who = u.userId; pin = ''; render(s); focusPin() }, attrs: { role: 'radio', 'aria-checked': String(u.userId === who) },
     }, avatar(u), h('span', {}, u.name ?? `Cajero ${u.userId.slice(-6)}`, h('small', {}, (u.capabilities ?? []).some((x) => /supervis|approve|refund/i.test(x)) ? 'Supervisión' : 'Caja')))))
@@ -38,9 +40,13 @@
       h('div.dots', { id: 'lockDots', attrs: { 'aria-hidden': 'true' } }), input,
       keypad((k2) => { if (k2 === 'back') pin = pin.slice(0, -1); else if (/\d/.test(k2) && pin.length < MAX) pin += k2; input.value = pin; dots() }, false),
       h('button.btn.btn-primary.btn-lg', { type: 'button', id: 'lockEnter', onclick: login, style: 'width:100%' }, h('span', {}, 'Entrar')),
-      h('p.lg-hint.sub', { id: 'lockMsg', attrs: { role: 'status', 'aria-live': 'polite' } }, ''))
-    const main = h('div.lg-main', {}, h('h1', {}, users.length ? '¿Quién va a vender?' : 'Ningún cajero puede entrar en esta caja'),
-      users.length ? ops : h('p.lead', {}, 'Un administrador debe dar acceso y registrar el PIN desde la preparación de la caja.'), users.length ? pad : null)
+      h('p.lg-hint.sub', { id: 'lockMsg', attrs: { role: 'status', 'aria-live': 'polite' } }, ''),
+      h('button.linkbtn', { type: 'button', id: 'lockForgot', onclick: () => window.runlyAccount.pin() }, 'Olvidé mi PIN'))
+    // Two days left is a reminder; expired is the only thing worth doing here. Same button for both.
+    const days = Math.ceil(left / 86_400_000)
+    const renew = expiring ? h('div.note', { id: 'lockRenew', style: 'grid-column:1/-1' }, h('span', { style: 'flex:1' }, left <= 0 ? 'El permiso para vender venció. Un administrador lo renueva con su cuenta y listo.' : `El permiso para vender vence en ${days} ${days === 1 ? 'día' : 'días'}. Renuévalo cuando haya internet.`), h('button.btn.btn-primary', { type: 'button', onclick: () => window.runlyAccount.renew() }, 'Renovar')) : null
+    const main = h('div.lg-main', {}, h('h1', {}, users.length ? '¿Quién va a vender?' : 'Falta crear el primer PIN'), renew,
+      users.length ? ops : h('div', { style: 'grid-column:1/-1;display:grid;gap:16px;justify-items:start' }, h('p.lead', {}, 'La caja ya está conectada. Elige quién la usará y crea su PIN; un administrador lo autoriza con su cuenta.'), h('button.btn.btn-primary.btn-lg', { type: 'button', id: 'lockCreatePin', onclick: () => window.runlyAccount.pin() }, 'Crear un PIN')), users.length ? pad : null)
     box.replaceChildren(aside, main)
     dots(); focusPin()
   }

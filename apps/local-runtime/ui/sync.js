@@ -7,27 +7,27 @@
   const KEY = 'runly.instanceUrl'
   const AUTO_MS = 60_000
   const when = (t) => (t ? new Date(t).toLocaleString('es-MX') : 'nunca')
-  const REASONS = { UNREACHABLE: 'sin conexion con la instancia', SCHEMA_INCOMPATIBLE: 'la instancia necesita actualizarse; las operaciones quedan guardadas en esta caja', TLS_CERTIFICATE_REJECTED: 'certificado de la instancia no valido para esta direccion; no se envio nada', TIMEOUT: 'la instancia no respondio a tiempo', REPLY_LOST: 'respuesta perdida; se reenviara igual', REVOKED: 'terminal revocada',
-    INSTANCE_URL_MISSING: 'esta caja no tiene guardada la direccion de su instancia: escribela en Conexion; las ventas siguen guardadas aqui', INSTANCE_MISMATCH: 'esa direccion no es la guardada; no se envio nada. Si la instancia cambio de direccion, un supervisor autoriza el cambio abajo',
-    INSTANCE_URL_REFUSED: 'esa direccion no acepto a esta caja: no es su instancia; se conserva la direccion anterior', APPROVER_PIN: 'PIN de supervisor incorrecto o bloqueado', APPROVER_NOT_AUTHORIZED: 'ese usuario no puede autorizar el cambio', SUPERVISOR_MUST_DIFFER: 'autoriza otra persona, no quien opera la caja',
-    ACK_INVALID: 'confirmacion no verificable; se reenviara', NO_ANSWER: 'sin respuesta; se reenviara', SESSION_PENDING: 'espera la apertura de su caja', SALES_PENDING: 'el corte espera sus ventas' }
-  const reason = (code) => (code ? REASONS[code] ?? (code.startsWith('AUTH_PAUSED') ? 'pausado: la instancia rechazo la autorizacion' : code.startsWith('HTTP_') ? `error de la instancia (${code.slice(5)})` : code) : '')
-  const RECOVERY = { TOKEN_BAD_SIGNATURE: 'La autorizacion no esta firmada por esta instancia.', TOKEN_UNKNOWN_KEY: 'La autorizacion no esta firmada por esta instancia.', TOKEN_MALFORMED: 'La autorizacion esta incompleta.',
-    TOKEN_OTHER_DEVICE: 'La autorizacion es para otra terminal.', TOKEN_EXPIRED: 'La autorizacion vencio: pide una nueva en el ERP.', TOKEN_INVALID: 'La autorizacion no es valida.', RECOVERY_USED: 'Esa autorizacion ya se uso con otro paquete.',
-    RECOVERY_EXPIRED: 'La autorizacion vencio en la instancia.', UNREACHABLE: 'Sin conexion con la instancia: guarda el paquete y subelo en el ERP.', REPLY_LOST: 'Respuesta perdida: reenvia el mismo paquete.' }
+  const REASONS = { UNREACHABLE: 'sin conexión con Runly', SCHEMA_INCOMPATIBLE: 'tu Runly necesita actualizarse; las ventas quedan guardadas en esta caja', TLS_CERTIFICATE_REJECTED: 'no pudimos comprobar que ese servidor sea el tuyo; no se envió nada', TIMEOUT: 'Runly tardó en responder; se reintenta solo', REPLY_LOST: 'se cortó la respuesta; se reenvía sin duplicar', REVOKED: 'esta caja fue desconectada desde Runly',
+    INSTANCE_URL_MISSING: 'falta escribir la dirección de tu Runly aquí arriba; las ventas siguen guardadas', INSTANCE_MISMATCH: 'esa dirección no es la guardada; no se envió nada. Si tu Runly cambió de dirección, un supervisor lo autoriza abajo',
+    INSTANCE_URL_REFUSED: 'ahí no reconocen a esta caja; se conserva la dirección anterior', APPROVER_PIN: 'PIN de supervisor incorrecto o bloqueado', APPROVER_NOT_AUTHORIZED: 'ese usuario no puede autorizar el cambio', SUPERVISOR_MUST_DIFFER: 'autoriza otra persona, no quien opera la caja',
+    ACK_INVALID: 'no se pudo comprobar la confirmación; se reenvía', NO_ANSWER: 'sin respuesta; se reenvía', SESSION_PENDING: 'espera la apertura de su caja', SALES_PENDING: 'el corte espera sus ventas' }
+  const reason = (code) => (code ? REASONS[code] ?? (code.startsWith('AUTH_PAUSED') ? 'en pausa: Runly no aceptó el permiso de esta caja' : code.startsWith('HTTP_') ? `Runly respondió con un error (${code.slice(5)})` : code) : '')
+  const RECOVERY = { TOKEN_BAD_SIGNATURE: 'Esa autorización no es de tu Runly.', TOKEN_UNKNOWN_KEY: 'Esa autorización no es de tu Runly.', TOKEN_MALFORMED: 'La autorización está incompleta: cópiala completa.',
+    TOKEN_OTHER_DEVICE: 'Esa autorización es para otra caja.', TOKEN_EXPIRED: 'La autorización venció: pide una nueva en Runly.', TOKEN_INVALID: 'La autorización no es válida.', RECOVERY_USED: 'Esa autorización ya se usó.',
+    RECOVERY_EXPIRED: 'La autorización venció: pide una nueva en Runly.', UNREACHABLE: 'Sin conexión con Runly: guarda el archivo y súbelo desde otro equipo.', REPLY_LOST: 'Se cortó la respuesta: envíalo otra vez, no se duplica.' }
   let busy = false
   let edge = null // F03-A: set when this till was linked to a Runly Edge (local server of the outlet)
-  const EDGE_REASONS = { UNREACHABLE: 'Edge no disponible en la red local; las ventas quedan guardadas en esta caja', TIMEOUT: 'el Edge no respondio a tiempo; las ventas quedan guardadas en esta caja',
-    TLS_CERTIFICATE_REJECTED: 'el servidor no presento el certificado del Edge vinculado; no se envio nada', EDGE_AUTHORITY_NOT_IMPLEMENTED: 'el Edge todavia no consolida ventas; quedan guardadas en esta caja', EDGE_LINKED: 'esta caja solo se sincroniza con su Edge' }
+  const EDGE_REASONS = { UNREACHABLE: 'El servidor local no está disponible; las ventas quedan guardadas en esta caja', TIMEOUT: 'el Edge no respondió a tiempo; las ventas quedan guardadas en esta caja',
+    TLS_CERTIFICATE_REJECTED: 'el servidor no es el que está conectado a esta caja; no se envió nada', EDGE_AUTHORITY_NOT_IMPLEMENTED: 'el Edge todavía no consolida ventas; quedan guardadas en esta caja', EDGE_LINKED: 'esta caja solo se sincroniza con su Edge' }
   const why = (code) => (edge && EDGE_REASONS[code]) || reason(code)
 
   function render(c, revoked) {
     const s = c ?? {}
     const bad = s.reconcile > 0 || s.rejected > 0
     const p = $('commercePill')
-    p.textContent = revoked ? 'Terminal revocada: ventas pendientes requieren recuperacion' : `Por consolidar: ${s.pending ?? 0} · esperando: ${s.waiting ?? 0} · en conciliacion: ${s.reconcile ?? 0} · rechazadas: ${s.rejected ?? 0}`
+    p.textContent = revoked ? 'Desconectada: recupera las ventas pendientes' : bad ? `${(s.reconcile ?? 0) + (s.rejected ?? 0)} por revisar` : s.pending || s.waiting ? `${(s.pending ?? 0) + (s.waiting ?? 0)} por enviar` : 'Todo enviado'
     p.className = `pill ${revoked || bad ? 'bad' : s.pending || s.waiting ? 'warn' : 'ok'}`
-    $('commerceInfo').textContent = `Consolidadas: ${s.consolidated ?? 0} · ventas sin consolidar: ${s.salesPending ?? 0} · pendiente mas antigua: ${when(s.oldestPendingAt)} · ultima confirmacion: ${when(s.lastAckAt)}${s.lastError ? ` · ultimo intento: ${why(s.lastError)}` : ''}`
+    $('commerceInfo').textContent = `Enviadas: ${s.consolidated ?? 0} · ventas por enviar: ${s.salesPending ?? 0} · última confirmación: ${when(s.lastAckAt)}${s.oldestPendingAt ? ` · la más antigua espera desde ${when(s.oldestPendingAt)}` : ''}${s.lastError ? ` · último intento: ${why(s.lastError)}` : ''}`
     $('recoveryBox').hidden = !revoked
   }
 
@@ -38,7 +38,7 @@
     // D1: the runtime keeps the instance address; this field only shows it (a device linked before D1 types it once).
     if (!edge && st.instanceUrl && !changing) { $('instanceUrl').value = st.instanceUrl; $('instanceUrl').readOnly = true; localStorage.setItem(KEY, st.instanceUrl) }
     urlEdit.hidden = Boolean(edge) || !st.instanceUrl || changing
-    $('commerceTitle').textContent = edge ? 'Confirmación comercial con Edge' : 'Sincronización con la instancia'
+    $('commerceTitle').textContent = edge ? 'Confirmación comercial con Edge' : 'Ventas enviadas a Runly'
     $('edgeInfo').hidden = !edge
     if (edge) {
       $('edgeInfo').textContent = `Conectado a Edge ${edge.name ?? edge.edgeId} (red local de la sucursal; no requiere internet)`
@@ -59,10 +59,10 @@
       const r = await invoke('sync_run', { baseUrl: url, real: true })
       if (url) localStorage.setItem(KEY, url)
       const c = r?.summary?.commerce ?? {}
-      $('commerceMsg').textContent = c.error ? `Sincronizacion: ${why(c.error)}` : `Sincronizado: ${c.acknowledged ?? 0} consolidadas, ${c.waiting ?? 0} en espera, ${c.reconcile ?? 0} en conciliacion.`
+      $('commerceMsg').textContent = c.error ? `Sincronización: ${why(c.error)}` : `Sincronizado: ${c.acknowledged ?? 0} enviadas, ${c.waiting ?? 0} en espera, ${c.reconcile ?? 0} por revisar.`
     } catch (err) {
       const code = String(err).replace(/^Error: /, '')
-      $('commerceMsg').textContent = `Sincronizacion: ${why(code)}`
+      $('commerceMsg').textContent = `Sincronización: ${why(code)}`
       if (code === 'INSTANCE_MISMATCH' && manual) askChange()
     } finally { busy = false; $('commerceSync').disabled = false; window.runly.refresh() }
   }
@@ -70,7 +70,7 @@
   // AirFlow closure: the instance moved (new domain, proxy). A supervisor approves; Rust keeps the new address only if it
   // accepts this register's signed request, so a typo or another instance never replaces the stored one.
   let changing = false
-  const urlEdit = Object.assign(document.createElement('button'), { type: 'button', id: 'instanceUrlEdit', className: 'secondary', textContent: 'Cambiar direccion', hidden: true })
+  const urlEdit = Object.assign(document.createElement('button'), { type: 'button', id: 'instanceUrlEdit', className: 'secondary', textContent: 'Cambiar dirección', hidden: true })
   $('commerceSync').before(urlEdit)
   urlEdit.onclick = () => { changing = true; urlEdit.hidden = true; $('instanceUrl').readOnly = false; $('instanceUrl').select(); $('instanceUrl').focus() }
   function askChange() {
@@ -82,7 +82,7 @@
     const cancel = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: 'Cancelar' })
     const msg = Object.assign(document.createElement('div'), { className: 'sub', role: 'status' })
     const row = Object.assign(document.createElement('div'), { className: 'row' }); row.style.marginTop = '8px'; row.append(who, pin, go, cancel)
-    box.append(Object.assign(document.createElement('strong'), { textContent: 'Cambiar la direccion de la instancia.' }), ' Un supervisor lo autoriza con su PIN. La caja guarda la nueva direccion solo si la instancia la acepta; las ventas no cambian.', row, msg)
+    box.append(Object.assign(document.createElement('strong'), { textContent: 'Cambiar la dirección de tu Runly.' }), ' Un supervisor lo autoriza con su PIN. La caja guarda la nueva dirección solo si tu Runly la reconoce; las ventas no cambian.', row, msg)
     $('commerceMsg').after(box); who.focus()
     const close = () => { box.remove(); changing = false; window.runly.refresh() }
     cancel.onclick = close
@@ -91,7 +91,7 @@
       go.disabled = true; msg.textContent = ''
       try {
         await invoke('sync_run', { baseUrl: $('instanceUrl').value.trim(), real: true, approver: { userId: who.value.trim(), pin: pin.value } })
-        close(); $('commerceMsg').textContent = 'Direccion de la instancia actualizada y sincronizada.'
+        close(); $('commerceMsg').textContent = 'Dirección actualizada y caja sincronizada.'
       } catch (err) { pin.value = ''; msg.textContent = why(String(err).replace(/^Error: /, '')) } finally { go.disabled = false }
     }
     pin.onkeydown = (e) => { if (e.key === 'Enter') go.click() }
@@ -99,17 +99,17 @@
 
   async function recover(mode) {
     const token = $('recoveryToken').value.trim()
-    if (!token) { $('recoveryMsg').textContent = 'Pega la autorizacion de recuperacion generada en el ERP.'; return }
+    if (!token) { $('recoveryMsg').textContent = 'Pega la autorización que te dio un administrador desde Runly.'; return }
     const r = await invoke('commerce_recovery', { token, mode, baseUrl: $('instanceUrl').value.trim() || null }).catch((e) => ({ ok: false, reason: String(e) }))
-    if (!r.ok) { $('recoveryMsg').textContent = `${RECOVERY[r.reason] ?? r.reason}${r.ops != null ? ` (${r.ops} operaciones en el paquete)` : ''}`; if (r.reason === 'UNREACHABLE' || r.reason === 'REPLY_LOST') $('recoverySave').focus(); return }
+    if (!r.ok) { $('recoveryMsg').textContent = `${RECOVERY[r.reason] ?? r.reason}${r.ops != null ? ` (${r.ops} operaciones en el archivo)` : ''}`; if (r.reason === 'UNREACHABLE' || r.reason === 'REPLY_LOST') $('recoverySave').focus(); return }
     if (mode === 'file') {
       const blob = new Blob([JSON.stringify(r.package)], { type: 'application/json' })
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `runly-recuperacion-${r.recoveryId.slice(0, 8)}.json` })
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5_000)
-      $('recoveryMsg').textContent = `Paquete cifrado con ${r.ops} operaciones. Subelo en el ERP: Identidad > Dispositivos offline > Recuperacion.`
+      $('recoveryMsg').textContent = `Archivo cifrado con ${r.ops} operaciones. Súbelo en Runly: Identidad > Dispositivos offline > Recuperación.`
     } else {
       const b = r.summary?.byState ?? {}
-      $('recoveryMsg').textContent = `Recuperacion entregada: ${r.ops} operaciones. Aplicadas ${(b.APPLIED ?? 0) + (b.DUPLICATE ?? 0)}, en conciliacion ${b.RECONCILE ?? 0}, en espera ${b.WAITING_DEPENDENCY ?? 0}, rechazadas ${(b.REJECTED_INTEGRITY ?? 0) + (b.REJECTED_AUTH ?? 0)}.`
+      $('recoveryMsg').textContent = `Recuperación entregada: ${r.ops} operaciones. Aplicadas ${(b.APPLIED ?? 0) + (b.DUPLICATE ?? 0)}, por revisar ${b.RECONCILE ?? 0}, en espera ${b.WAITING_DEPENDENCY ?? 0}, rechazadas ${(b.REJECTED_INTEGRITY ?? 0) + (b.REJECTED_AUTH ?? 0)}.`
     }
     window.runly.refresh()
   }

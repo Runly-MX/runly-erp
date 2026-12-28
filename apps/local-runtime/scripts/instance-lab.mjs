@@ -162,7 +162,7 @@ try {
   await tap(page, '#instanceUrlEdit')
   const editable = await page.evaluate(() => !document.getElementById('instanceUrl').readOnly)
   const refused = await changeTo(`http://127.0.0.1:${refuser.address().port}`, B.users.supervisor, PIN.supervisor)
-  step('I7a. "Cambiar direccion" unlocks the field; an address that does not accept this register is refused after the supervisor approves, and the kept one stays', editable && /no acepto/.test(refused ?? '') && (await inv('identity_status')).v?.instanceUrl === B.apiUrl, refused)
+  step('I7a. "Cambiar direccion" unlocks the field; an address that does not accept this register is refused after the supervisor approves, and the kept one stays', editable && /no reconocen/.test(refused ?? '') && (await inv('identity_status')).v?.instanceUrl === B.apiUrl, refused)
   const self = await changeTo(moved, B.users.cashier, PIN.cashier)
   step('I7b. the operator cannot approve their own change', /otra persona/.test(self ?? '') && (await inv('identity_status')).v?.instanceUrl === B.apiUrl, self)
   const done = await changeTo(moved, B.users.supervisor, PIN.supervisor)

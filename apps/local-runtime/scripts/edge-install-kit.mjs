@@ -64,7 +64,7 @@ export function createInstallKit({ ROOT, EVIDENCE, INST }) {
   /** Provisions a register through its REAL wizard (address, fingerprint, admin credentials, terminal, operators + PINs). */
   async function wizard(tm, { url, fingerprint, identifier, password, terminalId, pins }) {
     const box = tm.page.locator('#setupBody'), inputs = box.locator('input')
-    await inputs.nth(0).fill(url); await inputs.nth(1).fill(fingerprint); await inputs.nth(2).fill(identifier); await inputs.nth(3).fill(password)
+    await box.locator('summary').click(); await inputs.nth(0).fill(url); await inputs.nth(1).fill(fingerprint); await inputs.nth(2).fill(identifier); await inputs.nth(3).fill(password)
     await box.getByRole('button', { name: 'Conectar' }).click()
     if (!await until(async () => (await box.getByRole('button', { name: 'Continuar' }).count()) > 0, 20000)) return { ok: false, e: await tm.page.locator('#setupMsg').textContent() }
     await tm.ev((id) => { const s = document.querySelectorAll('#setupBody select')[1]; s.value = id; s.dispatchEvent(new Event('change')) }, terminalId)

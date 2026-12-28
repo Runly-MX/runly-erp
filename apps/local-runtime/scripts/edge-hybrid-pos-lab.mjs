@@ -137,7 +137,7 @@ try {
   const probe = await T1.inv('edge_probe', { apiUrl: URL_, fingerprint: fpDisplay })
   async function wizard(t) {
     const box = t.page.locator('#setupBody'), inputs = box.locator('input')
-    await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(EDGE_ADMIN[0]); await inputs.nth(3).fill(EDGE_ADMIN[1])
+    await box.locator('summary').click(); await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(EDGE_ADMIN[0]); await inputs.nth(3).fill(EDGE_ADMIN[1])
     await box.getByRole('button', { name: 'Conectar' }).click()
     if (!await until(async () => (await box.getByRole('button', { name: 'Continuar' }).count()) > 0, 20000)) return { ok: false, e: await t.page.locator('#setupMsg').textContent() }
     await t.ev((id) => { const s = document.querySelectorAll('#setupBody select')[1]; s.value = id; s.dispatchEvent(new Event('change')) }, terminals[t.name])

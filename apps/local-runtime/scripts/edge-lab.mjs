@@ -109,7 +109,7 @@ try {
   async function wizard(t) {
     const box = t.page.locator('#setupBody')
     const inputs = box.locator('input')
-    await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(EDGE_ADMIN[0]); await inputs.nth(3).fill(EDGE_ADMIN[1])
+    await box.locator('summary').click(); await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(EDGE_ADMIN[0]); await inputs.nth(3).fill(EDGE_ADMIN[1])
     await box.getByRole('button', { name: 'Conectar' }).click()
     const terminalStep = await until(async () => (await box.getByRole('button', { name: 'Continuar' }).count()) > 0, 20000)
     if (!terminalStep) return { ok: false, e: await t.page.locator('#setupMsg').textContent() }
@@ -139,7 +139,7 @@ try {
   info('S3 wizard checklist (T1)', `${w1.checklist} | ${w1.msg}`)
 
   // ---- 19 (first look). No authority the Edge does not have: folios/quotas refused, the terminal refuses to sell ----
-  step('S19a. first download (F03-B): catalog complete from the Edge; folios are now Edge authority and, with no series configured on the Edge, answer NO_SERIES (never an invented folio); the wizard keeps the till closed', /articulos/.test(w1.checklist) && /NO_SERIES/.test(w1.checklist) && /no vendera/.test(w1.msg + (await T1.page.locator('#setupBody').textContent())), w1.checklist)
+  step('S19a. first download (F03-B): catalog complete from the Edge; folios are now Edge authority and, with no series configured on the Edge, answer NO_SERIES (never an invented folio); the wizard keeps the till closed', /artículos/.test(w1.checklist) && /Sin folios/.test(w1.checklist) && /Falta un paso/.test(w1.msg + (await T1.page.locator('#setupBody').textContent())), w1.checklist)
 
   // ---- 4-5. Operator authentication and shared catalog ----
   const l1 = await T1.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })

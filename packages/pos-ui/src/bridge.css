@@ -180,3 +180,13 @@
 }
 /* A long customer name is cut in narrow panels; tapping the sale header shows it whole (pos.js toggles data-full). */
 .customer[data-full] > span { white-space: normal; overflow-wrap: anywhere; } .customer[data-full] > span strong { display: block; }
+
+/* Linking and sign-in: theme switch beside the brand, the Edge option folded away, one status per check. */
+.lg-brand > .lg-brand { flex: 1; } .theme-switch { margin-left: auto; color: var(--ink-2); }
+.su-more > summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; color: var(--primary-ink); font-weight: 600; font-size: 14.5px; } .su-more > summary::before { content: "+"; width: 20px; font-weight: 700; } .su-more[open] > summary::before { content: "\2212"; }
+.su-body .row > .btn-lg:not(:first-child:last-child) { flex: 1; } :where(.app) .setup-grid .field small { color: var(--ink-2); font-size: 13.5px; font-weight: 450; }
+:where(.app) .setup-check li { align-items: center; } :where(.app) .setup-check li > .sub { flex-basis: 100%; order: 1; } :where(.app) .setup-check li > .btn { margin-left: auto; }
+:where(.app) .setup-users li { align-items: center; } :where(.app) .setup-users li > small { flex-basis: 100%; } .setup-users li > span.row input { width: 132px; } .setup-users li > span.row[hidden] { display: none; }
+.lg-hint:empty { display: none; }
+@media (max-height: 800px) { .app .lg-pin .keypad button { min-height: 50px; } .lg-pin { gap: 10px; } .lg-main { gap: 14px 60px; } .lg-main h1 { font-size: 28px; } .lg-clock strong { font-size: 76px; } }
+@media (max-width: 639px) { .setup-users li > span.row { width: 100%; } .setup-users li > span.row input { flex: 1; width: 0; } }

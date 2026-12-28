@@ -142,7 +142,7 @@ try {
   async function wizard(t) {
     const box = t.page.locator('#setupBody')
     const inputs = box.locator('input')
-    await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(EDGE_ADMIN[0]); await inputs.nth(3).fill(EDGE_ADMIN[1])
+    await box.locator('summary').click(); await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(EDGE_ADMIN[0]); await inputs.nth(3).fill(EDGE_ADMIN[1])
     await box.getByRole('button', { name: 'Conectar' }).click()
     const terminalStep = await until(async () => (await box.getByRole('button', { name: 'Continuar' }).count()) > 0, 20000)
     if (!terminalStep) return { ok: false, e: await t.page.locator('#setupMsg').textContent() }

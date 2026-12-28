@@ -24,6 +24,14 @@
     app.toggleAttribute('data-lite', pref('lite') === '1')
   }
   dark.addEventListener('change', applyPrefs); applyPrefs()
+  /** Light/dark switch for the screens without the "Más" panel (linking and sign-in). The panel still offers "Sistema". */
+  function themeButton() {
+    const b = h('button.iconbtn.theme-switch', { type: 'button' })
+    const draw = () => { const on = app.dataset.theme === 'dark', t = on ? 'Usar tema claro' : 'Usar tema oscuro'; b.replaceChildren(icon(on ? 'sun' : 'moon')); b.title = t; b.setAttribute('aria-label', t) }
+    b.onclick = () => { pref('theme', app.dataset.theme === 'dark' ? 'light' : 'dark'); applyPrefs(); draw() }
+    draw(); return b
+  }
+  for (const e of document.querySelectorAll('[data-theme-switch]')) e.replaceWith(themeButton())
 
   // Writing hidden with its current value still queues a mutation: only change it, or the screen observer loops.
   const show = (e, on) => { if (e.hidden === on) e.hidden = !on }
@@ -84,7 +92,7 @@
       h('div.dialog-body', {}, h('div.areas', {},
         h('section', {}, h('h3', {}, 'Vender'), item('shopping-bag', 'Venta', () => go('sale')), item('receipt-text', 'Ventas y comprobantes', press('tillSales'), 'F10'), item('rotate-ccw', 'Devolución', press('tillRefund'), 'F12'), item('printer', 'Impresiones', press('tillJobs'), 'F11')),
         h('section', {}, h('h3', {}, 'Caja'), item('wallet', 'Abrir caja', () => { skipOpen = false; go('sale') }), item('arrow-left-right', 'Entradas y salidas', press('tillMove'), 'F6'), item('calculator', 'Arqueo y corte', press('tillClose'), 'F7'), item('file-text', 'Cortes anteriores', press('tillCloses')), item('circle-alert', 'Incidencias', press('tillIncidents'))),
-        h('section', {}, h('h3', {}, 'Tienda'), item('chart-no-axes-column', 'Analítica', press('tillAnalytics')), item('printer', 'Equipos y periféricos', press('tillPrinter')), item('wifi', 'Conexión y sincronización', () => go('sync')), item('life-buoy', 'Diagnóstico para soporte', () => $('diagOpen').click()), item('user-cog', 'Cambiar de cajero', () => $('switchOp').click(), 'F3')),
+        h('section', {}, h('h3', {}, 'Tienda'), item('chart-no-axes-column', 'Analítica', press('tillAnalytics')), item('printer', 'Equipos y periféricos', press('tillPrinter')), item('wifi', 'Conexión y sincronización', () => go('sync')), item('life-buoy', 'Diagnóstico para soporte', () => $('diagOpen').click()), item('user-cog', 'Cambiar de cajero', () => $('switchOp').click(), 'F3'), item('key-round', 'Crear o cambiar un PIN', () => window.runlyAccount.pin()), item('refresh-cw', 'Renovar el permiso para vender', () => window.runlyAccount.renew())),
         h('section', {}, h('h3', {}, 'Apariencia'),
           seg('Tema', 'theme', [['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Oscuro']], pref('theme') ?? 'system'),
           seg('Tamaño de controles', 'density', [['compact', 'Compacto'], ['standard', 'Estándar'], ['touch', 'Táctil']], pref('density') ?? 'standard'),
@@ -213,7 +221,7 @@
     const off = !navigator.onLine, pend = s.pending ?? 0, nodest = s.provisioned && !s.edge && !s.instanceUrl, bad = s.revoked || s.storage?.ok === false || nodest
     const b = $('statusBtn')
     b.toggleAttribute('data-off', off || bad || pend > 0)
-    b.replaceChildren(icon(bad ? 'circle-alert' : off ? 'cloud-off' : 'wifi'), h('span', {}, bad ? (s.revoked ? 'Caja revocada' : nodest ? 'Sin destino de sincronización' : 'Revisar almacenamiento') : off ? `Sin internet${pend ? ` · ${pend} por enviar` : ''}` : pend ? `${pend} por enviar` : 'En línea'))
+    b.replaceChildren(icon(bad ? 'circle-alert' : off ? 'cloud-off' : 'wifi'), h('span', {}, bad ? (s.revoked ? 'Caja desconectada' : nodest ? 'Falta la dirección de Runly' : 'Revisar almacenamiento') : off ? `Sin internet${pend ? ` · ${pend} por enviar` : ''}` : pend ? `${pend} por enviar` : 'En línea'))
     b.setAttribute('aria-label', `${b.textContent}. Ver conexión y sincronización`)
     const u = (s.grant?.users ?? []).find((x) => x.userId === s.operator)
     const name = u?.name ?? (s.operator ? `Cajero ${s.operator.slice(-4)}` : 'Sin cajero')
@@ -245,6 +253,6 @@
     applyPrefs(); if (kept.mode && kept.mode !== pos.dataset.mode) setMode(kept.mode, false)
   }).catch(() => {})
   cartChanged(null)
-  window.runlyAirflow = { cartChanged, go, openSheet, closeSheet, setMode, lineArt, ruleName }
+  window.runlyAirflow = { cartChanged, go, openSheet, closeSheet, setMode, lineArt, ruleName, themeButton }
   window.runly.refresh() // the first refresh (app.js) ran before the later modules registered: run one with all of them
 })()

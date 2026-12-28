@@ -6,31 +6,37 @@
   // identity: identity_status; sync: sync_status().status; extra: { online, folio (pos_cart folio), quotasError, mode: 'CENTRAL'|'AUTONOMOUS'|'EDGE' }
   function readiness(identity, sync, extra = {}) {
     const items = []
-    const add = (key, label, ok, detail, fix = null, blocking = true) => items.push({ key, label, ok, detail, fix, blocking })
+    const add = (key, label, ok, detail, fix = null, blocking = true, action = null) => items.push({ key, label, ok, detail, fix, blocking, action })
     const id = identity ?? {}
-    add('identity', 'Caja vinculada', !!id.provisioned && !id.revoked,
-      id.revoked ? 'La autorizacion de esta caja fue revocada.' : id.provisioned ? 'Vinculada a la empresa y sucursal.' : 'Esta caja aun no esta vinculada.',
-      id.revoked ? 'Pide a un administrador que la vuelva a vincular.' : 'Vincula la caja con un administrador de la instancia.')
+    add('identity', 'Caja conectada a Runly', !!id.provisioned && !id.revoked,
+      id.revoked ? 'Desconectada desde Runly' : id.provisioned ? 'Conectada' : 'Aún sin conectar',
+      id.revoked ? 'Un administrador puede volver a conectarla. Tus ventas siguen guardadas aquí.' : 'Un administrador la conecta con su cuenta.', true, 'link')
     const exp = id.grant?.exp
     const left = exp ? (exp - Date.now()) / HOUR : null
-    add('authority', 'Autorizacion para vender sin conexion', left !== null && left > 0 && !id.clockRollback,
-      id.clockRollback ? 'El reloj del equipo retrocedio.' : left === null ? 'Sin autorizacion vigente.' : left <= 0 ? 'La autorizacion vencio.' : left < 24 ? `Vence en ${Math.round(left)} h.` : `Vigente ${Math.round(left / 24)} dias.`,
-      id.clockRollback ? 'Corrige la fecha y hora del equipo y conectate para renovar.' : 'Conectate a la instancia para renovar la autorizacion.')
-    add('storage', 'Almacenamiento protegido', id.storage?.ok === true && id.auditIntact !== false,
-      id.storage?.ok === false ? (id.storage.error ?? 'Error de almacenamiento.') : id.auditIntact === false ? 'La bitacora local no es consistente.' : 'Correcto.',
-      'No sigas vendiendo: restaura un respaldo o contacta soporte.')
+    add('authority', 'Permiso para vender', left !== null && left > 0 && !id.clockRollback,
+      id.clockRollback ? 'La hora del equipo retrocedió' : left === null ? 'Sin permiso todavía' : left <= 0 ? 'Venció' : left < 24 ? `Vence en ${Math.max(1, Math.round(left))} h` : `Vigente ${Math.round(left / 24)} días`,
+      id.clockRollback ? 'Corrige la fecha y la hora de este equipo; después renueva el permiso.' : 'Un administrador lo renueva con su cuenta, en un minuto. Hace falta internet.', true, 'renew')
+    if (id.provisioned && !id.revoked) {
+      const n = (id.grant?.users ?? []).filter((u) => u.enrolled).length
+      add('cashiers', 'Personas con PIN', n > 0, n > 0 ? `${n}` : 'Nadie tiene PIN', 'Crea el PIN de al menos una persona para poder entrar.', true, 'pin')
+    }
+    add('storage', 'Datos guardados en este equipo', id.storage?.ok === true && id.auditIntact !== false,
+      id.storage?.ok === false ? (id.storage.error ?? 'No se pueden leer') : id.auditIntact === false ? 'Hay registros que no coinciden' : 'Correctos',
+      'Deja de vender en este equipo y pide ayuda a soporte: hay un respaldo para recuperarlos.')
     const pj = sync?.projection
-    add('catalog', 'Catalogo y reglas comerciales', pj?.state === 'COMPLETE' && (sync?.catalogItems ?? 0) > 0,
-      pj?.state === 'COMPLETE' ? `${sync.catalogItems} articulos.` : pj?.state ? `Descarga ${String(pj.state).toLowerCase()}.` : 'Aun no se descarga.', 'Conectate y pulsa Reintentar descarga.')
+    add('catalog', 'Productos y precios', pj?.state === 'COMPLETE' && (sync?.catalogItems ?? 0) > 0,
+      pj?.state === 'COMPLETE' ? (sync.catalogItems > 0 ? `${sync.catalogItems} artículos` : 'Sin productos') : pj?.state ? 'Descarga incompleta' : 'Aún no se descargan',
+      pj?.state === 'COMPLETE' ? 'Agrega productos con precio en Runly y vuelve a descargar.' : 'Revisa el internet y pulsa Reintentar descarga.')
     if (extra.folio !== undefined) {
       const s = extra.folio?.series ?? []
       const remaining = s.reduce((n, x) => n + (x.remaining ?? 0), 0)
-      add('folio', 'Folios', s.length > 0 && remaining > 0, s.length === 0 ? 'Sin serie de folios.' : remaining > 0 ? `${remaining} folios disponibles.` : 'Se agotaron los folios.', 'Conectate para recibir un nuevo bloque de folios.')
+      add('folio', 'Folios de venta', s.length > 0 && remaining > 0, s.length === 0 ? 'Sin folios' : remaining > 0 ? `${remaining} disponibles` : 'Se terminaron',
+        s.length === 0 ? 'Créalos en Runly: Punto de venta > Administración > Cajas y pagos, botón "Sin serie". Después reintenta la descarga.' : 'Conecta la caja a internet para recibir más.')
     }
-    if (extra.quotasError) add('quotas', 'Cupos de existencias', false, String(extra.quotasError), 'Conectate para actualizar los cupos; sin ellos solo vendes lo no controlado.', false)
-    add('sync', 'Sincronizacion', !sync?.reconcile, sync?.reconcile ? 'Hay operaciones que requieren conciliacion.' : (sync?.counts?.pending ? `${sync.counts.pending} pendientes.` : 'Al dia.'), 'Un supervisor revisa la conciliacion en el ERP.', false)
-    if (extra.mode === 'EDGE') add('edge', 'Servidor Edge', !!id.edge, id.edge ? `Vinculado a ${id.edge.name ?? 'Edge'}.` : 'Esta caja no esta vinculada a un Edge.', 'Vincula el Edge con su huella.')
-    add('connection', 'Conexion', extra.online !== false, extra.online === false ? 'Sin red: solo opera con lo ya descargado.' : 'Disponible.', 'Revisa la red.', false)
+    if (extra.quotasError) add('quotas', 'Existencias reservadas', false, 'Sin actualizar', 'Conecta la caja para actualizarlas. Mientras tanto puedes vender lo que no lleva control de existencias.', false)
+    add('sync', 'Ventas enviadas a Runly', !sync?.reconcile, sync?.reconcile ? 'Hay ventas por revisar' : (sync?.counts?.pending ? `${sync.counts.pending} por enviar` : 'Al día'), 'Un supervisor las revisa en Runly: Punto de venta > Conciliación.', false)
+    if (extra.mode === 'EDGE') add('edge', 'Servidor local (Edge)', !!id.edge, id.edge ? `Conectado a ${id.edge.name ?? 'Edge'}` : 'Sin conectar', 'Conecta la caja con la huella del servidor local.')
+    add('connection', 'Internet', extra.online !== false, extra.online === false ? 'Sin conexión' : 'Disponible', 'Puedes vender con lo que ya está descargado.', false)
     const blocking = items.filter((i) => i.blocking && !i.ok)
     // `ready`: may sell (online or offline) . `identity`/`authority` missing means the wizard must restart at the connect step.
     return { ready: blocking.length === 0, blocking, items, needsLink: !id.provisioned || !!id.revoked }

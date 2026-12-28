@@ -23,11 +23,11 @@
   <main id="main">
     <section id="setup" class="setup" hidden aria-label="Vincular esta caja">
       <aside class="su-steps">
-        <div class="lg-brand" data-mark>Runly POS</div>
-        <ol><li aria-current="step"><i>1</i><span>Vincular con la tienda<small>Código o archivo de vinculación</small></span></li><li><i>2</i><span>Preparar la caja<small>Catálogo, cajeros y folios</small></span></li><li><i>3</i><span>Abrir caja<small>Fondo inicial y primera venta</small></span></li></ol>
+        <div class="lg-brand"><span class="lg-brand" data-mark>Runly POS</span><span data-theme-switch></span></div>
+        <ol id="setupSteps"></ol>
       </aside>
-      <div class="su-main"><div class="su-body">
-        <h1>Vincular esta caja</h1>
+      <div class="su-main"><div class="su-count" id="setupCount"></div><div class="su-body">
+        <h1 id="setupTitle">Conecta esta caja</h1>
         <div id="setupBody"></div>
         <div id="setupMsg" class="sub" role="status" aria-live="polite"></div>
       </div></div>
@@ -54,16 +54,16 @@
         <span class="pill" id="p-storage">Almacenamiento: -</span>
       </div>
       <div class="panel" id="commercebar" hidden aria-label="Sincronizacion comercial">
-        <div class="row"><strong id="commerceTitle">Sincronizacion con la instancia</strong><span id="commercePill" class="pill">-</span></div>
-        <div class="row"><input id="instanceUrl" placeholder="URL de la instancia (https://...)" aria-label="URL de la instancia" style="flex:1; min-width:220px" />
+        <div class="row"><strong id="commerceTitle">Ventas enviadas a Runly</strong><span id="commercePill" class="pill">-</span></div>
+        <div class="row"><input id="instanceUrl" placeholder="https://tu-tienda.com" aria-label="Dirección de tu Runly" style="flex:1; min-width:220px" />
           <button type="button" id="commerceSync" class="secondary">Sincronizar ahora</button></div>
         <div class="sub ok" id="edgeInfo" hidden></div>
         <div class="sub" id="commerceInfo"></div>
         <div class="sub" id="commerceMsg" role="status" aria-live="polite"></div>
         <div id="recoveryBox" class="alert" hidden>
-          <strong>Terminal revocada.</strong> Las ventas confirmadas en esta terminal siguen guardadas y no se pierden. Para consolidarlas, un administrador genera una autorizacion de recuperacion en el ERP (Identidad &gt; Dispositivos offline) y la pegas aqui.
-          <div class="row" style="margin-top:8px"><input id="recoveryToken" placeholder="Autorizacion de recuperacion" aria-label="Autorizacion de recuperacion" autocomplete="off" style="flex:1; min-width:220px" />
-            <button type="button" id="recoverySend">Enviar por red</button><button type="button" id="recoverySave" class="secondary">Guardar paquete para el ERP</button></div>
+          <span><strong>Esta caja fue desconectada desde Runly.</strong> Tus ventas siguen guardadas aquí. Para enviarlas, un administrador crea una autorización de recuperación en Runly (Identidad &gt; Dispositivos offline) y la pegas abajo.</span>
+          <div class="row" style="margin-top:8px"><input id="recoveryToken" placeholder="Autorización de recuperación" aria-label="Autorización de recuperación" autocomplete="off" style="flex:1; min-width:220px" />
+            <button type="button" id="recoverySend">Enviar ventas a Runly</button><button type="button" id="recoverySave" class="secondary">Guardar en un archivo</button></div>
           <div class="sub" id="recoveryMsg" role="status" aria-live="polite"></div>
         </div>
       </div>
@@ -190,6 +190,8 @@
 </div>
   <script src="pos-ui/pos-ui.js"></script>
   <script src="app.js"></script>
+  <script src="messages.js"></script>
+  <script src="account.js"></script>
   <script src="scan-engine.js"></script>
   <script src="scan.js"></script>
   <script src="pos.js"></script>

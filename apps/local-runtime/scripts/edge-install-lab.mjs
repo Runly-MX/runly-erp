@@ -129,7 +129,7 @@ try {
   await T1.launch(); await T2.launch()
   async function wizard(tm) {
     const box = tm.page.locator('#setupBody'), inputs = box.locator('input')
-    await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(ADMIN[0]); await inputs.nth(3).fill(ADMIN[1])
+    await box.locator('summary').click(); await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(ADMIN[0]); await inputs.nth(3).fill(ADMIN[1])
     await box.getByRole('button', { name: 'Conectar' }).click()
     if (!await until(async () => (await box.getByRole('button', { name: 'Continuar' }).count()) > 0, 20000)) return { ok: false, e: await tm.page.locator('#setupMsg').textContent() }
     await tm.ev((id) => { const s = document.querySelectorAll('#setupBody select')[1]; s.value = id; s.dispatchEvent(new Event('change')) }, terminals[tm.name])

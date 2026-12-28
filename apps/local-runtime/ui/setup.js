@@ -1,134 +1,144 @@
-// F02-F: first start of Runly POS on a new terminal. An administrator of the instance links the terminal without
-// typing ids or using scripts: instance URL and their credentials (used for these calls only, never stored), company,
-// outlet, terminal, validity and the operators who will use it, each enrolling a PIN on this device. Then the first
-// download (catalog, folios, quotas, receipt profile) runs here with its result shown; nothing is sold until the
-// runtime has every required resource (it refuses sales otherwise; this screen only explains why).
+// First start of Runly POS on a new terminal. An administrator links it without typing ids: address of their Runly and
+// their account (used for these calls only, never stored), outlet and register, then who will use it with a PIN each.
+// Then the first download runs here with its result shown. Every step can go back without losing what was typed. Nothing
+// is sold until the runtime has every required resource (it refuses sales otherwise; this screen only explains why).
 (() => {
   const { invoke } = window.runly
+  const { h, icon } = window.RunlyPosUI
   const $ = (id) => document.getElementById(id)
   const KEY = 'runly.instanceUrl'
-  const ERR = {
-    HTTPS_REQUIRED: 'La direccion debe empezar con https://', UNREACHABLE: 'No se pudo conectar con la instancia. Revisa la direccion y la red.',
-    TLS_CERTIFICATE_REJECTED: 'El certificado de la instancia no es valido para esa direccion. No se envio nada.', TIMEOUT: 'La instancia no respondio a tiempo.',
-    LOGIN_FAILED: 'Correo o contrasena incorrectos.', PERMISSION_DENIED: 'Tu usuario no puede aprovisionar dispositivos en esa empresa.',
-    SCHEMA_INCOMPATIBLE: 'La instancia necesita actualizarse antes de vincular cajas.', WRONG_INSTANCE: 'Esta caja ya pertenece a otra instancia.',
-    PIN_FORMAT: 'Cada PIN debe tener de 6 a 12 digitos y no repetir el mismo digito.', NO_CAPABILITIES: 'La aplicacion no tiene capacidades offline en esta instancia.',
-    REVOKED: 'Ese dispositivo fue revocado.', BAD_RESPONSE: 'Respuesta inesperada de la instancia.',
-    EDGE_FINGERPRINT_INVALID: 'La huella del servidor debe tener 64 caracteres hexadecimales (como la muestra la administracion del Edge).',
-    EDGE_MISMATCH: 'El servidor no corresponde a la huella o a la empresa indicadas. No se vinculo nada.', EDGE_LINKED: 'Esta caja ya esta vinculada a otro Edge; solo un administrador puede desvincularla.',
-    EDGE_SCOPE: 'El Edge solo vincula cajas de su propia empresa y sucursal.',
+  const STEPS = [['Conectar', 'Tu Runly y tu cuenta', 'Conecta esta caja'], ['Elegir la caja', 'Sucursal y equipo', '¿Qué caja es este equipo?'], ['Personas', 'Un PIN para cada quien', '¿Quién usará esta caja?'], ['Preparar', 'Productos y folios', 'Preparando la caja']]
+  const fresh = () => ({ url: localStorage.getItem(KEY) ?? '', fp: '', user: '', pass: '', picked: new Map() })
+  let draft = fresh(), creds = null, options = null
+
+  const field = (label, input, hint) => h('label.field', {}, h('span', {}, label), input, hint ? h('small', {}, hint) : null)
+  const action = (text, onclick, cls = 'btn-primary') => h(`button.btn.${cls}.btn-lg`, { type: 'button', onclick, textContent: text })
+  const submitBtn = (text) => h('button.btn.btn-primary.btn-lg', { type: 'submit', textContent: text })
+  const back = (to) => h('button.btn.btn-soft.btn-lg', { type: 'button', textContent: 'Atrás', onclick: () => { status(''); to() } })
+  function show(step, ...nodes) {
+    $('setupTitle').textContent = STEPS[step][2]
+    $('setupCount').textContent = `Paso ${step + 1} de ${STEPS.length}`
+    $('setupSteps').replaceChildren(...STEPS.map(([t, sub], i) => h('li', { attrs: { 'aria-current': i === step ? 'step' : null, 'data-done': i < step } }, h('i', {}, i < step ? icon('check', 16) : String(i + 1)), h('span', {}, t, h('small', {}, sub)))))
+    $('setupBody').replaceChildren(...nodes.filter(Boolean))
+    $('setupBody').parentElement.scrollTop = 0
   }
-  const msg = (e) => { const c = String(e).replace(/^Error: /, ''); return ERR[c] ?? `No se pudo completar (${c}).` }
-  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
-  const field = (label, input) => el('label', { className: 'field' }, el('span', { textContent: label }), input)
-  let creds = null, options = null
-
-  function show(...nodes) { const box = $('setupBody'); box.textContent = ''; box.append(...nodes) }
   function status(text, cls = '') { const s = $('setupMsg'); s.textContent = text; s.className = `sub ${cls}` }
+  const fail = (err) => status(window.runlyMessage(err), 'bad')
 
-  // A revoked register keeps its sales on disk; its way out is the supervised recovery on the Conexión screen. The wizard
-  // steps aside (skip) or the recovery form stays covered.
-  const recoveryButton = () => el('button', { type: 'button', id: 'setupRecovery', className: 'secondary', textContent: 'Recuperar ventas pendientes',
+  // A disconnected register keeps its sales on disk; its way out is the supervised recovery on the Conexión screen. The
+  // wizard steps aside (skip) or the recovery form stays covered.
+  const recoveryButton = () => h('button.btn.btn-soft.btn-lg', { type: 'button', id: 'setupRecovery', textContent: 'Recuperar ventas pendientes',
     onclick: async () => { delete $('setup').dataset.after; delete $('setup').dataset.relink; $('setup').dataset.skip = '1'; await window.runly.refresh(); window.runlyAirflow?.go('sync') } })
+
   function stepConnect() {
-    const url = el('input', { value: localStorage.getItem(KEY) ?? 'https://', autocomplete: 'off', spellcheck: false })
-    const user = el('input', { autocomplete: 'username', placeholder: 'correo@empresa.mx' })
-    const pass = el('input', { type: 'password', autocomplete: 'current-password' })
-    // F03-A: only for a Runly Edge (local server of the outlet). Empty = the usual instance with public certificates.
-    const fp = el('input', { autocomplete: 'off', spellcheck: false, placeholder: 'Solo si te conectas a un Edge local' })
-    const go = el('button', { type: 'submit', textContent: 'Conectar' })
-    const form = el('form', { className: 'setup-grid' }, field('Direccion de la instancia', url), field('Huella del servidor (Edge)', fp), field('Correo del administrador', user), field('Contrasena', pass), el('div', { className: 'row' }, go))
+    creds = null
+    const url = h('input', { id: 'setupUrl', value: draft.url, autocomplete: 'off', spellcheck: false, inputMode: 'url', placeholder: 'https://tu-tienda.com' })
+    // F03-A: only for a Runly Edge (local server of the outlet). Hidden for everybody else: they never need it.
+    const fp = h('input', { id: 'setupFingerprint', value: draft.fp, autocomplete: 'off', spellcheck: false })
+    const user = h('input', { id: 'setupUser', value: draft.user, autocomplete: 'username', placeholder: 'correo@empresa.mx' })
+    const pass = h('input', { id: 'setupPass', value: draft.pass, type: 'password', autocomplete: 'current-password' })
+    const go = submitBtn('Conectar')
+    const form = h('form.setup-grid', { noValidate: true },
+      field('Dirección de tu Runly', url, 'La que ves en el navegador cuando entras a Runly.'),
+      h('details.su-more', { open: !!draft.fp }, h('summary', {}, 'Mi tienda tiene un servidor local (Edge)'), field('Huella del servidor', fp, 'Aparece en la administración del servidor local. Si no sabes qué es, déjala vacía.')),
+      field('Correo del administrador', user), field('Contraseña', pass, 'Solo se usa para conectar la caja; no se guarda aquí.'), h('div.row', {}, go))
     form.onsubmit = async (e) => {
-      e.preventDefault(); go.disabled = true; status('Conectando...')
-      creds = { apiUrl: url.value.trim().replace(/\/+$/, ''), identifier: user.value.trim(), password: pass.value, edgeFingerprint: fp.value.trim() || null }
+      e.preventDefault()
+      Object.assign(draft, { url: url.value.trim(), fp: fp.value.trim(), user: user.value.trim(), pass: pass.value })
+      if (!draft.url || !draft.user || !draft.pass) return status('Escribe la dirección, tu correo y tu contraseña.', 'bad')
+      go.disabled = true; status('Conectando con tu Runly…')
+      const input = { apiUrl: draft.url.replace(/\/+$/, ''), identifier: draft.user, password: draft.pass, edgeFingerprint: draft.fp || null }
       try {
-        if (creds.edgeFingerprint) {
-          const p = await invoke('edge_probe', { apiUrl: creds.apiUrl, fingerprint: creds.edgeFingerprint })
-          status(`Edge verificado: ${p.name} (${p.mode === 'PERMANENT' ? 'instalacion local' : 'hibrido'}).`, 'ok')
-        }
-        options = await invoke('identity_provision_options', { input: creds })
+        if (input.edgeFingerprint) await invoke('edge_probe', { apiUrl: input.apiUrl, fingerprint: input.edgeFingerprint })
+        options = await invoke('identity_provision_options', { input })
         if (!options.companies?.length) throw new Error('PERMISSION_DENIED')
+        creds = { ...input, apiUrl: options.apiUrl ?? input.apiUrl } // the runtime found the API behind whatever page address was pasted
         status('')
-        if (options.companies.length === 1) return pickCompany(options.companies[0].id)
-        stepCompany()
-      } catch (err) { status(msg(err), 'bad') } finally { go.disabled = false }
+        if (options.companies.length === 1) await pickCompany(options.companies[0].id); else stepCompany()
+      } catch (err) { fail(err) } finally { go.disabled = false }
     }
-    show(el('p', { className: 'sub', textContent: 'Un administrador de la instancia vincula esta caja una sola vez. Sus datos de acceso solo se usan para esta vinculacion y no se guardan en el equipo.' }), form)
-    invoke('identity_status').then((id) => { if (id?.revoked && form.isConnected) form.before(el('div', { className: 'alert' }, el('strong', { textContent: 'Esta caja fue revocada.' }), ' Sus ventas siguen guardadas y no se pierden: recupéralas con una autorización del ERP antes de vincularla de nuevo.', el('div', { className: 'row' }, recoveryButton()))) }).catch(() => {})
-    url.focus()
+    show(0, form)
+    invoke('identity_status').then((id) => { if (id?.revoked && form.isConnected) form.before(h('div.note', {}, h('span', {}, h('strong', {}, 'Esta caja fue desconectada desde Runly. '), 'Tus ventas siguen guardadas aquí. Si quedó alguna sin enviar, recupérala primero.'), recoveryButton())) }).catch(() => {})
+    if (matchMedia('(pointer:fine)').matches) url.focus()
   }
 
   function stepCompany() {
-    const sel = el('select', {}, ...options.companies.map((c) => el('option', { value: c.id, textContent: c.name ?? c.id })))
-    const go = el('button', { type: 'button', textContent: 'Continuar', onclick: () => pickCompany(sel.value) })
-    show(el('div', { className: 'setup-grid' }, field('Empresa', sel), el('div', { className: 'row' }, go)))
+    const sel = h('select', { id: 'setupCompany' }, options.companies.map((c) => h('option', { value: c.id }, c.name ?? c.id)))
+    if (draft.companyId) sel.value = draft.companyId
+    show(1, h('div.setup-grid', {}, field('Empresa', sel), h('div.row', {}, back(stepConnect), action('Continuar', () => pickCompany(sel.value)))))
   }
 
   async function pickCompany(companyId) {
-    status('Leyendo sucursales, cajas y usuarios...')
-    try { options = { ...(await invoke('identity_provision_options', { input: { ...creds, companyId } })), companyId }; status(''); stepTerminal() } catch (err) { status(msg(err), 'bad') }
+    status('Buscando tus sucursales y cajas…')
+    try {
+      const companies = options.companies
+      options = { ...(await invoke('identity_provision_options', { input: { ...creds, companyId } })), companyId, companies }
+      if (draft.companyId !== companyId) Object.assign(draft, { companyId, branchId: null, terminalId: null, label: null, picked: new Map() })
+      status(''); stepTerminal()
+    } catch (err) { fail(err) }
   }
 
+  const toCompany = () => (options.companies.length > 1 ? stepCompany() : stepConnect())
   function stepTerminal() {
-    if (!options.outlets?.length) { show(el('div', { className: 'alert', textContent: 'La empresa no tiene sucursales del punto de venta. Crea una en el ERP (Punto de venta > Administracion) y vuelve a conectar.' })); return }
-    const outlet = el('select', {}, ...options.outlets.map((o) => el('option', { value: o.id, textContent: o.name })))
-    const terminal = el('select')
-    const warn = el('div', { className: 'sub' })
-    const label = el('input', { maxLength: 80 })
-    const validity = el('select', {}, ...[['7d', '7 dias'], ['15d', '15 dias'], ['30d', '30 dias'], ['24h', '24 horas']].map(([v, t]) => el('option', { value: v, textContent: t })))
-    const fill = () => {
-      const ts = options.terminals.filter((t) => t.outletId === outlet.value)
-      terminal.textContent = ''; terminal.append(...ts.map((t) => el('option', { value: t.id, textContent: t.name })))
-      sync()
-    }
+    if (!options.outlets?.length) return show(1, h('div.note', {}, 'Esta empresa todavía no tiene sucursales. Crea una en Runly: Punto de venta > Administración > General. Después vuelve aquí.'), h('div.row', {}, back(toCompany), action('Ya la creé, buscar otra vez', () => pickCompany(options.companyId))))
+    const outlet = h('select', { id: 'setupOutlet' }, options.outlets.map((o) => h('option', { value: o.id }, o.name)))
+    const terminal = h('select', { id: 'setupTerminal' }), warn = h('div.sub')
+    const label = h('input', { id: 'setupLabel', maxLength: 80 })
+    const validity = h('select', { id: 'setupValidity' }, [['7d', '7 días'], ['15d', '15 días'], ['30d', '30 días'], ['24h', '24 horas']].map(([value, t]) => h('option', { value }, t)))
+    const next = action('Continuar', () => { keep(); if (terminal.value) stepOperators() })
+    const keep = () => Object.assign(draft, { branchId: outlet.value, terminalId: terminal.value, label: label.value.trim(), validity: validity.value })
     const sync = () => {
       const t = options.terminals.find((x) => x.id === terminal.value)
-      label.value = t ? `${t.name} (Windows)` : ''
-      warn.textContent = !t ? 'Esta sucursal no tiene cajas: crea una en el ERP.' : t.deviceSeries ? `Serie de folios del dispositivo: ${t.deviceSeries}` : 'Esta caja no tiene serie de folios del dispositivo: creala en el ERP (Punto de venta > Folios y cupos) antes de vender sin conexion.'
-      warn.className = `sub ${t?.deviceSeries ? 'ok' : 'warn'}`
+      label.value = t ? `${t.name} (${/Android/i.test(navigator.userAgent) ? 'Android' : 'Windows'})` : ''
+      warn.textContent = !t ? 'Esta sucursal todavía no tiene cajas. Crea una en Runly: Punto de venta > Administración > Cajas y pagos.' : t.deviceSeries ? `Serie de folios del dispositivo: ${t.deviceSeries}` : 'A esta caja le faltan sus folios. Créalos en Runly: Punto de venta > Administración > Cajas y pagos, botón "Sin serie". Sin ellos no podrá cobrar.'
+      warn.className = `sub ${t?.deviceSeries ? 'ok' : 'warn'}`; next.disabled = !t
     }
-    outlet.onchange = fill; terminal.onchange = sync; fill()
-    const next = el('button', { type: 'button', textContent: 'Continuar', onclick: () => { if (!terminal.value) return; stepOperators({ branchId: outlet.value, terminalId: terminal.value, label: label.value.trim() || 'Caja', validity: validity.value }) } })
-    show(el('div', { className: 'setup-grid' }, field('Sucursal', outlet), field('Caja', terminal), warn, field('Nombre de este equipo', label), field('Vigencia sin conexion', validity), el('div', { className: 'row' }, next)))
+    const fill = () => { terminal.replaceChildren(...options.terminals.filter((t) => t.outletId === outlet.value).map((t) => h('option', { value: t.id }, t.name))); sync() }
+    outlet.onchange = fill; terminal.onchange = sync
+    if (options.outlets.some((o) => o.id === draft.branchId)) outlet.value = draft.branchId
+    fill()
+    if (options.terminals.some((t) => t.id === draft.terminalId && t.outletId === outlet.value)) { terminal.value = draft.terminalId; sync(); if (draft.label) label.value = draft.label }
+    if (draft.validity) validity.value = draft.validity
+    show(1, h('div.setup-grid', {}, field('Sucursal', outlet), field('Caja', terminal), warn, field('Nombre de este equipo', label), field('Puede vender sin internet durante', validity, 'Al terminar ese tiempo, un administrador renueva el permiso con su cuenta.'),
+      h('div.row', {}, back(() => { keep(); toCompany() }), next)))
   }
 
-  function stepOperators(target) {
+  function stepOperators() {
     const users = options.users ?? []
-    if (!users.length) { show(el('div', { className: 'alert', textContent: 'Nadie en esta empresa tiene permisos del punto de venta. Asigna un rol con permisos de caja en el ERP.' })); return }
+    if (!users.length) return show(2, h('div.note', {}, 'Nadie en esta empresa tiene permiso para vender. Asigna un rol de caja en Runly: Identidad > Usuarios. Después vuelve aquí.'), h('div.row', {}, back(stepTerminal), action('Ya lo asigné, buscar otra vez', () => pickCompany(options.companyId))))
     const rows = users.map((u) => {
-      const on = el('input', { type: 'checkbox' })
-      const pin = el('input', { type: 'password', inputMode: 'numeric', autocomplete: 'off', placeholder: 'PIN', maxLength: 12, disabled: true })
-      const pin2 = el('input', { type: 'password', inputMode: 'numeric', autocomplete: 'off', placeholder: 'Repite el PIN', maxLength: 12, disabled: true })
-      on.onchange = () => { pin.disabled = pin2.disabled = !on.checked; if (on.checked) pin.focus() }
+      const kept = draft.picked.get(u.userId)
+      const pinInput = (placeholder, i) => h('input', { type: 'password', inputMode: 'numeric', autocomplete: 'off', placeholder, maxLength: 12, disabled: !kept, value: kept?.[i] ?? '', attrs: { 'aria-label': `${placeholder} de ${u.name ?? 'usuario'}` } })
+      const on = h('input', { type: 'checkbox', checked: !!kept }), pin = pinInput('PIN', 0), pin2 = pinInput('Repite el PIN', 1), err = h('small.bad'), pins = h('span.row', { hidden: !kept }, pin, pin2)
+      on.onchange = () => { pins.hidden = pin.disabled = pin2.disabled = !on.checked; err.textContent = ''; if (on.checked) pin.focus() }
       const sup = u.capabilities.includes('pos.session.close') || u.capabilities.includes('pos.return.create') ? ' · puede autorizar' : ''
-      return { u, on, pin, pin2, node: el('li', {}, el('label', { className: 'row' }, on, el('span', { textContent: `${u.name ?? 'Usuario'}${sup}` })), el('span', { className: 'row' }, pin, pin2)) }
+      return { u, on, pin, pin2, err, node: h('li', {}, h('label.row', {}, on, h('span', {}, `${u.name ?? 'Usuario'}${sup}`)), pins, err) }
     })
-    const go = el('button', { type: 'button', textContent: 'Vincular esta caja' })
-    go.onclick = async () => {
+    const keep = () => { draft.picked = new Map(rows.filter((r) => r.on.checked).map((r) => [r.u.userId, [r.pin.value, r.pin2.value]])) }
+    const go = action('Vincular esta caja', async () => {
       const chosen = rows.filter((r) => r.on.checked)
-      if (!chosen.length) return status('Elige al menos un operador.', 'bad')
-      const bad = chosen.find((r) => r.pin.value !== r.pin2.value)
-      if (bad) return status(`Los PIN de ${bad.u.name ?? 'un operador'} no coinciden.`, 'bad')
-      go.disabled = true; status('Vinculando la caja con la instancia...')
+      if (!chosen.length) return fail('NO_OPERATORS')
+      let bad = null
+      for (const r of chosen) { const e = !window.runlyPin.valid(r.pin.value) ? 'PIN_FORMAT' : r.pin.value !== r.pin2.value ? 'PIN_DIFFERENT' : null; r.err.textContent = e ? window.runlyMessage(e) : ''; if (e) bad ??= r }
+      if (bad) { status(`Revisa el PIN de ${bad.u.name ?? 'la persona marcada'}.`, 'bad'); return bad.pin.focus() }
+      go.disabled = true; status('Conectando la caja…')
       try {
-        await invoke('identity_provision', { input: { ...creds, companyId: options.companyId, ...target, operators: chosen.map((r) => ({ userId: r.u.userId, pin: r.pin.value })) } })
-        for (const r of rows) { r.pin.value = ''; r.pin2.value = '' }
+        await invoke('identity_provision', { input: { ...creds, companyId: options.companyId, branchId: draft.branchId, terminalId: draft.terminalId, label: draft.label || 'Caja', validity: draft.validity, operators: chosen.map((r) => ({ userId: r.u.userId, pin: r.pin.value })) } })
         $('setup').dataset.after = '1'; delete $('setup').dataset.relink
         localStorage.setItem(KEY, creds.apiUrl)
-        creds = null
+        creds = null; draft = fresh() // passwords and PINs leave memory with it
         await firstDownload()
-      } catch (err) { status(msg(err), 'bad'); go.disabled = false }
-    }
-    show(el('p', { className: 'sub', textContent: 'Elige quien usara esta caja. Cada persona escribe su PIN en este equipo (6 a 12 digitos).' }), el('ul', { className: 'setup-users' }, ...rows.map((r) => r.node)), el('div', { className: 'row' }, go))
+      } catch (err) { fail(err); go.disabled = false; if (/RECOVER_PENDING_FIRST/.test(String(err)) && !$('setupRecovery')) go.after(recoveryButton()) }
+    })
+    show(2, h('p.sub', {}, 'Marca a cada persona y pídele que escriba su PIN: de 6 a 12 números que no sean todos iguales.'), h('ul.setup-users', {}, rows.map((r) => r.node)), h('div.row', {}, back(() => { keep(); stepTerminal() }), go))
   }
 
-  // Readiness step: download what is missing (idempotent, safe to repeat after an interruption), then explain every
-  // check with the way out. "Ir a la caja" is only enabled when nothing blocking is left; the runtime refuses sales anyway.
+  // Last step: download what is missing (idempotent, safe to repeat after an interruption), then explain every check with
+  // the way out. "Ir a la caja" is only enabled when nothing needs a new link; the runtime refuses sales anyway.
   async function firstDownload() {
-    const url = localStorage.getItem(KEY) ?? '' // empty: the runtime uses the address kept in the identity (D1)
-    status('Descargando catalogo, folios, cupos y formato de comprobante...')
+    status('Descargando productos, folios y formato de comprobante…')
     let r
-    try { r = await invoke('sync_run', { baseUrl: url, real: true }) } catch (err) { r = { error: String(err) } }
+    try { r = await invoke('sync_run', { baseUrl: '', real: true }) } catch (err) { r = { error: String(err) } } // empty: the address kept in the identity (D1)
     await readinessStep(r)
   }
 
@@ -136,15 +146,19 @@
     const identity = await invoke('identity_status').catch(() => null)
     const st = (await invoke('sync_status').catch(() => null))?.status
     const c = run?.summary?.commercial ?? {}
-    const folio = c.folio ? { series: c.folio.ok ? [{ remaining: Math.max(0, (c.folio.to ?? 0) - (c.folio.from ?? 0) + 1) }] : [] } : undefined
+    const folio = c.folio ? { error: c.folio.error, series: c.folio.ok ? [{ remaining: c.folio.remaining ?? Math.max(0, (c.folio.to ?? 0) - (c.folio.from ?? 0) + 1) }] : [] } : undefined
     const r = window.runlyReadiness.readiness(identity, st, { online: navigator.onLine, folio, quotasError: c.quotas?.error, mode: identity?.edge ? 'EDGE' : 'CENTRAL' })
-    const why = run && !run.summary ? msg(run.error ?? 'UNREACHABLE') : null
-    show(el('ul', { className: 'setup-check' }, ...r.items.map((i) => el('li', {}, el('span', { textContent: i.label }), el('span', { className: `pill ${i.ok ? 'ok' : i.blocking ? 'bad' : 'warn'}`, textContent: i.detail }), i.ok || !i.fix ? '' : el('span', { className: 'sub', textContent: i.fix })))),
-      el('p', { className: `sub ${r.ready ? 'ok' : 'warn'}`, textContent: r.ready ? 'La caja esta lista. Un operador inicia sesion con su PIN.' : `La caja no vendera hasta resolver: ${r.blocking.map((b) => b.label.toLowerCase()).join(', ')}.${why ? ` ${why}` : ''}` }),
-      el('div', { className: 'row' }, el('button', { type: 'button', className: r.ready ? 'secondary' : '', textContent: 'Reintentar descarga', onclick: firstDownload }),
-        identity?.revoked ? recoveryButton() : '',
-        r.needsLink ? el('button', { type: 'button', className: 'secondary', textContent: 'Vincular de nuevo', onclick: () => { delete $('setup').dataset.after; $('setup').dataset.relink = '1'; stepConnect() } }) : '',
-        el('button', { type: 'button', textContent: 'Ir a la caja', disabled: r.needsLink, onclick: () => { delete $('setup').dataset.after; $('setup').dataset.skip = '1'; window.runly.refresh() } })))
+    const why = run && !run.summary ? window.runlyMessage(run.error ?? 'UNREACHABLE') : null
+    const FIX = { renew: ['Renovar', () => window.runlyAccount.renew(firstDownload)], pin: ['Crear PIN', () => window.runlyAccount.pin(readinessStep)] }
+    const failing = r.items.filter((i) => !i.ok), good = r.items.filter((i) => i.ok)
+    const row = (i) => h('li', {}, h('span', {}, i.label), h(`span.pill.${i.ok ? 'ok' : i.blocking ? 'bad' : 'warn'}`, {}, i.detail), i.ok || !i.fix ? null : h('span.sub', {}, i.fix), !i.ok && FIX[i.action] ? h('button.btn.btn-soft', { type: 'button', textContent: FIX[i.action][0], onclick: FIX[i.action][1] }) : null)
+    show(3, h('p', { className: `lead ${r.ready ? 'ok' : ''}` }, r.ready ? 'La caja está lista. Cada persona entra con su PIN.' : `Falta un paso para poder vender: ${r.blocking.map((b) => b.label.toLowerCase()).join(', ')}.${why ? ` ${why}` : ''}`),
+      h('ul.setup-check', {}, [...failing, ...good].map(row)),
+      h('div.row', {}, h(`button.btn.btn-lg.${r.ready ? 'btn-soft' : 'btn-primary'}`, { type: 'button', textContent: 'Reintentar descarga', onclick: firstDownload }),
+        identity?.revoked ? recoveryButton() : null,
+        r.needsLink ? h('button.btn.btn-soft.btn-lg', { type: 'button', textContent: 'Vincular de nuevo', onclick: () => { delete $('setup').dataset.after; $('setup').dataset.relink = '1'; draft = fresh(); stepConnect() } }) : null,
+        h(`button.btn.btn-lg.${r.ready ? 'btn-primary' : 'btn-soft'}`, { type: 'button', textContent: 'Ir a la caja', disabled: r.needsLink, onclick: () => { delete $('setup').dataset.after; $('setup').dataset.skip = '1'; window.runly.refresh() } })))
+    if (r.ready) $('setupTitle').textContent = 'Todo listo para vender'
     status('')
   }
 

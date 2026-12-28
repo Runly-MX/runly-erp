@@ -192,7 +192,7 @@ try {
   await page.evaluate(() => window.runly.refresh()); await sleep(500)
   const pill = await page.evaluate(() => document.getElementById('commercePill').textContent)
   await shot('till-consolidated')
-  step('L15. the retry from "Sincronizar ahora" replays the same operations; verified acks consolidate everything (0 pending)', Boolean(st15) && /Por consolidar: 0/.test(pill), `${JSON.stringify(st15?.status)} | ${pill}`)
+  step('L15. the retry from "Sincronizar ahora" replays the same operations; verified acks consolidate everything (0 pending)', Boolean(st15) && /Todo enviado/.test(pill), `${JSON.stringify(st15?.status)} | ${pill}`)
 
   // ---- 16-23. ERP verification of terminal 1 ----
   const after = await effects()
@@ -236,7 +236,7 @@ try {
   await toSync(); if (await page.inputValue('#instanceUrl') !== B.apiUrl) await page.fill('#instanceUrl', B.apiUrl) /* D1: a linked register shows its stored address, read-only */; await page.fill('#recoveryToken', auth25.body.data?.token ?? '')
   await shot('till-revoked-recovery')
   await tap(page, '#recoverySend')
-  const recMsg = await until(async () => { const t = await page.evaluate(() => document.getElementById('recoveryMsg').textContent); return /Recuperacion entregada/.test(t) && t }, 30000, 300)
+  const recMsg = await until(async () => { const t = await page.evaluate(() => document.getElementById('recoveryMsg').textContent); return /Recuperación entregada/.test(t) && t }, 30000, 300)
   await shot('till-recovery-delivered')
   const inboxT2 = await B.db.posCommerceInbox.findMany({ where: { companyId: A, deviceId: devices.t2 } })
   const pre = inboxT2.filter((r) => r.state === 'APPLIED').length, post = inboxT2.filter((r) => r.state === 'RECONCILE' && r.reasonCode === 'AFTER_REVOCATION')
