@@ -46,7 +46,7 @@ export function createPosRefundQuoteService({prisma}) {
       for(const d of documents){
         const original=await tx.catalogStockMovement.findFirst({where:{companyId,sourceType:'POS_SALE',sourceId:orderId,sourceLineId:d.line.id,balanceApplied:true}});
         result.push({orderLineId:d.line.id,quantity:d.quantity,amount:d.amount,subtotalAmount:d.subtotalAmount,taxAmount:d.taxAmount,
-          restock:d.restock,stockRestorable:Boolean(original),stockMessage:original?null:'Sin salida comercial registrada: no se crearán existencias.'});
+          restock:d.restock,stockRestorable:Boolean(original),stockMessage:original?null:'Este artículo no descontó existencias al venderse, así que tampoco se regresan.'});
       }
       return commerceDto({orderId,expectedVersion:order.version,currency:order.currency,lines:result,totalAmount:amount(total),
         taxAmount:amount(sum(documents,'taxAmount')),subtotalAmount:amount(sum(documents,'subtotalAmount')),payments});

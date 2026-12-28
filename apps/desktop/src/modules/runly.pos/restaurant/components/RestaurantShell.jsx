@@ -8,7 +8,7 @@ import PosContextGate from '../../retail/components/PosContextGate.jsx'
 import { PosViewToggle } from '../../components/PosThemeScope.jsx'
 import { useOnline } from '../../retail/components/PosOperationBar.jsx'
 import { useRetailContext } from '../../retail/hooks/useRetailContext.js'
-import { classifyPosError } from '../../retail/lib/retailErrors.js'
+import { classifyPosReadError } from '../../retail/lib/retailErrors.js'
 
 const ADMIN_PATH = '/app/m/runly.pos/pos/admin'
 const CAJA_PATH = '/app/m/runly.pos/pos/caja'
@@ -34,7 +34,7 @@ export default function RestaurantShell({ title, requires, nav, children, action
   if (ctx.isPending && !context) {
     body = <div className="space-y-3 p-6" aria-label="Cargando"><Skeleton className="h-14" /><Skeleton className="h-96" /></div>
   } else if (ctx.error) {
-    const info = classifyPosError(ctx.error)
+    const info = classifyPosReadError(ctx.error)
     body = info.kind === 'forbidden'
       ? <EmptyState icon={Lock} title="No tienes acceso" description="Pide a un administrador el permiso para operar el restaurante." />
       : <ErrorState title="No se pudo cargar" description={info.message} onRetry={ctx.refetch} />

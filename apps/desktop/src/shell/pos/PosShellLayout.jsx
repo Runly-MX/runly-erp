@@ -53,7 +53,7 @@ export default function PosShellLayout() {
     ...(kiosk.enabled
       ? [{ id: 'lock', label: 'Bloquear', icon: Lock, onSelect: () => update(lockKiosk(kiosk)), pinned: true }, { id: 'exit-kiosk', label: 'Salir del kiosco', icon: Minimize2, onSelect: () => setExitOpen(true) }]
       : [{ id: 'kiosk', label: 'Modo kiosco', icon: Maximize2, onSelect: () => { lastActivity.current = Date.now(); update(enableKiosk({ ...kiosk, lockAfterMs: kiosk.lockAfterMs ?? DEFAULT_LOCK_AFTER_MS })) } }]),
-    { id: 'logout', label: 'Cerrar sesión', short: 'Salir', icon: LogOut, onSelect: () => logout(), pinned: true },
+    { id: 'logout', label: 'Cerrar sesión', short: kiosk.enabled ? undefined : 'Salir', icon: LogOut, onSelect: () => logout(), pinned: true },
   ]
 
   return (

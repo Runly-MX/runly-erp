@@ -1,15 +1,17 @@
 // apps/desktop/src/modules/runly.pos/retail/components/OrderDetailDialog.jsx
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { Button, CheckboxField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Skeleton, StatusPill, TextareaField } from '@runly/ui'
-import { Ban, KeyRound, Receipt, ReceiptText, Undo2 } from 'lucide-react'
+import { Ban, KeyRound, Receipt, ReceiptText, ShoppingBag, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { runly } from '../../../../lib/runly.js'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
 import FormDialog from '../../../runly.catalog/components/FormDialog.jsx'
 import { usePosCommand } from '../hooks/usePosCommand.js'
-import { classifyPosError } from '../lib/retailErrors.js'
-import { ORDER_STATUS_META, formatMoney, formatQuantity } from '../lib/retailRules.js'
+import { classifyPosReadError } from '../lib/retailErrors.js'
+import { ORDER_STATUS_META, formatMoney, formatQuantity, orderKey } from '../lib/retailRules.js'
+import { writeSelection } from '../lib/posSelection.js'
 import ReceiptDialog from './ReceiptDialog.jsx'
 import RefundDialog from './RefundDialog.jsx'
 import CancelSaleDialog from './CancelSaleDialog.jsx'
@@ -20,6 +22,7 @@ function when(value) {
 
 export default function OrderDetailDialog({ orderId, token, companyId, userProfile, capabilities, methods, outlets = [], onClose, onChanged }) {
   const [sub, setSub] = useState(null)
+  const navigate = useNavigate()
   const query = useQuery({
     queryKey: ['pos-retail-order-detail', orderId, token],
     queryFn: () => runly.commerce.getOrder(orderId, token),
@@ -37,6 +40,20 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
   const canRefund = capabilities.refund && netPaid > 0 && !['CANCELLED', 'REFUNDED'].includes(order.status) && !order.historicalCurrencyUnknown && !deviceAuthority
   // R06: a confirmed sale is cancelled whole while it has no refunds and its refund authority is the instance.
   const canCancelSale = capabilities.cancelSale && order?.status === 'PAID' && !order.cancellation && Number(order.refundedAmount ?? 0) === 0 && !order.refundAuthority && !order.historicalCurrencyUnknown
+  // An unfinished counter sale goes on in the register and shift that opened it.
+  const unfinished = order?.experience === 'RETAIL' && ['DRAFT', 'OPEN'].includes(order.status) && Boolean(order.terminalId)
+  const register = useQuery({
+    queryKey: ['pos-retail-context', companyId, order?.outletId, order?.terminalId, 'resume', token],
+    queryFn: () => runly.commerce.context({ outletId: order.outletId, terminalId: order.terminalId }, token),
+    enabled: Boolean(token && unfinished),
+  })
+  const shift = register.data?.data
+  const canResume = unfinished && shift?.capabilities?.charge && shift.currentSession?.id === order.sessionId
+  const resume = () => {
+    writeSelection(userProfile?.id, companyId, { outletId: order.outletId, terminalId: order.terminalId })
+    localStorage.setItem(orderKey(companyId, order.terminalId), order.id)
+    navigate('/app/m/runly.pos/pos/caja')
+  }
   const methodName = (id) => methods.find((m) => m.id === id)?.name ?? 'Pago'
   const changed = () => { query.refetch(); onChanged() }
 
@@ -47,20 +64,21 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
           <div className="shrink-0 border-b border-[hsl(var(--border))] px-6 pb-1 pt-5 pr-12">
             <DialogHeader icon={ReceiptText}>
               <DialogTitle>{order ? (restaurant ? `${order.table?.name ?? 'Cuenta'} · cuenta #${order.orderNumber}` : `Venta #${order.orderNumber}`) : 'Orden'}</DialogTitle>
-              <DialogDescription>{order ? [when(order.openedAt), order.source === 'OFFLINE_DEVICE' ? `Venta sin conexion, importada ${when(order.importedAt)}` : null, outlets.find((o) => o.id === order.outletId)?.name, restaurant && order.waiterName ? `Mesero: ${order.waiterName}` : null].filter(Boolean).join(' · ') : 'Cargando...'}</DialogDescription>
+              <DialogDescription>{order ? [when(order.openedAt), order.source === 'OFFLINE_DEVICE' ? `Venta sin conexión, importada ${when(order.importedAt)}` : null, outlets.find((o) => o.id === order.outletId)?.name, restaurant && order.waiterName ? `Mesero: ${order.waiterName}` : null].filter(Boolean).join(' · ') : 'Cargando...'}</DialogDescription>
             </DialogHeader>
           </div>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
             {query.isPending ? <Skeleton className="h-64" /> : query.isError ? (
-              <ErrorState title="No se pudo abrir la venta" description={classifyPosError(query.error).message} onRetry={query.refetch} />
+              <ErrorState title="No se pudo abrir la venta" description={classifyPosReadError(query.error).message} onRetry={query.refetch} />
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  {order.cancellation ? <StatusPill tone="danger">CANCELADO</StatusPill> : <StatusPill tone={meta.tone}>{meta.label}</StatusPill>}
+                  {order.cancellation ? <StatusPill tone="danger">Cancelada</StatusPill> : <StatusPill tone={meta.tone}>{meta.label}</StatusPill>}
                   {!order.cancellation && order.refundStatus !== 'NONE' && <StatusPill tone="warning">{order.refundStatus === 'FULL' ? 'Devuelta completa' : 'Devolución parcial'}</StatusPill>}
                   {order.historicalCurrencyUnknown && <StatusPill tone="warning">Moneda histórica desconocida: sólo consulta</StatusPill>}
                   {deviceAuthority && <StatusPill tone="neutral">Devoluciones sólo en su caja</StatusPill>}
                 </div>
+                {unfinished && register.isSuccess && !canResume && <p className="rounded-md border border-[hsl(var(--border))] px-3 py-2 text-sm text-[hsl(var(--muted-foreground))]">Esta venta quedó sin cobrar y su turno de caja ya no está abierto. {canCancel ? 'Cancélala y captúrala de nuevo si hace falta.' : 'Pide a un encargado que la cancele.'}</p>}
                 {deviceAuthority && netPaid > 0 && (
                   <p className="rounded-md border border-[hsl(var(--border))] px-3 py-2 text-sm text-[hsl(var(--muted-foreground))]">
                     Esta venta se hizo sin conexión. Sólo la caja que la cobró puede devolverla hasta que la libere; así nunca se devuelve dos veces. Si la caja se perdió o fue retirada, un administrador puede transferir la autoridad.
@@ -132,6 +150,7 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
           </div>
           <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[hsl(var(--border))] px-6 py-4 sm:flex-row sm:justify-end">
             <Button variant="outline" size="lg" onClick={onClose}>Cerrar</Button>
+            {canResume && <Button size="lg" className="sm:order-last" onClick={resume}><ShoppingBag className="h-4 w-4" aria-hidden="true" />Continuar venta</Button>}
             {canCancel && <Button variant="outline" size="lg" className="text-red-800 dark:text-red-300" onClick={() => setSub({ kind: 'cancel' })}><Ban className="h-4 w-4" aria-hidden="true" />Cancelar venta</Button>}
             {deviceAuthority && can('identity.devices.revoke') && <Button variant="outline" size="lg" onClick={() => setSub({ kind: 'authority' })}><KeyRound className="h-4 w-4" aria-hidden="true" />Transferir autoridad</Button>}
             {canCancelSale && <Button variant="outline" size="lg" className="text-red-800 dark:text-red-300" onClick={() => setSub({ kind: 'cancelSale' })}><Ban className="h-4 w-4" aria-hidden="true" />Cancelar venta</Button>}

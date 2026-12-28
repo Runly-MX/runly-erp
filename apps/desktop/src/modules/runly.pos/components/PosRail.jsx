@@ -28,6 +28,7 @@ export default function PosRail({ modules, loading = false, kiosk = false, actio
   usePosTheme()
   const { modes, appointments } = usePosNavModes({ token: session?.access_token, companyId: activeCompanyId, userId: userProfile?.id })
   const { main, more } = buildPosNavigation(modules, { modes, appointments, kiosk })
+  const phone = window.matchMedia('(max-width: 767px)').matches // a menu beside a full-width button opens off the screen
   const moreActive = more.some((i) => isActiveSection(i, pathname))
   const menuItem = (item, className) => {
     const Icon = typeof item.icon === 'string' || !item.icon ? iconOf(item) : item.icon
@@ -39,12 +40,12 @@ export default function PosRail({ modules, loading = false, kiosk = false, actio
     )
   }
   return (
-    <nav aria-label="Punto de venta" data-pos-shell="rail" className="z-20 flex shrink-0 gap-1 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 pt-1.5 pb-[calc(0.375rem+var(--sab,0px))] md:w-26 md:flex-col md:overflow-y-auto md:border-r md:border-t-0 md:px-2 md:py-4">
+    <nav aria-label="Punto de venta" data-pos-shell="rail" className="z-40 flex shrink-0 gap-1 max-md:h-(--pos-nav-h) md:z-20 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 pt-1.5 pb-[calc(0.375rem+var(--sab,0px))] md:w-26 md:flex-col md:overflow-y-auto md:border-r md:border-t-0 md:px-2 md:py-4">
       {loading && !main.length ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-13 flex-1 rounded-xl md:flex-none" />) : main.map((item, i) => {
         const active = isActiveSection(item, pathname)
         return (
           <Link key={item.id} to={item.path} aria-current={active ? 'page' : undefined} className={cn(slot, tone(active), i >= PHONE_SLOTS && 'max-md:hidden')}>
-            <Pill icon={iconOf(item)} active={active} /><span className="max-w-full truncate">{item.label}</span>
+            <Pill icon={iconOf(item)} active={active} /><span className="max-w-full truncate">{item.short ? <><span className="md:hidden">{item.short}</span><span className="max-md:hidden">{item.label}</span></> : item.label}</span>
           </Link>
         )
       })}
@@ -53,7 +54,7 @@ export default function PosRail({ modules, loading = false, kiosk = false, actio
           <DropdownMenuTrigger asChild>
             <button type="button" className={cn(slot, tone(moreActive))}><Pill icon={LayoutGrid} active={moreActive} />Más</button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="right" align="start" collisionPadding={8} className="w-60">
+          <DropdownMenuContent side={phone ? 'top' : 'right'} align={phone ? 'end' : 'start'} collisionPadding={8} className="w-60">
             {main.slice(PHONE_SLOTS).map((i) => menuItem(i, 'md:hidden'))}
             {more.map((i) => menuItem(i))}
             {more.length > 0 && actions.length > 0 && <DropdownMenuSeparator />}

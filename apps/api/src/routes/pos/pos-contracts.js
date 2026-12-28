@@ -110,7 +110,7 @@ export const printResultSchema = z.object({status:z.enum(['SUBMITTED','FAILED'])
 const filterDate=z.union([z.string().date(),z.string().datetime({offset:true})]);
 export const listOrdersSchema = z.object({ outletId: id.optional(), status: z.enum(['DRAFT','OPEN','SENT','PARTIALLY_SERVED','SERVED','PAID','CANCELLED','REFUNDED']).optional(),
   pendingPayment:z.enum(['true','false']).transform(v=>v==='true').optional(),
-  terminalId:id.optional(),experience:z.enum(['RETAIL','RESTAURANT']).optional(),search:z.string().trim().regex(/^#?\d{1,9}$/).optional(),
+  terminalId:id.optional(),experience:z.enum(['RETAIL','RESTAURANT']).optional(),hideEmpty:z.enum(['true','false']).transform(v=>v==='true').optional(),search:z.string().trim().regex(/^(#?\d{1,9}|[A-Za-z0-9-]{1,40})$/).optional(),
   from:filterDate.optional(),to:filterDate.optional(),
   page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(50) }).strict();
 

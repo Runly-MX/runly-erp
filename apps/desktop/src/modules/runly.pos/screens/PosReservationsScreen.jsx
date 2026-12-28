@@ -11,6 +11,7 @@ import { useAuth } from '../../../auth/AuthProvider'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { runly } from '../../../lib/runly'
 import FormDialog from '../../runly.catalog/components/FormDialog.jsx'
+import { readSelection } from '../retail/lib/posSelection.js'
 import { addDays, browserTimeZone, dayKey, formatKey, formatTime, keyParts, wallToInstant, zonedParts } from '../../runly.bookings/lib/bookingsTime.js'
 
 const STATUS = {
@@ -34,7 +35,7 @@ const attempt = () => `pos-seat-${crypto.randomUUID()}`
 // the Reservaciones engine (the outlet must be activated in Administración > Reservas);
 // "Llegó" opens the table's account in the same step.
 export default function PosReservationsScreen() {
-  const { session } = useAuth()
+  const { session, userProfile } = useAuth()
   const token = session?.access_token
   const { activeCompanyId } = useActiveCompany()
   const navigate = useNavigate()
@@ -45,6 +46,10 @@ export default function PosReservationsScreen() {
   const context = useQuery({ queryKey: ['pos-retail-context', activeCompanyId, 'reservas', token], queryFn: () => runly.commerce.context({}, token), enabled: Boolean(token && activeCompanyId), staleTime: 60_000 })
   const outlets = (context.data?.data?.outlets ?? []).filter((o) => ['RESTAURANT', 'HYBRID'].includes(o.mode))
   useEffect(() => { if (!outletId && outlets[0]) setOutletId(outlets[0].id) }, [outlets, outletId])
+  // Someone working in a shop outlet is told so instead of silently seeing another outlet's reservations.
+  const working = (context.data?.data?.outlets ?? []).find((o) => o.id === readSelection(userProfile?.id, activeCompanyId).outletId)
+  const [elsewhere, setElsewhere] = useState(false)
+  const shop = working?.mode === 'RETAIL' && !elsewhere && outlets.length > 0
   const tz = outlets.find((o) => o.id === outletId)?.timezone || browserTimeZone()
   const [dayChoice, setDay] = useState(null)
   const day = dayChoice ?? dayKey(new Date(), tz)
@@ -71,6 +76,14 @@ export default function PosReservationsScreen() {
       refresh()
       if (order?.tableId) navigate(`/app/m/runly.pos/pos/comandero/mesa/${order.tableId}`)
     } catch (e) { toast.error(e?.message ?? 'No se pudo recibir la reserva.') }
+  }
+
+  if (shop) {
+    return (
+      <div className="min-h-full bg-[hsl(var(--background))] p-4 sm:p-6 lg:p-8">
+        <EmptyState icon={Armchair} title={`${working.name} no atiende mesas`} description="Las reservas son para sucursales con servicio de restaurante." action={{ label: outlets.length === 1 ? `Ver las de ${outlets[0].name}` : 'Elegir otra sucursal', onClick: () => setElsewhere(true) }} />
+      </div>
+    )
   }
 
   return (

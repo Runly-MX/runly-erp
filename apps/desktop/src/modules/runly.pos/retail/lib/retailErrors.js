@@ -30,4 +30,16 @@ export function classifyPosError(error) {
   return { ...base, kind: pos.kind, code, message: pos.message ?? (error?.message || base.message) }
 }
 
+// A screen that could not be read saved nothing: the "it may have been saved" wording belongs to commands only.
+export function classifyPosReadError(error) {
+  const info = classifyPosError(error)
+  return info.kind === 'lost' ? { ...info, message: 'No pudimos conectar con Runly. Revisa tu internet y vuelve a intentarlo.' } : info
+}
+
+// A read that never answers must end in a message with a retry, not in an endless skeleton.
+export function withReadTimeout(promise, ms = 10_000) {
+  let timer
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('Sin respuesta'), { code: 'READ_TIMEOUT', status: 0 })), ms) })]).finally(() => clearTimeout(timer))
+}
+
 export { createAttemptTracker, newAttemptKey } from '../../../runly.catalog/lib/commerceCommand.js'

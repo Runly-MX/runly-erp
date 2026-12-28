@@ -26,7 +26,7 @@ import { useRetailOrder } from './hooks/useRetailOrder.js'
 import {usePendingOperations} from './hooks/usePendingOperations.js'
 import { useTicketSale } from './hooks/useTicketSale.jsx'
 import {readPending,writePending} from './lib/pendingCommands.js'
-import { classifyPosError } from './lib/retailErrors.js'
+import { classifyPosError, classifyPosReadError } from './lib/retailErrors.js'
 import { activeLines, formatMoney, itemCount, quantitiesByProduct } from './lib/retailRules.js'
 
 // Side cart from 1024 px (landscape tablet, terminal, desktop); below that
@@ -179,7 +179,7 @@ export function RetailCajaView({ device = null }) {
   if (ctx.isPending && !context) {
     body = <div className="space-y-3 p-6" aria-label="Cargando caja"><Skeleton className="h-14" /><Skeleton className="h-96" /></div>
   } else if (ctx.error) {
-    const info = classifyPosError(ctx.error)
+    const info = classifyPosReadError(ctx.error)
     body = info.kind === 'forbidden'
       ? <EmptyState icon={Lock} title="No tienes acceso a la caja" description="Pide a un administrador el permiso para operar la caja de punto de venta." />
       : <ErrorState title="No se pudo cargar la caja" description={info.message} onRetry={ctx.refetch} />
@@ -255,7 +255,8 @@ export function RetailCajaView({ device = null }) {
         onNext={() => { setCompleted(null); setCartOpen(false) }}
       />
     ) : (
-      <CartPanel sale={sale} currency={currency} canDiscount={caps.discount} onCharge={() => setDialog({ kind: 'charge' })} />
+      <CartPanel sale={sale} currency={currency} canDiscount={caps.discount} onCharge={() => setDialog({ kind: 'charge' })}
+        onPark={() => { sale.finish(); setCartOpen(false); toast.success('Venta en espera. Continúala desde Ventas.') }} />
     )
     body = (
       <div className="flex min-h-0 flex-1">
@@ -288,19 +289,21 @@ export function RetailCajaView({ device = null }) {
           onExpandedChange={setCartOpen}
           label="Venta actual"
           peekHeight={64}
-          maxHeight="85dvh"
+          bottom="var(--pos-nav-h, 0px)"
+          className="left-(--pos-nav-w,0px)"
+          maxHeight="80dvh"
           action={!cartOpen && !completed && sale.order && activeLines(sale.order).length > 0 && !sale.pending && !sale.failure && Number(sale.order.remainingAmount) > 0 ? (
             <Button size="lg" className="h-12 min-w-28 text-base font-bold sm:h-12" onClick={() => setDialog({ kind: 'charge' })}>Cobrar</Button>
           ) : null}
           handle={(
             <span className="flex w-full items-center justify-between gap-3 text-sm font-semibold text-[hsl(var(--foreground))]">
-              <span>{completed ? 'Venta cobrada' : (itemCount(sale.order) === 1 ? '1 artículo' : `${itemCount(sale.order)} artículos`)}</span>
-              <span className="inline-flex items-baseline gap-2 rounded-sm bg-(--pos-band) px-3 py-1.5 text-lg font-bold text-(--pos-band-foreground)"><span className="text-xs uppercase tracking-wide text-(--pos-band-accent)">{completed ? 'Cobrado' : 'Total'}</span>{completed ? formatMoney(completed.order.totalAmount, completed.order.currency) : formatMoney(sale.order?.remainingAmount ?? 0, sale.order?.currency ?? currency)}</span>
+              <span className="whitespace-nowrap">{completed ? 'Venta cobrada' : (itemCount(sale.order) === 1 ? '1 artículo' : `${itemCount(sale.order)} artículos`)}</span>
+              <span className="inline-flex items-baseline gap-2 rounded-sm bg-(--pos-band) px-3 py-1.5 text-lg font-bold text-(--pos-band-foreground)"><span className="text-xs uppercase tracking-wide text-(--pos-band-accent) max-sm:hidden">{completed ? 'Cobrado' : 'Total'}</span>{completed ? formatMoney(completed.order.totalAmount, completed.order.currency) : formatMoney(sale.order?.remainingAmount ?? 0, sale.order?.currency ?? currency)}</span>
             </span>
           )}
           bodyClassName="p-0"
         >
-          <div className="h-[70dvh]">{cartContent}</div>
+          <div className="h-[66dvh]">{cartContent}</div>
         </PeekSheet>
         )}
       </div>

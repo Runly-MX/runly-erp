@@ -9,7 +9,7 @@ import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { runly } from '../../../lib/runly.js'
 import PosListPage, { POS_CARD, POS_ROW_BUTTON } from '../components/PosListPage.jsx'
 import OrderDetailDialog from './components/OrderDetailDialog.jsx'
-import { classifyPosError } from './lib/retailErrors.js'
+import { classifyPosReadError } from './lib/retailErrors.js'
 import { ORDER_STATUS_META, formatMoney } from './lib/retailRules.js'
 
 const PAGE_SIZE = 25
@@ -54,6 +54,7 @@ function RetailOrdersView() {
     ...(validSearch ? { search: validSearch } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
+    hideEmpty: true,
     page,
     pageSize: PAGE_SIZE,
   }
@@ -66,7 +67,7 @@ function RetailOrdersView() {
   const rows = list.data?.data ?? []
   const pagination = list.data?.pagination
   const totalPages = pagination ? Math.max(1, Math.ceil(pagination.total / PAGE_SIZE)) : 1
-  const error = list.error ? classifyPosError(list.error) : null
+  const error = list.error ? classifyPosReadError(list.error) : null
   const activeFilters = Object.values(filters).filter(Boolean).length
   const filterDefs = [
     { key: 'dates', label: 'Fecha', type: 'daterange', fromKey: 'from', toKey: 'to' },
@@ -87,7 +88,7 @@ function RetailOrdersView() {
           <FilterBar filters={filterDefs} value={filters} onChange={setFilters} />
         </MobileFiltersSheet>
       </div>
-      {search && !validSearch && <p className="text-sm text-amber-900 dark:text-amber-300">El folio es numérico, por ejemplo 125 o #125.</p>}
+      {search && !validSearch && <p className="text-sm text-amber-900 dark:text-amber-300">Escribe el número de la venta (125) o el folio completo (CAJA-1-00000125).</p>}
 
       <div aria-busy={list.isFetching}>
         {list.isPending ? (

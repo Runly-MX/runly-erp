@@ -86,7 +86,7 @@ export default function RefundDialog({ order, token, companyId, userId, methods,
       onOpenChange={(v) => !v && !command.isPending && onClose()}
       icon={step === 'done' ? CircleCheck : Undo2}
       title={step === 'done' ? 'Devolución registrada' : `Devolver venta #${order.orderNumber}`}
-      description={step === 'select' ? (advance ? 'Devuelve un anticipo de una venta que todavía no se pagó completa.' : 'Elige qué regresa el cliente. El importe lo calcula el servidor.') : step === 'confirm' ? 'Revisa el importe calculado y confirma.' : null}
+      description={step === 'select' ? (advance ? 'Devuelve un anticipo de una venta que todavía no se pagó completa.' : 'Elige qué regresa el cliente. Calculamos el importe por ti.') : step === 'confirm' ? 'Revisa el importe calculado y confirma.' : null}
       size="lg"
       onSubmit={() => (step === 'select' ? calculate() : step === 'confirm' ? confirm() : onClose())}
       footer={(

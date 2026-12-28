@@ -6,7 +6,7 @@ import { Armchair, LayoutGrid, List, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { runly } from '../../../lib/runly.js'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
-import { classifyPosError } from '../retail/lib/retailErrors.js'
+import { classifyPosReadError } from '../retail/lib/retailErrors.js'
 import { usePosCommand } from '../retail/hooks/usePosCommand.js'
 import CommandFailureAlert from '../../runly.catalog/components/CommandFailureAlert.jsx'
 import CreateTableDialog from './components/CreateTableDialog.jsx'
@@ -82,7 +82,7 @@ function TablesBoard({ outlet, token, caps, currency, companyId, online }) {
   if (query.isPending) {
     body = <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Cargando mesas">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-2xl" />)}</div>
   } else if (query.isError && !query.data) {
-    const info = classifyPosError(query.error)
+    const info = classifyPosReadError(query.error)
     body = <ErrorState title="No se pudieron cargar las mesas" description={info.message} onRetry={query.refetch} />
   } else if (tables.length === 0) {
     body = (

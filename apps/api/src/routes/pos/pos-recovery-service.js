@@ -80,6 +80,8 @@ export function createPosRecoveryService({ prisma }) {
       if(['PAID','CANCELLED','REFUNDED'].includes(filters.status))fail('VALIDATION_ERROR','El filtro de cobro pendiente excluye estados cerrados.',400);
       where.status=filters.status??{notIn:['PAID','CANCELLED','REFUNDED']};where.totalAmount={gt:0};
     }
+    // An account opened and never used is not a sale: it only fills the history with $0.00 rows.
+    if(filters.hideEmpty)where.NOT={status:{in:['DRAFT','OPEN']},lines:{none:{voided:false}},payments:{none:{}}};
     return prisma.$transaction(async (tx) => {
       if(filters.outletId)await store.row(tx,'posOutlet',companyId,filters.outletId);
       if(filters.terminalId)await store.row(tx,'posTerminal',companyId,filters.terminalId,filters.outletId?{outletId:filters.outletId}:{});

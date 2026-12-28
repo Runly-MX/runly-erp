@@ -437,6 +437,9 @@ const SCREEN_MAP = {
   "runly.pos:/pos/admin/planos": lazy(
     () => import("../modules/runly.pos/screens/PosFloorPlannerScreen.jsx"),
   ),
+  "runly.pos:/pos/admin/comprobante": lazy(
+    () => import("../modules/runly.identity/screens/devices/ReceiptScreen.jsx"),
+  ),
   "runly.pos:/pos/reservas": lazy(
     () => import("../modules/runly.pos/screens/PosReservationsScreen.jsx"),
   ),

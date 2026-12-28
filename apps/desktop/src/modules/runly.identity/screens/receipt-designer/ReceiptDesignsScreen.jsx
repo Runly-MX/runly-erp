@@ -66,7 +66,7 @@ export default function ReceiptDesignsScreen() {
   return (
     <div className="space-y-6 p-4 md:p-6">
       <PageHeader title="Diseños de comprobante" description="Diseña los tickets de venta, devolución y corte de caja. Al publicar se crea una versión que ya no cambia: cada comprobante se reimprime siempre con la versión con la que se emitió."
-        onBack={() => navigate("/app/m/runly.identity/identity/devices")}
+        onBack={() => navigate("/app/m/runly.identity/identity/receipt")}
         actions={<div className="flex flex-wrap gap-2">
           {can("pos.receiptDesign.import") && <><input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={pickImport} aria-hidden="true" tabIndex={-1} /><Button type="button" variant="outline" onClick={() => fileRef.current?.click()} loading={importFile.isPending}><Upload className="h-4 w-4" aria-hidden="true" />Importar</Button></>}
           {can("pos.receiptDesign.create") && <Button type="button" onClick={() => setCreating(true)}><FilePlus2 className="h-4 w-4" aria-hidden="true" />Nuevo diseño</Button>}

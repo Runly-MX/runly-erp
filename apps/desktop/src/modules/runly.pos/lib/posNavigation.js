@@ -7,7 +7,7 @@ const SECTIONS = [
   { test: /^\/pos\/cocina$/, id: 'cocina', label: 'Cocina', icon: 'ChefHat', main: true, operating: true, restaurant: true },
   { test: /^\/pos\/orders$/, id: 'ventas', label: 'Ventas', icon: 'ReceiptText', main: true, operating: true },
   { test: /^\/pos\/clientes$/, id: 'clientes', label: 'Clientes', icon: 'Users', main: true },
-  { test: /^\/pos\/cotizaciones$/, id: 'cotizaciones', label: 'Cotizaciones', icon: 'FileText', main: true },
+  { test: /^\/pos\/cotizaciones$/, id: 'cotizaciones', label: 'Cotizaciones', short: 'Cotizar', icon: 'FileText', main: true },
   { test: /^\/pos\/reservas$/, id: 'reservas', label: 'Reservas', icon: 'CalendarCheck', operating: true, restaurant: true },
   { test: /^\/pos\/citas$/, id: 'citas', label: 'Citas', icon: 'CalendarClock', operating: true, appointments: true },
   { test: /^\/pos\/conciliacion$/, id: 'conciliacion', label: 'Conciliación', icon: 'ListChecks' },

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button, ConfirmDialog, CurrencyField, NumberStepper, TextField } from '@runly/ui'
-import { BadgePercent, Loader2, ShoppingCart, Trash2, Zap } from 'lucide-react'
+import { BadgePercent, CirclePause, Loader2, ShoppingCart, Trash2, Zap } from 'lucide-react'
 import CustomerPicker from './CustomerPicker.jsx'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
 import FormDialog from '../../../runly.catalog/components/FormDialog.jsx'
@@ -11,7 +11,7 @@ import { activeLines, formatMoney, formatQuantity, itemCount, grossPrice, produc
 // Current sale as the server returned it: lines, quantities and totals come
 // from the last OrderDTO. While a command runs the totals read "Actualizando"
 // and Cobrar waits for the current version.
-export default function CartPanel({ sale, currency, canDiscount, onCharge, compact = false }) {
+export default function CartPanel({ sale, currency, canDiscount, onCharge, onPark, compact = false }) {
   const { order, pending, failure } = sale
   const lines = activeLines(order)
   const [confirmClear, setConfirmClear] = useState(false)
@@ -114,7 +114,10 @@ export default function CartPanel({ sale, currency, canDiscount, onCharge, compa
         </div>
         <div className="flex gap-2 p-3">
           {lines.length > 0 && !paid && (
-            <Button variant="outline" size="lg" className="h-14" onClick={() => setConfirmClear(true)} disabled={busy}>Vaciar</Button>
+            <>
+              <Button variant="outline" className="h-14 w-16 flex-col gap-1 px-0 text-xs" onClick={() => setConfirmClear(true)} disabled={busy}><Trash2 className="h-4 w-4" aria-hidden="true" />Vaciar</Button>
+              {onPark && !sale.failure && <Button variant="outline" className="h-14 w-16 flex-col gap-1 px-0 text-xs" onClick={onPark} disabled={busy} title="Dejar en espera y atender a otra persona"><CirclePause className="h-4 w-4" aria-hidden="true" />Espera</Button>}
+            </>
           )}
           <Button size="lg" className="h-14 flex-1 text-lg font-bold disabled:bg-[hsl(var(--muted))] disabled:text-[hsl(var(--muted-foreground))] disabled:opacity-100" onClick={onCharge} disabled={!canCharge}>
             Cobrar {canCharge ? money(order.remainingAmount) : ''}

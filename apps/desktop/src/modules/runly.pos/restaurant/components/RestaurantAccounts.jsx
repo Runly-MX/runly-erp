@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { EmptyState, ErrorState, Skeleton, StatusPill, cn } from '@runly/ui'
 import { Clock, Receipt, Users } from 'lucide-react'
 import { runly } from '../../../../lib/runly.js'
-import { classifyPosError } from '../../retail/lib/retailErrors.js'
+import { classifyPosReadError } from '../../retail/lib/retailErrors.js'
 import { formatMoney } from '../../retail/lib/retailRules.js'
 import { elapsedLabel } from '../lib/restaurantRules.js'
 import AccountCheckout from './AccountCheckout.jsx'
@@ -34,7 +34,7 @@ export default function RestaurantAccounts({ token, companyId, outlet, session, 
         {list.isPending ? (
           <div className="space-y-2" aria-label="Cargando cuentas"><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
         ) : list.isError && !list.data ? (
-          <ErrorState title="No se pudieron cargar las cuentas" description={classifyPosError(list.error).message} onRetry={list.refetch} />
+          <ErrorState title="No se pudieron cargar las cuentas" description={classifyPosReadError(list.error).message} onRetry={list.refetch} />
         ) : accounts.length === 0 ? (
           <EmptyState icon={Receipt} title="No hay cuentas por cobrar" description="Las cuentas con consumo aparecen aquí en cuanto el mesero las abre." />
         ) : (

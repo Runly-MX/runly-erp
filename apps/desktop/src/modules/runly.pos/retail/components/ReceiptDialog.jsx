@@ -5,7 +5,7 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogT
 import { Bluetooth, CircleAlert, Info, Printer, Receipt, Send } from 'lucide-react'
 import { runly } from '../../../../lib/runly.js'
 import { useReceiptPrinting } from '../hooks/useReceiptPrinting.js'
-import { classifyPosError } from '../lib/retailErrors.js'
+import { classifyPosReadError } from '../lib/retailErrors.js'
 import { PRINT_STATUS_META, formatMoney, formatQuantity } from '../lib/retailRules.js'
 
 // F02-D: the series folio is the primary identifier; the legacy number is a labelled secondary reference.
@@ -51,7 +51,7 @@ export default function ReceiptDialog({ receiptId, token, onClose }) {
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           {query.isPending ? <Skeleton className="h-64" /> : query.isError ? (
-            <ErrorState title="No se pudo abrir el comprobante" description={classifyPosError(query.error).message} onRetry={query.refetch} />
+            <ErrorState title="No se pudo abrir el comprobante" description={classifyPosReadError(query.error).message} onRetry={query.refetch} />
           ) : !doc ? (
             <ErrorState title="Comprobante incompleto" description={receipt?.unavailableReason ?? 'Este comprobante histórico no tiene todos sus datos y no se puede mostrar.'} />
           ) : (

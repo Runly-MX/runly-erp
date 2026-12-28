@@ -5,7 +5,7 @@ import { Button, EmptyState, ErrorState, Input, Skeleton, StatusPill, cn } from 
 import { Barcode, Layers, PackageSearch, Search, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { runly } from '../../../../lib/runly.js'
-import { classifyPosError } from '../lib/retailErrors.js'
+import { classifyPosError, classifyPosReadError } from '../lib/retailErrors.js'
 import { MONOGRAM, formatMoney, formatQuantity, grossPrice, monogramHue, productInitials } from '../lib/retailRules.js'
 import ScanMatchesDialog from './ScanMatchesDialog.jsx'
 
@@ -136,7 +136,7 @@ export default function SellablePanel({ token, outletId, currency, inCart = {}, 
             {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-56 rounded-[20px]" />)}
           </div>
         ) : list.isError ? (
-          <ErrorState title="No se pudieron cargar los productos" description={classifyPosError(list.error).message} onRetry={list.refetch} />
+          <ErrorState title="No se pudieron cargar los productos" description={classifyPosReadError(list.error).message} onRetry={list.refetch} />
         ) : items.length === 0 ? (
           <div className="flex flex-col gap-3">
             {/* A shop without catalog can still charge a free amount. */}

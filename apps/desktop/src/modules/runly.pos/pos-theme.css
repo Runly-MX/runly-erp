@@ -153,3 +153,7 @@ body.pos-theme [data-sonner-toaster] {
 .dark .pos-theme [data-presentation="segmented"] > [role="radiogroup"] > [role="radio"][aria-checked="true"],
 .dark .pos-theme [role="tablist"] > [role="tab"][data-state="active"] { color: var(--brand-primary-on-dark); }
 .pos-theme [role="tablist"] > span[aria-hidden="true"] { display: none; }
+
+/* Room the POS navigation takes, for what is fixed to the window (the cart sheet). Zero where there is no navigation (a register by link). */
+body:has([data-pos-shell="rail"]) { --pos-nav-w: 6.5rem; }
+@media (max-width: 767px) { body:has([data-pos-shell="rail"]) { --pos-nav-w: 0px; --pos-nav-h: calc(4.75rem + var(--sab, 0px)); } }

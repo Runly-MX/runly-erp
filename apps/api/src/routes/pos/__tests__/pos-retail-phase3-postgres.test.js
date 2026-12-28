@@ -116,6 +116,9 @@ describe('Retail phase 3: real API, SDK, receipts and print attempts',{skip:!url
     const query={outletId:f.outlet.id,terminalId:f.terminal.id,experience:'RETAIL',search:String(receipt.receiptNumber),from:'2020-01-01',to:'2099-01-01',page:1,pageSize:1};
     const history=await f.client.commerce.listOrders(query,'token');assert.equal(history.pagination.total,1);assert.equal(history.data[0].lineCount,1);assert.equal(history.data[0].receiptNumber,receipt.receiptNumber);
     const draft=await order(f,{variantId:v.id});const removed=(await f.client.commerce.deleteLine(draft.id,draft.lines[0].id,{expectedVersion:draft.version},'token',options())).data;assert.equal(removed.totalAmount,'0.00');
+    const all={outletId:f.outlet.id,page:1,pageSize:50};const every=(await f.client.commerce.listOrders(all,'token')).data.map(x=>x.id);const used=(await f.client.commerce.listOrders({...all,hideEmpty:true},'token')).data.map(x=>x.id);
+    assert.ok(every.includes(draft.id)&&!used.includes(draft.id)&&used.includes(o.id),'an emptied account is hidden only when asked');
+    const folio=(await db.posReceipt.findFirst({where:{companyId:f.company.id,receiptNumber:receipt.receiptNumber}})).folioText;if(folio)assert.equal((await f.client.commerce.listOrders({...all,search:folio.toLowerCase()},'token')).data[0].id,o.id);
     await assert.rejects(f.client.commerce.listOrders({...query,from:'2026-99-01'},'token'),{code:'VALIDATION_ERROR'});
   });
 

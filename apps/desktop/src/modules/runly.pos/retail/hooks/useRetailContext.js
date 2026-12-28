@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { runly } from '../../../../lib/runly.js'
+import { withReadTimeout } from '../lib/retailErrors.js'
 import { readSelection, writeSelection } from '../lib/posSelection.js'
 
 // C0 context for the selected outlet/terminal. The selection is an explicit
@@ -16,13 +17,13 @@ export function useRetailContext({ token, companyId, userId }) {
 
   const query = useQuery({
     queryKey: ['pos-retail-context', companyId, selection.outletId, selection.terminalId, token],
-    queryFn: () => runly.commerce.context({
+    queryFn: () => withReadTimeout(runly.commerce.context({
       ...(selection.outletId ? { outletId: selection.outletId } : {}),
       ...(selection.outletId && selection.terminalId ? { terminalId: selection.terminalId } : {}),
-    }, token),
+    }, token)),
     enabled: Boolean(token && companyId),
     staleTime: 15_000,
-    retry: (count, error) => ![401, 403, 404].includes(error?.status) && count < 1, // the person is waiting: say it fast, retry is one tap
+    retry: (count, error) => ![401, 403, 404].includes(error?.status) && error?.code !== 'READ_TIMEOUT' && count < 1, // the person is waiting: say it fast, retry is one tap
   })
 
   useEffect(() => {
