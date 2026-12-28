@@ -235,7 +235,9 @@
   const acquireSale = () => window.runlyScan?.engine.acquire({ id: 'pos.sale', kind: 'ADD_PRODUCT', consumer: 'runly.pos', input: $('scan'), blocked: window.runlyScan.sensitive, normalize: { trim: true }, onScan })
   $('newCart').onclick = async () => { current = null; const r = await run('create', {}); if (r) render(r); focusScan() }
   $('suspend').onclick = async () => { const r = await run('suspend', { cartId: current.cartId }, 'Venta suspendida'); if (r) { render(null); current = null; renderHeld() } focusScan() }
-  $('cancelCart').onclick = async () => { const r = await run('cancel', { cartId: current.cartId }, 'Venta cancelada: reservas liberadas'); if (r) { render(null); current = null } focusScan() }
+  const cancelSale = async () => { const r = await run('cancel', { cartId: current.cartId }, 'Venta cancelada. Los productos quedaron disponibles.'); if (r) { render(null); current = null } focusScan() }
+  // One tap must not throw away a sale already captured; an empty one goes without asking.
+  $('cancelCart').onclick = () => { const n = current?.lines?.length ?? 0; if (!n) return cancelSale(); window.runlyAccount.dialog({ ic: 'trash', title: '¿Cancelar esta venta?', text: `Se quitan ${n === 1 ? 'su producto' : `sus ${n} productos`}. No se cobra nada.`, action: 'Sí, cancelar', keep: 'Seguir vendiendo', body: [], submit: cancelSale }) }
   $('accept').onclick = async () => { const r = await run('accept', { cartId: current.cartId }, 'Cambios aceptados'); if (r) render(r); focusScan() }
   $('prepare').onclick = async () => {
     await settled() // the mouse "Cobrar" and F9 wait for the reads like F8

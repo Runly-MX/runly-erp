@@ -135,7 +135,10 @@
         await firstDownload()
       } catch (err) { fail(err); go.disabled = false; if (/RECOVER_PENDING_FIRST/.test(String(err)) && !$('setupRecovery')) go.after(recoveryButton()) }
     })
-    show(2, h('p.sub', {}, 'Marca a cada persona y pídele que escriba su PIN: de 6 a 12 números que no sean todos iguales.'), h('ul.setup-users', {}, rows.map((r) => r.node)), h('div.row', {}, back(() => { keep(); stepTerminal() }), go))
+    // What is about to be linked, in one line, with the way back to correct it.
+    const place = [options.companies?.find((c) => c.id === options.companyId)?.name, options.outlets.find((o) => o.id === draft.branchId)?.name, options.terminals.find((t) => t.id === draft.terminalId)?.name].filter(Boolean).join(' · ')
+    show(2, h('div.setup-review', { id: 'setupReview' }, icon('store', 20), h('span', {}, h('b', {}, place), h('small', {}, `${draft.label || 'Caja'} · permiso de ${{ '7d': '7 días', '15d': '15 días', '30d': '30 días', '24h': '24 horas' }[draft.validity] ?? draft.validity}`)), h('button.linkbtn', { type: 'button', textContent: 'Cambiar', onclick: () => { keep(); stepTerminal() } })),
+      h('p.sub', {}, 'Marca a cada persona y pídele que escriba su PIN: de 6 a 12 números que no sean todos iguales.'), h('ul.setup-users', {}, rows.map((r) => r.node)), h('div.row', {}, back(() => { keep(); stepTerminal() }), go))
   }
 
   // Last step: download what is missing (idempotent, safe to repeat after an interruption), then explain every check with
@@ -155,8 +158,9 @@
     const r = window.runlyReadiness.readiness(identity, st, { online: navigator.onLine, folio, quotasError: c.quotas?.error, mode: identity?.edge ? 'EDGE' : 'CENTRAL' })
     const why = run && !run.summary ? window.runlyMessage(run.error ?? 'UNREACHABLE') : null
     const FIX = { renew: ['Renovar', () => window.runlyAccount.renew(firstDownload)], pin: ['Crear PIN', () => window.runlyAccount.pin(readinessStep)] }
+    const HELP = { identity: 'reconectar', authority: 'renovar', cashiers: 'pin', sync: 'enviar', connection: 'internet' }
     const failing = r.items.filter((i) => !i.ok), good = r.items.filter((i) => i.ok)
-    const row = (i) => h('li', {}, h('span', {}, i.label), h(`span.pill.${i.ok ? 'ok' : i.blocking ? 'bad' : 'warn'}`, {}, i.detail), i.ok || !i.fix ? null : h('span.sub', {}, i.fix), !i.ok && FIX[i.action] ? h('button.btn.btn-soft', { type: 'button', textContent: FIX[i.action][0], onclick: FIX[i.action][1] }) : null)
+    const row = (i) => h('li', {}, h('span', {}, i.label), h(`span.pill.${i.ok ? 'ok' : i.blocking ? 'bad' : 'warn'}`, {}, i.detail), i.ok || !i.fix ? null : h('span.sub', {}, i.fix), !i.ok && FIX[i.action] ? h('button.btn.btn-soft', { type: 'button', textContent: FIX[i.action][0], onclick: FIX[i.action][1] }) : null, !i.ok && HELP[i.key] && !(i.key === 'identity' && !identity?.revoked) ? h('button.linkbtn', { type: 'button', textContent: 'Cómo se resuelve', onclick: () => window.runlyHelp.open(HELP[i.key]) }) : null)
     show(3, h('p', { className: `lead ${r.ready ? 'ok' : ''}` }, r.ready ? 'La caja está lista. Cada persona entra con su PIN.' : `Falta un paso para poder vender: ${r.blocking.map((b) => b.label.toLowerCase()).join(', ')}.${why ? ` ${why}` : ''}`),
       h('ul.setup-check', {}, [...failing, ...good].map(row)),
       h('div.row', {}, h(`button.btn.btn-lg.${r.ready ? 'btn-soft' : 'btn-primary'}`, { type: 'button', textContent: 'Reintentar descarga', onclick: firstDownload }),

@@ -9,7 +9,7 @@
     return { input, node: h('div.field', {}, h('label', { htmlFor: id }, label), input, hint ? h('p', {}, hint) : null) }
   }
   /** A dialog with a form: fixed header and footer, the fields scroll. `submit` returns nothing when done, or throws. */
-  function open({ ic, title, text, body, action, submit }) {
+  function open({ ic, title, text, body, action, submit, keep = 'Cancelar' }) {
     const d = h('dialog.dialog', { attrs: { 'aria-label': title } }), msg = h('p.sub', { attrs: { role: 'status', 'aria-live': 'polite' } })
     const close = () => d.close()
     const ok = h('button.btn.btn-primary', { type: 'submit' }, action)
@@ -18,9 +18,9 @@
       try { await submit(); close() } catch (err) { msg.className = 'sub bad'; msg.textContent = window.runlyMessage(err) } finally { ok.disabled = false }
     } },
       h('header', {}, h('span.dialog-ic', {}, icon(ic, 22)), h('div', {}, h('h2', {}, title), h('p', {}, text)), h('button.iconbtn', { type: 'button', onclick: close, attrs: { 'aria-label': 'Cerrar' } }, icon('x'))),
-      h('div.dialog-body', {}, ...body, msg), h('footer', {}, btn('Cancelar', close), ok))
+      h('div.dialog-body', {}, ...body, msg), h('footer', {}, btn(keep, close), ok))
     d.append(form); d.onclose = () => d.remove()
-    document.getElementById('app').append(d); d.showModal(); form.querySelector('input,select')?.focus()
+    document.getElementById('app').append(d); d.showModal(); (form.querySelector('input,select') ?? ok).focus()
   }
   const account = () => ({ user: field('Correo del administrador', { type: 'text', autocomplete: 'username', required: true }), pass: field('Contraseña', { type: 'password', autocomplete: 'current-password', required: true }, 'Solo se usa esta vez; no se guarda en la caja.') })
   const done = (after) => { window.runly.refresh(); after?.() }

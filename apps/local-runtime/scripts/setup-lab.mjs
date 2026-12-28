@@ -73,6 +73,7 @@ try {
   await shot('2-caja')
   step('S4. the address of a page of the web app is enough to find Runly', await page.isVisible('#setupTerminal'))
   await press('Continuar'); await until(() => page.isVisible('.setup-users'))
+  step('S4b. before linking, one line says which company, outlet and register this will be', /Caja PC/.test(await page.textContent('#setupReview')) && /Mostrador · permiso de 30 días/.test(await page.textContent('#setupReview')), await page.textContent('#setupReview'))
   const person = page.locator('.setup-users li').first(); await person.locator('input[type=checkbox]').check()
   const pins = person.locator('input[type=password]')
   await pins.nth(0).fill('1234'); await pins.nth(1).fill('1234'); await press('Vincular esta caja')
@@ -109,7 +110,7 @@ try {
   const notice = await page.textContent('#lockRenew').catch(() => '')
   await page.click('#lockRenew button'); await d.getByLabel('Correo del administrador').fill('admin@example.test'); await d.getByLabel('Contraseña').fill('lab-pass'); await shot('8-renovar')
   await press('Renovar', 'dialog[open]'); const renewed = await until(async () => (await inv('identity_status')).v?.grant?.exp > soon.grant.exp && (await page.locator('dialog[open]').count()) === 0)
-  step('S9. before the authorization runs out the sign-in screen offers to renew it, and renewing works', /vence en 2 días/.test(notice) && !!renewed && !(await page.isVisible('#lockRenew')), notice)
+  step('S9. before the authorization runs out the sign-in screen offers to renew it, and renewing works', /vence en 2 días/.test(notice) && !!renewed && !!(await until(async () => !(await page.isVisible('#lockRenew')))), notice)
   // Drawn and read in one go: the next background refresh puts the real state back.
   const none = await page.evaluate((s) => { window.runlyLogin.render(s); return { title: document.querySelector('.lg-main h1').textContent, way: !!document.getElementById('lockCreatePin') } }, { ...soon, grant: { ...soon.grant, users: soon.grant.users.map((u) => ({ ...u, enrolled: false })) } })
   await shot('9-sin-pin')

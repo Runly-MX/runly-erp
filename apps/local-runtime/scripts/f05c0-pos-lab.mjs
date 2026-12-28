@@ -187,7 +187,7 @@ try {
   const heldKg = await quotaOf(got.KG)
   step('RS1. a kilogram line in an active cart reserves its quantity: available 5.000 -> 4.150 and nothing is consumed or sold', heldKg.availableMilli === 4150 && (await counts()).sale === 0, `${kgQuota0.availableMilli} -> ${heldKg.availableMilli}`)
   const cOut0 = await counts()
-  await page.click('#cancelCart'); await page.waitForFunction(() => !window.runlyPos.current, null, { timeout: 5000 })
+  await page.click('#cancelCart'); await page.getByRole('button', { name: 'Seguir vendiendo' }).click(); if (!await page.evaluate(() => window.runlyPos.current)) throw new Error('the sale was cancelled without confirming'); await page.click('#cancelCart'); await page.getByRole('button', { name: 'Sí, cancelar' }).click(); await page.waitForFunction(() => !window.runlyPos.current, null, { timeout: 5000 })
   const afterCancel = await quotaOf(got.KG), cOut1 = await counts()
   step('RS2. the operator\'s "Cancelar venta" releases the reservation locally (4.150 -> 5.000) without creating any sale, consumption, folio or outbox operation', afterCancel.availableMilli === 5000 && JSON.stringify(cOut0) === JSON.stringify(cOut1), `${heldKg.availableMilli} -> ${afterCancel.availableMilli}; ${JSON.stringify(cOut1)}`)
   await scan(got.PZ.sku); await scan(got.PZ.sku); await scan(got.PZ.sku)
