@@ -190,3 +190,9 @@
 .lg-hint:empty { display: none; }
 @media (max-height: 800px) { .app .lg-pin .keypad button { min-height: 50px; } .lg-pin { gap: 10px; } .lg-main { gap: 14px 60px; } .lg-main h1 { font-size: 28px; } .lg-clock strong { font-size: 76px; } }
 @media (max-width: 639px) { .setup-users li > span.row { width: 100%; } .setup-users li > span.row input { flex: 1; width: 0; } }
+/* Help and register configuration (offline) */
+.help-list, .config-list { display: grid; } .help-q { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 4px; text-align: left; font-weight: 600; border-bottom: 1px solid var(--line); } .help-q span { flex: 1; min-width: 0; } .help-list svg { flex: none; color: var(--ink-2); }
+.help-steps { display: grid; gap: 12px; counter-reset: s; list-style: none; padding: 0; margin: 0; } .help-steps li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; gap: 12px; font-size: 16px; line-height: 1.45; } .help-steps li::before { content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); font-weight: 700; }
+.config-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 12px 0; border-bottom: 1px solid var(--line); } .config-list li > svg { flex: none; color: var(--ink-2); } .config-list li > span { flex: 1 1 200px; min-width: 0; } .config-list b, .config-list small { display: block; } .config-list small { color: var(--ink-2); font-size: 14px; }
+.config-sure { display: flex; align-items: flex-start; gap: 10px; min-height: var(--tap); font-size: 15px; } .config-sure input { flex: none; margin-top: 2px; }
+.lg-tools { display: flex; gap: 18px; }

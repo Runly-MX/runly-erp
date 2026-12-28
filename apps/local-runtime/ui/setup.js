@@ -55,9 +55,14 @@
         creds = { ...input, apiUrl: options.apiUrl ?? input.apiUrl } // the runtime found the API behind whatever page address was pasted
         status('')
         if (options.companies.length === 1) await pickCompany(options.companies[0].id); else stepCompany()
-      } catch (err) { fail(err) } finally { go.disabled = false }
+      } catch (err) { fail(err); if (/WRONG_INSTANCE/.test(String(err)) && !$('setupReset')) go.after(h('button.btn.btn-soft.btn-lg', { type: 'button', id: 'setupReset', textContent: 'Empezar de cero', onclick: () => window.runlyConfig.reset() })) } finally { go.disabled = false }
     }
-    show(0, form)
+    // A second register of the same shop, or this one after starting over: the file brings the address, never the account.
+    const fromFile = h('button.linkbtn', { type: 'button', id: 'setupFile', textContent: 'Tengo un archivo de configuración', onclick: async () => {
+      try { const cfg = await window.runlyConfig.loadAddress(); if (!cfg) return; if (cfg.instanceUrl) { url.value = cfg.instanceUrl.replace(/\/api$/, ''); draft.url = url.value } status('Listo. Cuando la caja esté conectada, carga el mismo archivo en Más > Configuración de la caja para agregar tus impresoras y lectores.', 'ok') } catch (e) { fail(e) }
+    } })
+    show(0, form, h('div.row', {}, fromFile))
+    if (sessionStorage.getItem('runly.resetNote')) { sessionStorage.removeItem('runly.resetNote'); form.before(h('div.note', {}, h('span', {}, 'Este equipo quedó como nuevo. Cuando puedas, desconecta también la caja anterior en Runly: Identidad > Cajas conectadas.'))) }
     invoke('identity_status').then((id) => { if (id?.revoked && form.isConnected) form.before(h('div.note', {}, h('span', {}, h('strong', {}, 'Esta caja fue desconectada desde Runly. '), 'Tus ventas siguen guardadas aquí. Si quedó alguna sin enviar, recupérala primero.'), recoveryButton())) }).catch(() => {})
     if (matchMedia('(pointer:fine)').matches) url.focus()
   }

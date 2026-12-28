@@ -50,5 +50,5 @@
   }
   /** Same rule as the runtime (identity::valid_pin): saying it early is kindness, Rust is who refuses. */
   window.runlyPin = { valid: (p) => /^\d{6,12}$/.test(p) && !/^(\d)\1+$/.test(p) }
-  window.runlyAccount = { renew, pin }
+  window.runlyAccount = { renew, pin, dialog: open, field, account }
 })()

@@ -42,6 +42,7 @@
       h('button.btn.btn-primary.btn-lg', { type: 'button', id: 'lockEnter', onclick: login, style: 'width:100%' }, h('span', {}, 'Entrar')),
       h('p.lg-hint.sub', { id: 'lockMsg', attrs: { role: 'status', 'aria-live': 'polite' } }, ''),
       h('button.linkbtn', { type: 'button', id: 'lockForgot', onclick: () => window.runlyAccount.pin() }, 'Olvidé mi PIN'))
+    aside.append(h('div.lg-tools', {}, h('button.linkbtn', { type: 'button', id: 'lockHelp', onclick: () => window.runlyHelp.open() }, 'Ayuda'), h('button.linkbtn', { type: 'button', id: 'lockConfig', onclick: () => window.runlyConfig.open() }, 'Configuración')))
     // Two days left is a reminder; expired is the only thing worth doing here. Same button for both.
     const days = Math.ceil(left / 86_400_000)
     const renew = expiring ? h('div.note', { id: 'lockRenew', style: 'grid-column:1/-1' }, h('span', { style: 'flex:1' }, left <= 0 ? 'El permiso para vender venció. Un administrador lo renueva con su cuenta y listo.' : `El permiso para vender vence en ${days} ${days === 1 ? 'día' : 'días'}. Renuévalo cuando haya internet.`), h('button.btn.btn-primary', { type: 'button', onclick: () => window.runlyAccount.renew() }, 'Renovar')) : null

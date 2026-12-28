@@ -59,7 +59,7 @@ fn main() {
         "shell_update_apply",
         "identity_authorize",
         "identity_renew",
-        "identity_enroll",
+        "identity_enroll", "register_reset",
         "local_catalog_search",
         "catalog_images",
         "local_sim_create",

@@ -262,6 +262,41 @@ pub async fn identity_enroll(window: WebviewWindow, rt: Rt<'_>, identifier: Stri
     Ok(json!({ "ok": true }))
 }
 
+/// Starts over: this register stops being the one it was and the wizard comes back, for any instance. Refused while a sale is
+/// undelivered or a shift is open. A supervisor signed in here approves it, or an administrator with their own account, which
+/// also disconnects the register on the instance. A revoked or never linked register has nothing left to protect.
+#[tauri::command]
+pub async fn register_reset(window: WebviewWindow, rt: Rt<'_>, identifier: Option<String>, password: Option<String>) -> Result<Value, String> {
+    guard(&window)?;
+    let (id, base, edge_pin) = {
+        let r = lock(&rt)?;
+        if let Some(why) = r.reset_blocker()? { return Err(why.into()) }
+        let id = r.identity()?;
+        let base = r.sync_base()?;
+        let edge_pin = match &base { Some(b) => r.edge_pin_for(b)?, None => None };
+        (id, base, edge_pin)
+    };
+    let linked = id.device_id.is_some() && !id.revoked;
+    let mut disconnected = !linked;
+    match (identifier.filter(|s| !s.trim().is_empty()), password.filter(|s| !s.is_empty())) {
+        (Some(user), Some(pass)) if linked => {
+            let (base, company, device) = (base.ok_or("INSTANCE_URL_MISSING")?, id.company_id.ok_or("NOT_PROVISIONED")?, id.device_id.ok_or("NOT_PROVISIONED")?);
+            let api = Api::login(&base, &user, &pass, &company, edge_pin.as_deref()).await?;
+            let (status, body) = api.call(reqwest::Method::POST, &format!("/offline-devices/{device}/revoke"), Some(json!({ "reason": "Caja reiniciada desde el equipo", "kind": "ADMINISTRATIVE" }))).await?;
+            if !(200..300).contains(&status) && status != 410 { return Err(body["code"].as_str().map(String::from).unwrap_or_else(|| format!("HTTP_{status}"))) }
+            disconnected = true;
+        }
+        _ if linked => { let (allow, why) = lock(&rt)?.authorize("device.recover", "recover", now())?; if !allow { return Err(format!("NOT_AUTHORIZED:{why}")) } }
+        _ => {}
+    }
+    let mut r = lock(&rt)?;
+    r.reset(now())?; // checks again: a sale may have been made while the instance answered
+    crate::display::close(window.app_handle(), false);
+    crate::display::forget();
+    crate::shell_cmd::leave_kiosk(&window, r.dir());
+    Ok(json!({ "ok": true, "disconnected": disconnected }))
+}
+
 #[tauri::command]
 pub fn identity_logout(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
     guard(&window)?;

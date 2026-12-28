@@ -40,7 +40,7 @@ async function kill() {
 const wrap = (fn) => (...a) => page.evaluate(fn, a).catch((e) => ({ ok: false, e: `EVAL:${String(e).slice(0, 120)}` }))
 const inv = wrap(([c, a]) => window.runly.invoke(c, a ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })))
 const SHOTS = resolve('.artifacts/pos-redesign/setup'); mkdirSync(SHOTS, { recursive: true })
-const shot = (name) => page.screenshot({ path: join(SHOTS, `${name}.png`) })
+const shot = async (name) => { await sleep(300); return page.screenshot({ path: join(SHOTS, `${name}.png`) }) }
 const body = () => page.textContent('#setupBody'), msg = () => page.textContent('#setupMsg')
 const press = (name, root = '#setupBody') => page.locator(root).getByRole('button', { name, exact: true }).click()
 const says = (re, ms = 15000) => until(async () => { const t = await msg(); return re.test(t) && t }, ms)
@@ -114,6 +114,38 @@ try {
   const none = await page.evaluate((s) => { window.runlyLogin.render(s); return { title: document.querySelector('.lg-main h1').textContent, way: !!document.getElementById('lockCreatePin') } }, { ...soon, grant: { ...soon.grant, users: soon.grant.users.map((u) => ({ ...u, enrolled: false })) } })
   await shot('9-sin-pin')
   step('S10. with nobody enrolled the screen offers the way out', none.way, none.title)
+  // Help and configuration, from the sign-in screen and from inside.
+  await page.evaluate(() => window.runly.refresh()); await until(() => page.isVisible('#lockHelp')); await page.click('#lockHelp')
+  const topics = await page.locator('.help-list button').count(); await shot('10-ayuda'); await press('Olvidé mi PIN', 'dialog[open]'); await shot('11-ayuda-pin')
+  await press('Crear un PIN nuevo', 'dialog[open]'); const fromHelp = await until(() => page.locator('dialog[open]').getByLabel('PIN nuevo').isVisible()); await press('Cancelar', 'dialog[open]')
+  step('S11. help answers in steps without internet and its button opens the solution', topics >= 8 && !!fromHelp, `${topics} topics`)
+
+  await page.locator('#lockPin').pressSequentially('593824'); await page.click('#lockEnter'); await until(async () => (await inv('identity_status')).v?.operator)
+  const saved = await inv('pos_print', { action: 'deviceSave', args: { kind: 'PRINTER', name: 'Cocina', transport: 'TCP', host: '127.0.0.1', port: 9100, columns: 42, paper: 80, profile: 'generic-80' } })
+  const cfg = await page.evaluate(() => window.runlyConfig.build()), text = JSON.stringify(cfg)
+  step('S12. the exported file carries the address and the devices, and no PIN, key, person or authorization', cfg.kind === 'runly-pos-config' && !!cfg.instanceUrl && saved.ok && cfg.devices[0]?.name === 'Cocina' && !/pin|grant|token|secret|userId|deviceId|password|privateKey/i.test(text.replace(/drawerPin/g, '')), `${saved.ok ? '' : `printer: ${saved.e ?? saved.v?.reason} `}${text.slice(0, 400)}`)
+
+  const openConfig = async () => { await page.evaluate(() => window.runlyConfig.open()); await until(() => page.isVisible('.config-list')) }
+  const choose = async (content) => { const [c] = await Promise.all([page.waitForEvent('filechooser'), press('Elegir archivo', 'dialog[open]')]); await c.setFiles({ name: 'config.json', mimeType: 'application/json', buffer: Buffer.from(content) }) }
+  await openConfig(); await shot('12-configuracion')
+  await choose('{"kind":"otra"}'); const bad = await until(async () => { const t = await page.locator('dialog[open] [role=status]').textContent(); return /no es una configuración/.test(t) && t })
+  await choose(JSON.stringify({ ...cfg, devices: [...cfg.devices, { kind: 'PRINTER', name: 'Cocina copia', transport: 'TCP', host: '127.0.0.1', port: 9100, columns: 42, paper: 80, profile: 'generic-80' }, { kind: 'PRINTER', name: 'Mala', transport: 'TCP', host: 'no-existe.invalid', port: 9100, columns: 42, paper: 80, profile: 'generic-80' }], scanners: [{ name: 'Lector mostrador', source: 'KEYBOARD', prefix: '', suffix: 'ENTER', minLength: 4, maxLength: 40, maxGapMs: 50, symbologies: [], normalize: { trim: true, upper: false } }] }))
+  await until(() => page.locator('dialog[open]').getByText('Cargar configuración').isVisible()); await page.locator('dialog[open] footer .btn-primary').last().click()
+  await until(() => page.isVisible('#configResult')); const result = await page.textContent('#configResult'); await shot('13-cargada')
+  const profiles = (await inv('pos_doc', { action: 'scanProfiles', args: {} })).v?.profiles ?? []
+  step('S13. a foreign file is refused; a good one adds what it can and names what it could not', !!bad && profiles.some((p) => p.name === 'Lector mostrador') && /Lector mostradorAgregado/.test(result) && /CocinaYa estaba/.test(result) && /Cocina copiaAgregado/.test(result) && !/MalaAgregado/.test(result), result)
+  await press('Listo', 'dialog[open]'); await sleep(1500); await until(() => page.evaluate(() => Boolean(window.runlyConfig)))
+
+  await inv('identity_logout'); await page.evaluate(() => window.runly.refresh()); await until(() => page.isVisible('#lockConfig')); await page.click('#lockConfig'); await until(() => page.isVisible('.config-list'))
+  await press('Empezar de cero', 'dialog[open]'); await until(() => page.isVisible('#resetSure')); await shot('14-empezar-de-cero')
+  await d.getByLabel('Correo del administrador').fill('admin@example.test'); await d.getByLabel('Contraseña').fill('otra'); await press('Empezar de cero', 'dialog[open]')
+  const unsure = await until(async () => { const t = await d.locator('[role=status]').textContent(); return /Marca la casilla/.test(t) && t })
+  await page.check('#resetSure'); await press('Empezar de cero', 'dialog[open]'); const denied = await until(async () => { const t = await d.locator('[role=status]').textContent(); return /no coinciden/.test(t) && t })
+  const intact = (await inv('identity_status')).v?.provisioned
+  await d.getByLabel('Contraseña').fill('lab-pass'); await press('Empezar de cero', 'dialog[open]')
+  const clean = await until(async () => (await page.isVisible('#setupUrl')) && !(await inv('identity_status')).v?.provisioned, 30000); await shot('15-como-nueva')
+  const revoked = await B.db.offlineDevice.count({ where: { companyId: co, status: 'REVOKED' } })
+  step('S14. starting over asks twice, needs the right account, disconnects the register and returns to the first step', !!unsure && !!denied && intact === true && !!clean && revoked === 1, `unsure=${!!unsure} denied=${!!denied} intact=${intact} clean=${!!clean} revoked=${revoked}`)
 } catch (e) { failed = true; console.error('LAB ERROR', e); await shot('error').catch(() => {}) } finally {
   await kill().catch(() => {})
   await B.stop().catch(() => {})

@@ -63,6 +63,14 @@ mod tests {
     }
 }
 
+/// After a reset nobody could sign in to leave the kiosk: it ends with the register it belonged to.
+pub fn leave_kiosk(window: &WebviewWindow, dir: &std::path::Path) {
+    let mut cfg = read(dir);
+    cfg["kiosk"] = json!(false);
+    let _ = write(dir, &cfg);
+    if KIOSK.swap(false, Ordering::Relaxed) { let _ = fullscreen(window, false); }
+}
+
 /// At start: restore the kiosk lock after a restart or a crash (the register comes back as it was left).
 pub fn restore(window: &tauri::WebviewWindow, dir: &std::path::Path) {
     if read(dir)["kiosk"].as_bool() == Some(true) { KIOSK.store(true, Ordering::Relaxed); let _ = fullscreen(window, true); }

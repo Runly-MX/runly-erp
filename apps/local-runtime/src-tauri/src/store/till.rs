@@ -311,6 +311,10 @@ impl Store {
         Ok(json!({ "ok": true, "sessionId": sid, "movements": out }))
     }
 
+    pub fn till_live_count(&self) -> Result<i64, String> {
+        self.conn.query_row("SELECT COUNT(*) FROM till_session WHERE state IN ('OPEN','CLOSING')", [], |r| r.get(0)).map_err(db_err)
+    }
+
     /// Revocation or lost authority: live sessions stay (with everything they hold) but need reconciliation.
     pub fn till_mark_reconciliation(&self) -> Result<i64, String> {
         Ok(self.conn.execute("UPDATE till_session SET state='RECONCILIATION_REQUIRED' WHERE state IN ('OPEN','CLOSING')", []).map_err(db_err)? as i64)

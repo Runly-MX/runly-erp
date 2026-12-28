@@ -41,6 +41,33 @@ fn s_state(rt: &mut Runtime, lease: &str, want: &str) {
     assert_eq!(got, want, "{lease}");
 }
 
+/// Starting over never loses work: undelivered operations and an open shift refuse it, and what is left is archived, not deleted.
+#[test]
+fn reset_refuses_pending_work_and_archives_the_rest() {
+    use runly_local_runtime_lib::store::journal::{Actor, Op};
+    use serde_json::json;
+    let d = dir("reset");
+    let mut rt = Runtime::new(d.to_path_buf()).unwrap();
+    std::fs::write(d.join("shell.json"), br#"{"prefs":{"theme":"dark"}}"#).unwrap();
+    let who = Actor { user_id: "u".into(), device_id: "dev".into(), instance_id: "i".into(), company_id: "co".into(), app_id: "runly.pos".into(), grant_serial: 1, clock_high_water: 0 };
+    let op = Op { op_id: "00000000-0000-4000-8000-000000000001", op_type: "prototype.note.create", contract_version: 1, payload: json!({}) };
+    rt.store_mut().unwrap().commit(&who, &op, 5, |_| Ok(json!({}))).unwrap();
+    assert_eq!(rt.reset(10).unwrap_err(), "RESET_PENDING_WORK");
+    rt.store_mut().unwrap().conn.execute("UPDATE outbox SET state='ACKNOWLEDGED'", []).unwrap();
+    rt.store_mut().unwrap().conn.execute_batch("PRAGMA foreign_keys=OFF; INSERT INTO till_session(session_id,company_id,outlet_id,terminal_id,device_id,opened_by,open_op_id,currency,state,opened_at,body,body_mac) VALUES('s','co','o','t','dev','u','00000000-0000-4000-8000-000000000001','MXN','OPEN',1,x'00',x'00')").unwrap();
+    assert_eq!(rt.reset(11).unwrap_err(), "RESET_TILL_OPEN");
+    rt.store_mut().unwrap().conn.execute("UPDATE till_session SET state='CLOSED'", []).unwrap();
+    let key = rt.device_public_key().unwrap();
+    rt.reset(12).unwrap();
+    assert!(d.join("retired/12/store.db").is_file() && d.join("retired/12/db.master").is_file(), "the old register is archived, not deleted");
+    assert!(d.join("shell.json").is_file(), "display preferences stay");
+    let journal: i64 = rt.store_mut().unwrap().conn.query_row("SELECT COUNT(*) FROM journal", [], |r| r.get(0)).unwrap();
+    assert_eq!(journal, 0, "a new empty store is open");
+    assert_ne!(rt.device_public_key().unwrap(), key, "a new device identity");
+    drop(rt);
+    assert!(Runtime::new(d.to_path_buf()).unwrap().storage_error.is_none(), "and it opens again after a restart");
+}
+
 #[test]
 fn pin_rules_and_lockout() {
     assert!(identity::valid_pin("482913"));

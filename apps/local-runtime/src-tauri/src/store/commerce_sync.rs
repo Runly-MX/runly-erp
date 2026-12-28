@@ -250,6 +250,13 @@ impl Store {
         rows.into_iter().map(|(id, t, seq, c, s)| self.commerce_op(&id, &t, seq, &c, &s)).collect()
     }
 
+    /// Anything of any company that the instance never received , not even in a delivered recovery package. A
+    /// CONFLICT did arrive: the instance answered it and keeps the rejection.
+    pub fn undelivered(&self) -> Result<i64, String> {
+        self.conn.query_row("SELECT COUNT(*) FROM outbox o JOIN journal j USING(op_id) WHERE o.state NOT IN ('ACKNOWLEDGED','RECONCILIATION_REQUIRED','CONFLICT') \
+            AND j.local_at>COALESCE((SELECT MAX(created_at) FROM commerce_recovery WHERE delivered=1),0)", [], |r| r.get(0)).map_err(db_err)
+    }
+
     /// Commercial operations of `company` the instance never received, not even in a delivered recovery package.
     pub fn unrecovered(&self, company: &str) -> Result<i64, String> {
         self.conn.query_row(&format!("SELECT COUNT(*) FROM outbox o JOIN journal j USING(op_id) WHERE o.state IN ('PENDING','IN_FLIGHT','RETRYABLE') AND j.op_type IN {TYPES_SQL} AND j.company_id=?1 \

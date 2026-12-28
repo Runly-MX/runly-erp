@@ -580,6 +580,38 @@ impl Runtime {
         }
     }
 
+    /// Why this register cannot start over yet: work that exists nowhere else, or a shift still open.
+    pub fn reset_blocker(&self) -> Result<Option<&'static str>, String> {
+        let Some(st) = self.store.as_ref() else { return Ok(Some("STORAGE_UNAVAILABLE")) }; // unreadable: nobody can tell what it holds
+        if st.undelivered()? > 0 { return Ok(Some("RESET_PENDING_WORK")) }
+        if st.till_live_count()? > 0 { return Ok(Some("RESET_TILL_OPEN")) }
+        if st.meta("contingency")?.is_some() { return Ok(Some("RESET_CONTINGENCY")) }
+        Ok(None)
+    }
+
+    /// Back to a register that was never linked. Nothing is deleted: every sealed file moves to retired/<time>, where support
+    /// can still open it on this same computer. The display preferences (shell.json) stay.
+    pub fn reset(&mut self, now: i64) -> Result<(), String> {
+        if let Some(why) = self.reset_blocker()? { return Err(why.into()) }
+        let user = self.session.as_ref().map(|s| s.user_id.clone());
+        self.audit(now, "reset", user.as_deref())?;
+        let old = self.dir.join("retired").join(now.to_string());
+        fs::create_dir_all(&old).map_err(|e| e.to_string())?;
+        self.session = None;
+        self.store = None; // closes the database: Windows does not move an open file
+        // The identity goes first and the database key last: a kill in between leaves either an unlinked register or a
+        // database that its key still opens.
+        let rank = |n: &str| match n { "identity.json" => 0, "db.master" => 2, _ => 1 };
+        let mut names: Vec<String> = fs::read_dir(&self.dir).map_err(|e| e.to_string())?.flatten()
+            .filter(|e| e.path().is_file() || e.file_name() == "backups").map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n != "shell.json").collect();
+        names.sort_by_key(|n| rank(n));
+        let moved = names.iter().try_for_each(|n| fs::rename(self.dir.join(n), old.join(n)).map_err(|e| format!("RESET_INCOMPLETE:{e}")));
+        crate::store::EDGE_MODE.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.storage_error = None;
+        self.open_store();
+        moved
+    }
+
     pub fn backup_dir(&self) -> PathBuf {
         self.dir.join("backups")
     }

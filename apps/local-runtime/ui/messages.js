@@ -8,7 +8,7 @@
     TLS_CERTIFICATE_REJECTED: 'No pudimos comprobar que ese servidor sea el tuyo, así que no enviamos tu contraseña. Revisa la dirección, y la fecha y hora de este equipo.',
     LOGIN_FAILED: 'El correo o la contraseña no coinciden. Vuelve a escribirlos.', LOGIN_THROTTLED: 'Hubo muchos intentos seguidos. Espera unos minutos y vuelve a probar.',
     PERMISSION_DENIED: 'Tu usuario no tiene permiso para conectar cajas en esta empresa. Pídeselo a un administrador.',
-    SCHEMA_INCOMPATIBLE: 'Tu Runly necesita actualizarse antes de conectar cajas.', WRONG_INSTANCE: 'Esta caja ya pertenece a otro Runly.',
+    SCHEMA_INCOMPATIBLE: 'Tu Runly necesita actualizarse antes de conectar cajas.', WRONG_INSTANCE: 'Este equipo ya pertenece a otro Runly. Para cambiarlo, usa «Empezar de cero».',
     PIN_DIFFERENT: 'Los dos PIN no son iguales. Escríbelos otra vez.', PIN_FORMAT: 'El PIN lleva de 6 a 12 números y no pueden ser todos iguales.', NO_OPERATORS: 'Elige al menos a una persona para usar la caja.',
     NO_CAPABILITIES: 'Tu Runly todavía no permite vender desde esta aplicación.', BAD_RESPONSE: 'La respuesta no fue la esperada. Vuelve a intentarlo.',
     REVOKED: 'Esta caja fue desconectada desde Runly.', RECOVER_PENDING_FIRST: 'Esta caja guarda ventas que todavía no llegan a Runly. Recupéralas primero; después podrás volver a conectarla.',
@@ -17,8 +17,11 @@
     EXPIRED: 'El permiso para vender venció. Renuévalo y sigue vendiendo.', NO_SERIES: 'Falta crear los folios de esta caja en Runly: Punto de venta > Administración > Cajas.',
     EDGE_FINGERPRINT_INVALID: 'La huella del servidor lleva 64 letras y números. Cópiala de la administración del servidor local.',
     EDGE_MISMATCH: 'Ese servidor no coincide con la huella o con la empresa. No conectamos nada.', EDGE_LINKED: 'Esta caja ya trabaja con otro servidor local. Un administrador puede desconectarla.',
+    RESET_PENDING_WORK: 'Todavía hay ventas sin enviar. Conecta la caja a internet y espera a que diga «En línea»; después podrás empezar de cero.', RESET_TILL_OPEN: 'La caja sigue abierta. Haz el corte primero.',
+    RESET_CONTINGENCY: 'La caja está trabajando sin su servidor local. Regrésala a su operación normal primero.', RESET_CONFIRM: 'Marca la casilla para confirmar.', STORAGE_UNAVAILABLE: 'No se pueden leer los datos de este equipo. Pide ayuda a soporte antes de hacer cambios.',
+    CONFIG_INVALID: 'Ese archivo no es una configuración de Runly POS.', CONFIG_VERSION: 'Ese archivo es de otra versión de Runly POS. Actualiza la aplicación y vuelve a intentarlo.',
     EDGE_SCOPE: 'Ese servidor local solo conecta cajas de su propia sucursal.',
   }
   const code = (e) => String(e?.message ?? e).replace(/^Error: /, '')
-  window.runlyMessage = (e) => { const c = code(e); return TEXT[c] ?? `No se pudo completar. Vuelve a intentarlo; si sigue igual, comparte este código con soporte: ${c}` }
+  window.runlyMessage = (e) => { const c = code(e); if (c.startsWith('NOT_AUTHORIZED')) return 'Esto lo autoriza un supervisor o un administrador con su cuenta.'; return TEXT[c] ?? `No se pudo completar. Vuelve a intentarlo; si sigue igual, comparte este código con soporte: ${c}` }
 })()
