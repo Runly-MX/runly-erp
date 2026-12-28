@@ -97,7 +97,7 @@ Leyenda: **Probado** (implementado y probado sobre PostgreSQL real, SQLite real 
 
 ## 7. Centro de conciliación en el ERP
 
-Ubicación: Identidad > Dispositivos offline, sección "Sincronización de terminales offline" (junto a series, cupos y perfil de comprobante).
+Ubicación: Identidad > Cajas conectadas, sección "Sincronización de terminales offline" (junto a series, cupos y perfil de comprobante).
 
 - Resumen por terminal (estado y tipo de revocación, consolidadas, requieren atención, última recepción y diario), "Ver operaciones" y "Recuperación" para terminales revocadas.
 - Lista con filtro "Requieren atención" por omisión; detalle con importe, fechas original y de recepción, partidas, dependencias, huella, otras copias y el historial de decisiones con autor.
