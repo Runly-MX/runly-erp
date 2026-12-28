@@ -101,10 +101,8 @@ try {
   await B.db.posPaymentMethod.create({ data: { companyId: A, name: 'Efectivo', code: 'cash', kind: 'CASH' } })
   const [good, self, wrong] = await Promise.all([proxy(B.apiUrl, pki.good), proxy(B.apiUrl, pki.self), proxy(B.apiUrl, pki.wrong)])
   // An instance without the offline POS migrations, as the compatibility guard answers it (valid certificate).
-  const outdated = createServer(pki.good, (_req, res) => { res.writeHead(503, { 'content-type': 'application/json' }); res.end(JSON.stringify({ code: 'SCHEMA_INCOMPATIBLE', missing: ['20270203000000_pos_offline_refunds'] })) })
-  await new Promise((r) => outdated.listen(0, '127.0.0.1', r))
-  outdated.port = outdated.address().port
-  proxies = [good, self, wrong, { server: outdated }]
+  const outdated = (_req, res) => { res.writeHead(503, { 'content-type': 'application/json' }); res.end(JSON.stringify({ code: 'SCHEMA_INCOMPATIBLE', missing: ['20270203000000_pos_offline_refunds'] })) }
+  proxies = [good, self, wrong]
   const GOOD = `https://localhost:${good.port}`
   step('H0. per-run lab CA, localhost certificate, self-signed and wrong-name certificates; TLS proxies; device series', series.status === 200)
 
@@ -214,7 +212,10 @@ try {
     await T('chargeBegin', { attemptId, cartId: p.cartId, hash: p.preparedHash })
     await T('charge', { attemptId, payments: [{ method: 'CASH', tendered: '2000.00' }] })
   }
-  const incompatible = await inv('sync_run', { baseUrl: `https://localhost:${outdated.port}`, real: true })
+  // Same address (a linked register only talks to its own instance, D1): the instance itself is the one that fell behind.
+  const upToDate = good.server.listeners('request'); good.server.removeAllListeners('request'); good.server.on('request', outdated)
+  const incompatible = await inv('sync_run', { baseUrl: GOOD, real: true })
+  good.server.removeAllListeners('request'); for (const l of upToDate) good.server.on('request', l)
   const kept = (await inv('commerce_status')).v?.status
   step('H10b. an outdated instance (503 SCHEMA_INCOMPATIBLE): the terminal keeps its pending sale and reports the reason', kept?.salesPending === 1 && JSON.stringify(incompatible).includes('SCHEMA_INCOMPATIBLE'), `${kept?.salesPending} ${JSON.stringify(incompatible).slice(0, 240)}`)
   const renew = await inv('identity_renew', { apiUrl: GOOD, identifier: 'admin@example.test', password: 'lab-pass' })
@@ -235,7 +236,10 @@ try {
   const secrets = { pinCashier: PIN.cashier, pinSupervisor: PIN.supervisor, adminPassword: 'lab-pass', sessionToken: 'lab-token' }
   const metadata = { operatorName: 'Cajero', productName: 'Ñandú', folioSeries: 'LAB-H01' }
   const scan = (m) => Object.fromEntries(Object.entries(m).map(([k, t]) => [k, files.filter((p) => { const b = readFileSync(p); return enc(t).some((x) => b.includes(x)) }).map((p) => p.slice(ROOT.length + 4))]))
+  // Six digits also turn up by chance inside a timestamp or an id: such a run has more digits right beside it. A stored PIN does not.
+  const loose = (p, t) => new RegExp(`(?<![0-9a-f])${t}(?![0-9a-f])`).test(readFileSync(p).toString('latin1').replace(/\0/g, ''))
   const sec = scan(secrets), inf = scan(metadata)
+  for (const [k, t] of [['pinCashier', PIN.cashier], ['pinSupervisor', PIN.supervisor]]) sec[k] = sec[k].filter((rel) => { const p = join(ROOT, 't1', rel); if (loose(p, t)) return true; const s = readFileSync(p).toString('latin1'), i = s.indexOf(t); console.log(`INFO H13b. ${k} digits inside a longer number in ${rel}: ${JSON.stringify(s.slice(Math.max(0, i - 24), i + 24))}`); return false })
   step('H13b. no PIN, password or session token in any file of the data dir (store, WAL, backups, packages)', backup.ok && files.length > 0 && Object.values(sec).every((x) => x.length === 0), JSON.stringify(sec))
   console.log(`INFO H13b. ${files.length} files scanned; plaintext presence (catalog/identity metadata, by design or to review): ${JSON.stringify(inf)}`)
 
