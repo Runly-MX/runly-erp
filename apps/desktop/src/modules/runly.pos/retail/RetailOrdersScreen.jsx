@@ -76,7 +76,7 @@ function RetailOrdersView() {
 
   return (
     <div className="min-h-dvh space-y-5 p-4 md:p-6">
-      <PageHeader title={retailOnly ? 'Órdenes de tienda' : 'Órdenes'} description={retailOnly ? 'Ventas de mostrador: consulta, comprobantes, cancelaciones y devoluciones.' : 'Ventas de mostrador y cuentas de restaurante: consulta, comprobantes, cancelaciones y devoluciones.'} />
+      <PageHeader title="Ventas" description={retailOnly ? 'Ventas de mostrador: consulta, comprobantes, cancelaciones y devoluciones.' : 'Ventas de mostrador y cuentas de restaurante: consulta, comprobantes, cancelaciones y devoluciones.'} />
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput value={text} onChange={(e) => setText(e.target.value)} onClear={() => setText('')} placeholder="Folio, venta o comprobante" aria-label="Buscar por folio, número de venta o comprobante anterior" className="min-w-48 flex-1" />
@@ -94,10 +94,10 @@ function RetailOrdersView() {
           <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}</div>
         ) : error ? (
           error.kind === 'forbidden'
-            ? <EmptyState icon={Lock} title="No tienes acceso a las órdenes" description={error.message} />
-            : <ErrorState title="No se pudieron cargar las órdenes" description={error.message} onRetry={list.refetch} />
+            ? <EmptyState icon={Lock} title="No tienes acceso a las ventas" description={error.message} />
+            : <ErrorState title="No se pudieron cargar las ventas" description={error.message} onRetry={list.refetch} />
         ) : rows.length === 0 ? (
-          <EmptyState icon={ReceiptText} title="Sin órdenes" description={validSearch ? `No hay ventas con el folio ${validSearch}.` : 'No hay ventas con estos filtros.'} />
+          <EmptyState icon={ReceiptText} title="Sin ventas" description={validSearch ? `No hay ventas con el folio ${validSearch}.` : 'No hay ventas con estos filtros.'} />
         ) : (
           <ul className="divide-y divide-[hsl(var(--border))] overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
             {rows.map((o) => {
@@ -121,7 +121,7 @@ function RetailOrdersView() {
       </div>
 
       {pagination && pagination.total > 0 && (
-        <nav className="flex flex-wrap items-center justify-between gap-3 text-sm text-[hsl(var(--muted-foreground))]" aria-label="Paginación de órdenes">
+        <nav className="flex flex-wrap items-center justify-between gap-3 text-sm text-[hsl(var(--muted-foreground))]" aria-label="Paginación de ventas">
           <span aria-live="polite">{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, pagination.total)} de {pagination.total}</span>
           {totalPages > 1 && (
             <div className="flex items-center gap-2">

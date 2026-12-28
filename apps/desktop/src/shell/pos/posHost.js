@@ -6,6 +6,7 @@ import { getApiUrl } from '../../lib/runtimeConfig.js'
 // Modules the independent shell may open; everything else is outside the commercial surface.
 export const POS_SHELL_MODULES = Object.freeze(['runly.pos', 'runly.catalog'])
 export const POS_SHELL_HOME = '/app/m/runly.pos'
+export const isShellPathAllowed = (pathname) => POS_SHELL_MODULES.some((key) => pathname === `/app/m/${key}` || pathname.startsWith(`/app/m/${key}/`))
 
 let resolved = null
 

@@ -319,8 +319,6 @@ export function RetailCajaView({ device = null }) {
           online={online}
           capabilities={caps}
           saleInProgress={saleInProgress}
-          nav={!device}
-          onExit={device ? undefined : () => navigate('/app/home')}
           modeSwitch={mixed ? (
             <SegmentedControl ariaLabel="Mostrador o mesas" className="order-1 w-48 sm:order-none" value={tablesView ? 'mesas' : 'mostrador'} onChange={(v) => setView(v === 'mesas' ? 'mesas' : 'mostrador')}
               options={[{ value: 'mostrador', label: 'Mostrador' }, { value: 'mesas', label: 'Mesas' }]} />

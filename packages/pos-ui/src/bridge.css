@@ -82,7 +82,7 @@
 .done-prints:empty { display: none; } .done-prints .row { gap: 8px; } .done-prints strong { font-weight: 650; }
 .done-acts { grid-template-columns: 1fr; }
 .done-receipt:empty { display: none; }
-.tick circle { fill: none; stroke: var(--pay); stroke-width: 5; }
+.tick circle { fill: none; stroke: var(--ok); stroke-width: 5; }
 .ticket dl { display: grid; gap: 2px; } .ticket dd { margin: 0; }
 @media (max-width: 1023px) { #chargebox.charge-layer { padding: 0; place-items: stretch; } }
 @media (max-width: 639px) { .app .charge .methods { grid-template-columns: repeat(2, 1fr); } .app .charge .methods button { grid-column: auto; min-height: 52px; flex-direction: row; gap: 8px; } }

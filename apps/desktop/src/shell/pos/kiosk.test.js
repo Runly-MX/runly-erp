@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_LOCK_AFTER_MS, MIN_LOCK_AFTER_MS, canExitKiosk, disableKiosk, enableKiosk, lockKiosk, readKiosk, shouldLock, unlockKiosk, writeKiosk } from './kiosk.js'
-import { buildPosShellNav, isShellPathAllowed } from './posShellNav.js'
+import { isShellPathAllowed } from './posHost.js'
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) } }
 
@@ -37,18 +37,7 @@ describe('POS kiosk (F06b)', () => {
     assert.equal(canExitKiosk(undefined), false)
   })
 
-  it('the shell menu keeps to the commercial modules and groups by section', () => {
-    const moduleMap = new Map([
-      ['runly.pos', { navigation: [
-        { label: 'Caja', path: '/pos/caja' }, { label: 'Comandero', path: '/app/m/runly.pos/pos/comandero' },
-        { label: 'Analítica', path: '/pos/analitica' }, { label: 'Administración', path: '/pos/admin' },
-        { label: 'Intruso', path: '/app/m/runly.identity/identity/users' }] }],
-      ['runly.catalog', { navigation: [{ label: 'Productos', path: '/' }] }],
-      ['runly.identity', { navigation: [{ label: 'Usuarios', path: '/app/m/runly.identity/identity/users' }] }],
-    ])
-    const nav = buildPosShellNav(moduleMap)
-    assert.equal(nav[0].path, '/app/m/runly.pos/pos/caja')
-    assert.deepEqual(nav.map((n) => [n.label, n.section]), [['Caja', 'Ventas'], ['Comandero', 'Restaurante'], ['Analítica', 'Reportes'], ['Administración', 'Configuración'], ['Productos', 'Productos']])
+  it('only the commercial modules open in the shell', () => {
     assert.equal(isShellPathAllowed('/app/m/runly.pos/pos/caja'), true)
     assert.equal(isShellPathAllowed('/app/m/runly.catalog'), true)
     for (const p of ['/app/m/runly.identity/identity/users', '/app/home', '/app/m/runly.pos-evil', '/app/profile']) assert.equal(isShellPathAllowed(p), false, p)

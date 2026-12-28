@@ -93,12 +93,14 @@ export default function PosReservationsScreen() {
           <span className="ml-auto text-sm text-[hsl(var(--muted-foreground))]">{rows.filter((r) => !['CANCELLED', 'NO_SHOW'].includes(r.status)).length} reserva(s)</span>
         </div>
 
-        {list.isPending || context.isPending ? (
+        {context.isError ? (
+          <ErrorState title="No pudimos cargar tus sucursales" description="Revisa tu conexión a internet y vuelve a intentarlo." onRetry={context.refetch} />
+        ) : context.isPending || (outlets.length > 0 && list.isPending) ? (
           <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
         ) : list.isError ? (
           <ErrorState title="No se pudieron cargar las reservas" description={list.error?.message} onRetry={list.refetch} />
         ) : !outlets.length ? (
-          <EmptyState icon={Armchair} title="Sin sucursales con mesas" description="Las reservas de mesas son para sucursales de restaurante." />
+          <EmptyState icon={Armchair} title="Tu punto de venta no atiende mesas" description="Las reservas son para sucursales con servicio de restaurante." action={{ label: 'Ir a Caja', onClick: () => navigate('/app/m/runly.pos/pos/caja') }} />
         ) : rows.length === 0 ? (
           <EmptyState icon={CalendarClock} title="Sin reservas este día" description={engine ? 'Agrega la primera con «Nueva reserva».' : undefined} />
         ) : (

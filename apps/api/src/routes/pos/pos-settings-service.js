@@ -43,8 +43,9 @@ export function createPosSettingsService({ prisma }) {
     const before = await getSettings({ companyId: scopedCompanyId });
     const clean = cleanData(data);
     const modeChanged = Boolean(clean.mode);
-    // A retail-only outlet can no longer charge table accounts: close them first.
-    if (clean.mode === "RETAIL" && before.mode !== "RETAIL") {
+    // A retail-only outlet can no longer charge table accounts: close them first (even when the business is
+    // already RETAIL: an outlet that differed may still have some).
+    if (clean.mode === "RETAIL") {
       const openTables = await prisma.posOrder.count({
         where: {
           companyId: scopedCompanyId,

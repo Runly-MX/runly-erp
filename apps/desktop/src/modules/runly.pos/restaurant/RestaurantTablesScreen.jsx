@@ -137,9 +137,9 @@ function TablesBoard({ outlet, token, caps, currency, companyId, online }) {
 
 // Tables: a card grid, no floor plan needed. Opening a table (free or taken)
 // goes to the same account screen; the server decides who may do what.
-export default function RestaurantTablesScreen({ comanderoMode = false }) {
+export default function RestaurantTablesScreen() {
   return (
-    <RestaurantShell title={comanderoMode ? 'Comandero' : 'Mesas'}>
+    <RestaurantShell title="Mesas">
       {({ outlet, token, caps, currency, companyId, online }) => (
         <TablesBoard key={outlet.id} outlet={outlet} token={token} caps={caps} currency={currency} companyId={companyId} online={online} />
       )}

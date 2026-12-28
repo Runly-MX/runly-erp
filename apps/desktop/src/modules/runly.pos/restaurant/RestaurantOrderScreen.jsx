@@ -255,7 +255,7 @@ function OrderView({ outlet, token, caps, currency, companyId, userProfile, onli
 // server, not in this component.
 export default function RestaurantOrderScreen() {
   return (
-    <RestaurantShell title="Comandero" nav={[{ to: TABLES_PATH, label: 'Mesas' }]}>
+    <RestaurantShell title="Mesas" nav={[{ to: TABLES_PATH, label: 'Mesas' }]}>
       {(props) => <OrderView {...props} />}
     </RestaurantShell>
   )

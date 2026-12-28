@@ -8,7 +8,7 @@ import { RESTAURANT_ERRORS } from '../../restaurant/lib/restaurantRules.js'
 const POS_MESSAGES = {
   ...RESTAURANT_ERRORS,
   ORDER_VERSION_CONFLICT: { kind: 'conflict', message: 'La venta cambió en otro dispositivo. Ya se recargó: revisa el total y vuelve a intentarlo.' },
-  REFUND_REQUIRED: { kind: 'validation', message: 'Esta venta tiene pagos aplicados. Devuelve primero lo cobrado desde Órdenes.' },
+  REFUND_REQUIRED: { kind: 'validation', message: 'Esta venta tiene pagos aplicados. Devuelve primero lo cobrado desde Ventas.' },
   INVALID_TRANSITION: { kind: 'validation', message: null },
   CURRENCY_MISMATCH: { kind: 'config', message: 'La moneda de la venta no coincide con la de la caja. Revisa la configuración del punto de venta.' },
   NOT_AVAILABLE_AT_OUTLET: { kind: 'validation', message: 'Este producto no se vende en esta sucursal.' },

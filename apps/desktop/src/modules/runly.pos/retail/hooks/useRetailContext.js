@@ -2,34 +2,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { runly } from '../../../../lib/runly.js'
-import { selectionKey } from '../lib/retailRules.js'
-
-function readSelection(key) {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) ?? 'null')
-    return value && typeof value === 'object' ? { outletId: value.outletId ?? null, terminalId: value.terminalId ?? null } : { outletId: null, terminalId: null }
-  } catch {
-    return { outletId: null, terminalId: null }
-  }
-}
-
-function writeSelection(key, value) {
-  try {
-    if (value.outletId) localStorage.setItem(key, JSON.stringify(value))
-    else localStorage.removeItem(key)
-  } catch { /* private mode: selection lasts for this tab only */ }
-}
+import { readSelection, writeSelection } from '../lib/posSelection.js'
 
 // C0 context for the selected outlet/terminal. The selection is an explicit
 // choice saved per user + company; C0 validates it on every load and a 404
 // clears it (never falls back to the first outlet or terminal).
 export function useRetailContext({ token, companyId, userId }) {
   const queryClient = useQueryClient()
-  const storageKey = selectionKey(userId, companyId)
-  const [selection, setSelection] = useState(() => readSelection(storageKey))
+  const [selection, setSelection] = useState(() => readSelection(userId, companyId))
   const [notice, setNotice] = useState(null)
 
-  useEffect(() => { setSelection(readSelection(storageKey)) }, [storageKey])
+  useEffect(() => { setSelection(readSelection(userId, companyId)) }, [userId, companyId])
 
   const query = useQuery({
     queryKey: ['pos-retail-context', companyId, selection.outletId, selection.terminalId, token],
@@ -39,22 +22,22 @@ export function useRetailContext({ token, companyId, userId }) {
     }, token),
     enabled: Boolean(token && companyId),
     staleTime: 15_000,
-    retry: (count, error) => ![401, 403, 404].includes(error?.status) && count < 2,
+    retry: (count, error) => ![401, 403, 404].includes(error?.status) && count < 1, // the person is waiting: say it fast, retry is one tap
   })
 
   useEffect(() => {
     if (query.error?.status !== 404) return
     setNotice('La caja guardada ya no está disponible. Elige otra.')
     const cleared = { outletId: null, terminalId: null }
-    writeSelection(storageKey, cleared)
+    writeSelection(userId, companyId, cleared)
     setSelection(cleared)
-  }, [query.error, storageKey])
+  }, [query.error, userId, companyId])
 
   const choose = useCallback((next) => {
     setNotice(null)
-    writeSelection(storageKey, next)
+    writeSelection(userId, companyId, next)
     setSelection(next)
-  }, [storageKey])
+  }, [userId, companyId])
 
   return {
     context: query.data?.data ?? null,

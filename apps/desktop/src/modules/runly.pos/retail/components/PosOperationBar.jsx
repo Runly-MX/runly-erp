@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, StatusPill } from '@runly/ui'
 import { ArrowDownToLine, ArrowUpFromLine, CircleCheck, CircleSlash, Link2, LockKeyhole, LogOut, Menu, Receipt, Repeat, Store, Wifi, WifiOff } from 'lucide-react'
-import PosNav from '../../components/PosNav.jsx'
 import { PosViewToggle, usePosView } from '../../components/PosThemeScope.jsx'
 import { useAuth } from '../../../../auth/AuthProvider.jsx'
 
@@ -23,9 +22,9 @@ function openedAt(session) {
 }
 
 // Operation surface header: where I am (outlet · register), register state,
-// operator and connection; the POS navigation (full-screen screens have no ERP
-// side menu); register operations in one "Más" menu.
-export default function PosOperationBar({ outletName, terminalName, session, cashier, online, capabilities, onCashIn, onCashOut, onClose, onOrders, onChangeCaja, onSignOut, saleInProgress, nav = false, modeSwitch = null, onExit }) {
+// operator and connection; register operations in one "Operaciones" menu (the
+// sections of the POS live in the rail).
+export default function PosOperationBar({ outletName, terminalName, session, cashier, online, capabilities, onCashIn, onCashOut, onClose, onOrders, onChangeCaja, onSignOut, saleInProgress, modeSwitch = null }) {
   const view = usePosView()
   const { userProfile } = useAuth()
   // Registers by link are managed here too, for whoever administers the POS.
@@ -42,7 +41,6 @@ export default function PosOperationBar({ outletName, terminalName, session, cas
           ? <StatusPill tone="success" icon={CircleCheck}>Abierta {openedAt(session)}</StatusPill>
           : <StatusPill tone="neutral" icon={LockKeyhole}>Caja cerrada</StatusPill>}
       </span>
-      {nav && <PosNav exit className="order-last w-full self-end border-t border-[hsl(var(--border))] lg:order-none lg:ml-4 lg:w-auto lg:border-t-0" />}
       {modeSwitch}
       <span className="flex-1" />
       {online
@@ -52,11 +50,11 @@ export default function PosOperationBar({ outletName, terminalName, session, cas
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="lg" className="h-11 gap-2" aria-label="Más operaciones de caja">
-            <Menu className="h-5 w-5" aria-hidden="true" /><span className="hidden sm:inline">Más</span>
+            <Menu className="h-5 w-5" aria-hidden="true" /><span className="hidden sm:inline">Operaciones</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
-          {onOrders && <DropdownMenuItem onSelect={onOrders} className="min-h-11"><Receipt className="mr-2 h-4 w-4" aria-hidden="true" />Órdenes y devoluciones</DropdownMenuItem>}
+          {onOrders && <DropdownMenuItem onSelect={onOrders} className="min-h-11"><Receipt className="mr-2 h-4 w-4" aria-hidden="true" />Ventas y devoluciones</DropdownMenuItem>}
           {session && capabilities?.openSession && (
             <>
               <DropdownMenuItem onSelect={onCashIn} className="min-h-11"><ArrowDownToLine className="mr-2 h-4 w-4" aria-hidden="true" />Entrada de efectivo</DropdownMenuItem>
@@ -80,12 +78,6 @@ export default function PosOperationBar({ outletName, terminalName, session, cas
               <DropdownMenuItem onSelect={onChangeCaja} disabled={saleInProgress} className="min-h-11">
                 {saleInProgress ? <CircleSlash className="mr-2 h-4 w-4" aria-hidden="true" /> : <Repeat className="mr-2 h-4 w-4" aria-hidden="true" />}Cambiar de caja
               </DropdownMenuItem>
-            </>
-          )}
-          {onExit && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={onExit} className="min-h-11"><LogOut className="mr-2 h-4 w-4" aria-hidden="true" />Salir del POS</DropdownMenuItem>
             </>
           )}
           {onSignOut && (

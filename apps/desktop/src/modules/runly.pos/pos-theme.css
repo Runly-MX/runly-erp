@@ -2,7 +2,7 @@
    The palette and font come from @runly/pos-ui (erp.css, the same values as the native register); this file keeps the
    structure: Tailwind colour re-declarations, opaque surfaces, AirFlow radii, the customer band. Scoped to .pos-theme
    so the rest of the ERP keeps its own look. A company can pick its own accent (Administración > General):
-   PosThemeScope sets --pos-accent-*, and the tokens fall back to the AirFlow blue without it. */
+   PosThemeScope sets --pos-accent-*, and the tokens fall back to the AirFlow plum without it. */
 @import "../../../../../packages/pos-ui/src/erp.css";
 
 .pos-theme {
@@ -29,7 +29,7 @@
   --pos-band: #14232f;
   --pos-band-foreground: #FFFFFF;
   --pos-band-muted: #a6b5c2;
-  --pos-band-accent: var(--pos-accent-on-dark, #43cbb1);
+  --pos-band-accent: var(--pos-accent-on-dark, #f0b3f7);
 
   /* Opaque surfaces: no glass, blur or brand glow on dialogs and sheets. */
   --glass-blur: 0px;
@@ -67,7 +67,7 @@
   --pos-band: #0b1016;
   --pos-band-foreground: #eff4f8;
   --pos-band-muted: #a6b5c2;
-  --pos-band-accent: var(--pos-accent-on-dark, #43cbb1);
+  --pos-band-accent: var(--pos-accent-on-dark, #f0b3f7);
 
   accent-color: var(--brand-primary);
 }

@@ -772,6 +772,6 @@ export function ModuleOutlet() {
       {Screen ? <Screen /> : <ModulePlaceholder module={module} />}
     </Suspense>
   );
-  // Only the POS operating screens carry the POS identity; its administration keeps the Runly look.
+  // The POS operating screens fill the height and offer full screen; the look of every POS section comes with its rail.
   return moduleKey === "runly.pos" && POS_OPERATING_PATH.test(subPath) ? <PosOperatingScope>{content}</PosOperatingScope> : content;
 }

@@ -1,17 +1,17 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button, EmptyState, ErrorState, Skeleton, StatusPill } from '@runly/ui'
-import { Lock, LogOut, Repeat, Settings2, Store, Wifi, WifiOff } from 'lucide-react'
+import { Lock, Repeat, Settings2, Store, Wifi, WifiOff } from 'lucide-react'
 import { useAuth } from '../../../../auth/AuthProvider.jsx'
 import { useActiveCompany } from '../../../../company/ActiveCompanyProvider'
 import PosContextGate from '../../retail/components/PosContextGate.jsx'
-import PosNav from '../../components/PosNav.jsx'
 import { PosViewToggle } from '../../components/PosThemeScope.jsx'
 import { useOnline } from '../../retail/components/PosOperationBar.jsx'
 import { useRetailContext } from '../../retail/hooks/useRetailContext.js'
 import { classifyPosError } from '../../retail/lib/retailErrors.js'
 
 const ADMIN_PATH = '/app/m/runly.pos/pos/admin'
+const CAJA_PATH = '/app/m/runly.pos/pos/caja'
 
 // Shared frame of the restaurant screens: outlet choice (explicit, only
 // restaurant or mixed outlets), the C0 gates and the operation bar. The
@@ -45,7 +45,11 @@ export default function RestaurantShell({ title, requires, nav, children, action
         {outlet && !caps.restaurant && (
           <EmptyState icon={Store} title={`${outlet.name} no tiene servicio de restaurante`} description="Elige otra sucursal o pide a un administrador que habilite la modalidad Restaurante o Mixta." action={{ label: 'Elegir otra sucursal', onClick: ctx.changeCaja }} />
         )}
-        {!outlet && (
+        {!outlet && restaurantOutlets.length === 0 && (
+          <EmptyState icon={Store} title="Tu punto de venta no atiende mesas" description={canAdmin ? 'Para usar Mesas y Cocina, cambia una sucursal a Restaurante o Mixto en Administración.' : 'Esta pantalla es para sucursales con servicio de restaurante.'}
+            action={{ label: 'Ir a Caja', onClick: () => navigate(CAJA_PATH) }} />
+        )}
+        {!outlet && restaurantOutlets.length > 0 && (
           <PosContextGate
             context={{ ...context, outlets: restaurantOutlets }}
             selection={{ outletId: null, terminalId: null }}
@@ -77,7 +81,6 @@ export default function RestaurantShell({ title, requires, nav, children, action
           <h1 className="truncate text-base font-bold text-[hsl(var(--foreground))]">{title}{outlet ? ` · ${outlet.name}` : ''}</h1>
           {userProfile?.displayName && <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{userProfile.displayName}</p>}
         </div>
-        <PosNav exit className="order-last w-full self-end border-t border-[hsl(var(--border))] lg:order-none lg:ml-2 lg:w-auto lg:border-t-0" />
         {nav?.map((item) => (
           <Link key={item.to} to={item.to} className="inline-flex h-11 items-center rounded-md border border-[hsl(var(--border))] px-3 text-sm font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">{item.label}</Link>
         ))}
@@ -86,9 +89,6 @@ export default function RestaurantShell({ title, requires, nav, children, action
         {online
           ? <span className="hidden items-center gap-1.5 text-sm font-medium text-[hsl(var(--muted-foreground))] sm:inline-flex"><Wifi className="h-4 w-4" aria-hidden="true" />En línea</span>
           : <StatusPill tone="danger" icon={WifiOff}>Sin conexión</StatusPill>}
-        <Button variant="ghost" size="icon" className="h-11 w-11 lg:hidden" onClick={() => navigate('/app/home')} aria-label="Salir del POS" title="Salir del POS">
-          <LogOut className="h-5 w-5" aria-hidden="true" />
-        </Button>
         {outlet && (
           <Button variant="outline" size="lg" className="h-11 gap-2" onClick={() => { ctx.changeCaja(); queryClient.invalidateQueries({ queryKey: ['pos-restaurant-tables'] }) }} aria-label="Cambiar de sucursal">
             <Repeat className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Sucursal</span>

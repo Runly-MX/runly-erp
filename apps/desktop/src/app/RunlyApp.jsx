@@ -2,8 +2,10 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { findModuleByKey, getLegacyModuleKey } from '@runly/core';
 import { useEffect, useMemo, useState, useCallback, lazy, Suspense } from "react";
 import { useIsFetching, useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
+import PosRail from '../modules/runly.pos/components/PosRail.jsx'
 import { ModuleSidebar, BrandFooter, OfflineDataNotice, setHostFetch, useKeyboardViewport } from "@runly/ui";
 import { OfflineProvider, instanceFetch, useOfflineStore } from "@runly/offline";
+import { LogOut } from "lucide-react";
 import { useThemeStore } from "../stores/theme";
 import { useLauncherStore } from "../stores/launcher";
 import { Topbar } from "../components/Topbar";
@@ -32,8 +34,6 @@ import { useModuleNavBadges } from './useModuleNavBadges.js'
 import { useServiceWorkerNotifications } from './useServiceWorkerNotifications.js'
 import { useHelpTip } from './useHelpTip.js'
 import { useSiteSidebarModule } from '../modules/runly.website/lib/siteSections.js'
-import { filterPosNavigation } from '../modules/runly.pos/lib/posNavigation.js'
-import { usePosNavModes } from '../modules/runly.pos/hooks/usePosNavModes.js'
 import { RecordConnectionsButton } from '../shell/connections/RecordConnectionsButton.jsx'
 import { useTrashProviders, withTrashNavigation } from '../shell/trash/useTrashProviders.js'
 import { getShellViewportStyle } from './shellViewport.js'
@@ -42,6 +42,7 @@ const MiraiSidebarHost = lazy(() =>
   import("../modules/runly.chat/components/MiraiSidebarHost.jsx").then((m) => ({ default: m.MiraiSidebarHost })),
 );
 
+const POS_ACTIONS = [{ id: "exit", label: "Volver a Runly", short: "Salir", icon: LogOut, to: "/app/home", pinned: true }];
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "atlas:v1:sidebar-collapsed";
 
 function getSidebarCollapsed() {
@@ -244,9 +245,8 @@ export function RunlyApp() {
   const navBadges = useModuleNavBadges(activeModule?.key)
   // Shell-added "Desactivados" entry for modules with deactivated-record support.
   const trashProviders = useTrashProviders(activeModule?.key).data
-  const posModes = usePosNavModes({ enabled: activeModule?.key === 'runly.pos', token: session?.access_token, companyId: activeCompanyId })
   const navModule = useSiteSidebarModule(activeModule, location.pathname, location.search)
-  const sidebarModule = useMemo(() => filterPosNavigation((navModule === activeModule ? withTrashNavigation(navModule, trashProviders) : navModule), posModes.modes, { appointments: posModes.appointments }), [navModule, trashProviders, posModes])
+  const sidebarModule = useMemo(() => (navModule === activeModule ? withTrashNavigation(navModule, trashProviders) : navModule), [navModule, activeModule, trashProviders])
   const helpTip = useHelpTip()
   // While the on-screen keyboard is up, pin the shell to the visible area
   // (above the keyboard AND the iOS/Android suggestion/AutoFill bar). Without
@@ -254,8 +254,9 @@ export function RunlyApp() {
   // (the chat composer's send button) stays hidden behind that bar.
   const keyboard = useKeyboardViewport()
   const shellViewportStyle = getShellViewportStyle(keyboard)
-  const posFullscreen = activeModule?.key === 'runly.pos' && isFullscreen
-  const showFooter = !((getLegacyModuleKey(activeModule?.key ?? moduleKeyFromPath) === 'runly.chat' && isFullscreen) || posFullscreen) && !keyboard.open
+  // The POS brings its own frame (rail, own bars): no ERP top bar, side menu or floating widgets over the counter.
+  const isPos = (activeModule?.key ?? moduleKeyFromPath) === 'runly.pos'
+  const showFooter = !((getLegacyModuleKey(activeModule?.key ?? moduleKeyFromPath) === 'runly.chat' && isFullscreen) || isPos) && !keyboard.open
 
   return (
     <OfflineProvider apiBaseUrl={apiBaseUrl} onTransportReady={handleTransportReady}
@@ -276,7 +277,7 @@ export function RunlyApp() {
           style={shellViewportStyle}
           data-shell-footer={showFooter ? 'true' : 'false'}
         >
-      <TopbarWithNetworkStatus
+      {!isPos && <TopbarWithNetworkStatus
         onLauncherOpen={openLauncher}
         onMobileMenuToggle={showSidebar ? () => setMobileOpen((o) => !o) : undefined}
         onModuleMenuToggle={
@@ -288,10 +289,10 @@ export function RunlyApp() {
         canInstall={canInstall}
         manualInstallReady={manualInstallReady}
         onInstall={install}
-      />
+      />}
 
       {/* Mobile backdrop */}
-      {showSidebar && mobileOpen && (
+      {showSidebar && !isPos && mobileOpen && (
         <button
           type="button"
           aria-label="Cerrar menu lateral"
@@ -301,10 +302,11 @@ export function RunlyApp() {
       )}
 
       {/* Body: sidebar + scrollable main, fills viewport below the topbar */}
-      <div className="flex flex-col h-full pt-topbar">
+      <div className={isPos ? "flex h-full flex-col pt-[var(--sat,0px)]" : "flex flex-col h-full pt-topbar"}>
         <OfflineNoticeBar />
-        <div className="flex flex-1 min-h-0">
-          {showSidebar &&
+        <div className={isPos ? "flex min-h-0 flex-1 flex-col-reverse md:flex-row" : "flex flex-1 min-h-0"}>
+          {isPos && <PosRail modules={[sidebarModule]} loading={modulesLoading} actions={POS_ACTIONS} />}
+          {showSidebar && !isPos &&
             (sidebarLoading ? (
               <SidebarSkeleton collapsed={collapsed} />
             ) : (
@@ -360,7 +362,7 @@ export function RunlyApp() {
       </div>
 
       {/* Fullscreen mode: sidebar overlay (trigger is in the Topbar) */}
-      {isFullscreen && activeModule && (
+      {isFullscreen && activeModule && !isPos && (
         <>
           {/* Backdrop */}
           {sidebarOverlayOpen && (
@@ -412,9 +414,9 @@ export function RunlyApp() {
         <MiraiGameHost />
         <ChatQuickActionsHost />
         {/* Floating widgets never cover the POS counter, kitchen or tables. */}
-        {!posFullscreen && <FloatingChatHub />}
-        {!posFullscreen && <QuickNotesWidget />}
-        {!posFullscreen && <CornerMenu />}
+        {!isPos && <FloatingChatHub />}
+        {!isPos && <QuickNotesWidget />}
+        {!isPos && <CornerMenu />}
       </div>
       </ModuleBundleLoader>
     </OfflineProvider>

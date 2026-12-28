@@ -146,6 +146,14 @@ describe("createPosSettingsService", () => {
       () => svc.updateSettings({ companyId: "company-1", actorId: "user-1", data: { mode: "RETAIL" } }),
       (err) => err instanceof PosServiceError && err.status === 409,
     );
+    // Aligning an outlet that differed is refused too when the business was already RETAIL.
+    prisma.openTableOrders = 0;
+    await svc.updateSettings({ companyId: "company-1", actorId: "user-1", data: { mode: "RETAIL" } });
+    prisma.openTableOrders = 1;
+    await assert.rejects(
+      () => svc.updateSettings({ companyId: "company-1", actorId: "user-1", data: { mode: "RETAIL" } }),
+      (err) => err instanceof PosServiceError && err.status === 409,
+    );
   });
 
   it("sets up mode, outlet, register and payment methods once", async () => {
