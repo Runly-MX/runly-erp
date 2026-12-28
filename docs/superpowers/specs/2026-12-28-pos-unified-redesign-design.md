@@ -52,7 +52,7 @@ Local register
 
 ### Visual identity
 - AirFlow tokens and pieces for all sections, Administración included. This replaces, for the POS only, the earlier rule that its admin tabs keep the ERP look. Its radii (12-14 px controls) are a recorded POS exception to the general `rounded-md` rule.
-- One accent for icon, selection and Cobrar: plum `#A21CAF` (6.32:1 on white), not used by any other module. Green, amber and red only express state. A dark-theme value is chosen and measured in P3. A company's own accent keeps working.
+- Superseded by the owner on 2026-12-28: the plum accent was withdrawn. Blue `#2563EB` for icon and selection, turquoise `#087F70` for charging, as the register had; green, amber and red only express state. A company's own accent keeps working.
 - View switches use the existing `SegmentedControl` with `variant="subtle"`, at content width, on the row of search and filters. Administración uses a section list on desktop and a dropdown on phones.
 - `@runly/ui` stays the component source. No new dependency.
 
