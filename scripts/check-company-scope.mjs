@@ -24,6 +24,7 @@ const exceptions = new Map([
   ['runly.chat/calls/guest/useGuestChatUpload.js', 'Presigned guest storage upload URL'],
   ['runly.files/screens/PublicFileScreen.jsx', 'Public file capability; endpoint scoped by token'],
   ['runly.files/screens/PublicFolderScreen.jsx', 'Public folder capability; endpoint scoped by token'],
+  ['runly.files/components/PublicFolderUpload.jsx', 'Public folder upload link; endpoint scoped by token'],
   ['runly.inventory/components/catalogs/CatalogImportDialog.jsx', 'Template download includes explicit active company header'],
   ['runly.inventory/components/InventoryItemImportDialog.jsx', 'Template download includes explicit active company header'],
   ['runly.inventory/hooks/useInventoryCustody.js', 'Signed document template download; business calls use SDK'],
