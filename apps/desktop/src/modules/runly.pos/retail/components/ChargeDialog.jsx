@@ -6,7 +6,7 @@ import { Banknote, CreditCard, Delete, Landmark, Loader2, Star, Wallet } from 'l
 import { runly } from '../../../../lib/runly.js'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
 import { usePosCommand } from '../hooks/usePosCommand.js'
-import { changePreview, formatMoney, tenderSuggestions, toMoneyString } from '../lib/retailRules.js'
+import { changePreview, formatMoney, keypadAmount, tenderSuggestions, toMoneyString } from '../lib/retailRules.js'
 
 const KIND_ICON = { CASH: Banknote, CARD: CreditCard, TRANSFER: Landmark, CREDIT: Wallet, POINTS: Star }
 
@@ -23,6 +23,8 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
   const [methodId, setMethodId] = useState(() => (usable.find((m) => m.kind === 'CASH') ?? usable[0])?.id ?? null)
   const [amount, setAmount] = useState(Number(fixedAmount ?? order.remainingAmount))
   const [tendered, setTendered] = useState(Number(fixedAmount ?? order.remainingAmount))
+  // What the keypad has typed; null = the shown amount is a suggestion that the first key replaces.
+  const [typed, setTyped] = useState(null)
   const [reference, setReference] = useState('')
   const [errors, setErrors] = useState({})
   // Partial payment is the exception: its amount field stays behind a link.
@@ -50,7 +52,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
       else {
         onPartial(result.order)
         setAmount(Number(result.order.remainingAmount))
-        setTendered(Number(result.order.remainingAmount))
+        setTendered(Number(result.order.remainingAmount)); setTyped(null)
         setReference('')
         setTransferId(null)
       }
@@ -88,8 +90,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
 
   // Keypad (AirFlow): types the cash received; the first key replaces the suggested amount.
   function key(k) {
-    const base = typed ?? ''
-    const next = k === 'back' ? base.slice(0, -1) : k === '.' ? (base.includes('.') ? base : `${base || '0'}.`) : /\.\d{2}$/.test(base) ? base : base + k
+    const next = keypadAmount(typed, k)
     setTyped(next); setTendered(Number(next || 0)); setErrors({})
   }
   const locked = (m) => ['CREDIT', 'POINTS'].includes(m.kind) && !order.customerId

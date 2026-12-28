@@ -2,7 +2,7 @@
 // DEVICE series, and before this the only way to create one was the API. The server keeps one active series per terminal.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, TextField } from '@runly/ui'
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, TextField } from '@runly/ui'
 import { Hash } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider'
@@ -52,6 +52,7 @@ export default function TerminalFolioSeries({ terminal }) {
             <form id={`series-${terminal.id}`} onSubmit={(e) => { e.preventDefault(); if (valid) create.mutate() }} className="flex flex-col gap-2 py-2">
               <TextField label="Código de la serie" required value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Ej. CAJA1"
                 hint="Mayúsculas y números, hasta 3 partes separadas por guion (ej. SUC1-CAJA2). Es único en la empresa y no se puede cambiar." />
+              <Alert variant="warning"><AlertTitle>Esta caja será solo para Runly POS instalado</AlertTitle><AlertDescription>Con serie de dispositivo ya no podrás abrir {terminal.name} desde el navegador. Si también cobras en la web, crea otra caja para el equipo.</AlertDescription></Alert>
             </form>
           )}
           <DialogFooter>

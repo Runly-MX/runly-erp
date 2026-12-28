@@ -14,6 +14,14 @@ export function formatMoney(value, currency = 'MXN') {
   }
 }
 
+// Keypad of the charge: what the amount reads after one key. null = nothing typed yet, the first key replaces the suggestion.
+export function keypadAmount(typed, key) {
+  const base = typed ?? ''
+  if (key === 'back') return base.slice(0, -1)
+  if (key === '.') return base.includes('.') ? base : `${base || '0'}.`
+  return /\.\d{2}$/.test(base) ? base : base + key
+}
+
 export function formatQuantity(value) {
   const n = Number(value)
   if (!Number.isFinite(n)) return '0'

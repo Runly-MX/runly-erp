@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activeLines, changePreview, grossPrice, itemCount, orderKey, productInitials, quantitiesByProduct, selectionKey, tenderSuggestions, toMoneyString } from '../retailRules.js'
+import { activeLines, changePreview, grossPrice, itemCount, keypadAmount, orderKey, productInitials, quantitiesByProduct, selectionKey, tenderSuggestions, toMoneyString } from '../retailRules.js'
 import { classifyPosError } from '../retailErrors.js'
 
 test('cash preview: owed 100, received 200 → change 100 (applied stays 100)', () => {
@@ -8,6 +8,16 @@ test('cash preview: owed 100, received 200 → change 100 (applied stays 100)', 
   assert.equal(changePreview('100.00', '100.00'), '0.00')
   assert.equal(changePreview('100.00', '50.00'), null, 'not enough cash has no change')
   assert.equal(changePreview(0.1 + 0.2, 1), '0.70', 'cents, not float noise')
+})
+
+test('charge keypad: the first key replaces the suggestion, then it types like a till', () => {
+  const type = (keys) => [...keys].reduce((t, k) => keypadAmount(t, k === '<' ? 'back' : k), null)
+  assert.equal(type('200'), '200')
+  assert.equal(type('.5'), '0.5')
+  assert.equal(type('12.3456'), '12.34', 'no more than two decimals')
+  assert.equal(type('1..5'), '1.5')
+  assert.equal(type('20<'), '2')
+  assert.equal(type('<'), '')
 })
 
 test('money strings follow the contract format', () => {
