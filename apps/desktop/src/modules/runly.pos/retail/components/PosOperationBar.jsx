@@ -50,7 +50,7 @@ export default function PosOperationBar({ outletName, terminalName, session, cas
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="lg" className="h-11 gap-2" aria-label="Más operaciones de caja">
-            <Menu className="h-5 w-5" aria-hidden="true" /><span className="hidden sm:inline">Operaciones</span>
+            <Menu className="h-5 w-5" aria-hidden="true" /><span className="hidden lg:inline">Operaciones</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">

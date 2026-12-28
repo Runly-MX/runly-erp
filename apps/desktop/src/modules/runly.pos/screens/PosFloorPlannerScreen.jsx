@@ -53,6 +53,9 @@ export default function PosFloorPlannerScreen() {
   const { data: outlets = [] } = usePosOutlets()
   const { data: floors = [] } = usePosFloors(outletId ? { outletId } : {})
   const { data: floor } = usePosFloorDetail(floorId)
+  // Start on something to edit: the first outlet that serves tables and its active floor.
+  useEffect(() => { if (!outletId && outlets.length) setOutletId((outlets.find((o) => ['RESTAURANT', 'HYBRID'].includes(o.mode)) ?? outlets[0]).id) }, [outlets, outletId])
+  useEffect(() => { if (outletId && !floorId && floors.length) setFloorId((floors.find((f) => f.isActive) ?? floors[0]).id) }, [floors, floorId, outletId])
 
   const createFloor = useCreatePosFloor()
   const updateFloor = useUpdatePosFloor()
@@ -309,7 +312,7 @@ export default function PosFloorPlannerScreen() {
                 onChange={handleFloorChange}
                 options={floors.map((f) => ({ value: f.id, label: f.name }))}
                 placeholder={
-                  !outletId ? 'Elige sucursal'
+                  !outletId ? 'Plano'
                   : floors.length === 0 ? 'Sin planos'
                   : 'Plano'
                 }
@@ -355,7 +358,7 @@ export default function PosFloorPlannerScreen() {
                 options={floors.map((f) => ({ value: f.id, label: f.name }))}
                 placeholder={
                   !outletId
-                    ? 'Elige sucursal primero'
+                    ? 'Plano'
                     : floors.length === 0
                       ? 'Sin planos'
                       : 'Plano'
@@ -409,13 +412,13 @@ export default function PosFloorPlannerScreen() {
       </div>
 
       {!floorId ? (
-        <div className="flex-1 flex items-center justify-center">
+        <div className="flex-1 flex items-center justify-center p-4">
           <EmptyState
-            title={outletId ? 'Selecciona o crea un plano' : 'Selecciona una sucursal'}
+            title={outletId ? 'Esta sucursal no tiene planos' : 'Elige una sucursal'}
             description={
               outletId
-                ? 'Elige un plano existente o crea uno nuevo con el botón "+ Plano".'
-                : 'Elige la sucursal en la barra superior para ver sus planos.'
+                ? 'Crea el primero con el botón "+ Plano".'
+                : 'Arriba, junto al título, para ver sus planos.'
             }
           />
         </div>

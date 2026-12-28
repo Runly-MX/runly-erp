@@ -145,7 +145,7 @@ try {
     }
   }, [{ Cajero: PIN.cashier, Supervisor: PIN.supervisor }])
   await page.screenshot({ path: join(SHOTS, 'f02f-setup-operators.png') })
-  await box.getByRole('button', { name: 'Vincular esta caja' }).click()
+  await box.getByRole('button', { name: 'Conectar esta caja' }).click()
   const ready = await until(async () => (await box.getByText('La caja está lista').count()) > 0, 60000)
   const checklist = await box.locator('.setup-check').textContent().catch(() => '')
   step('H7. provisioning + first download over HTTPS: catalog complete, folios reserved, quotas and receipt profile, caja lista', !!ready, `${checklist} ${await page.locator('#setupMsg').textContent()}`)

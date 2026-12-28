@@ -8,6 +8,7 @@ import CommandFailureAlert from '../../../runly.catalog/components/CommandFailur
 import { usePosCommand } from '../hooks/usePosCommand.js'
 import { changePreview, formatMoney, keypadAmount, tenderSuggestions, toMoneyString } from '../lib/retailRules.js'
 
+const KIND_ORDER = ['CASH', 'CARD', 'TRANSFER', 'CREDIT', 'POINTS']
 const KIND_ICON = { CASH: Banknote, CARD: CreditCard, TRANSFER: Landmark, CREDIT: Wallet, POINTS: Star }
 
 // C3 payment. "Importe a aplicar" (amount) and "Efectivo recibido"
@@ -94,17 +95,19 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
     setTyped(next); setTendered(Number(next || 0)); setErrors({})
   }
   const locked = (m) => ['CREDIT', 'POINTS'].includes(m.kind) && !order.customerId
-  const shown = methods.filter((m) => usable.includes(m) || locked(m))
+  // What can be used first, in the order people pay; what needs a customer goes last.
+  const rank = (m) => (locked(m) ? 10 : 0) + KIND_ORDER.indexOf(m.kind)
+  const shown = methods.filter((m) => usable.includes(m) || locked(m)).sort((a, b) => rank(a) - rank(b))
   const confirmLabel = processing ? null : isTransfer && !transferId ? 'Registrar transferencia' : isTransfer ? `Aplicar transferencia ${money(toMoneyString(amount))}` : `Confirmar pago ${toMoneyString(amount) ? money(toMoneyString(amount)) : ''}`
 
   return (
     <Dialog open onOpenChange={(v) => !v && !processing && onClose()}>
       <DialogContent size="2xl" scrollable className="p-0 md:max-w-5xl md:p-0" onEscapeKeyDown={(e) => processing && e.preventDefault()} onInteractOutside={(e) => processing && e.preventDefault()}>
-        <form onSubmit={(e) => { e.preventDefault(); if (!processing) submit() }} className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1.55fr)_minmax(16rem,1fr)]" noValidate>
-          <div className="flex min-h-0 flex-col overflow-y-auto px-5 pb-5 pt-5 pr-12 md:pr-5">
-            <DialogHeader icon={Banknote}>
+        <form onSubmit={(e) => { e.preventDefault(); if (!processing) submit() }} className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(16rem,1fr)]" noValidate>
+          <div className="flex min-h-0 flex-col overflow-y-auto p-5">
+            <DialogHeader icon={Banknote} className="md:pr-10 lg:pr-0">
               <DialogTitle>{title ?? `Cobrar${order.orderNumber ? ` venta #${order.orderNumber}` : ''}`}</DialogTitle>
-              <DialogDescription className="md:hidden">Por cobrar <strong className="text-[hsl(var(--foreground))]">{money(order.remainingAmount)} {currency}</strong></DialogDescription>
+              <DialogDescription className="lg:hidden">Por cobrar <strong className="text-[hsl(var(--foreground))]">{money(order.remainingAmount)} {currency}</strong></DialogDescription>
             </DialogHeader>
             <div className="mt-4 space-y-4">
               <CommandFailureAlert failure={command.failure} onRetry={command.retry} retrying={processing} />
@@ -145,9 +148,9 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
                   <div className="space-y-3">
                     <CurrencyField label="Recibido" value={tendered} onChange={(v) => { setTendered(v); setTyped(null) }} currency={currency} min={0} error={errors.tendered} disabled={processing} className="h-14 text-right text-2xl font-bold" />
-                    <div className="grid grid-cols-4 gap-2" aria-label="Importes rápidos">
+                    <div className="flex flex-wrap gap-2" aria-label="Importes rápidos">
                       {tenderSuggestions(amount).slice(0, 4).map((value, i) => (
-                        <Button key={value} type="button" variant="outline" className="h-11 px-1 text-sm font-semibold" disabled={processing} onClick={() => { setTendered(Number(value)); setTyped(null) }}>
+                        <Button key={value} type="button" variant="outline" className="h-11 grow px-3 text-sm font-semibold" disabled={processing} onClick={() => { setTendered(Number(value)); setTyped(null) }}>
                           {i === 0 ? 'Exacto' : money(value)}
                         </Button>
                       ))}
@@ -182,21 +185,21 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
                 </div>
               ) : null}
               {!fixedAmount && !showAmount && (
-                <Button type="button" variant="ghost" className="-ml-2 self-start" disabled={processing || Boolean(transferId)} onClick={() => setPartial(true)}>Cobrar solo una parte</Button>
+                <Button type="button" variant="ghost" className="self-start" disabled={processing || Boolean(transferId)} onClick={() => setPartial(true)}>Cobrar solo una parte</Button>
               )}
             </div>
           </div>
-          <div className="flex shrink-0 flex-col gap-3 border-t border-[hsl(var(--border))] bg-[hsl(var(--muted))]/60 px-5 py-4 md:border-l md:border-t-0 md:px-6 md:py-6">
-            <div className="max-md:hidden">
+          <div className="flex shrink-0 flex-row-reverse gap-3 border-t border-[hsl(var(--border))] bg-[hsl(var(--muted))]/60 px-5 py-4 lg:flex-col lg:border-l lg:border-t-0 lg:px-6 lg:py-6">
+            <div className="max-lg:hidden">
               <p className="text-sm font-medium text-[hsl(var(--muted-foreground))]">Total a cobrar</p>
               <p className="text-4xl font-bold tabular-nums text-[hsl(var(--foreground))]">{money(order.remainingAmount)}</p>
               {showAmount && Number(amount) !== Number(order.remainingAmount) && <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">Se aplica {money(toMoneyString(amount) || 0)}</p>}
             </div>
-            <span className="flex-1" />
-            <Button type="submit" size="lg" className="h-14 w-full text-lg font-bold" disabled={processing || register.isPending || !method || command.failure?.kind === 'lost' || (isTransfer && transferId && tState !== 'CONFIRMED')}>
-              {processing ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Procesando pago</> : <>{confirmLabel}<kbd className="ml-2 rounded-sm border border-current/40 px-1.5 text-xs font-medium max-md:hidden">Enter</kbd></>}
+            <span className="flex-1 max-lg:hidden" />
+            <Button type="submit" size="lg" className="h-14 min-w-0 px-3 text-base font-bold max-lg:flex-1 sm:text-lg lg:w-full" disabled={processing || register.isPending || !method || command.failure?.kind === 'lost' || (isTransfer && transferId && tState !== 'CONFIRMED')}>
+              {processing ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Procesando pago</> : <>{confirmLabel}<kbd className="ml-2 rounded-sm border border-current/40 px-1.5 text-xs font-medium max-lg:hidden">Enter</kbd></>}
             </Button>
-            <Button type="button" variant="ghost" size="lg" className="h-11 w-full" onClick={onClose} disabled={processing}>Cancelar</Button>
+            <Button type="button" variant="ghost" size="lg" className="h-14 px-4 lg:h-11 lg:w-full" onClick={onClose} disabled={processing}>Cancelar</Button>
           </div>
         </form>
       </DialogContent>

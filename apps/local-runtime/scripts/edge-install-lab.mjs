@@ -136,7 +136,7 @@ try {
     await box.getByRole('button', { name: 'Continuar' }).click()
     await until(async () => (await box.locator('.setup-users li').count()) > 0, 10000)
     await tm.ev(([pin]) => { for (const li of document.querySelectorAll('#setupBody .setup-users li')) { if (!li.querySelector('label span').textContent.startsWith('Cajero')) continue; li.querySelector('input[type=checkbox]').click(); const [x, y] = li.querySelectorAll('input[type=password]'); x.value = pin; y.value = pin } }, [PIN.cashier])
-    await box.getByRole('button', { name: 'Vincular esta caja' }).click()
+    await box.getByRole('button', { name: 'Conectar esta caja' }).click()
     return { ok: !!await until(async () => (await box.locator('.setup-check').count()) > 0, 60000), e: await tm.page.locator('#setupMsg').textContent() }
   }
   const w1 = await wizard(T1), w2 = await wizard(T2)

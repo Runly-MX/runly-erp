@@ -40,7 +40,7 @@
     const go = submitBtn('Conectar')
     const form = h('form.setup-grid', { noValidate: true },
       field('Dirección de tu Runly', url, 'La que ves en el navegador cuando entras a Runly.'),
-      h('details.su-more', { open: !!draft.fp }, h('summary', {}, 'Mi tienda tiene un servidor local (Edge)'), field('Huella del servidor', fp, 'Aparece en la administración del servidor local. Si no sabes qué es, déjala vacía.')),
+      h('details.su-more', { open: !!draft.fp }, h('summary', {}, 'Mi tienda tiene su propio servidor local'), field('Huella del servidor', fp, 'Aparece en la administración del servidor local. Si no sabes qué es, déjala vacía.')),
       field('Correo del administrador', user), field('Contraseña', pass, 'Solo se usa para conectar la caja; no se guarda aquí.'), h('div.row', {}, go))
     form.onsubmit = async (e) => {
       e.preventDefault()
@@ -120,7 +120,8 @@
       return { u, on, pin, pin2, err, node: h('li', {}, h('label.row', {}, on, h('span', {}, `${u.name ?? 'Usuario'}${sup}`)), pins, err) }
     })
     const keep = () => { draft.picked = new Map(rows.filter((r) => r.on.checked).map((r) => [r.u.userId, [r.pin.value, r.pin2.value]])) }
-    const go = action('Vincular esta caja', async () => {
+    const nameOf = (list, id) => list?.find((x) => x.id === id)?.name, shop = [nameOf(options.outlets, draft.branchId), nameOf(options.terminals, draft.terminalId)].filter(Boolean).join(' · ')
+    const go = action('Conectar esta caja', async () => {
       const chosen = rows.filter((r) => r.on.checked)
       if (!chosen.length) return fail('NO_OPERATORS')
       let bad = null
@@ -131,12 +132,13 @@
         await invoke('identity_provision', { input: { ...creds, companyId: options.companyId, branchId: draft.branchId, terminalId: draft.terminalId, label: draft.label || 'Caja', validity: draft.validity, operators: chosen.map((r) => ({ userId: r.u.userId, pin: r.pin.value })) } })
         $('setup').dataset.after = '1'; delete $('setup').dataset.relink
         localStorage.setItem(KEY, creds.apiUrl)
+        localStorage.setItem('runly.place', shop) // only a label; the authority is the identity
         creds = null; draft = fresh() // passwords and PINs leave memory with it
         await firstDownload()
       } catch (err) { fail(err); go.disabled = false; if (/RECOVER_PENDING_FIRST/.test(String(err)) && !$('setupRecovery')) go.after(recoveryButton()) }
     })
     // What is about to be linked, in one line, with the way back to correct it.
-    const place = [options.companies?.find((c) => c.id === options.companyId)?.name, options.outlets.find((o) => o.id === draft.branchId)?.name, options.terminals.find((t) => t.id === draft.terminalId)?.name].filter(Boolean).join(' · ')
+    const place = [nameOf(options.companies, options.companyId), shop].filter(Boolean).join(' · ')
     show(2, h('div.setup-review', { id: 'setupReview' }, icon('store', 20), h('span', {}, h('b', {}, place), h('small', {}, `${draft.label || 'Caja'} · permiso de ${{ '7d': '7 días', '15d': '15 días', '30d': '30 días', '24h': '24 horas' }[draft.validity] ?? draft.validity}`)), h('button.linkbtn', { type: 'button', textContent: 'Cambiar', onclick: () => { keep(); stepTerminal() } })),
       h('p.sub', {}, 'Marca a cada persona y pídele que escriba su PIN: de 6 a 12 números que no sean todos iguales.'), h('ul.setup-users', {}, rows.map((r) => r.node)), h('div.row', {}, back(() => { keep(); stepTerminal() }), go))
   }
@@ -165,7 +167,7 @@
       h('ul.setup-check', {}, [...failing, ...good].map(row)),
       h('div.row', {}, h(`button.btn.btn-lg.${r.ready ? 'btn-soft' : 'btn-primary'}`, { type: 'button', textContent: 'Reintentar descarga', onclick: firstDownload }),
         identity?.revoked ? recoveryButton() : null,
-        r.needsLink ? h('button.btn.btn-soft.btn-lg', { type: 'button', textContent: 'Vincular de nuevo', onclick: () => { delete $('setup').dataset.after; $('setup').dataset.relink = '1'; draft = fresh(); stepConnect() } }) : null,
+        r.needsLink ? h('button.btn.btn-soft.btn-lg', { type: 'button', textContent: 'Conectar de nuevo', onclick: () => { delete $('setup').dataset.after; $('setup').dataset.relink = '1'; draft = fresh(); stepConnect() } }) : null,
         h(`button.btn.btn-lg.${r.ready ? 'btn-primary' : 'btn-soft'}`, { type: 'button', textContent: 'Ir a la caja', disabled: r.needsLink, onclick: () => { delete $('setup').dataset.after; $('setup').dataset.skip = '1'; window.runly.refresh() } })))
     if (r.ready) $('setupTitle').textContent = 'Todo listo para vender'
     status('')

@@ -27,7 +27,7 @@
   const HOLD = ['CREDIT', 'POINTS']
   const ONLINE = { CREDIT: 'Credito', POINTS: 'Puntos', TRANSFER: 'Transferencia' }
   const payText = (pays = []) => pays.map((x) => (x.method === 'CARD' ? `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} aut. ${x.reference?.authCode ?? ''} ${x.applied}` : ONLINE[x.method] ? `${ONLINE[x.method]} ${x.applied}` : `Efectivo ${x.tendered} · Cambio ${x.change}`)).join(' · ')
-  const SYNC = { PENDING_SYNC: 'pendiente de sincronizar', IN_RECONCILIATION: 'en conciliacion', ATTENTION: 'requiere atencion', SYNCED: 'sincronizada' }
+  const SYNC = { PENDING_SYNC: 'se enviará sola a Runly', IN_RECONCILIATION: 'en revisión', ATTENTION: 'necesita revisión', SYNCED: 'enviada a Runly' }
   let charging = null // { cartId, attemptId, total, busy }
   let status = null
   let session = null // last `current` answer: the sale screen shows a closed till instead of failing at the charge

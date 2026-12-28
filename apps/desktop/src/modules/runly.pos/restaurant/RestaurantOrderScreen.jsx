@@ -168,23 +168,24 @@ function OrderView({ outlet, token, caps, currency, companyId, userProfile, onli
           <CommandFailureAlert failure={dispatch.failure} onRetry={dispatch.retry} retrying={dispatch.isPending} />
           <CommandFailureAlert failure={bill.failure} onRetry={bill.retry} retrying={bill.isPending} />
           {sale.pending && <p role="status" className="flex items-center gap-2 text-sm text-[hsl(var(--muted-foreground))]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{sale.pending}…</p>}
-          <Button size="lg" className="h-14 w-full text-lg font-bold" disabled={!canEdit || !online || dispatch.isPending || Boolean(sale.pending) || (!lostSend && draft.length === 0)}
+          {/* One solid action at a time: send while something is not in the kitchen yet, then charge. */}
+          {!lostSend && !draft.length && sentCount > 0 && caps.charge ? (
+            <Button size="lg" className="h-14 w-full text-lg font-bold" onClick={() => navigate(`${CAJA_PATH}?vista=mesas&cuenta=${order.id}`)}><Banknote className="h-5 w-5" aria-hidden="true" />Cobrar</Button>
+          ) : <Button size="lg" className="h-14 w-full text-lg font-bold" disabled={!canEdit || !online || dispatch.isPending || Boolean(sale.pending) || (!lostSend && draft.length === 0)}
             onClick={() => (lostSend ? dispatch.retry() : setDispatchLines(draft))}>
             <Send className="h-5 w-5" aria-hidden="true" />
             {lostSend ? 'Reintentar envío a cocina' : draft.length ? `Enviar a cocina (${draft.length})` : sentCount ? 'Todo enviado a cocina' : 'Enviar a cocina'}
-          </Button>
+          </Button>}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" size="lg" className="h-12" disabled={!canEdit || !online || bill.isPending || sentCount === 0 || table.status === 'BILL_REQUESTED'}
               onClick={() => bill.mutate({ expectedVersion: order.version })}>
               <Receipt className="h-4 w-4" aria-hidden="true" />{table.status === 'BILL_REQUESTED' ? 'Cuenta pedida' : 'Pedir cuenta'}
             </Button>
-            <Button variant="outline" size="lg" className="h-12 col-span-2" disabled={!canEdit || !online || move.isPending || Boolean(sale.pending)} onClick={() => setMoveOpen(true)}>
+            <Button variant="outline" size="lg" className="h-12 px-2" disabled={!canEdit || !online || move.isPending || Boolean(sale.pending)} onClick={() => setMoveOpen(true)}>
               <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />Cambiar de mesa
             </Button>
-            {caps.charge
-              ? <Button variant="outline" size="lg" className="h-12" onClick={() => navigate(`${CAJA_PATH}?vista=mesas&cuenta=${order.id}`)}><Banknote className="h-4 w-4" aria-hidden="true" />Cobrar</Button>
-              : <span className="flex items-center justify-center text-center text-xs text-[hsl(var(--muted-foreground))]">El cobro lo hace Caja</span>}
           </div>
+          {!caps.charge && <p className="text-center text-xs text-[hsl(var(--muted-foreground))]">El cobro lo hace Caja</p>}
         </>
       )}
     />

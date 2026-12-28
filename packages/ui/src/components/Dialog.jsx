@@ -165,7 +165,7 @@ const DialogContent = forwardRef(function DialogContent(
           </BottomSheetDragContext.Provider>
         </OverlaySurfaceContext.Provider>
         {/* Hidden on the phone bottom sheet: it is dismissed by dragging. */}
-        <DialogPrimitive.Close className={cn(mobileVariant !== "center" && "max-md:hidden", "absolute right-4 top-4 z-20 rounded-lg p-1 text-[hsl(var(--muted-foreground))] opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40")}>
+        <DialogPrimitive.Close className={cn(mobileVariant !== "center" && "max-md:hidden", "absolute right-3 top-3 z-20 rounded-lg p-2 pointer-coarse:right-1.5 pointer-coarse:top-1.5 pointer-coarse:p-3.5 text-[hsl(var(--muted-foreground))] opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40")}>
           <X className="h-4 w-4" />
           <span className="sr-only">Cerrar</span>
         </DialogPrimitive.Close>

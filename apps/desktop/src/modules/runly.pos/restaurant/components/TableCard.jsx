@@ -1,5 +1,5 @@
 import { Button, StatusPill, cn } from '@runly/ui'
-import { BellRing, CheckCheck, Clock, Receipt, Sparkles, Users, UtensilsCrossed } from 'lucide-react'
+import { BellRing, CheckCheck, Clock, Pencil, Receipt, Sparkles, Users, UtensilsCrossed } from 'lucide-react'
 import { formatMoney } from '../../retail/lib/retailRules.js'
 import { TABLE_STATUS_META, elapsedLabel } from '../lib/restaurantRules.js'
 
@@ -45,7 +45,7 @@ export default function TableCard({ table, currency, now, layout = 'grid', onOpe
             {next && soon ? <span className="flex items-center gap-1 text-sm font-semibold text-blue-700 dark:text-blue-300"><Clock className="h-4 w-4" aria-hidden="true" />Reserva {nextTime} · {next.partySize} pers.</span> : null}
           </span>
         </span>
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+        <span className={cn('flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1', onEdit && 'pr-10')}>
           <StatusPill tone={meta.tone} icon={Icon}>{reconcile ? 'Requiere conciliación' : meta.label}</StatusPill>
           {order && (
             <>
@@ -66,7 +66,7 @@ export default function TableCard({ table, currency, now, layout = 'grid', onOpe
           </button>
         </div>
       )}
-      {onEdit&&<div className="px-4 pb-4"><Button variant="outline" size="lg" className="h-11 w-full" aria-label={`Editar mesa ${table.name}`} onClick={()=>onEdit(table)}>Editar mesa</Button></div>}
+      {onEdit && <Button variant="ghost" size="icon" className={cn('absolute right-2 h-11 w-11 text-[hsl(var(--muted-foreground))]', table.status === 'DIRTY' && onClean ? 'bottom-17' : 'bottom-2')} aria-label={`Editar mesa ${table.name}`} onClick={() => onEdit(table)}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>}
     </div>
   )
 }

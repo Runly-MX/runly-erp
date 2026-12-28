@@ -29,7 +29,7 @@ export default function PosRail({ modules, loading = false, kiosk = false, actio
   const { modes, appointments } = usePosNavModes({ token: session?.access_token, companyId: activeCompanyId, userId: userProfile?.id })
   const { main, more } = buildPosNavigation(modules, { modes, appointments, kiosk })
   const phone = window.matchMedia('(max-width: 767px)').matches // a menu beside a full-width button opens off the screen
-  const moreActive = more.some((i) => isActiveSection(i, pathname))
+  const moreActive = more.some((i) => isActiveSection(i, pathname)) || (phone && main.slice(PHONE_SLOTS).some((i) => isActiveSection(i, pathname)))
   const menuItem = (item, className) => {
     const Icon = typeof item.icon === 'string' || !item.icon ? iconOf(item) : item.icon
     const active = item.path && isActiveSection(item, pathname)

@@ -96,7 +96,7 @@ export default function PosReservationsScreen() {
         />
         {outlets.length > 1 ? <SelectField label="Sucursal" value={outletId} onChange={(v) => setOutletId(v?.target ? v.target.value : v)} options={outlets.map((o) => ({ value: o.id, label: o.name }))} /> : null}
         {outletId && links.isSuccess && !engine ? (
-          <Alert><CalendarClock className="h-4 w-4" /><AlertDescription>Para reservar por horario activa Reservaciones en Administración del punto de venta, pestaña Reservas. Mientras tanto se muestran las reservas existentes.</AlertDescription></Alert>
+          <Alert><CalendarClock className="h-4 w-4" /><AlertDescription>Para reservar por horario activa las reservaciones en Administración, Reservas y citas. Mientras tanto ves las que ya existen.</AlertDescription></Alert>
         ) : null}
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => setDay(addDays(day, -1))} aria-label="Día anterior"><ChevronLeft className="h-5 w-5" aria-hidden="true" /></Button>

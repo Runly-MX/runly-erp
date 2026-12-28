@@ -88,7 +88,7 @@
       if (!sure.checked) throw new Error('RESET_CONFIRM')
       const r = await invoke('register_reset', { identifier: a.user.input.value.trim() || null, password: a.pass.input.value || null })
       a.pass.input.value = ''
-      localStorage.removeItem('runly.instanceUrl')
+      localStorage.removeItem('runly.instanceUrl'); localStorage.removeItem('runly.place')
       if (!r.disconnected) sessionStorage.setItem('runly.resetNote', '1')
       location.reload()
     } })

@@ -111,8 +111,8 @@
 #refundbox { border: 2px solid var(--warn); border-radius: var(--r-m); padding: 14px; display: grid; gap: 10px; }
 
 /* Pages: connection and diagnostics */
-.facts-panel { display: flex; flex-wrap: wrap; gap: 8px; }
 .page .panel { display: grid; gap: 12px; }
+.page .facts-panel { display: flex; flex-wrap: wrap; gap: 8px; }
 #diag pre, #devmain pre { max-height: 60vh; }
 
 /* Login and setup bits not in the prototype */

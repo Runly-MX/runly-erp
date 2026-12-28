@@ -163,7 +163,7 @@ function useSellableImages(lineCount) {
 
 function LineThumb({ line, src }) {
   const box = 'flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl'
-  if (line.customItem) return <span className={`${box} bg-(--brand-primary)/10 text-(--brand-primary)`}><Zap className="h-6 w-6" aria-hidden="true" /></span>
+  if (line.customItem) return <span className={`${box} bg-(--brand-soft) text-(--brand-primary-text)`}><Zap className="h-6 w-6" aria-hidden="true" /></span>
   if (src) return <img src={src} alt="" className={`${box} object-cover`} loading="lazy" />
   return <span aria-hidden="true" style={{ '--h': monogramHue(line.categoryId ?? line.productName) }} className={`${box} ${MONOGRAM} text-sm font-bold`}>{productInitials(line.productName)}</span>
 }

@@ -21,7 +21,7 @@
     <button type="button" data-go="more" data-icon="layout-grid">Más</button>
   </nav>
   <main id="main">
-    <section id="setup" class="setup" hidden aria-label="Vincular esta caja">
+    <section id="setup" class="setup" hidden aria-label="Conectar esta caja">
       <aside class="su-steps">
         <div class="lg-brand"><span class="lg-brand" data-mark>Runly POS</span><span class="row"><span data-help="conectar"></span><span data-theme-switch></span></span></div>
         <ol id="setupSteps"></ol>
@@ -42,26 +42,27 @@
     </section>
 
     <section id="syncPage" class="page" hidden aria-label="Conexion y sincronizacion">
-      <header class="page-head"><div><h1>Conexión y sincronización</h1><p>Estado real de esta caja: red, ventas por enviar, catálogo y autorización.</p></div><div class="page-acts"><button type="button" id="diagOpen" class="secondary">Diagnóstico</button><button type="button" id="syncClose" class="secondary">Volver a vender</button></div></header>
+      <header class="page-head"><div><h1>Conexión y sincronización</h1><p>Tus ventas se envían solas cuando hay internet. Aquí ves cómo va.</p></div><div class="page-acts"><button type="button" id="diagOpen" class="secondary">Diagnóstico</button><button type="button" id="syncClose" class="secondary">Volver a vender</button></div></header>
       <div class="panel facts-panel">
-        <span class="pill" id="p-device">Dispositivo: -</span>
-        <span class="pill" id="p-company">Empresa: -</span>
-        <span class="pill" id="p-operator">Operador: -</span>
+        <span class="pill" id="p-device" hidden>Dispositivo: -</span>
+        <span class="pill" id="p-company" hidden>Empresa: -</span>
+        <span class="pill" id="p-operator" hidden>Operador: -</span>
         <span class="pill" id="p-conn">Conexion: -</span>
         <span class="pill" id="p-sync">Sincronizacion: -</span>
         <span class="pill" id="p-pending">Pendientes: 0</span>
         <span class="pill" id="p-grant">Autorizacion: -</span>
-        <span class="pill" id="p-storage">Almacenamiento: -</span>
+        <span class="pill" id="p-storage" hidden>Almacenamiento: -</span>
       </div>
       <div class="panel" id="commercebar" hidden aria-label="Sincronizacion comercial">
         <div class="row"><strong id="commerceTitle">Ventas enviadas a Runly</strong><span id="commercePill" class="pill">-</span></div>
         <div class="row"><input id="instanceUrl" placeholder="https://tu-tienda.com" aria-label="Dirección de tu Runly" style="flex:1; min-width:220px" />
           <button type="button" id="commerceSync" class="secondary">Sincronizar ahora</button></div>
         <div class="sub ok" id="edgeInfo" hidden></div>
+        <div class="note" id="commerceReview" hidden></div>
         <div class="sub" id="commerceInfo"></div>
         <div class="sub" id="commerceMsg" role="status" aria-live="polite"></div>
         <div id="recoveryBox" class="alert" hidden>
-          <span><strong>Esta caja fue desconectada desde Runly.</strong> Tus ventas siguen guardadas aquí. Para enviarlas, un administrador crea una autorización de recuperación en Runly (Identidad &gt; Dispositivos offline) y la pegas abajo.</span>
+          <span><strong>Esta caja fue desconectada desde Runly.</strong> Tus ventas siguen guardadas aquí. Para enviarlas, un administrador crea una autorización de recuperación en Runly (Identidad &gt; Cajas conectadas) y la pegas abajo.</span>
           <div class="row" style="margin-top:8px"><input id="recoveryToken" placeholder="Autorización de recuperación" aria-label="Autorización de recuperación" autocomplete="off" style="flex:1; min-width:220px" />
             <button type="button" id="recoverySend">Enviar ventas a Runly</button><button type="button" id="recoverySave" class="secondary">Guardar en un archivo</button></div>
           <div class="sub" id="recoveryMsg" role="status" aria-live="polite"></div>

@@ -157,3 +157,12 @@ body.pos-theme [data-sonner-toaster] {
 /* Room the POS navigation takes, for what is fixed to the window (the cart sheet). Zero where there is no navigation (a register by link). */
 body:has([data-pos-shell="rail"]) { --pos-nav-w: 6.5rem; }
 @media (max-width: 767px) { body:has([data-pos-shell="rail"]) { --pos-nav-w: 0px; --pos-nav-h: calc(4.75rem + var(--sab, 0px)); } }
+
+/* The one action of an empty state is what to do next: full touch size, not the small button of the ERP. */
+.pos-theme .border-dashed.rounded-2xl > button { min-height: 2.75rem; padding-inline: 1rem; border-radius: var(--radius-md); font-size: 0.875rem; }
+
+/* Touch: the compact buttons of the shared components keep their look and gain a full target. */
+@media (pointer: coarse) {
+  .pos-theme button:is([class~="h-7"], [class~="h-8"], [class~="h-9"], [class~="h-10"]) { min-height: 2.75rem; }
+  .pos-theme button:is([class~="w-7"], [class~="w-8"], [class~="w-9"], [class~="w-10"]) { min-width: 2.75rem; }
+}

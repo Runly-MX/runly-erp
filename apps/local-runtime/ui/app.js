@@ -39,18 +39,19 @@ async function refresh() {
     pill('p-device', `Dispositivo: ${s.deviceId ? s.deviceId.slice(-6) : 'sin conectar'}`, s.provisioned ? 'ok' : 'warn')
     pill('p-company', `Empresa: ${s.companyId ? s.companyId.slice(-6) : '-'}`)
     pill('p-operator', `Operador: ${s.operator ? s.operator.slice(-6) : 'sin sesión'}`, s.operator ? 'ok' : '')
-    pill('p-conn', `Conexión: ${navigator.onLine ? 'red disponible' : 'sin red'}`, navigator.onLine ? 'ok' : 'warn')
-    pill('p-pending', `Pendientes: ${s.pending}`, s.pending ? 'warn' : '')
+    pill('p-conn', `Internet: ${navigator.onLine ? 'disponible' : 'sin conexión'}`, navigator.onLine ? 'ok' : 'warn')
+    pill('p-pending', s.pending ? `Por enviar: ${s.pending}` : 'Nada por enviar', s.pending ? 'warn' : 'ok')
     const exp = s.grant?.exp
     const left = exp ? Math.round((exp - Date.now()) / 3_600_000) : null
     pill('p-grant', s.revoked ? 'Permiso: desconectada' : exp ? `Permiso: ${left <= 0 ? 'vencido' : left < 48 ? `vence en ${left} h` : `vigente ${Math.round(left / 24)} días`}` : 'Permiso: -', s.revoked || (left !== null && left < 24) ? 'bad' : 'ok')
     const st = s.storage
+    $('p-storage').hidden = st.ok // only worth reading when something is wrong; support finds it in Diagnóstico
     pill('p-storage', st.ok ? `Almacenamiento: ok (v${st.schemaVersion})` : `Almacenamiento: ${st.error ?? 'error'}`, st.ok ? 'ok' : 'bad')
     if (s.provisioned) {
       const sync = await invoke('sync_status').catch(() => null)
       const stat = sync?.status
       const pj = stat?.projection
-      if (isPos && pj) pill('p-sync', `Catálogo: ${pj.state === 'COMPLETE' ? `completo, ${stat.catalogItems} artículos, ${when(pj.completedAt)}` : 'descarga incompleta'}`, pj.state === 'COMPLETE' ? 'ok' : 'bad')
+      if (isPos && pj) pill('p-sync', `Productos: ${pj.state === 'COMPLETE' ? `${stat.catalogItems} al ${when(pj.completedAt)}` : 'descarga incompleta'}`, pj.state === 'COMPLETE' ? 'ok' : 'bad')
       else pill('p-sync', stat ? `Sincronización: ${when(stat.lastAckAt)}${stat.reconcile ? ' (hay ventas por revisar)' : ''}` : 'Sincronización: -', stat?.reconcile ? 'bad' : '')
       if (dev) renderHistory(await invoke('local_history', { limit: 15 }).catch(() => null))
     }

@@ -97,8 +97,8 @@ export function itemCount(order) {
 }
 
 export const ORDER_STATUS_META = {
-  DRAFT: { label: 'En curso', tone: 'neutral' },
-  OPEN: { label: 'En curso', tone: 'neutral' },
+  DRAFT: { label: 'Sin cobrar', tone: 'neutral' },
+  OPEN: { label: 'Sin cobrar', tone: 'neutral' },
   PAID: { label: 'Pagada', tone: 'success' },
   CANCELLED: { label: 'Cancelada', tone: 'danger' },
   REFUNDED: { label: 'Devuelta', tone: 'warning' },

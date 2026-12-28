@@ -65,7 +65,7 @@ export default function KitchenStationBoard({ tickets = [] }) {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold text-sm">
-                    Orden #{ticket.order?.orderNumber}
+                    Cuenta #{ticket.order?.orderNumber}
                   </p>
                   {ticket.order?.table?.name && (
                     <p className="text-xs text-muted-foreground">Mesa: {ticket.order.table.name}</p>

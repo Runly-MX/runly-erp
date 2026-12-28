@@ -71,7 +71,7 @@ export function createInstallKit({ ROOT, EVIDENCE, INST }) {
     await box.getByRole('button', { name: 'Continuar' }).click()
     await until(async () => (await box.locator('.setup-users li').count()) > 0, 10000)
     await tm.ev(([pins]) => { for (const li of document.querySelectorAll('#setupBody .setup-users li')) { const pin = pins[li.querySelector('label span').textContent.split(' · ')[0]]; if (!pin) continue; li.querySelector('input[type=checkbox]').click(); const [x, y] = li.querySelectorAll('input[type=password]'); x.value = pin; y.value = pin } }, [pins])
-    await box.getByRole('button', { name: 'Vincular esta caja' }).click()
+    await box.getByRole('button', { name: 'Conectar esta caja' }).click()
     return { ok: !!await until(async () => (await box.locator('.setup-check').count()) > 0, 60000), e: await tm.page.locator('#setupMsg').textContent() }
   }
   async function openTill(tm, amount) { await tm.page.evaluate(() => window.runly.refresh()); if (await tm.page.locator('#setup').isVisible()) await tm.page.locator('#setup').getByRole('button', { name: 'Ir a la caja' }).click() /* AirFlow: the post-link checklist hands over to the till */; const input = tm.page.locator('#openFund'); await input.waitFor({ timeout: 15000 }).catch(async () => { throw new Error(`no opening card: ${await tm.page.evaluate(() => [document.getElementById('app').dataset.screen, document.getElementById('pos').hasAttribute('data-closed'), document.getElementById('tillstate')?.textContent, document.getElementById('tillmsg')?.textContent].join(' | '))}`) }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(tm, 'current'); return r.v?.state === 'OPEN' ? r : null }) }

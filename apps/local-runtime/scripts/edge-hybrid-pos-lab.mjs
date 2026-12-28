@@ -150,7 +150,7 @@ try {
         const [a, b] = li.querySelectorAll('input[type=password]'); a.value = pin; b.value = pin
       }
     }, [{ Cajero: PIN.cashier, Supervisor: PIN.supervisor }])
-    await box.getByRole('button', { name: 'Vincular esta caja' }).click()
+    await box.getByRole('button', { name: 'Conectar esta caja' }).click()
     return { ok: !!await until(async () => (await box.locator('.setup-check').count()) > 0, 60000), e: await t.page.locator('#setupMsg').textContent() }
   }
   const w1 = await wizard(T1), w2 = await wizard(T2)

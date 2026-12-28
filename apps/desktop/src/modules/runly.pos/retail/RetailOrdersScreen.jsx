@@ -14,7 +14,7 @@ import { ORDER_STATUS_META, formatMoney } from './lib/retailRules.js'
 
 const PAGE_SIZE = 25
 const NO_FILTERS = { outletId: '', experience: '', status: '', from: '', to: '' }
-const STATUS_OPTIONS = [{ value: 'OPEN', label: 'En curso' }, { value: 'SENT', label: 'Enviadas a cocina' }, { value: 'PAID', label: 'Pagadas' }, { value: 'CANCELLED', label: 'Canceladas' }, { value: 'REFUNDED', label: 'Devueltas' }]
+const STATUS_OPTIONS = [{ value: 'OPEN', label: 'Sin cobrar' }, { value: 'SENT', label: 'Enviadas a cocina' }, { value: 'PAID', label: 'Pagadas' }, { value: 'CANCELLED', label: 'Canceladas' }, { value: 'REFUNDED', label: 'Devueltas' }]
 const EXPERIENCE_OPTIONS = [{ value: 'RETAIL', label: 'Tienda' }, { value: 'RESTAURANT', label: 'Restaurante' }]
 
 function when(value) {

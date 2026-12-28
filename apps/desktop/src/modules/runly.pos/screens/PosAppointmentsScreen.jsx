@@ -77,7 +77,7 @@ export default function PosAppointmentsScreen() {
           <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => setDay(addDays(day, 1))} aria-label="Día siguiente"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Button>
           {!today && <Button variant="ghost" size="lg" onClick={() => setDay(startOfDay(new Date()))}>Hoy</Button>}
           <h2 className="ml-1 text-lg font-bold text-[hsl(var(--foreground))] first-letter:uppercase">{title}</h2>
-          <span className="ml-auto text-sm text-[hsl(var(--muted-foreground))]">{rows.length} cita(s)</span>
+          {rows.length > 0 && <span className="ml-auto whitespace-nowrap text-sm text-[hsl(var(--muted-foreground))]">{rows.length === 1 ? '1 cita' : `${rows.length} citas`}</span>}
         </div>
 
         {list.isPending ? (

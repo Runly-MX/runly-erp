@@ -26,7 +26,7 @@ export default function TerminalFolioSeries({ terminal }) {
   const create = useMutation({
     mutationFn: () => runly.posCommercial.createSeries({ outletId: terminal.outletId, terminalId: terminal.id, code, issuer: 'DEVICE' }, token),
     onSuccess: () => { qc.invalidateQueries({ queryKey: key }); toast.success('Serie de folios creada.'); setOpen(false) },
-    onError: (e) => toast.error(e?.message ?? 'No se pudo crear la serie.'),
+    onError: (e) => toast.error(e?.message ?? 'No se pudieron crear los folios.'),
   })
   const valid = CODE.test(code)
 
@@ -39,25 +39,25 @@ export default function TerminalFolioSeries({ terminal }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent size="md" className={POS_ADMIN_TOUCH}>
           <DialogHeader icon={Hash}>
-            <DialogTitle>Serie de folios · {terminal.name}</DialogTitle>
-            <DialogDescription>La serie numera los comprobantes de esta caja. Runly POS para Windows y Android necesita una serie de dispositivo para vender, con o sin conexión.</DialogDescription>
+            <DialogTitle>Folios · {terminal.name}</DialogTitle>
+            <DialogDescription>Numeran los tickets de esta caja. El programa Runly POS (Windows y Android) los necesita para vender, con o sin internet.</DialogDescription>
           </DialogHeader>
           {active ? (
             <div className="flex flex-col gap-2 py-2 text-sm">
-              <div className="flex items-center gap-2"><span className="font-semibold">{active.code}</span><Badge variant="secondary">{active.issuer === 'DEVICE' ? 'Dispositivo' : 'Servidor'}</Badge></div>
-              <p className="text-muted-foreground">Siguiente folio por asignar: {active.nextNumber}. Bloques entregados a dispositivos: {active.leases?.length ?? 0}.</p>
-              {active.issuer !== 'DEVICE' && <p className="text-muted-foreground">Esta caja numera desde el servidor. Una caja de Runly POS necesita una serie de dispositivo; usa otra caja para el equipo.</p>}
+              <div className="flex items-center gap-2"><span className="font-semibold">{active.code}</span><Badge variant="secondary">{active.issuer === 'DEVICE' ? 'Programa instalado' : 'Navegador'}</Badge></div>
+              <p className="text-muted-foreground">Siguiente folio: {active.nextNumber}.</p>
+              {active.issuer !== 'DEVICE' && <p className="text-muted-foreground">Esta caja cobra en el navegador. Para el programa instalado usa otra caja.</p>}
             </div>
           ) : (
             <form id={`series-${terminal.id}`} onSubmit={(e) => { e.preventDefault(); if (valid) create.mutate() }} className="flex flex-col gap-2 py-2">
-              <TextField label="Código de la serie" required value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Ej. CAJA1"
-                hint="Mayúsculas y números, hasta 3 partes separadas por guion (ej. SUC1-CAJA2). Es único en la empresa y no se puede cambiar." />
-              <Alert variant="warning"><AlertTitle>Esta caja será solo para Runly POS instalado</AlertTitle><AlertDescription>Con serie de dispositivo ya no podrás abrir {terminal.name} desde el navegador. Si también cobras en la web, crea otra caja para el equipo.</AlertDescription></Alert>
+              <TextField label="Letras de los folios" required value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Ej. CAJA1"
+                hint={`Sus tickets se numerarán ${code || 'CAJA1'}-00000001, 00000002... Puedes dejar las que sugerimos; después ya no se cambian.`} />
+              <Alert variant="warning"><AlertTitle>{terminal.name} cobrará solo desde el programa instalado</AlertTitle><AlertDescription>Para cobrar también desde el navegador, usa otra caja.</AlertDescription></Alert>
             </form>
           )}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>{active ? 'Cerrar' : 'Cancelar'}</Button>
-            {!active && <Button type="submit" form={`series-${terminal.id}`} disabled={!valid || create.isPending}>{create.isPending ? 'Creando...' : 'Crear serie de dispositivo'}</Button>}
+            {!active && <Button type="submit" form={`series-${terminal.id}`} disabled={!valid || create.isPending}>{create.isPending ? 'Creando...' : 'Crear folios'}</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

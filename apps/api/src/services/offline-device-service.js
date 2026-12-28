@@ -282,6 +282,11 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     const policy = normalizePolicy({ deviceValidityMs: preset, operatorValidityMs: Math.min(preset, VALIDITY_PRESETS['7d']) })
     const users = await grantUsers(companyId, requested, capabilities)
     if (!users.length) throw new OfflineDeviceError('Ningún usuario indicado puede operar esta aplicación.', 400, 'NO_USERS')
+    // An offline register always sells in cash. A company that never set up payment methods would see its first sale land
+    // in reconciliation (NO_CASH_METHOD); one it disabled on purpose is respected.
+    if (app.appId === 'runly.pos' && !await prisma.posPaymentMethod.findFirst({ where: { companyId, OR: [{ kind: 'CASH' }, { code: 'cash' }] }, select: { id: true } })) {
+      await prisma.posPaymentMethod.create({ data: { companyId, name: 'Efectivo', code: 'cash', kind: 'CASH' } }).catch((err) => { if (err?.code !== 'P2002') throw err })
+    }
     const device = await prisma.offlineDevice.create({
       data: {
         companyId, appId: app.appId, label: String(body.label ?? app.appId).slice(0, 80), publicKey: body.devicePublicKey,

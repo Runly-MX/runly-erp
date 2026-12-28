@@ -27,7 +27,7 @@
     clearInterval(clock); clock = setInterval(() => { const n = now(); $('lockTime').textContent = n.t; $('lockDate').textContent = n.d }, 20_000)
     const aside = h('aside.lg-aside', {},
       h('div.lg-brand', {}, mark(28), h('span', {}, 'Runly POS'), window.runlyAirflow?.themeButton()), clockEl,
-      h('div.lg-store', {}, h('b', {}, s.edge?.name ? `Caja conectada a ${s.edge.name}` : 'Caja de esta tienda'), h('span', {}, `Dispositivo ${s.deviceId ? s.deviceId.slice(-6) : ''}`),
+      h('div.lg-store', {}, h('b', {}, s.edge?.name ? `Caja conectada a ${s.edge.name}` : localStorage.getItem('runly.place') || 'Caja conectada a Runly'),
         s.revoked ? window.RunlyPosUI.state('bad', 'Desconectada desde Runly') : window.RunlyPosUI.state(navigator.onLine ? 'ok' : 'warn', navigator.onLine ? 'Red disponible' : 'Sin internet: puedes vender en efectivo')))
     const ops = h('div.lg-ops', { attrs: { role: 'radiogroup', 'aria-label': 'Cajero' } }, users.map((u) => h('button', {
       type: 'button', onclick: () => { who = u.userId; pin = ''; render(s); focusPin() }, attrs: { role: 'radio', 'aria-checked': String(u.userId === who) },
@@ -53,7 +53,7 @@
   }
   function dots() {
     const d = $('lockDots'); if (!d) return
-    const n = Math.max(4, pin.length)
+    const n = Math.max(6, pin.length) // a PIN has 6 to 12 digits
     d.replaceChildren(...Array.from({ length: n }, (_, i) => h('i', { dataset: i < pin.length ? { on: '' } : {} })))
   }
   const focusPin = () => { if (matchMedia('(pointer:fine)').matches) $('lockPin')?.focus({ preventScroll: true }) }

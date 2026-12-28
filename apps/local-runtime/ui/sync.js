@@ -29,6 +29,9 @@
     p.className = `pill ${revoked || bad ? 'bad' : s.pending || s.waiting ? 'warn' : 'ok'}`
     $('commerceInfo').textContent = `Enviadas: ${s.consolidated ?? 0} · ventas por enviar: ${s.salesPending ?? 0} · última confirmación: ${when(s.lastAckAt)}${s.oldestPendingAt ? ` · la más antigua espera desde ${when(s.oldestPendingAt)}` : ''}${s.lastError ? ` · último intento: ${why(s.lastError)}` : ''}`
     $('recoveryBox').hidden = !revoked
+    const n = (s.reconcile ?? 0) + (s.rejected ?? 0)
+    $('commerceReview').hidden = !n || revoked
+    $('commerceReview').textContent = `${n === 1 ? 'Un movimiento llegó' : `${n} movimientos llegaron`} a Runly y ${n === 1 ? 'necesita' : 'necesitan'} que alguien lo revise. No se pierde nada y puedes seguir vendiendo. Un supervisor lo resuelve en Runly: Punto de venta > Conciliación, donde se explica el motivo.`
   }
 
   async function refresh(st) {
@@ -106,7 +109,7 @@
       const blob = new Blob([JSON.stringify(r.package)], { type: 'application/json' })
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `runly-recuperacion-${r.recoveryId.slice(0, 8)}.json` })
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5_000)
-      $('recoveryMsg').textContent = `Archivo cifrado con ${r.ops} operaciones. Súbelo en Runly: Identidad > Dispositivos offline > Recuperación.`
+      $('recoveryMsg').textContent = `Archivo cifrado con ${r.ops} operaciones. Súbelo en Runly: Identidad > Cajas conectadas.`
     } else {
       const b = r.summary?.byState ?? {}
       $('recoveryMsg').textContent = `Recuperación entregada: ${r.ops} operaciones. Aplicadas ${(b.APPLIED ?? 0) + (b.DUPLICATE ?? 0)}, por revisar ${b.RECONCILE ?? 0}, en espera ${b.WAITING_DEPENDENCY ?? 0}, rechazadas ${(b.REJECTED_INTEGRITY ?? 0) + (b.REJECTED_AUTH ?? 0)}.`

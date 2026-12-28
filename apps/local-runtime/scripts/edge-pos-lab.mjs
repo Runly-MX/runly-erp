@@ -158,7 +158,7 @@ try {
       }
     }, [{ Cajero: PIN.cashier, Supervisor: PIN.supervisor }])
     const t0 = performance.now()
-    await box.getByRole('button', { name: 'Vincular esta caja' }).click()
+    await box.getByRole('button', { name: 'Conectar esta caja' }).click()
     const done = await until(async () => (await box.locator('.setup-check').count()) > 0, 60000)
     return { ok: !!done, ms: Math.round(performance.now() - t0), listed, checklist: await box.locator('.setup-check').textContent().catch(() => ''), msg: await t.page.locator('#setupMsg').textContent() }
   }

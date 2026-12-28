@@ -217,3 +217,22 @@ test('unconfirmed create (F01-C): online create and later /sync/push resend with
 
   await assert.rejects(applyOnce({ prisma: db, key: k3, companyId: t.companyId, userId: t.admin, moduleKey: 'runly.hr', entityType: 'department', apply: async () => ({}) }), (e) => e.status === 409)
 })
+
+test('linking a Runly POS register leaves the company able to receive cash sales, and respects a method disabled on purpose', async () => {
+  const s = svc()
+  const link = async (t) => {
+    const roleId = (await db.membership.findFirst({ where: { companyId: t.companyId, userId: t.cashier } })).roleId
+    for (const key of ['pos.orders.create']) {
+      const p = await db.permission.upsert({ where: { key }, update: {}, create: { key, name: key } })
+      await db.rolePermission.create({ data: { roleId, permissionId: p.id } })
+    }
+    const key = generateKeyPair(), provisionRequestId = await uuid()
+    const proof = b64urlEncode(await signerFor(key.privateKey)(new TextEncoder().encode(provisionMessage({ instanceId: await s.instanceId(), companyId: t.companyId, appId: 'runly.pos', requestId: provisionRequestId, devicePublicKey: key.publicKey }))))
+    await s.provision({ companyId: t.companyId, actorId: t.admin, body: { provisionRequestId, appId: 'runly.pos', devicePublicKey: key.publicKey, proof, users: [{ userId: t.cashier }] } })
+    return db.posPaymentMethod.findMany({ where: { companyId: t.companyId }, select: { name: true, kind: true, enabled: true } })
+  }
+  assert.deepEqual(await link(await tenant()), [{ name: 'Efectivo', kind: 'CASH', enabled: true }])
+  const t = await tenant()
+  await db.posPaymentMethod.create({ data: { companyId: t.companyId, name: 'Caja', code: 'caja', kind: 'CASH', enabled: false } })
+  assert.deepEqual(await link(t), [{ name: 'Caja', kind: 'CASH', enabled: false }])
+})

@@ -76,7 +76,7 @@ try {
   step('S4b. before linking, one line says which company, outlet and register this will be', /Caja PC/.test(await page.textContent('#setupReview')) && /Mostrador · permiso de 30 días/.test(await page.textContent('#setupReview')), await page.textContent('#setupReview'))
   const person = page.locator('.setup-users li').first(); await person.locator('input[type=checkbox]').check()
   const pins = person.locator('input[type=password]')
-  await pins.nth(0).fill('1234'); await pins.nth(1).fill('1234'); await press('Vincular esta caja')
+  await pins.nth(0).fill('1234'); await pins.nth(1).fill('1234'); await press('Conectar esta caja')
   const badPin = await person.locator('small.bad').textContent(); await shot('3-personas-pin-invalido')
   step('S5. a PIN that breaks the rule is explained beside the person and nothing is linked', /6 a 12 números/.test(badPin) && (await B.db.offlineDevice.count({ where: { companyId: co } })) === 0, badPin)
 
@@ -86,7 +86,7 @@ try {
   await until(() => page.isVisible('.setup-users')); const still = await person.locator('input[type=checkbox]').isChecked()
   step('S6. going back to correct something keeps everything already typed', kept[0] === terminal && kept[1] === 'Mostrador' && kept[2] === '30d' && user === 'admin@example.test' && /runly\.pos/.test(url) && again === 'Mostrador' && still, JSON.stringify([...kept.slice(1), url, again, still]))
 
-  await pins.nth(0).fill('482913'); await pins.nth(1).fill('482913'); await press('Vincular esta caja')
+  await pins.nth(0).fill('482913'); await pins.nth(1).fill('482913'); await press('Conectar esta caja')
   await until(async () => /La caja está lista|Falta un paso/.test(await body()), 40000); await until(async () => (await msg()) === ''); await shot('4-lista')
   const ready = await body()
   step('S7. linked and downloaded: the last step says the register is ready', /La caja está lista/.test(ready), ready.slice(0, 260))
@@ -157,7 +157,7 @@ try {
   const again2 = await until(() => page.isVisible('#setupUrl'))
   step('S15. closed halfway and reopened, the wizard starts again and no device was created', !!again2 && (await count()) === before && !(await page.inputValue('#setupPass')), `devices=${await count()}`)
 
-  await connect(); const who2 = page.locator('.setup-users li').first(), pin2 = who2.locator('input[type=password]'); await who2.locator('input[type=checkbox]').check(); await pin2.nth(0).fill('602417'); await pin2.nth(1).fill('602417'); await press('Vincular esta caja')
+  await connect(); const who2 = page.locator('.setup-users li').first(), pin2 = who2.locator('input[type=password]'); await who2.locator('input[type=checkbox]').check(); await pin2.nth(0).fill('602417'); await pin2.nth(1).fill('602417'); await press('Conectar esta caja')
   const back = await until(async () => /La caja está lista/.test(await body()), 40000); await press('Ir a la caja'); await until(() => page.isVisible('.lg-pin'))
   await page.locator('#lockPin').pressSequentially('602417'); await page.click('#lockEnter'); await until(async () => (await inv('identity_status')).v?.operator)
   await openConfig(); await choose(JSON.stringify(cfg)); await until(() => page.locator('dialog[open]').getByText('Cargar configuración').isVisible()); await page.locator('dialog[open] footer .btn-primary').last().click()

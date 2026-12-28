@@ -25,6 +25,12 @@ export default function ConnectRegisterDialog({ open, onClose, outlets, terminal
   const address = new URL(getApiUrl() || '/', window.location.origin).href.replace(/\/$/, '')
   const copy = () => navigator.clipboard?.writeText(address).then(() => toast.success('Dirección copiada'), () => toast.error('No se pudo copiar'))
   const ready = active?.issuer === 'DEVICE'
+  const creating = step === 1 && terminal && !active && can('pos.admin.update')
+  // What each register is used for today, so nobody has to guess which one to pick.
+  const useOf = (t) => {
+    if (devices.some((d) => d.terminalId === t.id && d.status === 'ACTIVE' && d.appId === 'runly.pos')) return ' (ya tiene un equipo)'
+    return activeSeriesOf(series, t.id)?.issuer === 'SERVER' ? ' (cobra en el navegador)' : ''
+  }
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -42,17 +48,17 @@ export default function ConnectRegisterDialog({ open, onClose, outlets, terminal
           ) : (
             <>
               <SelectField label="Sucursal" value={outlet} onChange={(v) => { setOutletId(v); setTerminalId('') }} options={outlets.map((o) => ({ value: o.id, label: o.name }))} />
-              <SelectField label="Caja" value={terminalId} onChange={setTerminalId} disabled={!outlet} options={terminals.filter((t) => t.outletId === outlet).map((t) => ({ value: t.id, label: t.name }))} />
+              <SelectField label="Caja" value={terminalId} onChange={setTerminalId} disabled={!outlet} options={terminals.filter((t) => t.outletId === outlet).map((t) => ({ value: t.id, label: `${t.name}${useOf(t)}` }))} />
               {connected && <Alert variant="warning"><AlertTitle>Esta caja ya tiene un equipo</AlertTitle><AlertDescription>Está conectada con «{connected.label}». Si lo vas a reemplazar, desconéctalo después.</AlertDescription></Alert>}
             </>
           ))}
           {step === 1 && terminal && (ready ? (
-            <p className="text-sm">{terminal.name} ya tiene la serie <strong>{active.code}</strong>. No necesitas hacer nada más en este paso.</p>
+            <p className="text-sm">{terminal.name} ya tiene sus folios (<strong>{active.code}</strong>). Continúa al siguiente paso.</p>
           ) : active ? (
-            <Alert variant="warning"><AlertTitle>Esta caja numera desde el navegador</AlertTitle><AlertDescription>Ya tiene la serie {active.code} para cobrar en la web. Para el equipo usa otra caja.</AlertDescription></Alert>
+            <Alert variant="warning"><AlertTitle>Esta caja numera desde el navegador</AlertTitle><AlertDescription>Sus folios ({active.code}) son para cobrar en la web. Para el programa instalado usa otra caja.</AlertDescription></Alert>
           ) : can('pos.admin.update') ? (
-            <SeriesForm key={terminal.id} terminal={terminal} />
-          ) : <p className="text-sm">No tienes permiso para crear series. Pídeselo a quien administra el punto de venta.</p>)}
+            <SeriesForm key={terminal.id} terminal={terminal} formId="connect-series" onCreated={() => setStep(2)} />
+          ) : <p className="text-sm">No tienes permiso para crear folios. Pídeselo a quien administra el punto de venta.</p>)}
           {step === 2 && terminal && (
             <ol className="list-decimal space-y-4 pl-5 text-sm">
               <li>Instala Runly POS en la computadora o tablet Android.{' '}
@@ -74,7 +80,7 @@ export default function ConnectRegisterDialog({ open, onClose, outlets, terminal
         <DialogFooter className="border-t px-6 py-4">
           <Button type="button" variant="ghost" onClick={step === 0 ? onClose : () => setStep(step - 1)}>{step === 0 ? 'Cancelar' : 'Atrás'}</Button>
           {step < 2
-            ? <Button type="button" disabled={step === 0 ? !terminal : !ready} onClick={() => setStep(step + 1)}>Continuar</Button>
+            ? creating ? <Button type="submit" form="connect-series">Crear y continuar</Button> : <Button type="button" disabled={step === 0 ? !terminal : !ready} onClick={() => setStep(step + 1)}>Continuar</Button>
             : <Button type="button" onClick={onClose}>Terminar</Button>}
         </DialogFooter>
       </DialogContent>

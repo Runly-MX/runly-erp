@@ -20,8 +20,8 @@ html[data-airflow], .pos-theme {
   --glass-tint: rgba(162, 28, 175, .08); --glass-glow: rgba(162, 28, 175, .25); --glass-tint-brand: rgba(162, 28, 175, .1); --glass-glow-brand: rgba(162, 28, 175, .3);
 }
 html.dark[data-airflow], .dark .pos-theme, .pos-theme.dark {
-  --brand-primary: var(--pos-accent, #e58af0); --brand-primary-hover: var(--pos-accent-on-dark, #f0b3f7);
-  --brand-primary-foreground: var(--pos-accent-foreground, #2f0a36); --brand-primary-text: var(--pos-accent-on-dark, #f0b3f7);
+  --brand-primary: var(--pos-accent, #b93cc6); --brand-primary-hover: var(--pos-accent-hover, #a22fae);
+  --brand-primary-foreground: var(--pos-accent-foreground, #fff); --brand-primary-text: var(--pos-accent-on-dark, #f0b3f7);
   --brand-primary-on-dark: var(--pos-accent-on-dark, #e58af0); --brand-soft: #43204a;
   --background: 215 27% 8%; --foreground: 207 45% 95%;
   --card: 212 27% 14%; --card-foreground: 207 45% 95%; --popover: 212 27% 15%; --popover-foreground: 207 45% 95%;
@@ -33,4 +33,6 @@ html.dark[data-airflow], .dark .pos-theme, .pos-theme.dark {
 }
 /* The ERP writes the company brand inline on <html> (brand theme); on the AirFlow pages the AirFlow accent wins. */
 html[data-airflow] { --brand-primary: #a21caf !important; --brand-primary-hover: #86198f !important; --brand-primary-foreground: #fff !important; --brand-primary-text: #86198f !important; --brand-primary-on-dark: #e58af0 !important; --ring: 295 72% 40% !important; }
-html.dark[data-airflow] { --brand-primary: #e58af0 !important; --brand-primary-hover: #f0b3f7 !important; --brand-primary-foreground: #2f0a36 !important; --brand-primary-text: #f0b3f7 !important; --ring: 294 77% 74% !important; }
+html.dark[data-airflow] { --brand-primary: #b93cc6 !important; --brand-primary-hover: #a22fae !important; --brand-primary-foreground: #fff !important; --brand-primary-text: #f0b3f7 !important; --ring: 294 77% 74% !important; }
+/* Dark: the solid accent carries white text, so accent-coloured text and icons take its light tone. */
+html.dark[data-airflow] :is(.text-primary, [class~="text-(--brand-primary)"]), .dark .pos-theme :is(.text-primary, [class~="text-(--brand-primary)"]) { color: var(--brand-primary-text); }

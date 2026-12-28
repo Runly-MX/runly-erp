@@ -46,7 +46,7 @@ export default function ReceiptDialog({ receiptId, token, onClose }) {
         <div className="shrink-0 border-b border-[hsl(var(--border))] px-6 pb-1 pt-5 pr-12">
           <DialogHeader icon={Receipt}>
             <DialogTitle>{doc ? `${doc.kind === 'REFUND' ? 'Devolución' : 'Venta'} · ${receiptLabel(doc.header.folioText, doc.header.receiptNumber)}` : 'Comprobante'}</DialogTitle>
-            <DialogDescription>{doc ? [doc.header.folioText ? `Ref. anterior #${doc.header.receiptNumber}` : null, `Orden #${doc.header.orderNumber}`, when(doc.header.issuedAt)].filter(Boolean).join(' · ') : 'Cargando...'}</DialogDescription>
+            <DialogDescription>{doc ? [doc.header.folioText ? `Ref. anterior #${doc.header.receiptNumber}` : null, `Venta #${doc.header.orderNumber}`, when(doc.header.issuedAt)].filter(Boolean).join(' · ') : 'Cargando...'}</DialogDescription>
           </DialogHeader>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">

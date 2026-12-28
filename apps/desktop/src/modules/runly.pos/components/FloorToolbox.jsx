@@ -185,20 +185,20 @@ function ToolButton({ tool, isActive, onClick }) {
         'group flex items-center gap-2 px-2 py-1.5 rounded-md text-left transition-colors w-full',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         isActive
-          ? 'bg-primary/10 text-primary'
+          ? 'bg-(--brand-soft) text-(--brand-primary-text)'
           : 'text-muted-foreground hover:bg-muted hover:text-foreground',
       ].join(' ')}
     >
       <div className={[
         'flex h-6 w-6 shrink-0 items-center justify-center rounded border transition-colors',
         isActive
-          ? 'border-primary/40 bg-primary/10 text-primary'
+          ? 'border-primary/40 bg-(--brand-soft) text-(--brand-primary-text)'
           : 'border-border bg-background text-muted-foreground group-hover:text-foreground',
       ].join(' ')}>
         <Icon size={12} strokeWidth={2.2} />
       </div>
 
-      <span className={['flex-1 text-xs font-medium leading-tight truncate', isActive ? 'text-primary' : ''].join(' ')}>
+      <span className={['flex-1 text-xs font-medium leading-tight truncate', isActive ? 'text-(--brand-primary-text)' : ''].join(' ')}>
         {tool.label}
       </span>
 

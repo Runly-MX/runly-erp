@@ -51,12 +51,12 @@ function DeviceLinks() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <CardTitle>Acceso por enlace</CardTitle>
           <CardDescription>Abre una caja en cualquier tableta o computadora sin entrar al ERP. El dispositivo se autoriza una vez y cada cajero entra con su PIN.</CardDescription>
         </div>
-        <Button onClick={() => setCreating(true)} disabled={!terminals.some((t) => t.enabled !== false)}><Plus className="h-4 w-4" aria-hidden="true" />Nuevo enlace</Button>
+        <Button className="shrink-0 whitespace-nowrap" onClick={() => setCreating(true)} disabled={!terminals.some((t) => t.enabled !== false)}><Plus className="h-4 w-4" aria-hidden="true" />Nuevo enlace</Button>
       </CardHeader>
       <CardContent>
         {links.isPending ? <Skeleton className="h-24" /> : links.isError ? <ErrorState title="No se pudieron cargar los enlaces" description={links.error?.message} onRetry={links.refetch} />

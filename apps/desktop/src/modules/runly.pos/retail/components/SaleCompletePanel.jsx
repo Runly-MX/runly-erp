@@ -21,7 +21,7 @@ export default function SaleCompletePanel({ result, methods, onReceipt, onNext }
       <div className="flex flex-col items-center gap-2 pt-4 text-center">
         <CircleCheck className="h-12 w-12 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
         <p className="text-2xl font-bold text-[hsl(var(--foreground))]">Venta cobrada</p>
-        <p className="text-sm text-[hsl(var(--muted-foreground))]">Orden #{order.orderNumber}</p>
+        <p className="text-sm text-[hsl(var(--muted-foreground))]">Venta #{order.orderNumber}</p>
       </div>
       {change !== null && (
         <div className="rounded-md bg-(--pos-band) px-5 py-4 text-(--pos-band-foreground)">

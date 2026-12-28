@@ -86,7 +86,7 @@
     }
     const t = c?.totals
     $('sums').replaceChildren(...(t ? [h('span', {}, nonZero(t.taxAmount) ? 'Impuestos incluidos' : 'Subtotal'), h('span', {}, `$${nonZero(t.taxAmount) ? t.taxAmount : t.netBase}`)] : []))
-    $('countText').textContent = t?.lineCount ? `${t.lineCount} ${t.lineCount === 1 ? 'partida' : 'partidas'}${c.currency ? ` · ${c.currency}` : ''}` : 'Sin productos'
+    $('countText').textContent = t?.lineCount ? `${t.lineCount} ${t.lineCount === 1 ? 'producto' : 'productos'}${c.currency ? ` · ${c.currency}` : ''}` : 'Sin productos'
     $('total').textContent = t?.totalAmount ?? '0.00'
     const rv = $('review'); const reasons = c?.review ?? []
     rv.hidden = !reasons.length; $('accept').hidden = !reasons.length

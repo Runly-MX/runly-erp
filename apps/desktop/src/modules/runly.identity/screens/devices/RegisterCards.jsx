@@ -2,7 +2,7 @@ import { Badge, Button, Card } from '@runly/ui'
 import { APP_LABELS, ago, deviceState, latest } from './deviceState.js'
 import { KIND_LABELS } from '../commerceSyncShared.jsx'
 
-const NEXT = { ready: 'Ver caja', noSeries: 'Crear serie', expiring: 'Cómo renovar', expired: 'Cómo renovar' }
+const NEXT = { ready: 'Ver caja', noSeries: 'Crear folios', expiring: 'Cómo renovar', expired: 'Cómo renovar' }
 const names = (users) => {
   const list = (users ?? []).map((u) => u.name).filter(Boolean)
   if (!list.length) return 'Nadie todavía'
