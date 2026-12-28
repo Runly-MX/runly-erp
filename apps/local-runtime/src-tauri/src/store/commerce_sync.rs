@@ -250,6 +250,11 @@ impl Store {
         rows.into_iter().map(|(id, t, seq, c, s)| self.commerce_op(&id, &t, seq, &c, &s)).collect()
     }
 
+    /// Commercial operations of `company` the instance never received, not even in a delivered recovery package.
+    pub fn unrecovered(&self, company: &str) -> Result<i64, String> {
+        self.conn.query_row(&format!("SELECT COUNT(*) FROM outbox o JOIN journal j USING(op_id) WHERE o.state IN ('PENDING','IN_FLIGHT','RETRYABLE') AND j.op_type IN {TYPES_SQL} AND j.company_id=?1 \
+            AND j.local_at>COALESCE((SELECT MAX(created_at) FROM commerce_recovery WHERE delivered=1),0)"), [company], |r| r.get(0)).map_err(db_err)
+    }
     pub fn recovery_record(&self, recovery_id: &str, ops: i64, package: &Value, now: i64) -> Result<(), String> {
         let text = package.to_string();
         let h = hex(digest::digest(&digest::SHA256, text.as_bytes()).as_ref());

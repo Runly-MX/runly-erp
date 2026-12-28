@@ -32,6 +32,12 @@ impl Runtime {
         let req = match st.meta("folio_lease_req")? { Some(r) => r, None => { let r = crate::runtime::uuid_v4()?; if due { st.set_meta("folio_lease_req", &r)?; } r } };
         Ok((due, req, st.restore_epoch()?))
     }
+    /// Folios this terminal can still issue.
+    pub fn folio_remaining(&self, company: &str) -> Result<i64, String> {
+        let terminal = self.pos_terminal()?;
+        let status = self.store.as_ref().ok_or("STORE_UNAVAILABLE")?.folio_status(company)?;
+        Ok(status["series"].as_array().into_iter().flatten().filter(|x| x["status"] == "ACTIVE" && terminal.as_deref().map_or(true, |t| x["terminalId"] == t)).filter_map(|x| x["remaining"].as_i64()).sum())
+    }
     pub fn folio_lease_install(&mut self, company: &str, body: &Value, now: i64) -> Result<Value, String> {
         let st = self.store_mut()?;
         st.folio_install_series(company, &body["series"], now)?;

@@ -105,6 +105,7 @@ pub fn run() {
             shell_cmd::shell_update_apply,
             identity_cmd::identity_authorize,
             identity_cmd::identity_renew,
+            identity_cmd::identity_enroll,
             commands::local_catalog_search,
             commands::catalog_images,
             commands::local_sim_create,

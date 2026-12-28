@@ -18,6 +18,29 @@ fn dpapi_binds_purpose() {
     assert!(vault::open("purpose-a", &bad).is_err());
 }
 
+/// A register linked again up to rc.6 kept the previous device's folios: opening it with this build retires them, once.
+#[test]
+fn folios_of_the_previous_link_are_retired_when_a_damaged_register_opens() {
+    use serde_json::json;
+    let d = dir("relinked");
+    let mut rt = Runtime::new(d.to_path_buf()).unwrap();
+    let s = rt.store_mut().unwrap();
+    s.folio_install_series("co", &json!({"seriesId":"s1","code":"C1","outletId":"o1","terminalId":"t1","generation":1}), 1).unwrap();
+    s.folio_install_lease("co", &json!({"leaseId":"old","seriesId":"s1","from":1,"to":500,"epoch":0}), 1).unwrap();
+    s.folio_install_lease("co", &json!({"leaseId":"new","seriesId":"s1","from":501,"to":900,"epoch":0}), i64::MAX - 1).unwrap();
+    rt.audit(1000, "provisioned", None).unwrap();
+    s_state(&mut rt, "old", "ACTIVE");
+    rt.store_mut().unwrap().conn.execute("DELETE FROM runtime_meta WHERE key='lease_owner_checked'", []).unwrap(); // an rc.6 store has no mark
+    drop(rt);
+    let mut rt = Runtime::new(d.to_path_buf()).unwrap();
+    s_state(&mut rt, "old", "EXHAUSTED");
+    s_state(&mut rt, "new", "ACTIVE");
+}
+fn s_state(rt: &mut Runtime, lease: &str, want: &str) {
+    let got: String = rt.store_mut().unwrap().conn.query_row("SELECT status FROM folio_lease WHERE lease_id=?1", [lease], |r| r.get(0)).unwrap();
+    assert_eq!(got, want, "{lease}");
+}
+
 #[test]
 fn pin_rules_and_lockout() {
     assert!(identity::valid_pin("482913"));

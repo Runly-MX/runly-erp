@@ -23,7 +23,14 @@ impl Api {
         let http = crate::net::client_pinned(15, pin)?;
         let res = http.post(format!("{base}/auth/login")).json(&json!({ "identifier": identifier, "password": password })).send().await.map_err(|e| crate::net::reason(&e))?;
         if !res.status().is_success() {
-            return Err("LOGIN_FAILED".into());
+            let status = res.status().as_u16();
+            let json = is_json(&res);
+            return Err(match status {
+                429 => "LOGIN_THROTTLED".into(),
+                400..=499 if json => "LOGIN_FAILED".into(),
+                400..=499 => "INSTANCE_NOT_FOUND".into(), // a web page answered, not Runly: never blame the password
+                n => format!("HTTP_{n}"),
+            });
         }
         let body: Value = res.json().await.map_err(|_| "BAD_RESPONSE")?;
         let token = body.pointer("/data/access_token").and_then(Value::as_str).ok_or("BAD_RESPONSE")?.to_string();
@@ -39,6 +46,36 @@ impl Api {
         Ok((status, res.json().await.unwrap_or(Value::Null)))
     }
 }
+fn is_json(res: &reqwest::Response) -> bool {
+    res.headers().get("content-type").and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("application/json"))
+}
+
+/// Where the API of a pasted address can be, best guess first. People copy the address of the page they have open
+/// (https://host/app/...), and the web server publishes the API under /api of that same host. The host never changes.
+fn api_candidates(typed: &str) -> Result<Vec<String>, String> {
+    let typed = typed.trim();
+    let full = if typed.contains("://") { typed.to_string() } else { format!("https://{typed}") };
+    let url = reqwest::Url::parse(&full).map_err(|_| "ADDRESS_INVALID")?;
+    if url.host_str().map_or(true, str::is_empty) || !url.username().is_empty() || url.password().is_some() { return Err("ADDRESS_INVALID".into()) }
+    if !(url.scheme() == "https" || (cfg!(debug_assertions) && url.scheme() == "http")) { return Err("HTTPS_REQUIRED".into()) }
+    let origin = url.origin().ascii_serialization();
+    let given = format!("{origin}{}", url.path().trim_end_matches('/'));
+    let mut out = vec![];
+    if given.ends_with("/api") { out.push(given.clone()) }
+    for c in [format!("{origin}/api"), given, origin] { if !out.contains(&c) { out.push(c) } }
+    Ok(out)
+}
+
+/// Finds the API before any credential is sent: only an address whose health check answers as Runly is used.
+async fn resolve_api(typed: &str) -> Result<String, String> {
+    let http = crate::net::client(10)?;
+    for base in api_candidates(typed)? {
+        let res = http.get(format!("{base}/health")).send().await.map_err(|e| crate::net::reason(&e))?;
+        if res.status().is_success() && is_json(&res) && res.json::<Value>().await.is_ok_and(|v| v["ok"] == json!(true)) { return Ok(base) }
+    }
+    Err("INSTANCE_NOT_FOUND".into())
+}
+
 /// First pin: the instance's current trust state (keys, recovery authority, trust version, retired keys), received
 /// over verified TLS from an administrator's session. Afterwards only signed updates and endorsements change it.
 fn trust_of(v: &Value) -> Option<Trust> {
@@ -110,12 +147,17 @@ pub fn identity_status(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
 #[tauri::command]
 pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: ProvisionInput) -> Result<Value, String> {
     guard(&window)?;
+    // Before anything is created on the instance: a register must never end up linked with nobody able to sign in.
+    if input.operators.is_empty() { return Err("NO_OPERATORS".into()) }
+    if input.operators.iter().any(|o| !crate::identity::valid_pin(&o.pin)) { return Err("PIN_FORMAT".into()) }
     // F05-B CP0: moving to another company never strands or mixes the previous one's work. While any of its operations
     // is undelivered the move is refused (nothing is deleted): deliver them, or finish the supervised recovery first.
     {
         let r = lock(&rt)?;
         if let Some(st) = r.store.as_ref() {
             if st.foreign_pending(&input.company_id)? > 0 { return Err("COMPANY_CHANGE_PENDING_WORK".into()); }
+            // The new device could not deliver what the revoked one sold: that work leaves through the supervised recovery first.
+            if r.identity()?.revoked && st.unrecovered(&input.company_id)? > 0 { return Err("RECOVER_PENDING_FIRST".into()); }
         }
     }
     // Another company or terminal may follow: nothing of the previous one stays on a customer screen.
@@ -171,19 +213,24 @@ pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: Provis
     let device_id = data.pointer("/device/id").and_then(Value::as_str).ok_or("BAD_RESPONSE")?;
     let token = data["grant"].as_str().ok_or("BAD_RESPONSE")?;
     let t = now();
-    let r = lock(&rt)?;
+    let mut r = lock(&rt)?;
+    // Before the new identity is stored: a kill in between leaves ranges nobody may use anyway, never ranges that look usable.
+    if r.identity()?.device_id.as_deref() != Some(device_id) {
+        if let Some(st) = r.store.as_mut() { st.folio_retire_leases(i64::MAX)?; st.folio_forget_requests()?; }
+    }
     let claims = r.install_grant(token, device_id, &input.company_id, Some(server_trust), &trust_updates_of(&trust_body["data"]), &endorsements_of(&trust_body["data"]), t)?;
     r.clear_provision_request();
     let via_edge = edge.is_some();
     if via_edge { r.set_edge_link(edge)?; } else { r.set_instance_url(&api.base, false)?; }
     r.audit(t, if via_edge { "provisioned-edge" } else { "provisioned" }, None)?;
-    let mut enrolled = vec![];
+    let (mut enrolled, mut not_enrolled) = (vec![], vec![]);
     for o in &input.operators {
-        if r.enroll(&o.user_id, &o.pin, t).is_ok() {
-            enrolled.push(o.user_id.clone());
+        match r.enroll(&o.user_id, &o.pin, t) {
+            Ok(()) => enrolled.push(o.user_id.clone()),
+            Err(reason) => not_enrolled.push(json!({ "userId": o.user_id, "reason": reason })),
         }
     }
-    Ok(json!({ "ok": true, "deviceId": device_id, "serial": claims["serial"], "exp": claims["exp"], "enrolled": enrolled, "replayed": data["replayed"] }))
+    Ok(json!({ "ok": true, "deviceId": device_id, "serial": claims["serial"], "exp": claims["exp"], "enrolled": enrolled, "notEnrolled": not_enrolled, "replayed": data["replayed"] }))
 }
 
 #[tauri::command]
@@ -193,6 +240,26 @@ pub fn identity_login(window: WebviewWindow, rt: Rt, user_id: String, pin: Strin
     let out = r.login(&user_id, &pin, now());
     if out.as_ref().is_ok_and(|v| v["ok"] == json!(true)) { display_reset(&window, &mut r); }
     out
+}
+
+/// Registers (or replaces) the PIN of someone this register already knows, without linking it again. An administrator of the
+/// company approves with their own account against the register's stored instance; nothing of theirs is kept.
+#[tauri::command]
+pub async fn identity_enroll(window: WebviewWindow, rt: Rt<'_>, identifier: String, password: String, user_id: String, pin: String) -> Result<Value, String> {
+    guard(&window)?;
+    if !crate::identity::valid_pin(&pin) { return Err("PIN_FORMAT".into()) }
+    let (base, company, edge_pin) = {
+        let r = lock(&rt)?;
+        let base = r.sync_base()?.ok_or("INSTANCE_URL_MISSING")?;
+        let edge_pin = r.edge_pin_for(&base)?;
+        (base, r.identity()?.company_id.ok_or("NOT_PROVISIONED")?, edge_pin)
+    };
+    let api = Api::login(&base, &identifier, &password, &company, edge_pin.as_deref()).await?;
+    // The same permission that links a register: the options are only answered to who may provision in this company.
+    let (status, body) = api.call(reqwest::Method::GET, &format!("/offline-devices/provision-options?appId={APP_ID}&companyId={company}"), None).await?;
+    if status != 200 { return Err(body["code"].as_str().map(String::from).unwrap_or_else(|| format!("HTTP_{status}"))) }
+    lock(&rt)?.enroll(&user_id, &pin, now())?;
+    Ok(json!({ "ok": true }))
 }
 
 #[tauri::command]
@@ -221,6 +288,7 @@ pub async fn identity_renew(window: WebviewWindow, rt: Rt<'_>, api_url: String, 
         let id = lock(&rt)?.identity()?;
         (id.device_id.ok_or("NOT_PROVISIONED")?, id.company_id.ok_or("NOT_PROVISIONED")?, id.trust.ok_or("NOT_PROVISIONED")?.instance_id, id.highest_serial)
     };
+    let api_url = lock(&rt)?.resolve_base(&api_url)?; // empty: the address this register was linked to
     let pin = lock(&rt)?.edge_pin_for(&api_url)?;
     let api = Api::login(&api_url, &identifier, &password, &company_id, pin.as_deref()).await?;
     let t = now();
@@ -259,9 +327,31 @@ pub struct OptionsInput {
 pub async fn identity_provision_options(window: WebviewWindow, input: OptionsInput) -> Result<Value, String> {
     guard(&window)?;
     let company = input.company_id.clone().unwrap_or_default();
-    let api = Api::login(&input.api_url, &input.identifier, &input.password, &company, input.edge_fingerprint.as_deref().filter(|f| !f.trim().is_empty())).await?;
+    let pin = input.edge_fingerprint.as_deref().filter(|f| !f.trim().is_empty());
+    let base = if pin.is_some() { input.api_url.trim_end_matches('/').to_string() } else { resolve_api(&input.api_url).await? };
+    let api = Api::login(&base, &input.identifier, &input.password, &company, pin).await?;
     let path = format!("/offline-devices/provision-options?appId={}{}", crate::runtime::APP_ID, if company.is_empty() { String::new() } else { format!("&companyId={company}") });
     let (status, body) = api.call(reqwest::Method::GET, &path, None).await?;
     if status != 200 { return Err(body["code"].as_str().map(String::from).unwrap_or_else(|| format!("HTTP_{status}"))); }
-    Ok(body["data"].clone())
+    let mut out = body["data"].clone();
+    out["apiUrl"] = json!(base); // what the wizard uses and shows from here on
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::api_candidates;
+    #[test]
+    fn a_pasted_page_address_leads_to_the_api_of_the_same_host() {
+        for typed in ["https://app.example.com", "app.example.com/", " https://app.example.com/app/m/runly.pos?x=1#y ", "https://app.example.com/api/"] {
+            assert_eq!(api_candidates(typed).unwrap()[0], "https://app.example.com/api", "{typed}");
+        }
+        assert_eq!(api_candidates("https://host.example.com:8443/runly/api").unwrap()[0], "https://host.example.com:8443/runly/api");
+        assert!(api_candidates("https://api.example.com").unwrap().contains(&"https://api.example.com".to_string()));
+    }
+    #[test]
+    fn addresses_that_are_not_https_or_hide_credentials_are_refused() {
+        assert_eq!(api_candidates("ftp://app.example.com").unwrap_err(), "HTTPS_REQUIRED");
+        for bad in ["", "https://", "https://user:pw@app.example.com"] { assert_eq!(api_candidates(bad).unwrap_err(), "ADDRESS_INVALID", "{bad}"); }
+    }
 }

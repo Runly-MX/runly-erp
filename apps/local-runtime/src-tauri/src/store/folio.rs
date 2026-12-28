@@ -62,6 +62,19 @@ impl Store {
         Ok(json!({ "ok": true, "leaseId": lease, "from": from, "to": to, "purpose": purpose }))
     }
 
+    /// Ranges belong to the device that received them: the instance refuses a folio another device takes from them. A
+    /// register that is linked again is a new device, so what the previous one had left stops issuing (numbers already
+    /// issued stay issued) and the next sync asks for a new range. `before`: only ranges installed before that moment.
+    pub fn folio_retire_leases(&mut self, before: i64) -> Result<usize, String> {
+        let n = self.conn.execute("UPDATE folio_lease SET status='EXHAUSTED' WHERE status='ACTIVE' AND installed_at<?1", [before]).map_err(db_err)?;
+        Ok(n)
+    }
+    /// A request left without an answer would be replayed with the previous device's range.
+    pub fn folio_forget_requests(&mut self) -> Result<(), String> {
+        self.conn.execute("DELETE FROM runtime_meta WHERE key IN ('folio_lease_req','contingency_lease_req')", []).map_err(db_err)?;
+        Ok(())
+    }
+
     /// Server revocation: the lease stops issuing; numbers already issued stay issued.
     pub fn folio_revoke_lease(&mut self, company: &str, lease: &str) -> Result<(), String> {
         self.conn.execute("UPDATE folio_lease SET status='REVOKED' WHERE company_id=?1 AND lease_id=?2", [company, lease]).map_err(db_err)?;

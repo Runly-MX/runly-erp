@@ -101,7 +101,23 @@ impl Runtime {
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let mut rt = Runtime { dir, session: None, store: None, storage_error: None };
         rt.open_store();
+        rt.retire_previous_device_leases();
         Ok(rt)
+    }
+
+    /// Up to rc.6 a register linked again kept the previous device's folio ranges and every sale went to reconciliation.
+    /// Repaired once per installation: ranges older than the last link are not this device's.
+    fn retire_previous_device_leases(&mut self) {
+        const DONE: &str = "lease_owner_checked";
+        let linked = fs::read_to_string(self.dir.join("audit.log")).unwrap_or_default().lines().rev()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|v| v["event"].as_str().is_some_and(|e| e.starts_with("provisioned"))).and_then(|v| v["at"].as_i64());
+        let Some(st) = self.store.as_mut() else { return };
+        if !matches!(st.meta(DONE), Ok(None)) { return }
+        let repaired = match linked {
+            Some(at) => st.folio_retire_leases(at).and_then(|n| if n > 0 { st.folio_forget_requests() } else { Ok(()) }),
+            None => Ok(()),
+        };
+        if repaired.is_ok() { let _ = st.set_meta(DONE, "1"); }
     }
 
     /// Fails closed: no master key (no protected storage) means no database, never a plain-text fallback.
@@ -368,6 +384,7 @@ impl Runtime {
         }
         let salt = random(16)?;
         let verifier = identity::pin_verifier(pin, &salt, identity::PIN_ITERATIONS, &self.secret("pepper.key")?);
+        id.attempts.remove(user_id); // an administrator just gave this person a new PIN: the old lockout is over
         id.credentials.insert(user_id.into(), Credential { salt: identity::b64e(&salt), verifier: identity::b64e(&verifier), iterations: identity::PIN_ITERATIONS, enrolled_at: now });
         self.save_identity(&id)?;
         self.audit(now, "pin-enrolled", Some(user_id))

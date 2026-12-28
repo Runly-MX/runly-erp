@@ -262,6 +262,8 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
                 Err(e) => out["folio"] = json!({ "error": crate::net::reason(&e) }),
             }
         }
+    } else if let Ok(n) = lock(rt).and_then(|r| r.folio_remaining(company_id)) {
+        out["folio"] = json!({ "ok": true, "remaining": n });
     }
     out
 }

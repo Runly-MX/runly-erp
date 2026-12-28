@@ -120,6 +120,7 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
     // AirFlow closure: the ERP customer, credit and payment-review routes (transfer verification, reconciliation) as the administrator.
     posAdmin.route('/', createPosCustomerRouter({ prisma: db, requireAnyPermission: () => async (c, next) => next() }))
     guarded.route('/', posAdmin)
+    app.get('/health', (c) => c.json({ ok: true, name: 'Runly API' }))
     app.post('/auth/login', async (c) => { const b = await c.req.json().catch(() => ({})); return b.identifier === 'admin@example.test' && b.password === 'lab-pass' ? c.json({ data: { access_token: 'lab-token' } }) : c.json({}, 401) })
     // AirFlow D2 photo labs: an in-memory object store (Map "bucket/key" -> Buffer) in place of Supabase Storage.
     const supabaseAdmin = storage ? { storage: { from: (bucket) => ({ download: async (key) => { const b = storage.get(`${bucket}/${key}`); return b ? { data: new Blob([b]), error: null } : { data: null, error: { message: 'not found' } } } }) } } : undefined
