@@ -92,7 +92,7 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
   const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]";
   const markTone = variant === "subtle"
     ? "bg-[hsl(var(--card))] shadow-sm ring-1 ring-[hsl(var(--foreground)/0.1)] dark:bg-[hsl(var(--foreground)/0.2)] dark:ring-[hsl(var(--foreground)/0.14)]"
-    : "bg-[var(--brand-primary)] shadow-md shadow-black/15";
+    : "bg-[var(--brand-solid,var(--brand-primary))] shadow-md shadow-black/15";
   const activeTone = variant === "subtle" ? "font-semibold text-[hsl(var(--foreground))]" : "font-semibold text-[var(--brand-primary-foreground)]";
 
   let body;

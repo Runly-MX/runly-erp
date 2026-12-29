@@ -53,7 +53,7 @@ export function ConfirmDialog({
             </div>
           </div>
           {detail && (
-            <p className="mt-1.5 rounded-md bg-white/5 px-3 py-2 text-sm font-medium text-[hsl(var(--foreground))] break-all border border-white/10">
+            <p className="mt-1.5 rounded-md bg-white/5 px-3 py-2 text-sm font-medium text-[hsl(var(--foreground))] wrap-anywhere border border-white/10">
               {detail}
             </p>
           )}

@@ -44,3 +44,12 @@ test('strict POS teal gets a darker fill that carries white text at AA', () => {
   assert.ok(ratio(pos['--brand-primary'], '#ffffff') >= 4.5, pos['--brand-primary'])
   assert.equal(deriveBrandVars('#008C8C')['--brand-primary'], '#008c8c', 'non opted-in keeps the official color')
 })
+
+test('the fill of a selected tab always lets its text reach AA, and is the module color when it already does', () => {
+  const hex = (css) => (css.startsWith('rgb') ? `#${css.match(/\d+/g).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}` : css)
+  for (const color of ['#14b8a6', '#d946ef', '#0A7BFF', '#0d9488', '#f97316', '#facc15', '#ffffff', '#000000', '#7c3aed']) {
+    const v = deriveBrandVars(color)
+    assert.ok(ratio(hex(v['--brand-solid']), v['--brand-primary-foreground']) >= 4.5, `${color} ${v['--brand-solid']} ${v['--brand-primary-foreground']}`)
+  }
+  assert.equal(hex(deriveBrandVars('#7c3aed')['--brand-solid']), '#7c3aed')
+})

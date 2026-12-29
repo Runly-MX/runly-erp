@@ -1,4 +1,4 @@
-import { adjustLightness, hexToRgb, hslToCss, pickForeground, rgbToHsl, strictFill, textOnDark, textOnLight } from "@runly/core/brand-colors";
+import { adjustLightness, hexToRgb, hslToCss, pickForeground, rgbToHsl, solidFill, strictFill, textOnDark, textOnLight } from "@runly/core/brand-colors";
 
 export { deriveBrandVars, textOnDark } from "@runly/core/brand-colors";
 
@@ -22,6 +22,7 @@ export function applyBrandTheme(primaryColor, { strictContrast = false } = {}) {
   root.style.setProperty("--brand-primary-on-dark", hslToCss(darkHsl));
   root.style.setProperty("--brand-primary-hover", hslToCss(hover));
   root.style.setProperty("--brand-primary-foreground", pickForeground(rgb, { strict: strictContrast }));
+  root.style.setProperty("--brand-solid", solidFill(rgb, pickForeground(rgb, { strict: strictContrast })));
   root.style.setProperty("--brand-primary-text", textOnLight(hsl));
   root.style.setProperty("--ring", `${hsl.h} ${hsl.s}% ${hsl.l}%`);
   root.style.setProperty(

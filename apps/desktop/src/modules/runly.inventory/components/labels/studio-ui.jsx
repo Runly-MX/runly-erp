@@ -4,14 +4,19 @@ import { ChevronDown } from 'lucide-react'
 
 // Small layout pieces shared by the Etiquetas studio.
 
-// Single choice for 2-4 short options: rounded-md, selected = flat fill.
-// (The shared SegmentedControl is pill-shaped; the studio keeps rounded-md.)
+// Single choice for 2-4 short options, with the look of the shared SegmentedControl (sliding pill) plus counts and
+// icon-only options. The columns are equal, so the pill only moves by whole columns.
 // compactIcons: below the sm breakpoint options with an icon show only the icon (label stays for screen readers).
 export function SegmentTabs({ options, value, onChange, ariaLabel, size = 'md', className, disabled = false, compactIcons = false }) {
+  const index = options.findIndex((o) => o.value === value)
   return (
     <div role="radiogroup" aria-label={ariaLabel}
-      className={cn('grid gap-1 rounded-md bg-[hsl(var(--muted)/0.7)] p-1', className)}
+      className={cn('relative grid rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/60 p-1', className)}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      {index >= 0 ? (
+        <span aria-hidden="true" className="absolute inset-y-1 left-1 rounded-xl bg-[var(--brand-solid,var(--brand-primary))] shadow-md shadow-black/15 transition-transform duration-300 ease-out motion-reduce:transition-none"
+          style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${index * 100}%)` }} />
+      ) : null}
       {options.map((option) => {
         const active = option.value === value
         const Icon = option.icon
@@ -19,18 +24,18 @@ export function SegmentTabs({ options, value, onChange, ariaLabel, size = 'md', 
           <button key={option.value} type="button" role="radio" aria-checked={active} disabled={disabled} title={compactIcons ? option.label : undefined}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex min-w-0 items-center justify-center gap-1.5 rounded-[5px] px-2 font-medium transition-colors',
+              'relative flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 font-medium transition-colors',
               size === 'sm' ? 'min-h-8 text-xs' : size === 'touch' ? 'min-h-11 text-sm lg:min-h-10' : 'min-h-10 text-sm',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
               'disabled:cursor-not-allowed disabled:opacity-50',
               active
-                ? 'bg-(--brand-soft) text-(--brand-primary) font-semibold'
+                ? 'text-(--brand-primary-foreground) font-semibold'
                 : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]',
             )}>
             {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
             <span className={cn('truncate', compactIcons && Icon && 'sr-only sm:not-sr-only')}>{option.label}</span>
             {option.count != null ? (
-              <span className={cn('rounded-md px-1.5 text-[11px] tabular-nums', active ? 'bg-(--brand-primary) text-(--brand-primary-foreground)' : 'bg-[hsl(var(--background)/0.7)]')}>
+              <span className={cn('rounded-md px-1.5 text-[11px] tabular-nums', active ? 'bg-black/15' : 'bg-[hsl(var(--background)/0.7)]')}>
                 {option.count}
               </span>
             ) : null}

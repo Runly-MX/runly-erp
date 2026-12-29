@@ -127,7 +127,7 @@ const DialogContent = forwardRef(function DialogContent(
           "md:w-full md:max-h-[90dvh] md:overflow-y-auto md:overscroll-contain",
           SIZE_CLASSES[size] ?? SIZE_CLASSES.md,
           "md:rounded-2xl md:p-6",
-          flush ? "md:pt-0! md:pb-0!" : "md:pt-5!",
+          flush ? "md:p-0!" : "md:pt-5!",
           "md:data-[state=open]:slide-in-from-top-2",
           "md:data-[state=closed]:slide-out-to-top-2",
           "md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95",

@@ -7,11 +7,11 @@ import { cn } from '../lib/utils.js'
 // Controlled: pass `value` / `onChange`. Pair with <ChipTabPanel> for content.
 
 const TONES = {
-  brand: { text: 'text-(--brand-primary-foreground)', solid: 'bg-(--brand-primary)', shadow: 'shadow-black/15', banner: 'border-(--brand-primary)/25 bg-(--brand-soft)', icon: 'bg-(--brand-primary) text-(--brand-primary-foreground)', focus: 'focus-visible:ring-(--brand-primary)' },
-  teal: { text: 'text-white', solid: 'bg-teal-600', shadow: 'shadow-teal-600/30', banner: 'border-teal-600/25 bg-teal-600/10', icon: 'bg-teal-600 text-white', focus: 'focus-visible:ring-teal-600' },
+  brand: { text: 'text-(--brand-primary-foreground)', solid: 'bg-(--brand-solid,var(--brand-primary))', shadow: 'shadow-black/15', banner: 'border-(--brand-primary)/25 bg-(--brand-soft)', icon: 'bg-(--brand-primary) text-(--brand-primary-foreground)', focus: 'focus-visible:ring-(--brand-primary)' },
+  teal: { text: 'text-white', solid: 'bg-teal-700', shadow: 'shadow-teal-600/30', banner: 'border-teal-600/25 bg-teal-600/10', icon: 'bg-teal-600 text-white', focus: 'focus-visible:ring-teal-600' },
   blue: { text: 'text-white', solid: 'bg-blue-600', shadow: 'shadow-blue-600/30', banner: 'border-blue-600/25 bg-blue-600/10', icon: 'bg-blue-600 text-white', focus: 'focus-visible:ring-blue-600' },
   violet: { text: 'text-white', solid: 'bg-violet-600', shadow: 'shadow-violet-600/30', banner: 'border-violet-600/25 bg-violet-600/10', icon: 'bg-violet-600 text-white', focus: 'focus-visible:ring-violet-600' },
-  amber: { text: 'text-white', solid: 'bg-amber-600', shadow: 'shadow-amber-600/30', banner: 'border-amber-600/25 bg-amber-600/10', icon: 'bg-amber-600 text-white', focus: 'focus-visible:ring-amber-600' },
+  amber: { text: 'text-white', solid: 'bg-amber-700', shadow: 'shadow-amber-600/30', banner: 'border-amber-600/25 bg-amber-600/10', icon: 'bg-amber-600 text-white', focus: 'focus-visible:ring-amber-600' },
   rose: { text: 'text-white', solid: 'bg-rose-600', shadow: 'shadow-rose-600/30', banner: 'border-rose-600/25 bg-rose-600/10', icon: 'bg-rose-600 text-white', focus: 'focus-visible:ring-rose-600' },
 }
 
@@ -40,9 +40,10 @@ export function ChipTabs({ tabs = [], value, onChange, tone = 'brand', ariaLabel
   // Phones: up to 4 tabs fill the width as equal columns (icon over label);
   // more tabs keep the scrollable strip with edge fades and arrows.
   const compactGrid = tabs.length > 0 && tabs.length <= 4
-  // 5+ tabs with icons: on phones inactive tabs show only their icon (label stays
+  // 5 to 7 tabs with icons: on phones inactive tabs show only their icon (label stays
   // for screen readers) and the active one shows icon + label, so they still fit.
-  const iconCollapse = !compactGrid && tabs.length > 0 && tabs.every((t) => t.icon)
+  // With more than that the strip scrolls anyway, and a row of bare icons says nothing.
+  const iconCollapse = !compactGrid && tabs.length > 0 && tabs.length <= 7 && tabs.every((t) => t.icon)
   const activeTab = tabs.find((t) => t.value === value) ?? tabs[0]
   const activeValue = activeTab?.value
 
@@ -129,7 +130,7 @@ export function ChipTabs({ tabs = [], value, onChange, tone = 'brand', ariaLabel
         <div className={cn('relative min-w-0', compactGrid ? 'max-sm:flex-1' : 'flex-1 sm:flex-initial')}>
         {edges.left ? (
           <>
-            <span aria-hidden="true" className="pointer-events-none absolute inset-y-1 left-0 z-20 w-10 bg-linear-to-r from-[hsl(var(--background))] to-transparent" />
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-1 left-0 z-20 w-12 bg-linear-to-r from-[hsl(var(--background))] from-55% to-transparent" />
             <button type="button" tabIndex={-1} aria-label="Ver pestañas anteriores" onClick={() => scrollBy(-1)} className="absolute left-0 top-1/2 z-30 flex h-8 w-6 -translate-y-1/2 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]">
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -137,7 +138,7 @@ export function ChipTabs({ tabs = [], value, onChange, tone = 'brand', ariaLabel
         ) : null}
         {edges.right ? (
           <>
-            <span aria-hidden="true" className="pointer-events-none absolute inset-y-1 right-0 z-20 w-10 bg-linear-to-l from-[hsl(var(--background))] to-transparent" />
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-1 right-0 z-20 w-12 bg-linear-to-l from-[hsl(var(--background))] from-55% to-transparent" />
             <button type="button" tabIndex={-1} aria-label="Ver más pestañas" onClick={() => scrollBy(1)} className="absolute right-0 top-1/2 z-30 flex h-8 w-6 -translate-y-1/2 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]">
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -178,7 +179,7 @@ export function ChipTabs({ tabs = [], value, onChange, tone = 'brand', ariaLabel
                   onClick={() => onChange?.(tab.value)}
                   className={cn(
                     'relative z-10 inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-offset-1 motion-reduce:transition-none sm:min-h-9',
-                    // Phone grid: equal columns, icon over a small label that may truncate.
+                    // Phone grid: equal columns, icon over a small label of up to two lines.
                     compactGrid && 'max-sm:min-w-0 max-sm:flex-1 max-sm:flex-col max-sm:justify-center max-sm:gap-0.5 max-sm:px-1.5 max-sm:py-1.5 max-sm:text-[11px] max-sm:leading-tight',
                     iconCollapse && (selected ? 'max-sm:px-3' : 'max-sm:min-w-11 max-sm:justify-center max-sm:px-2.5'),
                     palette.focus,
@@ -188,7 +189,7 @@ export function ChipTabs({ tabs = [], value, onChange, tone = 'brand', ariaLabel
                   )}
                 >
                   {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
-                  <span className={cn(compactGrid && 'max-sm:block max-sm:max-w-full max-sm:truncate', iconCollapse && !selected && 'max-sm:sr-only')}>{tab.label}</span>
+                  <span className={cn(compactGrid && 'max-sm:line-clamp-2 max-sm:max-w-full max-sm:whitespace-normal max-sm:text-center', iconCollapse && !selected && 'max-sm:sr-only')}>{tab.label}</span>
                   {tab.badge != null && tab.badge !== '' ? (
                     <span className={cn('rounded-full px-1.5 text-[11px] font-semibold tabular-nums', selected ? cn('bg-white/25', palette.text) : 'bg-[hsl(var(--background))] text-[hsl(var(--muted-foreground))]')}>
                       {tab.badge}

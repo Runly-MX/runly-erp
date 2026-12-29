@@ -150,6 +150,14 @@ export function textOnDark(hsl) {
 
 // The same derived tokens applyBrandTheme writes on :root, as a plain object -
 // for scopes (the chat's per-user accent) that restyle a subtree only.
+// Fill under the text of a selected tab: the module color, darkened only when its own foreground would not reach AA on it.
+export function solidFill(rgb, foreground) {
+  const text = hexToRgb(foreground);
+  let hsl = rgbToHsl(rgb), fill = rgb;
+  while (hsl.l > 0 && contrastRatio(fill, text) < 4.5) { hsl = adjustLightness(hsl, foreground === "#ffffff" ? -1 : 1); fill = hslToRgb(hsl); if (hsl.l >= 100) break; }
+  return `rgb(${fill.r} ${fill.g} ${fill.b})`;
+}
+
 export function deriveBrandVars(primaryColor, { strictContrast = false } = {}) {
   const official = hexToRgb(primaryColor);
   if (!official) return null;
@@ -161,6 +169,7 @@ export function deriveBrandVars(primaryColor, { strictContrast = false } = {}) {
     "--brand-primary-on-dark": hslToCss(darkHsl),
     "--brand-primary-hover": hslToCss(adjustLightness(hsl, -8)),
     "--brand-primary-foreground": pickForeground(rgb, { strict: strictContrast }),
+    "--brand-solid": solidFill(rgb, pickForeground(rgb, { strict: strictContrast })),
     "--brand-primary-text": textOnLight(hsl),
     "--ring": `${hsl.h} ${hsl.s}% ${hsl.l}%`,
     "--glass-tint": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.10)`,
