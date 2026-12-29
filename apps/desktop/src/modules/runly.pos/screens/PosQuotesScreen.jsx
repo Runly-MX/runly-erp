@@ -3,7 +3,7 @@
 // to re-quote). A layaway holds real stock; its advances are ordinary payments in Caja, never separate sales.
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, ComboboxField, ConfirmDialog, DateField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, EmptyState, ErrorState, SegmentedControl, SelectField, Skeleton, StatusPill, TextField } from '@runly/ui'
+import { Button, ChipTabs, ComboboxField, ConfirmDialog, DateField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, EmptyState, ErrorState, SelectField, Skeleton, StatusPill, TextField } from '@runly/ui'
 import { CalendarClock, FileText, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
@@ -114,7 +114,7 @@ export default function PosQuotesScreen() {
   return (
     <PosListPage title="Cotizaciones y apartados"
       actions={canSell && tab === 'quotes' ? <Button type="button" className="pointer-coarse:h-11" onClick={() => setForm({ outletId: outletOptions[0]?.value ?? '', contactId: '', validDays: '15', lines: [] })}><Plus size={14} aria-hidden /> <span>Nueva<span className="max-sm:sr-only"> cotización</span></span></Button> : null}>
-      <SegmentedControl ariaLabel="Sección" size="sm" value={tab} onChange={setTab} options={[{ value: 'quotes', label: 'Cotizaciones' }, { value: 'layaways', label: 'Apartados' }]} />
+      <ChipTabs ariaLabel="Sección" value={tab} onChange={setTab} tabs={[{ value: 'quotes', label: 'Cotizaciones', icon: FileText }, { value: 'layaways', label: 'Apartados', icon: CalendarClock }]} />
 
       {tab === 'quotes' && (quotes.isLoading ? loading : quotes.error ? <ErrorState title="No se pudieron cargar las cotizaciones" description={quotes.error.message} onRetry={quotes.refetch} />
         : (quotes.data?.data?.rows ?? []).length === 0 ? <EmptyState icon={FileText} title="Sin cotizaciones" description="Crea una cotización para respetar un precio unos días." />

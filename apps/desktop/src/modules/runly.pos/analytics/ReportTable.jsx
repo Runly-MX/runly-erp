@@ -9,7 +9,7 @@ export default function ReportTable({ columns, rows, total = 0, page, pageSize, 
     <div className="flex flex-col gap-3">
       {onSearch ? <SearchInput value={search} onChange={(e) => onSearch(e.target.value)} onClear={() => onSearch('')} placeholder="Buscar por folio, número o cliente..." className="max-w-sm" /> : null}
       {error ? <ErrorState title="No se pudo cargar el reporte" description={error.message} onRetry={onRetry} /> : (
-        <div className="overflow-x-auto rounded-xl border border-[hsl(var(--border))]">
+        <div className="overflow-x-auto rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
           <Table>
             <TableHeader>
               <TableRow>
@@ -37,8 +37,9 @@ export default function ReportTable({ columns, rows, total = 0, page, pageSize, 
           {!loading && !rows?.length ? <div className="p-6"><EmptyState icon={FileSearch} title={empty?.title ?? 'Sin resultados'} description={empty?.description ?? 'No hay información para los filtros elegidos.'} /></div> : null}
         </div>
       )}
-      {total > 0 ? <PageFooter total={total} pageIndex={page - 1} pageCount={pageCount} pageSize={pageSize} canPrevious={page > 1} canNext={page < pageCount}
-        onPrevious={() => onPage(page - 1)} onNext={() => onPage(page + 1)} onPageChange={(i) => onPage(i + 1)} onPageSizeChange={onPageSize} /> : null}
+      {total > 0 ? <div className="print:hidden"><PageFooter total={total} pageIndex={page - 1} pageCount={pageCount} pageSize={pageSize} canPrevious={page > 1} canNext={page < pageCount}
+        onPrevious={() => onPage(page - 1)} onNext={() => onPage(page + 1)} onPageChange={(i) => onPage(i + 1)} onPageSizeChange={onPageSize} /></div> : null}
+      {total > (rows?.length ?? 0) ? <p className="hidden text-xs print:block">Se imprimen {rows?.length ?? 0} de {total} registros. Para tenerlos todos, exporta a Excel o CSV.</p> : null}
       {footerNote ? <p className="text-xs text-[hsl(var(--muted-foreground))]">{footerNote}</p> : null}
     </div>
   )

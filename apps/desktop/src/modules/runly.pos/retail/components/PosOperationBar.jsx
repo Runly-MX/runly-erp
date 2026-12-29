@@ -1,21 +1,9 @@
 // apps/desktop/src/modules/runly.pos/retail/components/PosOperationBar.jsx
-import { useEffect, useState } from 'react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, StatusPill } from '@runly/ui'
-import { ArrowDownToLine, ArrowUpFromLine, CircleCheck, CircleSlash, Link2, LockKeyhole, LogOut, Menu, Receipt, Repeat, Store, Wifi, WifiOff } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, CircleCheck, CircleSlash, Link2, LockKeyhole, LogOut, Menu, Receipt, Repeat, Store } from 'lucide-react'
+import ConnectionPill from '../../components/ConnectionPill.jsx'
 import { PosViewToggle, usePosView } from '../../components/PosThemeScope.jsx'
 import { useAuth } from '../../../../auth/AuthProvider.jsx'
-
-export function useOnline() {
-  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
-  useEffect(() => {
-    const on = () => setOnline(true)
-    const off = () => setOnline(false)
-    window.addEventListener('online', on)
-    window.addEventListener('offline', off)
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
-  }, [])
-  return online
-}
 
 function openedAt(session) {
   try { return new Date(session.openedAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) } catch { return '' }
@@ -24,15 +12,15 @@ function openedAt(session) {
 // Operation surface header: where I am (outlet · register), register state,
 // operator and connection; register operations in one "Operaciones" menu (the
 // sections of the POS live in the rail).
-export default function PosOperationBar({ outletName, terminalName, session, cashier, online, capabilities, onCashIn, onCashOut, onClose, onOrders, onChangeCaja, onSignOut, saleInProgress, modeSwitch = null }) {
+export default function PosOperationBar({ outletName, terminalName, session, cashier, capabilities, onCashIn, onCashOut, onClose, onOrders, onChangeCaja, onSignOut, saleInProgress, modeSwitch = null }) {
   const view = usePosView()
   const { userProfile } = useAuth()
   // Registers by link are managed here too, for whoever administers the POS.
   const canLinks = Boolean(view) && (Boolean(userProfile?.isAdmin) || Boolean(userProfile?.permissions?.includes('pos.admin.update')))
   return (
-    <header className="flex min-h-14 flex-wrap items-center gap-x-3 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] pl-3 pr-2 sm:pl-4 sm:pr-3">
+    <header className="flex min-h-14 flex-wrap items-center gap-x-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] pl-3 pr-2 sm:gap-x-3 sm:pl-4 sm:pr-3">
       <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-md bg-(--pos-band) text-(--pos-band-accent) sm:flex"><Store className="h-5 w-5" aria-hidden="true" /></span>
-      <div className="min-w-0 py-2">
+      <div className="min-w-0 py-2 max-sm:flex-1 max-sm:basis-24">
         <p className="truncate text-sm font-bold text-[hsl(var(--foreground))]">{outletName} · {terminalName}</p>
         {cashier && <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">Atiende {cashier}</p>}
       </div>
@@ -42,10 +30,8 @@ export default function PosOperationBar({ outletName, terminalName, session, cas
           : <StatusPill tone="neutral" icon={LockKeyhole}>Caja cerrada</StatusPill>}
       </span>
       {modeSwitch}
-      <span className="flex-1" />
-      {online
-        ? <span className="hidden items-center gap-1.5 text-sm font-medium text-[hsl(var(--muted-foreground))] sm:inline-flex"><Wifi className="h-4 w-4" aria-hidden="true" />En línea</span>
-        : <StatusPill tone="danger" icon={WifiOff}>Sin conexión</StatusPill>}
+      <span className="hidden flex-1 sm:block" />
+      <ConnectionPill />
       <PosViewToggle />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

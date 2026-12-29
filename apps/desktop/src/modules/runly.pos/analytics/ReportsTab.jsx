@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Badge, SegmentedControl } from '@runly/ui'
 import CostsTab from './CostsTab'
+import ReportChart from './ReportChart.jsx'
 import ReportTable from './ReportTable'
 import TransactionDialog from './TransactionDialog'
 import { useAnalytics } from './useAnalytics'
@@ -76,30 +77,38 @@ const REPORTS = {
   devoluciones: { call: 'returns' }, cancelaciones: { call: 'cancellations' }, caja: { call: 'cash' }, inventario: { call: 'inventory', search: true }, rentabilidad: { call: 'profitability' }, mermas: { call: 'waste', empty: 'No hay mermas registradas en el periodo.' }, costos: { call: 'costs' },
 }
 
-export default function ReportsTab({ report, filters }) {
+// exportQuery: a ref where the open report leaves what it adds to the filters, so the exported file matches the screen.
+export default function ReportsTab({ report, filters, exportQuery }) {
   if (report === 'costos') return <CostsTab />
-  return <ReportsBody report={report} filters={filters} />
+  return <ReportsBody key={report} report={report} filters={filters} exportQuery={exportQuery} />
 }
 
-function ReportsBody({ report, filters }) {
+const PROFIT_GROUPS = ['product', 'category', 'brand', 'outlet']
+
+function ReportsBody({ report, filters, exportQuery }) {
   const spec = REPORTS[report]
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [search, setSearch] = useState('')
   const [text, setText] = useState('')
-  const [group, setGroup] = useState('day')
+  const [group, setGroup] = useState(report === 'rentabilidad' ? 'product' : 'day')
   const [sort, setSort] = useState({ key: 'paidAt', dir: 'desc' })
   const [open, setOpen] = useState(null)
   const [invFilter, setInvFilter] = useState('all')
   useEffect(() => { const t = setTimeout(() => { setSearch(text.trim()); setPage(1) }, 300); return () => clearTimeout(t) }, [text])
   useEffect(() => setPage(1), [report, group, filters])
-  const q = useAnalytics(spec.call, { ...filters, page, pageSize, ...(spec.search ? { search } : {}), ...(report === 'inventario' && invFilter !== 'all' ? { [invFilter]: 'true' } : {}), ...(report === 'ventas' || report === 'rentabilidad' ? { group: report === 'ventas' ? group : (['product', 'category', 'brand', 'outlet'].includes(group) ? group : 'product') } : {}), ...(report === 'transacciones' ? { sort: sort.key, dir: sort.dir } : {}) })
+  const grouped = report === 'ventas' || report === 'rentabilidad'
+  const own = { ...(spec.search ? { search } : {}), ...(report === 'inventario' && invFilter !== 'all' ? { [invFilter]: 'true' } : {}), ...(grouped ? { group } : {}), ...(report === 'transacciones' ? { sort: sort.key, dir: sort.dir } : {}) }
+  useEffect(() => { exportQuery.current = own; return () => { exportQuery.current = {} } })
+  const q = useAnalytics(spec.call, { ...filters, page, pageSize, ...own })
   const data = q.data
   const columns = { ventas: salesCols(group), transacciones: txCols, devoluciones: docCols(false), cancelaciones: docCols(true), caja: cashCols, inventario: invCols(Boolean(data?.valuation)), mermas: wasteCols(Boolean(data?.totals)), rentabilidad: profitCols }[report]
   return (
     <div className="flex flex-col gap-3">
-      {report === 'ventas' || report === 'rentabilidad' ? (
-        <SegmentedControl ariaLabel="Agrupar por" value={group} onChange={setGroup} size="sm" options={(report === 'ventas' ? GROUPS : GROUPS.filter((g) => ['product', 'category', 'brand', 'outlet'].includes(g[0]))).map(([value, label]) => ({ value, label }))} />
+      {grouped ? (
+        <div className="flex items-center gap-3 print:hidden"><span aria-hidden="true" className="text-sm text-[hsl(var(--muted-foreground))]">Agrupar por</span>
+          <SegmentedControl ariaLabel="Agrupar por" layout="dropdown" className="w-48" value={group} onChange={setGroup} options={(report === 'ventas' ? GROUPS : GROUPS.filter((g) => PROFIT_GROUPS.includes(g[0]))).map(([value, label]) => ({ value, label }))} />
+        </div>
       ) : null}
       {report === 'inventario' ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -109,6 +118,7 @@ function ReportsBody({ report, filters }) {
         </div>
       ) : null}
       {report === 'mermas' && data?.totals ? <p className="text-sm text-[hsl(var(--muted-foreground))]">Valor de las mermas del periodo: <strong className="text-[hsl(var(--foreground))]">{fmtMoney(data.totals.value)}</strong>{data.totals.movementsWithoutCost ? ` · ${data.totals.movementsWithoutCost} sin costo no se valoran` : ''}</p> : null}
+      <ReportChart report={report} group={group} groupLabel={GROUPS.find((g) => g[0] === group)?.[1] ?? ''} filters={filters} codes={WASTE_CODES} labelOf={(r) => (group === 'channel' ? CHANNELS[r.key] ?? r.key : r.label)} />
       <ReportTable columns={columns} rows={data?.rows} total={data?.total ?? 0} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(n) => { setPageSize(n); setPage(1) }}
         loading={q.isLoading || q.isFetching && !data} error={q.error} onRetry={q.refetch} search={spec.search ? text : undefined} onSearch={spec.search ? setText : undefined}
         sort={sort.key} dir={sort.dir} onSort={report === 'transacciones' ? (key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' })) : undefined}

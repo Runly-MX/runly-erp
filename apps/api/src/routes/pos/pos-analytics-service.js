@@ -272,8 +272,9 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, collected: money(r.collected), refunded: money(r.refunded), net: money(r.net) }));
   }
 
-  async function sales(companyId, rawFilters, scope) {
+  async function sales(companyId, rawFilters, scope, listOpts = {}) {
     const f = parseFilters(rawFilters);
+    const limit = listOpts.limit ?? f.pageSize, offset = listOpts.limit ? 0 : (f.page - 1) * f.pageSize;
     if (f.group === 'payment') {
       const rows = await paymentBreakdown(companyId, f, scope);
       return { contract: CONTRACT, filters: f, scope: await scopeInfo(companyId, scope, f), group: 'payment', rows: rows.map((r) => ({ key: r.id, label: r.name, ...r })), total: rows.length };
@@ -288,7 +289,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
               FROM f GROUP BY 1, 2) x GROUP BY key)
       SELECT a.*, u.quantities, COUNT(*) OVER()::int AS n FROM a LEFT JOIN u USING (key)
       ORDER BY ${['day', 'week', 'month', 'hour'].includes(f.group) ? sql`a.key` : sql`(a.after::numeric) DESC, a.key`}
-      LIMIT ${f.pageSize} OFFSET ${(f.page - 1) * f.pageSize}`);
+      LIMIT ${limit} OFFSET ${offset}`);
     const labelled = await labelRows(companyId, f.group, rows.map((r) => ({ ...r, label: f.group === 'product' ? r.pname : r.key })));
     return {
       contract: CONTRACT, filters: f, scope: await scopeInfo(companyId, scope, f), group: f.group,
@@ -493,10 +494,10 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     };
   }
 
-  async function profitability(companyId, rawFilters, scope) {
+  async function profitability(companyId, rawFilters, scope, listOpts = {}) {
     if (!scope.costs) throw new PosServiceError('Sin permiso para ver costos.', 403);
     const f = parseFilters(rawFilters);
-    const s = await sales(companyId, { ...rawFilters, group: ['product', 'category', 'outlet'].includes(rawFilters.group) ? rawFilters.group : 'product' }, scope);
+    const s = await sales(companyId, { ...rawFilters, group: ['product', 'category', 'brand', 'outlet'].includes(rawFilters.group) ? rawFilters.group : 'product' }, scope, listOpts);
     return { contract: CONTRACT, filters: f, scope: s.scope, group: s.group, total: s.total, totals: s.totals,
       note: 'Utilidad bruta = ingreso neto sin impuestos - costo historico de las lineas con costo conocido. Las lineas sin costo no se consideran cero: bajan la cobertura.',
       rows: s.rows.map((r) => ({ key: r.key, label: r.label, netSales: r.netSales, cost: r.cost })) };
@@ -537,13 +538,27 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
   }
 
   // ---- export --------------------------------------------------------------------------------------------------
-  const TITLES = { sales: 'Ventas', transactions: 'Transacciones', returns: 'Devoluciones', cancellations: 'Cancelaciones', cash: 'Caja', inventory: 'Inventario', waste: 'Mermas' };
+  const TITLES = { sales: 'Ventas', transactions: 'Transacciones', returns: 'Devoluciones', cancellations: 'Cancelaciones', cash: 'Caja', inventory: 'Inventario', waste: 'Mermas', profitability: 'Rentabilidad', overview: 'Resumen' };
+  // The figures on the Resumen tab as one table: totals, then each breakdown.
+  function overviewRows(d) {
+    const total = (concept, amount) => ({ section: 'Totales', concept, amount });
+    const c = d.current;
+    const part = (section, list, amount = 'netTotal') => list.map((r) => ({ section, concept: r.label ?? r.name ?? r.key, transactions: r.transactions ?? null, amount: r[amount] }));
+    return [
+      total('Ventas netas', c.netTotal), total('Ventas brutas', c.salesTotal), { ...total('Transacciones', null), transactions: c.transactions }, total('Ticket promedio', c.avgTicket),
+      total('Descuentos', c.discounts), total('Devoluciones', c.returns.total), total('Cancelaciones', c.cancellations.total), total('Impuestos netos', c.netTax),
+      ...(d.cost ? [total('Costo histórico', d.cost.cost), total('Utilidad bruta', d.cost.grossProfit)] : []),
+      ...part('Por día', d.series), ...part('Formas de pago', d.payments, 'net'), ...part('Productos más vendidos', d.topProducts), ...part('Categorías', d.categories), ...part('Sucursales', d.outlets), ...part('Cajas', d.terminals),
+    ].map((r) => ({ section: r.section, concept: r.concept, transactions: r.transactions ?? null, amount: r.amount }));
+  }
   async function exportRows(companyId, report, rawFilters, scope) {
     if (!TITLES[report]) throw bad('Reporte invalido.');
     const f = parseFilters(rawFilters);
     const opts = { limit: EXPORT_ROW_CAP + 1, query: rawFilters };
     let data;
-    if (report === 'sales') data = await sales(companyId, { ...rawFilters, pageSize: '200' }, scope);
+    if (report === 'sales') data = await sales(companyId, rawFilters, scope, opts);
+    else if (report === 'profitability') data = await profitability(companyId, rawFilters, scope, opts);
+    else if (report === 'overview') { const d = await overview(companyId, rawFilters, scope); data = { scope: d.scope, rows: overviewRows(d) }; }
     else if (report === 'transactions') data = await transactions(companyId, rawFilters, scope, opts);
     else if (report === 'returns') data = await refundDocuments(companyId, rawFilters, scope, 'RETURN', opts);
     else if (report === 'cancellations') data = await refundDocuments(companyId, rawFilters, scope, 'CANCEL', opts);

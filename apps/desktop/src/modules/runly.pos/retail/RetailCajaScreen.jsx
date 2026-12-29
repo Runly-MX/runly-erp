@@ -14,7 +14,8 @@ import ChargeDialog from './components/ChargeDialog.jsx'
 import PosContextGate from './components/PosContextGate.jsx'
 import PosQuickSetup from './components/PosQuickSetup.jsx'
 import QuickSaleDialog from './components/QuickSaleDialog.jsx'
-import PosOperationBar, { useOnline } from './components/PosOperationBar.jsx'
+import PosOperationBar from './components/PosOperationBar.jsx'
+import { useOnline } from '../hooks/useOnline.js'
 import ReceiptDialog from './components/ReceiptDialog.jsx'
 import PrintObligationsBanner from './components/PrintObligationsBanner.jsx'
 import SaleCompletePanel from './components/SaleCompletePanel.jsx'
@@ -319,7 +320,6 @@ export function RetailCajaView({ device = null }) {
           terminalName={terminal.name}
           session={session}
           cashier={userProfile?.displayName ?? userProfile?.firstName ?? null}
-          online={online}
           capabilities={caps}
           saleInProgress={saleInProgress}
           modeSwitch={mixed ? (

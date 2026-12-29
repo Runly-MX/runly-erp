@@ -219,13 +219,6 @@ export const identityMap = createModuleManifest({
       layout: "main",
       permissionKey: "identity.chat_reports.read",
     },
-    {
-      label: "Cajas conectadas",
-      path: "/identity/devices",
-      icon: "Smartphone",
-      layout: "main",
-      permissionKey: "identity.devices.read",
-    },
   ],
   permissions: [
     { key: "identity.access", name: "Access Identity" },
@@ -1449,6 +1442,14 @@ export const runlyPosManifest = createModuleManifest({
       icon: "BarChart3",
       layout: "main",
       permissionKey: "pos.analytics.read",
+    },
+    {
+      // Lives in the POS; its permissions keep their identity.devices.* keys so existing roles and registers go on working.
+      label: "Cajas conectadas",
+      path: "/app/m/runly.pos/pos/cajas-conectadas",
+      icon: "MonitorSmartphone",
+      layout: "main",
+      permissionKey: "identity.devices.read",
     },
     {
       label: "Administración",

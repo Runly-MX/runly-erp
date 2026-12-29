@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildPosNavigation, isActiveSection, navModes } from '../posNavigation.js'
 
-const paths = ['caja', 'citas', 'comandero', 'reservas', 'cocina', 'orders', 'clientes', 'conciliacion', 'cotizaciones', 'analitica', 'admin']
+const paths = ['caja', 'citas', 'comandero', 'reservas', 'cocina', 'orders', 'clientes', 'conciliacion', 'cotizaciones', 'analitica', 'cajas-conectadas', 'admin']
 const pos = { key: 'runly.pos', navigation: paths.map((p) => ({ label: p, path: `/app/m/runly.pos/pos/${p}` })) }
 const ids = (nav) => [nav.main.map((i) => i.id).join(), nav.more.map((i) => i.id).join()]
 
 test('a shop sees no restaurant section, a restaurant or mixed outlet sees them all', () => {
-  assert.deepEqual(ids(buildPosNavigation([pos], { modes: ['RETAIL'] })), ['caja,ventas,clientes,cotizaciones', 'conciliacion,analitica,admin'])
-  for (const mode of ['RESTAURANT', 'HYBRID']) assert.deepEqual(ids(buildPosNavigation([pos], { modes: [mode] })), ['caja,mesas,cocina,ventas,clientes,cotizaciones', 'reservas,conciliacion,analitica,admin'])
+  assert.deepEqual(ids(buildPosNavigation([pos], { modes: ['RETAIL'] })), ['caja,ventas,clientes,cotizaciones', 'conciliacion,analitica,cajas,admin'])
+  for (const mode of ['RESTAURANT', 'HYBRID']) assert.deepEqual(ids(buildPosNavigation([pos], { modes: [mode] })), ['caja,mesas,cocina,ventas,clientes,cotizaciones', 'reservas,conciliacion,analitica,cajas,admin'])
 })
 
 test('unknown modes (loading, error, no outlets) never show restaurant sections', () => {

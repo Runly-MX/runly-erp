@@ -1,4 +1,3 @@
-import { isPosShell } from '../../../../shell/pos/posHost.js'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -80,7 +79,7 @@ export default function ReceiptScreen() {
   return (
     <div className="p-4 md:p-6">
       <PageHeader title="Comprobante de venta" description="El ticket que recibe tu cliente. Los cambios aplican a las ventas nuevas; los ya emitidos no cambian." onBack={back} collapseOnScroll={false} className="pb-4"
-        actions={can('pos.receiptDesign.view') && !isPosShell() && <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => navigate('/app/m/runly.identity/identity/receipt-designs')}><LayoutTemplate className="h-4 w-4" aria-hidden="true" />Diseñador de tickets</Button>} />
+        actions={can('pos.receiptDesign.view') && <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => navigate('/app/m/runly.pos/pos/admin/comprobante/disenos')}><LayoutTemplate className="h-4 w-4" aria-hidden="true" />Diseñador de tickets</Button>} />
       {query.isError ? <ErrorState title="No se pudo cargar el comprobante" description="Revisa tu conexión e inténtalo de nuevo." onRetry={query.refetch} />
         : !draft ? <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]"><Skeleton className="h-112 w-full" /><Skeleton className="h-112 w-full" /></div>
           : (

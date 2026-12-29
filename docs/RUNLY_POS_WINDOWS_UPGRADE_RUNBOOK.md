@@ -22,7 +22,7 @@ Una caja nueva contra una instancia vieja recibe `SCHEMA_INCOMPATIBLE` (503) y c
    - `20270131000000_pos_commerce_sync`
    - `20270203000000_pos_offline_refunds`
 4. Arrancar la API y comprobar: `GET /pos-compat` (con sesión) debe responder `ok: true` y `missing: []`.
-5. En el ERP, Identidad > Cajas conectadas debe listar las cajas sin el aviso "La instancia necesita actualizarse".
+5. En el ERP, Punto de venta > Cajas conectadas debe listar las cajas sin el aviso "La instancia necesita actualizarse".
 
 Mientras falte alguna migración, las rutas del POS y de dispositivos responden 503 `SCHEMA_INCOMPATIBLE` con la lista de faltantes. Los demás módulos siguen funcionando. Al completar el esquema, la API se recupera sola en 30 segundos, sin reiniciar.
 
@@ -62,7 +62,7 @@ Solo con autorización del responsable de la empresa:
 
 1. Conectar la caja y sincronizar hasta que el diagnóstico muestre `salesPending: 0` y nada en conciliación.
    - Si no es posible, exportar el paquete de recuperación y entregarlo en el ERP (recuperación supervisada).
-2. Revocar la caja en el ERP (Identidad > Cajas conectadas).
+2. Revocar la caja en el ERP (Punto de venta > Cajas conectadas).
 3. Cerrar Runly POS y desinstalarlo.
 4. Borrar `%LOCALAPPDATA%\mx.runly.pos` (contiene la base sellada, su WAL, los respaldos y la identidad protegida con DPAPI de esa cuenta de Windows).
 5. Registrar en el ERP la nota del retiro.

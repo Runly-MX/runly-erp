@@ -131,7 +131,7 @@ try {
   // ---- Browser: sync center (refund and release operations, the conflict) -------------------------------
   for (const [tag, opts] of [['light-desktop', {}], ['dark-mobile', { dark: true, phone: true }]]) {
     const sp = watch(await loginPage(admin, A, opts), `sync-${tag}`)
-    await sp.goto(`${s.urls.web}/app/m/runly.identity/identity/devices`)
+    await sp.goto(`${s.urls.web}/app/m/runly.pos/pos/cajas-conectadas`)
     const center = await visible(sp.getByText('Sincronizacion de terminales offline'), 40000)
     await sp.getByText('Sincronizacion de terminales offline').scrollIntoViewIfNeeded().catch(() => {})
     // The attention filter (default) lists the conflicting refund; its row opens the operation detail.

@@ -199,6 +199,15 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     const x = await a.request(`/pos/analytics/export?report=sales&group=day&format=xlsx&${P}`);
     assert.equal(x.status, 200); assert.equal((await x.arrayBuffer()).byteLength > 1000, true);
     assert.equal((await get(a, `/pos/analytics/export?report=nope&${P}`)).status, 400);
+    // The file says what the screen says: Spanish titles, the chosen grouping, the summary, and costs only with their permission.
+    const table = (r) => r.body.replace(/^\uFEFF/, '').trim().split('\r\n').slice(4);
+    const byProduct = table(await get(a, `/pos/analytics/export?report=sales&group=product&${P}`));
+    assert.match(byProduct[0], /^Clave,Nombre,/); assert.ok(byProduct.some((l) => l.includes('Queso')));
+    const summary = table(await get(a, `/pos/analytics/export?report=overview&${P}`));
+    assert.equal(summary[0], 'Sección,Concepto,Transacciones,Importe'); assert.equal(summary[1], `Totales,Ventas netas,,${(await get(a, `/pos/analytics/overview?${P}`)).body.data.current.netTotal}`);
+    assert.equal(summary.some((l) => l.includes('Utilidad bruta')), false, 'no cost without its permission');
+    assert.equal((await get(a, `/pos/analytics/export?report=profitability&${P}`)).status, 403);
+    assert.equal((await get(app(f, { perms: 'pos.analytics.read,pos.analytics.export,pos.analytics.all,pos.analytics.costs' }), `/pos/analytics/export?report=profitability&${P}`)).status, 200);
   });
 
   it('costs: stamped once at the sale-date cost, later changes never rewrite history, returns use the original cost, unknown stays unknown', async () => {
@@ -250,7 +259,7 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
   });
 
   it('waste (merma): closed reason, exits outlet stock exactly once, valued at the cost of its date, hidden values without cost permission', async () => {
-    const co = f.company.id, today = new Date().toLocaleDateString('sv-SE');
+    const co = f.company.id, today = new Date().toLocaleDateString('sv-SE'), next = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE'); // this schema-only harness keeps created_at without its zone: an evening movement reads as the next day
     const cafe = await db.catalogProduct.create({ data: { id: await uuid(), companyId: co, name: 'Cafe', slug: 'cafe', sku: 'CAF', price: 30, currency: 'MXN', trackStock: true, quantityUnit: 'KG', stock: 10 } });
     // The schema opens a LEGACY_UNALLOCATED balance for a tracked product: move it to the outlet instead of adding a second one.
     const legacy = await db.catalogStockBalance.findFirst({ where: { productId: cafe.id, outletId: null } });
@@ -266,11 +275,11 @@ describe('F05-A commerce analytics (analytics-v1)', { skip: !url }, () => {
     const bal = await db.catalogStockBalance.findFirst({ where: { productId: cafe.id } }); assert.equal(bal.quantity.toFixed(3), '8.500');
     await db.catalogProductCost.create({ data: { companyId: co, productId: cafe.id, unitCost: 500, currency: 'MXN', effectiveFrom: new Date(Date.now() + 86400000) } }); // a later cost never changes the past
     const mgr = app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.costs' });
-    const r = (await get(mgr, `/pos/analytics/waste?from=${today}&to=${today}`)).body.data;
+    const r = (await get(mgr, `/pos/analytics/waste?from=${today}&to=${next}`)).body.data;
     assert.equal(r.total, 1); assert.deepEqual([r.rows[0].product, r.rows[0].quantity, r.rows[0].code, r.rows[0].unitCost, r.rows[0].value, r.totals.value, r.totals.movementsWithoutCost], ['Cafe', '1.500', 'EXPIRED', '120.0000', '180.00', '180.00', 0]);
-    const plain = (await get(app(f), `/pos/analytics/waste?from=${today}&to=${today}`)).body.data; assert.equal(plain.rows[0].value, undefined); assert.equal(plain.totals, undefined);
-    assert.equal((await get(app(f, { perms: 'pos.analytics.read', actor: f.opB.id }), `/pos/analytics/waste?from=${today}&to=${today}`)).status, 403);
-    assert.equal((await get(app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.export' }), `/pos/analytics/export?report=waste&from=${today}&to=${today}&format=csv`)).status, 200);
+    const plain = (await get(app(f), `/pos/analytics/waste?from=${today}&to=${next}`)).body.data; assert.equal(plain.rows[0].value, undefined); assert.equal(plain.totals, undefined);
+    assert.equal((await get(app(f, { perms: 'pos.analytics.read', actor: f.opB.id }), `/pos/analytics/waste?from=${today}&to=${next}`)).status, 403);
+    assert.equal((await get(app(f, { perms: 'pos.analytics.read,pos.analytics.all,pos.analytics.export' }), `/pos/analytics/export?report=waste&from=${today}&to=${next}&format=csv`)).status, 200);
   });
 
   it('scope reports pending synchronization and rejected operations (partial data is never presented as complete)', async () => {

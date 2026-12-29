@@ -84,17 +84,18 @@ const SCREEN_MAP = {
   "runly.identity:/identity/users/:id/edit": lazy(
     () => import("../modules/runly.identity/screens/UserEditScreen.jsx"),
   ),
+  // Cajas conectadas and the receipt moved to the POS: old links keep working.
   "runly.identity:/identity/devices": lazy(
-    () => import("../modules/runly.identity/screens/DevicesScreen.jsx"),
+    () => import("../modules/runly.identity/screens/LegacyDevicesRedirect.jsx"),
   ),
   "runly.identity:/identity/receipt": lazy(
-    () => import("../modules/runly.identity/screens/devices/ReceiptScreen.jsx"),
+    () => import("../modules/runly.identity/screens/LegacyDevicesRedirect.jsx"),
   ),
   "runly.identity:/identity/receipt-designs": lazy(
-    () => import("../modules/runly.identity/screens/receipt-designer/ReceiptDesignsScreen.jsx"),
+    () => import("../modules/runly.identity/screens/LegacyDevicesRedirect.jsx"),
   ),
   "runly.identity:/identity/receipt-designs/:id": lazy(
-    () => import("../modules/runly.identity/screens/receipt-designer/ReceiptDesignerScreen.jsx"),
+    () => import("../modules/runly.identity/screens/LegacyDevicesRedirect.jsx"),
   ),
   "runly.identity:/identity/roles": lazy(
     () => import("../modules/runly.identity/screens/RolesScreen.jsx"),
@@ -437,8 +438,17 @@ const SCREEN_MAP = {
   "runly.pos:/pos/admin/planos": lazy(
     () => import("../modules/runly.pos/screens/PosFloorPlannerScreen.jsx"),
   ),
+  "runly.pos:/pos/cajas-conectadas": lazy(
+    () => import("../modules/runly.identity/screens/DevicesScreen.jsx"),
+  ),
   "runly.pos:/pos/admin/comprobante": lazy(
     () => import("../modules/runly.identity/screens/devices/ReceiptScreen.jsx"),
+  ),
+  "runly.pos:/pos/admin/comprobante/disenos": lazy(
+    () => import("../modules/runly.identity/screens/receipt-designer/ReceiptDesignsScreen.jsx"),
+  ),
+  "runly.pos:/pos/admin/comprobante/disenos/:id": lazy(
+    () => import("../modules/runly.identity/screens/receipt-designer/ReceiptDesignerScreen.jsx"),
   ),
   "runly.pos:/pos/reservas": lazy(
     () => import("../modules/runly.pos/screens/PosReservationsScreen.jsx"),

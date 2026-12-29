@@ -1,13 +1,13 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Skeleton, cn } from '@runly/ui'
-import { Armchair, BarChart3, CalendarCheck, CalendarClock, ChefHat, CircleDot, FileText, LayoutGrid, ListChecks, Package, ReceiptText, Settings, ShoppingBag, Trash2, Users } from 'lucide-react'
+import { Armchair, BarChart3, CalendarCheck, CalendarClock, ChefHat, CircleDot, FileText, LayoutGrid, ListChecks, MonitorSmartphone, Package, ReceiptText, Settings, ShoppingBag, Trash2, Users } from 'lucide-react'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { usePosNavModes } from '../hooks/usePosNavModes.js'
 import { buildPosNavigation, isActiveSection } from '../lib/posNavigation.js'
 import { usePosTheme } from './PosThemeScope.jsx'
 
-const ICONS = { Armchair, BarChart3, CalendarCheck, CalendarClock, ChefHat, FileText, ListChecks, ReceiptText, Settings, ShoppingBag, Trash2, Users }
+const ICONS = { Armchair, BarChart3, CalendarCheck, CalendarClock, ChefHat, FileText, ListChecks, MonitorSmartphone, ReceiptText, Settings, ShoppingBag, Trash2, Users }
 const PHONE_SLOTS = 4 // the bottom bar fits four sections and "Más"; the rest moves into the menu
 const iconOf = (item) => ICONS[item.icon] ?? (item.path?.startsWith('/app/m/runly.catalog') ? Package : CircleDot)
 

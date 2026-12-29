@@ -1,12 +1,13 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Button, EmptyState, ErrorState, Skeleton, StatusPill } from '@runly/ui'
-import { Lock, Repeat, Settings2, Store, Wifi, WifiOff } from 'lucide-react'
+import { Button, EmptyState, ErrorState, Skeleton } from '@runly/ui'
+import { Lock, Repeat, Settings2, Store } from 'lucide-react'
 import { useAuth } from '../../../../auth/AuthProvider.jsx'
 import { useActiveCompany } from '../../../../company/ActiveCompanyProvider'
 import PosContextGate from '../../retail/components/PosContextGate.jsx'
 import { PosViewToggle } from '../../components/PosThemeScope.jsx'
-import { useOnline } from '../../retail/components/PosOperationBar.jsx'
+import ConnectionPill from '../../components/ConnectionPill.jsx'
+import { useOnline } from '../../hooks/useOnline.js'
 import { useRetailContext } from '../../retail/hooks/useRetailContext.js'
 import { classifyPosReadError } from '../../retail/lib/retailErrors.js'
 
@@ -86,9 +87,7 @@ export default function RestaurantShell({ title, requires, nav, children, action
         ))}
         <span className="flex-1" />
         {actions}
-        {online
-          ? <span className="hidden items-center gap-1.5 text-sm font-medium text-[hsl(var(--muted-foreground))] sm:inline-flex"><Wifi className="h-4 w-4" aria-hidden="true" />En línea</span>
-          : <StatusPill tone="danger" icon={WifiOff}>Sin conexión</StatusPill>}
+        <ConnectionPill />
         {outlet && (
           <Button variant="outline" size="lg" className="h-11 gap-2" onClick={() => { ctx.changeCaja(); queryClient.invalidateQueries({ queryKey: ['pos-restaurant-tables'] }) }} aria-label="Cambiar de sucursal">
             <Repeat className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Sucursal</span>

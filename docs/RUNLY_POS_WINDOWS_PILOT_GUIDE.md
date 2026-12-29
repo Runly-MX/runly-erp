@@ -57,7 +57,7 @@ La caja abre en "Vincular esta caja con la instancia".
 |---|---|---|
 | "Autorización: vence en N h" en rojo | La vigencia sin conexión está por terminar | Conectar la caja a la red para renovar |
 | Folios bajos | Quedan pocos folios reservados | Conectar; la caja reserva más al sincronizar |
-| "Requiere conciliación" | Una operación no pudo aplicarse sola | Revisar en ERP > Identidad > Cajas conectadas |
+| "Requiere conciliación" | Una operación no pudo aplicarse sola | Revisar en ERP > Punto de venta > Cajas conectadas |
 | "La instancia necesita actualizarse" | La instancia no tiene las migraciones del POS | Avisar al administrador; las ventas pendientes se conservan |
 | "El certificado de la instancia no es válido" | HTTPS mal configurado o red interceptada | No continuar; avisar a soporte |
 | Caja revocada | El administrador retiró la caja | Las ventas no se pierden; seguir la recuperación supervisada |

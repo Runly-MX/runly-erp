@@ -4,8 +4,8 @@
 // never a refund); credit and points holds a register took and never used are released. The server decides every change.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorState, SegmentedControl, Skeleton, StatusPill, TextField } from '@runly/ui'
-import { CreditCard, Landmark, ListChecks, Wallet } from 'lucide-react'
+import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorState, ChipTabs, Skeleton, StatusPill, TextField } from '@runly/ui'
+import { CreditCard, History, Landmark, ListChecks, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { runly } from '../../../lib/runly.js'
@@ -13,10 +13,10 @@ import { fmtDate, fmtMoney } from '../analytics/analytics-format'
 import PosListPage, { POS_CARD } from '../components/PosListPage.jsx'
 
 const TABS = [
-  { value: 'transfers', label: 'Transferencias por verificar', query: { kind: 'TRANSFER', state: 'PENDING' } },
-  { value: 'cards', label: 'Tarjetas por conciliar', query: { kind: 'CARD', state: 'PENDING' } },
-  { value: 'holds', label: 'Autorizaciones sin venta', query: { kind: 'CREDIT,POINTS,TRANSFER', state: 'CONFIRMED', stale: 'true' } },
-  { value: 'history', label: 'Historial', query: {} },
+  { value: 'transfers', label: 'Transferencias por verificar', icon: Landmark, query: { kind: 'TRANSFER', state: 'PENDING' } },
+  { value: 'cards', label: 'Tarjetas por conciliar', icon: CreditCard, query: { kind: 'CARD', state: 'PENDING' } },
+  { value: 'holds', label: 'Autorizaciones sin venta', icon: Wallet, query: { kind: 'CREDIT,POINTS,TRANSFER', state: 'CONFIRMED', stale: 'true' } },
+  { value: 'history', label: 'Historial', icon: History, query: {} },
 ]
 const KIND = { CARD: 'Tarjeta', TRANSFER: 'Transferencia', CREDIT: 'Crédito', POINTS: 'Puntos' }
 const STATE = { PENDING: ['Pendiente', 'warning'], CONFIRMED: ['Confirmada', 'success'], REJECTED: ['Rechazada', 'danger'], CONSUMED: ['Aplicada', 'neutral'], RECONCILED: ['Conciliada', 'success'] }
@@ -48,7 +48,7 @@ export default function PosReconciliationScreen() {
 
   return (
     <PosListPage title="Conciliación">
-      <SegmentedControl ariaLabel="Vista de conciliación" size="sm" value={tab} onChange={(v) => { setTab(v); setPicked([]) }} options={TABS.map(({ value, label }) => ({ value, label }))} />
+      <ChipTabs ariaLabel="Vista de conciliación" value={tab} onChange={(v) => { setTab(v); setPicked([]) }} tabs={TABS} />
       {tab === 'transfers' && <p className="max-w-prose text-sm text-[hsl(var(--muted-foreground))]">Confirma solo cuando veas el dinero en el banco. No puedes confirmar una transferencia que tú registraste.</p>}
       {tab === 'cards' && (
         <div className="flex flex-col gap-3">

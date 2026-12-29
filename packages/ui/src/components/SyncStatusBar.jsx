@@ -45,7 +45,7 @@ export function SyncStatusBar({ isOnline = true, isSyncing = false, lastSyncAt =
           <WifiOff
             size={16}
             className="text-amber-500 dark:text-amber-400"
-            aria-label="Sin conexion"
+            aria-label="Sin conexión"
           />
         )}
       </div>

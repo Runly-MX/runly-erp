@@ -8,15 +8,15 @@ import "./lab.css";
 
 const q = new URLSearchParams(location.search);
 if (q.get("theme") === "dark") document.documentElement.classList.add("dark");
-const start = q.get("start") ?? "/app/m/runly.identity/identity/receipt-designs";
+const start = q.get("start") ?? "/app/m/runly.pos/pos/admin/comprobante/disenos";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
 createRoot(document.getElementById("root")).render(
   <QueryClientProvider client={client}>
     <TooltipProvider>
       <MemoryRouter initialEntries={[start]}>
         <Routes>
-          <Route path="/app/m/runly.identity/identity/receipt-designs" element={<ReceiptDesignsScreen />} />
-          <Route path="/app/m/runly.identity/identity/receipt-designs/:id" element={<ReceiptDesignerScreen />} />
+          <Route path="/app/m/runly.pos/pos/admin/comprobante/disenos" element={<ReceiptDesignsScreen />} />
+          <Route path="/app/m/runly.pos/pos/admin/comprobante/disenos/:id" element={<ReceiptDesignerScreen />} />
           <Route path="*" element={<p>Fuera del laboratorio</p>} />
         </Routes>
       </MemoryRouter>

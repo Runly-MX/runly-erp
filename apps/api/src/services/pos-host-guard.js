@@ -6,7 +6,7 @@
 const API_PREFIXES = [
   "/pos/", "/catalog/", "/contacts", "/files/", "/auth/", "/user/me", "/profile/", "/memberships", "/companies",
   "/company/", "/runtime/", "/blueprints", "/instance/", "/health", "/realtime/", "/notifications", "/desktop/config",
-  "/public/pos/", "/public/website/desktop/config", "/public/website/admin-origin-check", "/identity/devices",
+  "/public/pos/", "/public/website/desktop/config", "/public/website/admin-origin-check", "/offline-devices",
 ];
 // Static files and SPA routes the web server may serve on a POS host (checked by the nginx gate through the API).
 const STATIC_EXACT = new Set(["/", "/app", "/app/", "/app/index.html", "/app/login", "/runtime-config.js", "/sw-notifications.js", "/pwa-bootstrap.js", "/site.webmanifest", "/favicon.ico"]);

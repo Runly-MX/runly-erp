@@ -14,6 +14,22 @@ const csvCell = (v) => {
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+// Column titles of the exported files, in the words of the screen. A key without a title keeps its own name.
+const EXPORT_HEADINGS = {
+  id: 'ID', key: 'Clave', label: 'Nombre', section: 'Sección', concept: 'Concepto', amount: 'Importe', transactions: 'Transacciones', quantities: 'Cantidades',
+  grossSales: 'Ventas brutas sin impuestos', discounts: 'Descuentos', salesAfterDiscounts: 'Ventas con descuento', tax: 'Impuestos', salesTotal: 'Ventas brutas con impuestos',
+  'returns.documents': 'Devoluciones (número)', 'returns.subtotal': 'Devoluciones sin impuestos', 'returns.tax': 'Impuestos devueltos', 'returns.total': 'Devoluciones',
+  'cancellations.documents': 'Cancelaciones (número)', 'cancellations.subtotal': 'Cancelaciones sin impuestos', 'cancellations.tax': 'Impuestos cancelados', 'cancellations.total': 'Cancelaciones',
+  netSales: 'Ventas netas sin impuestos', netTax: 'Impuestos netos', netTotal: 'Ventas netas', cancelledTransactions: 'Transacciones canceladas', avgTicket: 'Ticket promedio',
+  'cost.status': 'Información de costo', 'cost.coverage': 'Cobertura de costo (%)', 'cost.coveredRevenue': 'Venta con costo conocido', 'cost.cost': 'Costo histórico', 'cost.grossProfit': 'Utilidad bruta', 'cost.margin': 'Margen (%)',
+  collected: 'Cobrado', refunded: 'Devuelto', net: 'Neto', name: 'Nombre', kind: 'Tipo',
+  orderNumber: 'Número de venta', folio: 'Folio', paidAt: 'Fecha de cobro', outlet: 'Sucursal', terminal: 'Caja', operator: 'Operador', channel: 'Canal', source: 'Origen', status: 'Estado', currency: 'Moneda', total: 'Total', discount: 'Descuento', returned: 'Devuelto', cancelledAt: 'Fecha de cancelación',
+  createdAt: 'Fecha', reason: 'Motivo', reasonCode: 'Código de motivo', saleFolio: 'Folio de la venta', orderId: 'ID de la venta', saleAt: 'Fecha de la venta', saleOperator: 'Quién vendió', documentOperator: 'Quién registró', coverage: 'Alcance',
+  openedAt: 'Apertura', closedAt: 'Cierre', openedBy: 'Abrió', closedBy: 'Cerró', opening: 'Fondo inicial', cashSales: 'Cobros en efectivo', otherSales: 'Otros cobros', cashIn: 'Entradas', cashOut: 'Salidas', deliveries: 'Entregas de meseros', refundOut: 'Devoluciones en efectivo', expected: 'Esperado', counted: 'Contado', difference: 'Diferencia', returnedTotal: 'Devuelto en el turno', cancelledTotal: 'Cancelado en el turno', consistent: 'Cuadra con sus movimientos',
+  sku: 'SKU', brand: 'Marca', unit: 'Unidad', category: 'Categoría', stock: 'Existencia', delegated: 'Apartado en cajas', availableCentral: 'Disponible central', soldInPeriod: 'Vendido en el periodo', noSales: 'Sin ventas', minStock: 'Existencia mínima', low: 'Existencia baja', lowRotation: 'Baja rotación', unitCost: 'Costo unitario', value: 'Valor',
+  at: 'Fecha', product: 'Producto', quantity: 'Cantidad', code: 'Motivo', note: 'Nota', by: 'Registró',
+};
+
 export function createPosAnalyticsRouter({ prisma, requireAnyPermission }) {
   const app = new Hono();
   const svc = createPosAnalyticsService({ prisma });
@@ -66,16 +82,17 @@ export function createPosAnalyticsRouter({ prisma, requireAnyPermission }) {
       const format = q.format === 'xlsx' ? 'xlsx' : 'csv';
       const out = await svc.exportRows(getCompanyId(c), q.report, q, scope);
       const columns = out.rows.length ? Object.keys(out.rows[0]) : [];
+      const headings = columns.map((k) => EXPORT_HEADINGS[k] ?? k);
       const head = [`Reporte,${csvCell(out.title)}`, `Periodo,${out.filters.from} a ${out.filters.to}`, `Alcance,${out.scope.partial ? 'Parcial' : 'Completo'}${out.scope.pendingSync ? ` (${out.scope.pendingSync} operaciones pendientes de sincronizar)` : ''}`];
       const name = `analitica-${q.report}-${out.filters.from}-${out.filters.to}`;
       if (format === 'csv') {
-        const lines = [...head, '', columns.map(csvCell).join(','), ...out.rows.map((r) => columns.map((k) => csvCell(r[k])).join(','))];
+        const lines = [...head, '', headings.map(csvCell).join(','), ...out.rows.map((r) => columns.map((k) => csvCell(r[k])).join(','))];
         return new Response(`﻿${lines.join('\r\n')}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"`, 'Cache-Control': 'no-store' } });
       }
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet(out.title.slice(0, 31));
       ws.addRow([out.title]); ws.addRow([`Periodo: ${out.filters.from} a ${out.filters.to}`]); ws.addRow([head[2].replace('Alcance,', 'Alcance: ')]); ws.addRow([]);
-      ws.addRow(columns).font = { bold: true };
+      ws.addRow(headings).font = { bold: true };
       // Text cells keep exact decimals as written; formula-looking text is neutralised like CSV.
       for (const r of out.rows) ws.addRow(columns.map((k) => { const v = r[k]; return typeof v === 'string' && /^[=+\-@]/.test(v) && Number.isNaN(Number(v)) ? `'${v}` : v; }));
       const buffer = await wb.xlsx.writeBuffer();

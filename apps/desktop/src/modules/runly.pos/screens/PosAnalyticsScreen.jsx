@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
-import { BarChart3, ChevronDown, Download, Printer, RotateCcw, SlidersHorizontal, X, CloudOff, Info } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Ban, BarChart3, Boxes, ChevronDown, CloudOff, Coins, Download, FileSpreadsheet, FileText, Info, Landmark, LayoutDashboard, PackageX, Printer, ReceiptText, RotateCcw, SlidersHorizontal, TrendingUp, Undo2, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  Button, DateRangeFilter, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ErrorState, SegmentedControl, SelectField,
+  Button, ChipTabs, DateRangeFilter, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ErrorState, SegmentedControl, SelectField,
 } from '@runly/ui'
 import { useAuth } from '../../../auth/AuthProvider'
 import { usePosOutlets, usePosTerminals, usePosPaymentMethods } from '../hooks/usePosSettings'
@@ -11,12 +11,14 @@ import OverviewTab from '../analytics/OverviewTab'
 import ReportsTab from '../analytics/ReportsTab'
 import { useAnalytics, downloadReport } from '../analytics/useAnalytics'
 import { PRESETS, daysAgoIso, fmtDate, todayIso } from '../analytics/analytics-format'
+import { VIZ_VARS } from '../../runly.inventory/components/dashboard/dashboard-theme.jsx'
 import { useTuckFloatingChat } from '../../../stores/shellLayout.js'
 
 const ALL = '__all__'
 const initial = () => ({ from: daysAgoIso(29), to: todayIso(), outletId: '', terminalId: '', operatorId: '', categoryId: '', paymentMethodId: '', productId: '' })
 const FILTER_LABELS = { outletId: 'Sucursal', terminalId: 'Terminal', operatorId: 'Operador', categoryId: 'Categoría', paymentMethodId: 'Forma de pago', productId: 'Producto' }
-const EXPORTABLE = { ventas: 'sales', transacciones: 'transactions', devoluciones: 'returns', cancelaciones: 'cancellations', caja: 'cash', inventario: 'inventory', mermas: 'waste' }
+const EXPORTABLE = { resumen: 'overview', rentabilidad: 'profitability', ventas: 'sales', transacciones: 'transactions', devoluciones: 'returns', cancelaciones: 'cancellations', caja: 'cash', inventario: 'inventory', mermas: 'waste' }
+const ICONS = { resumen: LayoutDashboard, ventas: TrendingUp, transacciones: ReceiptText, devoluciones: Undo2, cancelaciones: Ban, caja: Wallet, inventario: Boxes, mermas: PackageX, rentabilidad: Landmark, costos: Coins }
 
 function ScopeNotice({ scope }) {
   if (!scope) return null
@@ -42,6 +44,7 @@ export default function PosAnalyticsScreen() {
   const [advanced, setAdvanced] = useState(false)
   // Dates appear only for a custom period: the chips already name the common ones.
   const [custom, setCustom] = useState(false)
+  const exportQuery = useRef({})
   const patch = (p) => setFilters((f) => ({ ...f, ...p }))
   const outlets = usePosOutlets().data ?? [], terminals = usePosTerminals().data ?? [], methods = usePosPaymentMethods().data ?? []
   const overview = useAnalytics('overview', filters)
@@ -64,18 +67,23 @@ export default function PosAnalyticsScreen() {
   const pick = (key) => (v) => patch({ [key]: v === ALL ? '' : v })
 
   const doExport = async (format) => {
-    try { await downloadReport({ ...filters, report: EXPORTABLE[tab], format }, token) } catch (e) { toast.error(e?.message ?? 'No se pudo exportar.', { description: 'Acota el periodo o filtra por sucursal, terminal u operador y vuelve a exportar; nada se recorta en silencio.' }) }
+    try { await downloadReport({ ...filters, ...exportQuery.current, report: EXPORTABLE[tab], format }, token) } catch (e) { toast.error(e?.message ?? 'No se pudo exportar.', { description: 'Acota el periodo o filtra por sucursal, terminal u operador y vuelve a exportar; nada se recorta en silencio.' }) }
   }
 
   return (
     <PosListPage title="Analítica comercial"
       actions={<>
-        {EXPORTABLE[tab] && can('pos.analytics.export') ? (
           <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="pointer-coarse:h-11"><Download className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:sr-only">Exportar</span></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => doExport('xlsx')}>Excel (.xlsx)</DropdownMenuItem><DropdownMenuItem onSelect={() => doExport('csv')}>CSV</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-        ) : null}
-        <Button type="button" variant="outline" className="pointer-coarse:h-11" onClick={() => window.print()}><Printer className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:sr-only">Imprimir / PDF</span></Button>
+            <DropdownMenuContent align="end" className="w-64">
+              {EXPORTABLE[tab] && can('pos.analytics.export') ? <>
+                <DropdownMenuItem onSelect={() => doExport('xlsx')} className="min-h-11 gap-3"><FileSpreadsheet className="h-4 w-4" aria-hidden="true" />Excel (.xlsx)</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => doExport('csv')} className="min-h-11 gap-3"><FileText className="h-4 w-4" aria-hidden="true" />CSV</DropdownMenuItem>
+              </> : null}
+              {/* The menu closes first, so it is not in the printed page. */}
+              <DropdownMenuItem onSelect={() => setTimeout(() => window.print(), 300)} className="min-h-11 gap-3"><Printer className="h-4 w-4" aria-hidden="true" />PDF con gráficas o imprimir</DropdownMenuItem>
+            </DropdownMenuContent></DropdownMenu>
       </>}>
+      <div data-print-report className={`flex flex-col gap-4 ${VIZ_VARS}`}>
 
         <section aria-label="Filtros" className="flex flex-col gap-3 print:hidden">
           <div className="flex flex-wrap items-center gap-2">
@@ -121,13 +129,14 @@ export default function PosAnalyticsScreen() {
         ) : null}
 
         <div className="print:hidden">
-          <SegmentedControl ariaLabel="Reporte" size="sm" value={tab} onChange={setTab} options={tabs.map(([value, label]) => ({ value, label }))} />
+          <ChipTabs ariaLabel="Reporte" value={tab} onChange={setTab} tabs={tabs.map(([value, label]) => ({ value, label, icon: ICONS[value] }))} />
         </div>
 
         {overview.error && tab === 'resumen' ? <ErrorState icon={BarChart3} title="No se pudo cargar la analítica" description={overview.error.message} onRetry={overview.refetch} /> : tab === 'resumen' ? (
-          <OverviewTab data={overview.data} loading={overview.isLoading} canCosts={can('pos.analytics.costs')} onOpenReport={setTab}
+          <OverviewTab data={overview.data} loading={overview.isLoading} filters={filters} onOpenReport={setTab}
             onFilter={(p) => patch(p)} />
-        ) : <ReportsTab report={tab} filters={filters} />}
+        ) : <ReportsTab report={tab} filters={filters} exportQuery={exportQuery} />}
+      </div>
     </PosListPage>
   )
 }

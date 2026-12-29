@@ -2,14 +2,14 @@
 // nothing waits to go up, nothing needs a person and nothing is left to come down.
 // connectivity (F01-B): offline (no network) | unreachable (network, no server) | degraded (server errors).
 const NOT_CONNECTED = {
-  offline: 'Sin conexion',
+  offline: 'Sin conexión',
   unreachable: 'Servidor no disponible',
   degraded: 'Servidor con fallas',
 }
 
 export function syncStatusView({ isOnline = true, connectivity = null, busy = false, pendingCount = 0, attentionCount = 0, pullIncomplete = false, syncError = null } = {}) {
   if (!isOnline) return { kind: 'offline', label: NOT_CONNECTED[connectivity] ?? NOT_CONNECTED.offline }
-  if (attentionCount > 0) return { kind: 'attention', label: 'Requiere atencion' }
+  if (attentionCount > 0) return { kind: 'attention', label: 'Requiere atención' }
   if (busy) return { kind: 'syncing', label: 'Sincronizando...' }
   if (syncError) return { kind: 'retrying', label: 'Reintentando' }
   if (pendingCount > 0) return { kind: 'pending', label: 'Cambios pendientes' }
@@ -18,7 +18,7 @@ export function syncStatusView({ isOnline = true, connectivity = null, busy = fa
 }
 
 const DETAIL = {
-  offline: 'Este equipo no tiene conexion a una red.',
+  offline: 'Este equipo no tiene conexión a una red.',
   unreachable: 'Hay red, pero el servidor de Runly no responde.',
   degraded: 'El servidor responde con errores; los cambios se guardan en este equipo.',
 }

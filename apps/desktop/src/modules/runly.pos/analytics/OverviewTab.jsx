@@ -1,12 +1,13 @@
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Receipt, ShoppingBag, Store, TrendingDown, TrendingUp, CreditCard, Boxes, Monitor } from 'lucide-react'
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { Receipt, TrendingDown, TrendingUp } from 'lucide-react'
 import { EmptyState, Skeleton } from '@runly/ui'
-import { ChartTooltip, Panel, vizColor } from '../../runly.inventory/components/dashboard/dashboard-theme.jsx'
-import { UNIT_LABELS, deltaPct, fmtCompact, fmtInt, fmtMoney, fmtQuantities } from './analytics-format'
-
-const axis = { fontSize: 11, fill: 'hsl(var(--muted-foreground))' }
-const DAY = new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', timeZone: 'UTC' })
-const dayLabel = (k) => (/^\d{4}-\d{2}-\d{2}$/.test(k) ? DAY.format(new Date(`${k}T00:00:00Z`)) : k)
+import { ChartTooltip, vizColor } from '../../runly.inventory/components/dashboard/dashboard-theme.jsx'
+import { POS_CARD } from '../components/PosListPage.jsx'
+import ChartCard from './ChartCard.jsx'
+import { HoursChart } from './ReportChart.jsx'
+import { RankChart, TrendChart } from './charts.jsx'
+import { days, keyLabel, periodLabel } from './chart-data.js'
+import { UNIT_LABELS, deltaPct, fmtInt, fmtMoney, fmtQuantities } from './analytics-format'
 
 // lead: the few figures an owner reads first. No icons: they clipped on phones and added nothing.
 function Kpi({ label, value, trend, lead, onOpen }) {
@@ -15,8 +16,8 @@ function Kpi({ label, value, trend, lead, onOpen }) {
       <span className="block text-xs text-[hsl(var(--muted-foreground))] sm:text-sm">{label}</span>
       <span className={`block break-words font-bold tabular-nums ${lead ? 'mt-1 text-2xl sm:text-3xl' : 'text-base'}`}>{value}</span>
       {lead && trend != null ? (
-        <span className={`mt-1 flex items-center gap-1 text-xs font-medium ${trend >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
-          {trend >= 0 ? <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> : <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />}{Math.abs(trend)}%<span className="sr-only">{trend >= 0 ? ' más' : ' menos'} que el periodo anterior</span>
+        <span className={`mt-1 flex items-center gap-1 text-xs font-medium ${trend === 0 ? 'text-[hsl(var(--muted-foreground))]' : trend > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
+          {trend === 0 ? 'Sin cambio' : <>{trend > 0 ? <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> : <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />}{Math.abs(trend)}%<span className="sr-only">{trend > 0 ? ' más' : ' menos'} que el periodo anterior</span></>}
         </span>
       ) : null}
     </>
@@ -25,26 +26,28 @@ function Kpi({ label, value, trend, lead, onOpen }) {
   return onOpen ? <button type="button" onClick={onOpen} className={`${box} transition-colors hover:bg-[hsl(var(--muted))]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]`} aria-label={`${label}: ver detalle`}>{body}</button> : <div className={box}>{body}</div>
 }
 
-function Breakdown({ title, icon, rows, labelOf, onPick }) {
-  const max = Math.max(1, ...rows.map((r) => Number(r.netTotal ?? r.net)))
+function Breakdown({ title, period, rows, onPick }) {
+  const max = Math.max(1, ...rows.map((r) => Number(r.netTotal)))
   return (
-    <Panel title={title} icon={icon}>
+    <ChartCard title={title} period={period}>
       {!rows.length ? <EmptyState title="Sin datos en el periodo" description="Ajusta los filtros o el periodo." /> : (
-        <ul className="space-y-2.5">{rows.slice(0, 8).map((r, i) => {
-          const v = Number(r.netTotal ?? r.net)
-          const body = (<><div className="flex items-center justify-between gap-2 text-sm"><span className="truncate">{labelOf(r)}</span><span className="shrink-0 tabular-nums text-[hsl(var(--muted-foreground))]">{fmtMoney(v)}</span></div>
-            <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><span className="block h-full rounded-full" style={{ width: `${Math.max(2, (v / max) * 100)}%`, backgroundColor: vizColor(i) }} /></span></>)
-          return <li key={r.key ?? r.id}>{onPick ? <button type="button" onClick={() => onPick(r)} className="block w-full text-left">{body}</button> : body}</li>
+        <ul className="space-y-2.5">{rows.slice(0, 8).map((r) => {
+          const v = Number(r.netTotal)
+          const body = (<><span className="flex items-center justify-between gap-2 text-sm"><span className="truncate">{r.label}</span><span className="shrink-0 tabular-nums text-[hsl(var(--muted-foreground))]">{fmtMoney(v)}</span></span>
+            <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><span className="block h-full rounded-full bg-(--viz-1)" style={{ width: `${Math.max(2, (v / max) * 100)}%` }} /></span></>)
+          return <li key={r.key}>{r.key === 'none' ? body : <button type="button" onClick={() => onPick(r)} title={`Ver solo ${r.label}`} className="block w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">{body}</button>}</li>
         })}</ul>
       )}
-    </Panel>
+    </ChartCard>
   )
 }
 
-export default function OverviewTab({ data, loading, onOpenReport, onFilter, canCosts }) {
+export default function OverviewTab({ data, loading, filters, onOpenReport, onFilter }) {
   if (loading && !data) return <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}</div>
   const c = data.current, p = data.previous
-  const series = data.series.map((s) => ({ ...s, label: dayLabel(s.key), neto: Number(s.netTotal), bruta: Number(s.salesTotal) }))
+  const period = periodLabel(filters)
+  const gross = days(data.series, (s) => s.salesTotal, filters)
+  const series = days(data.series, (s) => s.netTotal, filters).map((d, i) => ({ ...d, gross: gross[i].value }))
   const hasSales = c.transactions > 0 || Number(c.returns.total) > 0
   const trend = (k) => deltaPct(c[k], p[k])
   return (
@@ -76,65 +79,46 @@ export default function OverviewTab({ data, loading, onOpenReport, onFilter, can
           {data.cost.status === 'UNAVAILABLE' ? 'Ninguna venta del periodo tiene costo histórico; la utilidad no se calcula.' : 'Utilidad y margen consideran solo las ventas con costo histórico; las demás se excluyen, no se cuentan como costo cero.'}
         </p>
       ) : null}
-      {!hasSales ? <EmptyState icon={Receipt} title="Sin ventas en el periodo" description="Cuando haya ventas confirmadas verás aquí su evolucion, formas de pago y productos." /> : (
+      {!hasSales ? <EmptyState icon={Receipt} title="Sin ventas en el periodo" description="Cuando haya ventas confirmadas verás aquí su evolución, formas de pago y productos." /> : (
         <>
-          <Panel title="Evolución de ventas" subtitle={`Comparado con ${data.previousPeriod.from} a ${data.previousPeriod.to}: ${fmtMoney(p.netTotal)} netas`} icon={TrendingUp} tone="#0ea5e9">
-            <div className="h-64 min-w-0" role="img" aria-label="Ventas brutas y netas por día">
-              <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 1, height: 1 }}>
-                <AreaChart data={series} margin={{ top: 8, right: 4, bottom: 0, left: -8 }}>
-                  <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="label" tickLine={false} axisLine={false} tick={axis} interval="preserveStartEnd" />
-                  <YAxis tickLine={false} axisLine={false} width={52} tick={axis} tickFormatter={fmtCompact} />
-                  <Tooltip content={<ChartTooltip formatter={(v) => fmtMoney(v)} />} />
-                  <Area dataKey="bruta" name="Brutas" stroke="var(--viz-2)" fill="var(--viz-2)" fillOpacity={0.12} strokeWidth={2} />
-                  <Area dataKey="neto" name="Netas" stroke="var(--viz-1)" fill="var(--viz-1)" fillOpacity={0.25} strokeWidth={2} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </Panel>
+          <ChartCard title="Evolución de ventas" period={period} subtitle={`${keyLabel(data.previousPeriod.from)} a ${keyLabel(data.previousPeriod.to)} fueron ${fmtMoney(p.netTotal)} netas`} legend={[{ label: 'Netas', color: 'var(--viz-1)' }, { label: 'Brutas', color: 'var(--viz-2)' }]}>
+            <TrendChart label="Ventas netas y brutas por día" data={series} series={[{ key: 'gross', name: 'Brutas', color: 'var(--viz-2)' }, { key: 'value', name: 'Netas', color: 'var(--viz-1)' }]} />
+          </ChartCard>
+          <HoursChart filters={filters} period={period} />
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Formas de pago" subtitle="Cobros menos devoluciones" icon={CreditCard} tone="#10b981">
+            <ChartCard title="Formas de pago" period={period} subtitle="cobros menos devoluciones">
               {data.payments.length ? (
                 <div className="grid items-center gap-4 sm:grid-cols-[10rem_1fr]">
                   <div className="h-40" role="img" aria-label="Distribución por forma de pago">
                     <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 1, height: 1 }}>
-                      <PieChart><Pie data={data.payments.map((x) => ({ name: x.name, value: Math.max(0, Number(x.net)) }))} dataKey="value" innerRadius={38} outerRadius={64} paddingAngle={2}>
-                        {data.payments.map((x, i) => <Cell key={x.id} fill={vizColor(i)} />)}</Pie><Tooltip content={<ChartTooltip formatter={(v) => fmtMoney(v)} />} /></PieChart>
+                      <PieChart><Pie data={data.payments.map((x) => ({ name: x.name, value: Math.max(0, Number(x.net)) }))} dataKey="value" innerRadius={42} outerRadius={68} stroke="hsl(var(--card))" strokeWidth={2} isAnimationActive={false}>
+                        {data.payments.map((x, i) => <Cell key={x.id} fill={vizColor(i)} />)}</Pie><Tooltip content={<ChartTooltip formatter={fmtMoney} />} /></PieChart>
                     </ResponsiveContainer>
                   </div>
                   <ul className="space-y-1.5 text-sm">{data.payments.map((x, i) => (
-                    <li key={x.id}><button type="button" onClick={() => onFilter({ paymentMethodId: x.id })} className="flex w-full items-center justify-between gap-2 text-left hover:underline">
+                    <li key={x.id}><button type="button" onClick={() => onFilter({ paymentMethodId: x.id })} title={`Ver solo ${x.name}`} className="flex w-full items-center justify-between gap-2 rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">
                       <span className="flex min-w-0 items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: vizColor(i) }} /><span className="truncate">{x.name}</span></span>
                       <span className="tabular-nums">{fmtMoney(x.net)}</span></button></li>))}</ul>
                 </div>
               ) : <EmptyState title="Sin cobros" description="No hay cobros en el periodo." />}
-            </Panel>
-            <Panel title="Productos más vendidos" subtitle="Por venta neta con impuestos" icon={ShoppingBag} tone="#f59e0b">
-              {data.topProducts.length ? (
-                <div className="h-64" role="img" aria-label="Productos más vendidos">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 1, height: 1 }}>
-                    <BarChart data={data.topProducts.slice(0, 8).map((x) => ({ name: x.label, total: Number(x.netTotal) }))} layout="vertical" margin={{ left: 8, right: 8 }}>
-                      <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" horizontal={false} />
-                      <XAxis type="number" tickLine={false} axisLine={false} tick={axis} tickFormatter={fmtCompact} />
-                      <YAxis type="category" dataKey="name" width={96} tickLine={false} axisLine={false} tick={axis} />
-                      <Tooltip content={<ChartTooltip formatter={(v) => fmtMoney(v)} />} />
-                      <Bar dataKey="total" name="Neto" fill="var(--viz-1)" radius={[0, 6, 6, 0]} maxBarSize={22} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : <EmptyState title="Sin productos" description="No hay productos vendidos en el periodo." />}
-            </Panel>
+            </ChartCard>
+            <ChartCard title="Productos más vendidos" period={period} subtitle="venta neta con impuestos">
+              {data.topProducts.length ? <RankChart label="Productos más vendidos" name="Ventas netas" data={data.topProducts.slice(0, 8).map((x) => ({ key: x.key, label: x.label, value: Number(x.netTotal) }))} />
+                : <EmptyState title="Sin productos" description="No hay productos vendidos en el periodo." />}
+            </ChartCard>
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
-            <Breakdown title="Categorías" icon={Boxes} rows={data.categories} labelOf={(r) => r.label} onPick={(r) => r.key !== 'none' && onFilter({ categoryId: r.key })} />
-            <Breakdown title="Sucursales" icon={Store} rows={data.outlets} labelOf={(r) => r.label} onPick={(r) => onFilter({ outletId: r.key })} />
-            <Breakdown title="Terminales" icon={Monitor} rows={data.terminals} labelOf={(r) => r.label} onPick={(r) => r.key !== 'none' && onFilter({ terminalId: r.key })} />
+            <Breakdown title="Categorías" period={period} rows={data.categories} onPick={(r) => onFilter({ categoryId: r.key })} />
+            <Breakdown title="Sucursales" period={period} rows={data.outlets} onPick={(r) => onFilter({ outletId: r.key })} />
+            <Breakdown title="Cajas" period={period} rows={data.terminals} onPick={(r) => onFilter({ terminalId: r.key })} />
           </div>
-          <Panel title="Cantidades por unidad" subtitle="Nunca se suman unidades distintas" icon={Boxes}>
-            <ul className="grid gap-2 text-sm sm:grid-cols-3">{data.quantities.map((u) => (
-              <li key={u.unit} className="rounded-lg border border-[hsl(var(--border))] p-3"><p className="text-xs text-[hsl(var(--muted-foreground))]">{UNIT_LABELS[u.unit] ?? u.unit}</p>
-                <p className="font-semibold tabular-nums">{fmtQuantities({ [u.unit]: u.net })}</p><p className="text-xs text-[hsl(var(--muted-foreground))]">vendidas {Number(u.sold)} · devueltas {Number(u.returned)}</p></li>))}</ul>
-          </Panel>
+          <section className={`p-4 sm:p-5 ${POS_CARD}`}>
+            <h2 className="text-base font-semibold">Cantidades vendidas</h2>
+            <p className="mb-4 text-sm text-[hsl(var(--muted-foreground))]">Cada unidad por separado: piezas, kilos y litros no se suman entre sí.</p>
+            <dl className="flex flex-wrap gap-x-10 gap-y-3 text-sm">{data.quantities.map((u) => (
+              <div key={u.unit}><dt className="sr-only">{UNIT_LABELS[u.unit] ?? u.unit}</dt>
+                <dd className="text-lg font-semibold tabular-nums">{fmtQuantities({ [u.unit]: u.net })}</dd><dd className="text-[hsl(var(--muted-foreground))]">{Number(u.sold)} vendidas, {Number(u.returned)} devueltas</dd></div>))}</dl>
+          </section>
         </>
       )}
     </div>

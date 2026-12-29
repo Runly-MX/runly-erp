@@ -146,7 +146,7 @@ try {
     await page.locator('#identifier').fill(who.email); await page.locator('#password').fill(who.password)
     await page.getByRole('button', { name: /^(Acceder al sistema|Iniciar sesión)$/ }).click()
     await page.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 60000 })
-    await page.goto(`${stack.urls.web}/app/m/runly.identity/identity/devices`)
+    await page.goto(`${stack.urls.web}/app/m/runly.pos/pos/cajas-conectadas`)
     await page.getByRole('heading', { name: 'Edge de establecimiento' }).waitFor({ timeout: 60000 })
     return { context, page }
   }

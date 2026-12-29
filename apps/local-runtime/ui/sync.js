@@ -109,7 +109,7 @@
       const blob = new Blob([JSON.stringify(r.package)], { type: 'application/json' })
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `runly-recuperacion-${r.recoveryId.slice(0, 8)}.json` })
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5_000)
-      $('recoveryMsg').textContent = `Archivo cifrado con ${r.ops} operaciones. Súbelo en Runly: Identidad > Cajas conectadas.`
+      $('recoveryMsg').textContent = `Archivo cifrado con ${r.ops} operaciones. Súbelo en Runly: Punto de venta > Cajas conectadas.`
     } else {
       const b = r.summary?.byState ?? {}
       $('recoveryMsg').textContent = `Recuperación entregada: ${r.ops} operaciones. Aplicadas ${(b.APPLIED ?? 0) + (b.DUPLICATE ?? 0)}, por revisar ${b.RECONCILE ?? 0}, en espera ${b.WAITING_DEPENDENCY ?? 0}, rechazadas ${(b.REJECTED_INTEGRITY ?? 0) + (b.REJECTED_AUTH ?? 0)}.`

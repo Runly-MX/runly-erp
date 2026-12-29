@@ -23,8 +23,8 @@ import { useTuckFloatingChat } from '../../../../stores/shellLayout.js';
 export default function ReceiptDesignerScreen() {
   useTuckFloatingChat();
   useAirflow();
-  // Mounted by ModuleOutlet under the "*" route (/identity/receipt-designs/<id>): there is no :id param.
-  const id = String(useParams()["*"] ?? "").split("/").filter(Boolean)[2];
+  // Mounted by ModuleOutlet under the "*" route (.../comprobante/disenos/<id>): there is no :id param.
+  const id = String(useParams()["*"] ?? "").split("/").filter(Boolean).at(-1);
   const { session } = useAuth();
   const token = session?.access_token;
   const { activeCompanyId } = useActiveCompany();

@@ -12,6 +12,7 @@ const SECTIONS = [
   { test: /^\/pos\/citas$/, id: 'citas', label: 'Citas', icon: 'CalendarClock', operating: true, appointments: true },
   { test: /^\/pos\/conciliacion$/, id: 'conciliacion', label: 'Conciliación', icon: 'ListChecks' },
   { test: /^\/pos\/analitica$/, id: 'analitica', label: 'Analítica', icon: 'BarChart3' },
+  { test: /^\/pos\/cajas-conectadas$/, id: 'cajas', label: 'Cajas conectadas', icon: 'MonitorSmartphone' },
   { test: /^\/pos\/admin$/, id: 'admin', label: 'Administración', icon: 'Settings' },
 ]
 const POS = 'runly.pos'

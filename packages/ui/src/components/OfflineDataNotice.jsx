@@ -2,7 +2,7 @@ import { CloudOff } from 'lucide-react'
 import { connectivityDetail, formatRelativeTime } from '../lib/sync-status.js'
 
 const TITLE = {
-  offline: 'Sin conexion',
+  offline: 'Sin conexión',
   unreachable: 'Servidor no disponible',
   degraded: 'Servidor con fallas',
 }
@@ -21,7 +21,7 @@ export function OfflineDataNotice({ connectivity = 'online', localRead = null })
     if (localRead.omitted?.length) parts.push('Los datos personales sensibles no se guardan en el dispositivo.')
   } else {
     parts.push(connectivityDetail(connectivity))
-    parts.push('Solo funcionan los modulos con datos guardados en este dispositivo.')
+    parts.push('Solo funcionan los módulos con datos guardados en este dispositivo.')
   }
   return (
     <div

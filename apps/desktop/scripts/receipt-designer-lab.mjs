@@ -75,7 +75,7 @@ try {
     await page.close()
     return `${metrics.editorLoadMs} ms al editor`
   })
-  const start = () => `/app/m/runly.identity/identity/receipt-designs/${editorUrl}`
+  const start = () => `/app/m/runly.pos/pos/admin/comprobante/disenos/${editorUrl}`
   await step('E3 add a custom text, edit it in the inspector and see it in the preview', async () => {
     const { page } = await open({ start: start() })
     await page.getByRole('list', { name: 'Bloques del documento' }).waitFor()

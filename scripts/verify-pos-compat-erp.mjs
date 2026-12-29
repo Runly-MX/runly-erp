@@ -33,7 +33,7 @@ try {
 
   const page = await s.loginPage(admin, A)
   ok('C4. the shared fixture loginPage signs in with the current login button', !page.url().includes('/login'), page.url())
-  await page.goto(`${s.urls.web}/app/m/runly.identity/identity/devices`)
+  await page.goto(`${s.urls.web}/app/m/runly.pos/pos/cajas-conectadas`)
   const shown = await page.getByText('La instancia necesita actualizarse').first().waitFor({ timeout: 40000 }).then(() => true, () => false)
   const named = shown && (await page.getByText(MISSING, { exact: false }).count()) > 0
   await page.screenshot({ path: join(shots, 'f02f-erp-schema-incompatible.png'), fullPage: true })

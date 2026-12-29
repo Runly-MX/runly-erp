@@ -18,6 +18,7 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
   const fitsRef = useRef(true);
   const refocus = useRef(false);
   const [fits, setFits] = useState(true);
+  const [mark, setMark] = useState(null); // where the selected option sits: { x, w, y, h }
   const measured = layout === "auto";
   const labelsKey = options.map(optionText).join("\u0000");
 
@@ -54,6 +55,20 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
   const selected = options[activeIndex];
   const tabStop = activeIndex >= 0 && enabled[activeIndex] ? activeIndex : enabled.indexOf(true);
   const lg = size === "lg";
+
+  // The selection is one element that slides to the chosen option (same look as ChipTabs).
+  useLayoutEffect(() => {
+    const group = rootRef.current?.querySelector('[role="radiogroup"]');
+    const update = () => {
+      const node = group?.querySelectorAll('[role="radio"]')[activeIndex];
+      const next = node && { x: node.offsetLeft, w: node.offsetWidth, y: node.offsetTop, h: node.offsetHeight };
+      setMark((prev) => (prev && next && ["x", "w", "y", "h"].every((k) => prev[k] === next[k]) ? prev : next ?? null));
+    };
+    update();
+    const stops = group ? [group, ...group.querySelectorAll('[role="radio"]')].map((node) => observeWidth(node, update)) : [];
+    return () => stops.forEach((stop) => stop());
+  }, [activeIndex, presentation, labelsKey, size]);
+
   const optionPad = cn("px-2", variant === "subtle" ? "" : "sm:px-3");
   const iconOf = (o) => (o.icon ? <o.icon className="h-4 w-4 shrink-0" aria-hidden="true" /> : null);
 
@@ -73,11 +88,12 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
   };
 
   // Full muted track + a raised selected option: the selection must read at a glance in light and dark.
-  const track = "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] p-1";
+  const track = "rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/60 p-1";
   const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]";
-  const activeTone = variant === "subtle"
-    ? "bg-[hsl(var(--card))] font-semibold text-[hsl(var(--foreground))] shadow-sm ring-1 ring-[hsl(var(--foreground)/0.1)] dark:bg-[hsl(var(--foreground)/0.2)] dark:ring-[hsl(var(--foreground)/0.14)]"
-    : "bg-[var(--brand-primary)] font-semibold text-[var(--brand-primary-foreground)] shadow-sm";
+  const markTone = variant === "subtle"
+    ? "bg-[hsl(var(--card))] shadow-sm ring-1 ring-[hsl(var(--foreground)/0.1)] dark:bg-[hsl(var(--foreground)/0.2)] dark:ring-[hsl(var(--foreground)/0.14)]"
+    : "bg-[var(--brand-primary)] shadow-md shadow-black/15";
+  const activeTone = variant === "subtle" ? "font-semibold text-[hsl(var(--foreground))]" : "font-semibold text-[var(--brand-primary-foreground)]";
 
   let body;
   if (presentation === "dropdown") {
@@ -124,11 +140,18 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
         aria-disabled={disabled || undefined}
         onKeyDown={onKeyDown}
         className={cn(
-          "flex w-full gap-1", track,
+          "relative flex w-full gap-1", track,
           stack && "flex-col",
           scroll && "snap-x overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         )}
       >
+        {mark && (
+          <span
+            aria-hidden="true"
+            className={cn("pointer-events-none absolute left-0 top-0 rounded-xl transition-[transform,width,height] duration-250 ease-out motion-reduce:transition-none", markTone, disabled && "opacity-50")}
+            style={{ width: mark.w, height: mark.h, transform: `translate(${mark.x}px, ${mark.y}px)` }}
+          />
+        )}
         {options.map((option, index) => {
           const active = index === activeIndex;
           return (
@@ -143,13 +166,13 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
               onClick={() => onChange?.(option.value)}
               style={layout === "row" ? { flex: `${grow[index]} 1 0%` } : undefined}
               className={cn(
-                "min-w-0 break-words rounded-sm text-sm font-medium leading-snug transition-colors motion-reduce:transition-none",
+                "relative z-10 min-w-0 break-words rounded-xl text-sm font-medium leading-snug transition-colors motion-reduce:transition-none",
                 optionPad, lg ? "min-h-11 py-2.5" : "min-h-8 py-1.5",
                 stack ? "px-3 text-left" : "text-center",
                 // scroll: fill the row while the options fit, never shrink below their label (then the row scrolls)
                 scroll ? "flex-auto shrink-0 snap-start whitespace-nowrap" : layout === "row" ? "" : "flex-auto",
                 focusRing, "disabled:cursor-not-allowed disabled:opacity-50",
-                active ? activeTone : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.06)] hover:text-[hsl(var(--foreground))]",
+                active ? cn(activeTone, !mark && markTone) : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.06)] hover:text-[hsl(var(--foreground))]",
               )}
             >
               {option.icon && <option.icon className="mr-1.5 inline h-4 w-4 align-[-3px]" aria-hidden="true" />}

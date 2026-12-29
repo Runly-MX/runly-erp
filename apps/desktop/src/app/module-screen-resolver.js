@@ -16,7 +16,9 @@ export function isPathAllowedByNavigation(module, subPath) {
   // Reached from a site's Plantillas tab, so it is not a navigation entry of its own.
   if (module?.key === 'runly.website' && /^\/templates\/[^/]+\/(preview|detail)$/.test(subPath)) return true;
   // Sale receipt and Ticket Designer: reached from Cajas conectadas, not menu entries; the screens and the API check pos.admin.* / pos.receiptDesign.*.
-  if (module?.key === 'runly.identity' && /^\/identity\/receipt(?:-designs(?:\/[^/]+)?)?$/.test(subPath)) return true;
+  if (module?.key === 'runly.pos' && /^\/pos\/admin\/comprobante(?:\/disenos(?:\/[^/]+)?)?$/.test(subPath)) return true;
+  // Where those screens and Cajas conectadas used to live (LegacyDevicesRedirect).
+  if (module?.key === 'runly.identity' && /^\/identity\/(?:devices|receipt(?:-designs(?:\/[^/]+)?)?)$/.test(subPath)) return true;
   // Composed pages that are not menu entries are authorized per person by the API (routePermissions).
   const routes = module?.authorizedRoutes ?? module?.manifest?.authorizedRoutes ?? [];
   if (routes.some((path) => path !== '/' && new RegExp('^' + path.replace(/:[^/]+/g, '[^/]+') + '$').test(subPath))) return true;
@@ -193,6 +195,7 @@ export function resolveScreen(screenMap, requestedModuleKey, subPath, blueprintS
     if (subPath === "/pos/orders") return screenMap["runly.pos:/pos/orders"] ?? null;
     if (subPath === "/pos/sessions") return screenMap["runly.pos:/pos/sessions"] ?? null;
     if (subPath === "/pos/settings") return screenMap["runly.pos:/pos/settings"] ?? null;
+    if (/^\/pos\/admin\/comprobante\/disenos\/[^/]+$/.test(subPath)) return screenMap["runly.pos:/pos/admin/comprobante/disenos/:id"] ?? null;
     if (/^\/pos\/comandero\/mesa\/[^/]+$/.test(subPath)) return screenMap["runly.pos:/pos/comandero/mesa/:tableId"] ?? null;
     return null;
   }
