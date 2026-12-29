@@ -296,6 +296,22 @@ export function createPosRouter({ prisma, requirePermission, requireAnyPermissio
     }
   });
 
+  app.delete("/pos/modifier-groups/:id", requirePermission("pos.admin.update"), async (c) => {
+    try {
+      return c.json({ data: await modifierSvc.removeGroup({ ...context(c), id: c.req.param("id") }) });
+    } catch (err) {
+      return handleError(c, err, "No se pudo eliminar el grupo.");
+    }
+  });
+
+  app.delete("/pos/modifier-options/:id", requirePermission("pos.admin.update"), async (c) => {
+    try {
+      return c.json({ data: await modifierSvc.removeOption({ ...context(c), id: c.req.param("id") }) });
+    } catch (err) {
+      return handleError(c, err, "No se pudo eliminar la opción.");
+    }
+  });
+
   // ── Product Config ─────────────────────────────────────────────────────────
   app.get("/pos/product-configs", requirePermission("pos.admin.read"), async (c) => {
     try {

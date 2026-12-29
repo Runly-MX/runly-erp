@@ -100,6 +100,23 @@ export function createPosModifierService({ prisma }) {
     return option;
   }
 
+  // Past sales copied the names and prices, so a group (with its options) or an option is really deleted.
+  async function removeGroup({ companyId, actorId, id }) {
+    const before = await prisma.posModifierGroup.findFirst({ where: { id, companyId: requireCompanyId(companyId) }, include: { options: true } });
+    if (!before) throw new PosServiceError("Este grupo ya no existe.", 404);
+    await prisma.posModifierGroup.delete({ where: { id } });
+    await writeAudit(prisma, { actorId, entityType: "PosModifierGroup", entityId: id, action: "pos.modifierGroup.delete", before });
+    return { id };
+  }
+
+  async function removeOption({ companyId, actorId, id }) {
+    const before = await prisma.posModifierOption.findFirst({ where: { id, companyId: requireCompanyId(companyId) } });
+    if (!before) throw new PosServiceError("Esta opción ya no existe.", 404);
+    await prisma.posModifierOption.delete({ where: { id } });
+    await writeAudit(prisma, { actorId, entityType: "PosModifierOption", entityId: id, action: "pos.modifierOption.delete", before });
+    return { id };
+  }
+
   // Validates a selection for a product; returns price delta + immutable snapshots.
   async function resolveSelection({ companyId, productId, optionIds = [] }) {
     const scopedCompanyId = requireCompanyId(companyId);
@@ -143,5 +160,5 @@ export function createPosModifierService({ prisma }) {
     return { totalDelta, snapshots };
   }
 
-  return { listForProduct, listByProducts, createGroup, updateGroup, createOption, updateOption, resolveSelection };
+  return { listForProduct, listByProducts, createGroup, updateGroup, createOption, updateOption, removeGroup, removeOption, resolveSelection };
 }

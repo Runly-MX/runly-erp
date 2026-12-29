@@ -1,10 +1,10 @@
 import { POS_ADMIN_TOUCH } from './adminTouch.js'
 import { useMemo, useState } from 'react'
-import { ListPlus, Pencil, Plus } from 'lucide-react'
+import { ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Card, CardContent, CardHeader, CardTitle, CardDescription,
-  Button, EmptyState, Badge, SearchInput,
+  Button, ConfirmDialog, EmptyState, Badge, SearchInput,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
   TextField, SwitchField, Label,
 } from '@runly/ui'
@@ -15,6 +15,7 @@ import {
   useUpdateModifierGroup,
   useCreateModifierOption,
   useUpdateModifierOption,
+  useRemoveModifier,
 } from '../hooks/usePosModifiers'
 
 const EMPTY_GROUP_FORM = { name: '', minSelect: '0', maxSelect: '1', required: false }
@@ -68,7 +69,7 @@ function ProductPicker({ selectedId, onSelect }) {
   )
 }
 
-function GroupCard({ group, onEditGroup, onAddOption }) {
+function GroupCard({ group, onEditGroup, onAddOption, onRemove }) {
   const options = group.options ?? []
   const enabledCount = options.filter((o) => o.enabled).length
 
@@ -89,7 +90,7 @@ function GroupCard({ group, onEditGroup, onAddOption }) {
               mín {group.minSelect ?? 0} / máx {group.maxSelect ?? 1}
             </Badge>
             <Badge variant={group.enabled ? 'success' : 'secondary'}>
-              {group.enabled ? 'Activa' : 'Inactiva'}
+              {group.enabled ? 'Activo' : 'Inactivo'}
             </Badge>
           </div>
         </div>
@@ -100,6 +101,9 @@ function GroupCard({ group, onEditGroup, onAddOption }) {
           <Button size="icon" variant="ghost" aria-label={`Editar grupo ${group.name}`} className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => onEditGroup(group)}>
             <Pencil size={14} />
           </Button>
+          <Button type="button" size="icon" variant="ghost" aria-label={`Eliminar grupo ${group.name}`} title="Eliminar" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => onRemove({ kind: 'group', id: group.id, name: group.name })}>
+            <Trash2 size={14} aria-hidden="true" />
+          </Button>
         </div>
       </CardHeader>
       <CardContent>
@@ -108,7 +112,7 @@ function GroupCard({ group, onEditGroup, onAddOption }) {
         ) : (
           <ul className="divide-y divide-border">
             {options.map((o) => (
-              <OptionRow key={o.id} option={o} onBeforeToggle={handleToggleOption} />
+              <OptionRow key={o.id} option={o} onBeforeToggle={handleToggleOption} onRemove={onRemove} />
             ))}
           </ul>
         )}
@@ -117,7 +121,7 @@ function GroupCard({ group, onEditGroup, onAddOption }) {
   )
 }
 
-function OptionRow({ option, onBeforeToggle }) {
+function OptionRow({ option, onBeforeToggle, onRemove }) {
   const updateOption = useUpdateModifierOption()
 
   function handleToggle(nextEnabled) {
@@ -133,14 +137,19 @@ function OptionRow({ option, onBeforeToggle }) {
           <p className="text-xs text-muted-foreground">+${parseFloat(option.priceDelta).toFixed(2)}</p>
         )}
       </div>
-      <SwitchField touchTarget
-        id={`option-${option.id}-enabled`}
-        label={`Habilitar ${option.name}`}
-        className="[&_label]:sr-only"
-        checked={Boolean(option.enabled)}
-        onChange={handleToggle}
-        disabled={updateOption.isPending}
-      />
+      <div className="flex shrink-0 items-center gap-1">
+        <SwitchField touchTarget
+          id={`option-${option.id}-enabled`}
+          label={`Habilitar ${option.name}`}
+          className="[&_label]:sr-only"
+          checked={Boolean(option.enabled)}
+          onChange={handleToggle}
+          disabled={updateOption.isPending}
+        />
+        <Button type="button" size="icon" variant="ghost" aria-label={`Eliminar opción ${option.name}`} title="Eliminar" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => onRemove({ kind: 'option', id: option.id, name: option.name })}>
+          <Trash2 size={14} aria-hidden="true" />
+        </Button>
+      </div>
     </li>
   )
 }
@@ -155,6 +164,8 @@ export default function PosModifiersTab() {
   const createGroup = useCreateModifierGroup()
   const updateGroup = useUpdateModifierGroup()
   const createOption = useCreateModifierOption()
+  const removeModifier = useRemoveModifier()
+  const [removing, setRemoving] = useState(null)
 
   const [groupDialog, setGroupDialog] = useState(false)
   const [groupForm, setGroupForm] = useState(EMPTY_GROUP_FORM)
@@ -252,6 +263,7 @@ export default function PosModifiersTab() {
                     group={g}
                     onEditGroup={openEditGroup}
                     onAddOption={(group) => setOptionGroup(group)}
+                    onRemove={setRemoving}
                   />
                 ))}
               </div>
@@ -259,6 +271,17 @@ export default function PosModifiersTab() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        onOpenChange={(v) => !v && setRemoving(null)}
+        title={`Eliminar ${removing?.name ?? ''}`}
+        description={removing?.kind === 'group' ? 'Se eliminan el grupo y todas sus opciones. No se puede deshacer.' : 'Ya no se podrá elegir al vender. No se puede deshacer.'}
+        detail="Las ventas anteriores conservan lo que se eligió."
+        confirmLabel={removing?.kind === 'group' ? 'Eliminar grupo' : 'Eliminar opción'}
+        loading={removeModifier.isPending}
+        onConfirm={() => removeModifier.mutate(removing, { onSuccess: () => setRemoving(null) })}
+      />
 
       {/* Nuevo grupo */}
       <Dialog open={groupDialog} onOpenChange={setGroupDialog}>

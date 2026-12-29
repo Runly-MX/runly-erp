@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ChefHat } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, Button, EmptyState, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, TextField, SelectField, SwitchField, Label } from '@runly/ui'
-import { usePosOutlets, usePosStations, useCreatePosStation, useUpdatePosStation } from '../hooks/usePosSettings'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, Button, ConfirmDialog, EmptyState, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, TextField, SelectField, SwitchField, Label } from '@runly/ui'
+import { usePosOutlets, usePosStations, useCreatePosStation, useUpdatePosStation, useRemovePosStation } from '../hooks/usePosSettings'
 import ProductStationsPanel from '../components/ProductStationsPanel.jsx'
 import { POS_ADMIN_TOUCH } from '../components/adminTouch.js'
 import AdminRow from './AdminRow.jsx'
@@ -14,6 +14,8 @@ export default function StationsTab() {
   const { data: stations = [], isLoading } = usePosStations(query)
   const createStation = useCreatePosStation()
   const updateStation = useUpdatePosStation()
+  const removeStation = useRemovePosStation()
+  const [removing, setRemoving] = useState(null)
 
   // Create
   const [dialog, setDialog] = useState(false)
@@ -73,7 +75,7 @@ export default function StationsTab() {
           <EmptyState title="Sin estaciones" description="Crea estaciones como Cocina, Barra o Postres." />
         ) : (
           <ul className="-mx-2 flex flex-col">
-            {stations.map((s) => <AdminRow key={s.id} icon={ChefHat} title={s.name} enabled={s.enabled} label={`Editar estación ${s.name}`} onOpen={() => openEdit(s)} />)}
+            {stations.map((s) => <AdminRow key={s.id} icon={ChefHat} title={s.name} enabled={s.enabled} label={`Editar estación ${s.name}`} onOpen={() => openEdit(s)} onRemove={() => setRemoving(s)} />)}
           </ul>
         )}
       </CardContent>
@@ -108,7 +110,7 @@ export default function StationsTab() {
         <DialogContent size="md" className={POS_ADMIN_TOUCH}>
           <DialogHeader icon={ChefHat}>
             <DialogTitle>Editar estación</DialogTitle>
-            <DialogDescription>Modifica el nombre, código o estado de la estación.</DialogDescription>
+            <DialogDescription>Cambia su nombre o deja de usarla por un tiempo.</DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); handleUpdate() }} className="flex flex-col gap-4 py-2">
             <TextField
@@ -134,6 +136,17 @@ export default function StationsTab() {
         </DialogContent>
       </Dialog>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        onOpenChange={(v) => !v && setRemoving(null)}
+        title={`Eliminar ${removing?.name ?? ''}`}
+        description="Dejará de recibir comandas y no se puede deshacer."
+        detail="Los productos que preparaba pasan a la estación principal de la sucursal. Las comandas anteriores se conservan."
+        confirmLabel="Eliminar estación"
+        loading={removeStation.isPending}
+        onConfirm={() => removeStation.mutate(removing.id, { onSuccess: () => setRemoving(null) })}
+      />
 
       <ProductStationsPanel stations={stations} />
     </div>

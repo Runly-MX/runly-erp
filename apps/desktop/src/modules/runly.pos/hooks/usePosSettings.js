@@ -211,6 +211,17 @@ export function useCreatePosStation() {
   })
 }
 
+export function useRemovePosStation() {
+  const {token} = useScope()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id) => runly.pos.removeStation(id, token),
+    onMutate: () => ({ toastId: toast.loading('Eliminando estación...') }),
+    onSuccess: (_, __, ctx) => { toast.success('Estación eliminada', { id: ctx?.toastId }); qc.invalidateQueries({ queryKey: ['pos'] }) },
+    onError: (err, __, ctx) => toast.error(err?.message ?? 'No se pudo eliminar la estación', { id: ctx?.toastId }),
+  })
+}
+
 export function useUpdatePosStation() {
   const {token} = useScope()
   const qc = useQueryClient()

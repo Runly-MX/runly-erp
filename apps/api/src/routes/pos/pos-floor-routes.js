@@ -203,6 +203,14 @@ export function createPosFloorRoutes({ prisma, requirePermission }) {
     }
   });
 
+  app.delete("/pos/stations/:id", requirePermission("pos.stations.manage"), async (c) => {
+    try {
+      return c.json({ data: await kitchenSvc.removeStation({ ...context(c), stationId: c.req.param("id") }) });
+    } catch (err) {
+      return handleError(c, err, "No se pudo eliminar la estación.");
+    }
+  });
+
   app.get("/pos/stations/:id/tickets", requirePermission("pos.stations.read"), async (c) => {
     try {
       return c.json({

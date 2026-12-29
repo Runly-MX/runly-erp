@@ -4015,6 +4015,7 @@ model PosKitchenStation {
   code      String
   color     String?
   enabled   Boolean  @default(true)
+  deletedAt DateTime? @db.Timestamptz(6) @map("deleted_at") // the row stays for past tickets
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

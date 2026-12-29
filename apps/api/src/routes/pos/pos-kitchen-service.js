@@ -42,7 +42,7 @@ export function createPosKitchenService({ prisma }) {
   async function listStations({ companyId, outletId }) {
     const scopedCompanyId = requireCompanyId(companyId);
     return prisma.posKitchenStation.findMany({
-      where: { companyId: scopedCompanyId, ...(outletId ? { outletId } : {}) },
+      where: { companyId: scopedCompanyId, deletedAt: null, ...(outletId ? { outletId } : {}) },
       orderBy: { name: "asc" },
     });
   }
@@ -69,7 +69,7 @@ export function createPosKitchenService({ prisma }) {
   async function updateStation({ companyId, stationId, actorId, data }) {
     const scopedCompanyId = requireCompanyId(companyId);
     const before = await prisma.posKitchenStation.findFirst({
-      where: { id: stationId, companyId: scopedCompanyId },
+      where: { id: stationId, companyId: scopedCompanyId, deletedAt: null },
     });
     if (!before) throw new PosServiceError("Estacion POS no encontrada.", 404);
     if(data.outletId&&data.outletId!==before.outletId)throw new PosServiceError('La estación conserva su sucursal; crea otra para una sucursal diferente.',409);
@@ -88,6 +88,25 @@ export function createPosKitchenService({ prisma }) {
     return updated;
   }
 
+  // The station leaves every list; its past tickets keep it. Products that used it go back to the branch's main station.
+  async function removeStation({ companyId, stationId, actorId }) {
+    const scopedCompanyId = requireCompanyId(companyId);
+    return prisma.$transaction(async (tx) => {
+      // Holds the row so a ticket being created for it is either counted below or waits.
+      await tx.$queryRaw`SELECT id FROM pos_kitchen_station WHERE id = ${stationId}::uuid FOR UPDATE`;
+      const before = await tx.posKitchenStation.findFirst({ where: { id: stationId, companyId: scopedCompanyId, deletedAt: null } });
+      if (!before) throw new PosServiceError("Esta estación ya no existe.", 404);
+      const open = await tx.posKitchenTicket.count({ where: { companyId: scopedCompanyId, stationId, status: { in: ["PENDING", "IN_PREPARATION", "READY"] } } });
+      if (open) throw new PosServiceError(`Todavía hay ${open} ${open === 1 ? "comanda" : "comandas"} sin entregar en ${before.name}. Entrégalas o cancélalas y vuelve a intentarlo.`, 409);
+      await tx.posOutlet.updateMany({ where: { companyId: scopedCompanyId, defaultStationId: stationId }, data: { defaultStationId: null } });
+      await tx.posProductConfig.updateMany({ where: { companyId: scopedCompanyId, stationId }, data: { stationId: null } });
+      // The code is unique per branch: releasing it lets the same name be created again.
+      await tx.posKitchenStation.update({ where: { id: stationId }, data: { enabled: false, deletedAt: new Date(), code: `${before.code}~${stationId}` } });
+      await writeAudit(tx, { actorId, entityType: "PosKitchenStation", entityId: stationId, action: "pos.station.delete", before });
+      return { id: stationId };
+    });
+  }
+
   async function sendOrderToKitchen({ companyId, orderId, actorId }) {
     const scopedCompanyId = requireCompanyId(companyId);
     return prisma.$transaction(async (tx) => {
@@ -96,7 +115,7 @@ export function createPosKitchenService({ prisma }) {
 
       // If no stations are configured at all, skip routing — mark order SENT without tickets.
       // This supports simple restaurants that don't use a kitchen display system.
-      const stationCount = await tx.posKitchenStation.count({ where: { companyId: scopedCompanyId } });
+      const stationCount = await tx.posKitchenStation.count({ where: { companyId: scopedCompanyId, deletedAt: null } });
       if (stationCount === 0) {
         await tx.posOrder.update({ where: { id: orderId }, data: { status: "SENT" } });
         await writeAudit(tx, {
@@ -333,6 +352,7 @@ export function createPosKitchenService({ prisma }) {
     listStations,
     createStation,
     updateStation,
+    removeStation,
     sendOrderToKitchen,
     listTickets,
     updateTicketStatus,

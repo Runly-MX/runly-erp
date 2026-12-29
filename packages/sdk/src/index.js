@@ -2097,6 +2097,8 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
           headers: withAuthHeaders(token),
           body: JSON.stringify(data),
         }),
+      removeStation: (id, token) =>
+        request(`/pos/stations/${encodeURIComponent(id)}`, { method: "DELETE", headers: withAuthHeaders(token) }),
       listStationTickets: (stationId, query, token) =>
         request(`/pos/stations/${encodeURIComponent(stationId)}/tickets${toQueryString(query)}`, {
           headers: withAuthHeaders(token),
@@ -2138,6 +2140,10 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
         request(`/pos/modifier-options/${encodeURIComponent(id)}`, {
           method: "PATCH", headers: withAuthHeaders(token), body: JSON.stringify(data),
         }),
+      removeModifierGroup: (id, token) =>
+        request(`/pos/modifier-groups/${encodeURIComponent(id)}`, { method: "DELETE", headers: withAuthHeaders(token) }),
+      removeModifierOption: (id, token) =>
+        request(`/pos/modifier-options/${encodeURIComponent(id)}`, { method: "DELETE", headers: withAuthHeaders(token) }),
       listProductConfigs: (token) =>
         request("/pos/product-configs", { headers: withAuthHeaders(token) }),
       updateProductConfig: (productId, data, token) =>

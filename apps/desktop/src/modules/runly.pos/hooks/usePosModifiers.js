@@ -74,3 +74,14 @@ export function useUpdateModifierOption() {
     onError: (err) => toast.error(err?.message ?? 'Error al actualizar la opción'),
   })
 }
+
+// target: { kind: 'group' | 'option', id }
+export function useRemoveModifier() {
+  const token = useToken()
+  const invalidate = useInvalidateModifiers()
+  return useMutation({
+    mutationFn: ({ kind, id }) => (kind === 'group' ? runly.pos.removeModifierGroup(id, token) : runly.pos.removeModifierOption(id, token)),
+    onSuccess: (_, { kind }) => { invalidate(); toast.success(kind === 'group' ? 'Grupo eliminado' : 'Opción eliminada') },
+    onError: (err) => toast.error(err?.message ?? 'No se pudo eliminar'),
+  })
+}

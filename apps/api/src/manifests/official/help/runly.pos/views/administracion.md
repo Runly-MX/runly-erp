@@ -8,7 +8,7 @@ Elige una sección de la lista. En el celular, cada una se abre en su propia pan
 - **Tu negocio**: si vendes como tienda, restaurante o los dos, y si usas **Citas** o propinas.
 - **Sucursales** y **Cajas**: los lugares donde vendes y dónde cobras en cada uno. Una apagada no se puede usar, pero sigue en la lista.
 - **Formas de pago**: con qué te pueden pagar.
-- **Restaurante** (solo si alguna sucursal sirve mesas): estaciones de preparación, modificadores y el plano opcional.
+- **Restaurante** (solo si alguna sucursal sirve mesas): estaciones de preparación, modificadores y el plano opcional. El bote de basura elimina una estación, un grupo o una opción; las ventas anteriores se conservan. Una estación con comandas sin entregar no se puede eliminar hasta terminarlas.
 - **Cajas por enlace**: cobra desde una tableta con PIN, sin entrar al ERP.
 - **Apariencia**: sube el logo de tu empresa, que aparece arriba en la caja, y elige el color. Verás cómo queda antes de guardarlo.
 
