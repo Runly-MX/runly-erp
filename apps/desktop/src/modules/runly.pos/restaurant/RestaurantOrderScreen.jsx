@@ -210,7 +210,7 @@ function OrderView({ outlet, token, caps, currency, companyId, userProfile, onli
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3 sm:p-4">
           {!caps.takeOrders && <Alert className="mb-3"><AlertTitle>Solo consulta</AlertTitle><AlertDescription>Tu puesto puede ver la cuenta pero no agregar productos.</AlertDescription></Alert>}
-          <SellablePanel token={token} outletId={outlet.id} currency={currency} disabled={!canEdit || busy || loadingItem || lostSend} onAdd={pick} />
+          <SellablePanel token={token} outletId={outlet.id} currency={currency} disabled={!canEdit || !online || lostSend} busy={busy || loadingItem || Boolean(options)} failed={Boolean(sale.failure)} onAdd={pick} />
         </div>
         {wide ? (
           <aside className="flex w-[400px] shrink-0 flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] xl:w-[440px]" aria-label="Comanda">{panel}</aside>

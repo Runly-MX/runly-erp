@@ -274,7 +274,9 @@ export function RetailCajaView({ device = null }) {
             outletId={outlet.id}
             currency={currency}
             inCart={completed ? {} : quantitiesByProduct(sale.order)}
-            disabled={!online || Boolean(sale.pending) || Boolean(completed) || sale.loading || !caps.charge || Boolean(unresolved.length)}
+            disabled={!online || Boolean(completed) || !caps.charge || (Boolean(unresolved.length) && !sale.pending)}
+            busy={Boolean(sale.pending) || sale.loading}
+            failed={Boolean(sale.failure)}
             onAdd={(item) => sale.addItem(item)}
             onQuickSale={() => setDialog({ kind: 'quick' })}
           />

@@ -14,15 +14,20 @@ const PAGE_SIZE = 30
 // C1 sellables of this outlet: search by name/SKU/barcode (debounced), exact
 // scan on Enter or from a keyboard-wedge reader, categories and "Cargar
 // más". Searching or scanning never charges; an ambiguous code asks.
-export default function SellablePanel({ token, outletId, currency, inCart = {}, disabled, onAdd, onQuickSale }) {
+// disabled: nothing can be added. busy: an add is in flight, so reads wait their turn in a queue (a reader is faster
+// than the network). failed: the last add was refused; reads still waiting are named, never dropped in silence.
+export default function SellablePanel({ token, outletId, currency, inCart = {}, disabled: blocked, busy = false, failed = false, onAdd, onQuickSale }) {
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState(null)
   const [choice, setChoice] = useState(null)
   const [scanning, setScanning] = useState(false)
+  const disabled = blocked || busy || scanning
+  const [queue, setQueue] = useState([]) // codes read, waiting for the add before them
   const inputRef = useRef(null)
 
-  useEffect(() => { const t = setTimeout(() => setSearch(text.trim()), 250); return () => clearTimeout(t) }, [text])
+  // While a code is being looked up the field is empty only because it was taken: the list stays as it is.
+  useEffect(() => { if (scanning) return undefined; const t = setTimeout(() => setSearch(text.trim()), 250); return () => clearTimeout(t) }, [text, scanning])
 
   const categories = useQuery({
     queryKey: ['pos-retail-categories', outletId, token],
@@ -48,25 +53,44 @@ export default function SellablePanel({ token, outletId, currency, inCart = {}, 
     onAdd(item)
   }
 
-  async function scan(code) {
+  /** Takes the read at once, so the next one never joins its text. The focus moves now, not when the answer
+   *  arrives: moving it in the middle of the next read would cut that code in two. */
+  function read(code) {
     const value = code.trim()
-    if (!value || disabled) return
+    if (!value) return
+    setText('')
+    inputRef.current?.focus()
+    setQueue((q) => [...q, value])
+  }
+  function dropQueue() {
+    if (!queue.length) return
+    toast.error(queue.length === 1 ? `No se agregó el código ${queue[0]}. Vuelve a escanearlo.` : `No se agregaron ${queue.length} códigos: ${queue.join(', ')}. Vuelve a escanearlos.`)
+    setQueue([])
+  }
+  useEffect(() => {
+    if (!queue.length) return
+    if (blocked) dropQueue()
+    else if (!busy && !scanning && !choice) { setQueue((q) => q.slice(1)); scan(queue[0]) }
+  })
+  useEffect(() => { if (failed) dropQueue() }, [failed]) // eslint-disable-line react-hooks/exhaustive-deps -- only when the refusal arrives
+
+  async function scan(value) {
     setScanning(true)
     try {
       const { matches = [], ambiguous } = (await runly.commerce.scan({ outletId, code: value }, token)).data ?? {}
       const visible = matches.filter((m) => m.unavailableReason !== 'DISABLED')
       if (!visible.length) {
         toast.error(`No se encontró el código ${value}. Prueba buscar por nombre.`)
+        // Back in the field and selected: the list searches it, and the next read replaces it.
+        if (!inputRef.current?.value) { setText(value); setTimeout(() => inputRef.current?.select(), 0) }
         return
       }
-      setText('')
       if (ambiguous || visible.length > 1) { setChoice({ kind: 'matches', code: value, matches: visible }); return }
       pick(visible[0])
     } catch (error) {
       toast.error(classifyPosError(error).message)
     } finally {
       setScanning(false)
-      inputRef.current?.focus()
     }
   }
 
@@ -82,7 +106,7 @@ export default function SellablePanel({ token, outletId, currency, inCart = {}, 
       if (now - last > 60) buffer = ''
       last = now
       if (event.key === 'Enter') {
-        if (buffer.length >= 4) { event.preventDefault(); scan(buffer) }
+        if (buffer.length >= 4) { event.preventDefault(); read(buffer) }
         buffer = ''
       } else if (event.key.length === 1) {
         buffer += event.key
@@ -94,7 +118,7 @@ export default function SellablePanel({ token, outletId, currency, inCart = {}, 
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3" aria-label="Productos">
-      <form onSubmit={(e) => { e.preventDefault(); scan(text) }} role="search" className="relative">
+      <form onSubmit={(e) => { e.preventDefault(); read(text) }} role="search" className="relative">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
         <Input
           ref={inputRef}
@@ -109,7 +133,7 @@ export default function SellablePanel({ token, outletId, currency, inCart = {}, 
         />
         <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
           {text && <Button type="button" variant="ghost" size="icon" className="h-11 w-11 sm:h-11 sm:w-11" onClick={() => { setText(''); inputRef.current?.focus() }} aria-label="Borrar búsqueda"><X className="h-5 w-5" aria-hidden="true" /></Button>}
-          <Button type="submit" variant="ghost" size="icon" className="h-11 w-11 sm:h-11 sm:w-11" disabled={!text.trim() || scanning} aria-label="Buscar este código exacto"><Barcode className="h-5 w-5" aria-hidden="true" /></Button>
+          <Button type="submit" variant="ghost" size="icon" className="h-11 w-11 sm:h-11 sm:w-11" disabled={!text.trim()} aria-label="Buscar este código exacto"><Barcode className="h-5 w-5" aria-hidden="true" /></Button>
         </div>
       </form>
 
