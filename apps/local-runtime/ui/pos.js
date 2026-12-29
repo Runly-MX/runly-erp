@@ -121,10 +121,11 @@
   let adding = Promise.resolve()
   let preparing = false // a read arriving while the sale is being prepared is refused (like during the charge), never put in a new cart
   function addCode(code, itemId) {
+    const asked = $('scan').value // only the search that led here is cleared, never a read typed meanwhile
     const job = adding.then(async () => {
       const c = await ensureCart(); if (!c) return
       const r = await run('add', { cartId: c.cartId, ...(itemId ? { itemId } : { code }) }, null, itemId)
-      if (r) { render(r); $('scan').value = ''; $('found').textContent = ''; say(`Agregado: ${r.lines.at(-1)?.name ?? ''}`.trim(), 'ok') }
+      if (r) { render(r); if ($('scan').value === asked) $('scan').value = ''; $('found').textContent = ''; say(`Agregado: ${r.lines.at(-1)?.name ?? ''}`.trim(), 'ok') }
       return r
     })
     adding = job.catch(() => null)
@@ -197,6 +198,10 @@
 
   /** F04-C sale consumer: exact code first (Rust decides: SKU, barcode, ambiguity, inactive); a repeated read raises the
    *  same line. A read never touches stock, money or folios: only the cart; the sale still needs its commercial authority. */
+  // Only an unknown code is written back to the field. Any other text there is the NEXT read: when the same product is read
+  // twice it is identical, and clearing it by comparing values lost that piece on a slow computer.
+  let unknown = null
+  const clearUnknown = (v) => { if (unknown === v && $('scan').value === v) $('scan').value = ''; unknown = null }
   async function onScan(ev) {
     clearTimeout(pending); seq++; $('found').textContent = ''
     const job = adding.then(async () => {
@@ -206,15 +211,15 @@
       try { r = await cart('add', { cartId: c.cartId, code: ev.value }) } catch (e) { r = { ok: false, reason: String(e?.reason ?? e).replace(/^Error: /, '') } }
       if (r?.ok !== false) {
         // keyboard.js already cleared the field at Enter; clearing it now would erase the NEXT read being typed (acceptance C7).
-        render(r); if ($('scan').value === ev.value) $('scan').value = ''
+        render(r); clearUnknown(ev.value)
         const l = r.lines.find((x) => (before.get(x.lineId) ?? 0) < x.qty) ?? r.lines.at(-1)
         say(`Agregado: ${l?.name ?? ''}${l?.qty > 1 ? ` (cantidad ${l.qty})` : ''}`, 'ok')
         return { status: 'ADDED' }
       }
       const code = String(r.reason).split(':')[0]
-      if (code === 'QUANTITY_REQUIRED' && window.runlyPosQty) { say(ERR.QUANTITY_REQUIRED, 'warn'); const item = await window.runlyPosQty.byCode(ev.value); if (item) { await window.runlyPosQty.capture(item); if ($('scan').value === ev.value) $('scan').value = '' } return { status: 'ADDED', silent: true } }
+      if (code === 'QUANTITY_REQUIRED' && window.runlyPosQty) { say(ERR.QUANTITY_REQUIRED, 'warn'); const item = await window.runlyPosQty.byCode(ev.value); if (item) { await window.runlyPosQty.capture(item); clearUnknown(ev.value) } return { status: 'ADDED', silent: true } }
       if (code === 'ITEM_NOT_FOUND' || code === 'CODE_AMBIGUOUS') {
-        $('scan').value = ev.value; await search(ev.value)
+        $('scan').value = unknown = ev.value; await search(ev.value)
         const message = code === 'CODE_AMBIGUOUS' ? ERR.CODE_AMBIGUOUS : ev.origin === 'MANUAL' ? 'Sin coincidencia exacta: elige de la lista' : `Código desconocido: ${ev.value}`
         say(message, 'bad'); return { status: 'UNKNOWN', message, silent: true }
       }

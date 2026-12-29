@@ -354,6 +354,14 @@ try {
   const drafts = async () => ((await cartCmd('list', { states: ['DRAFT'] })).v?.carts ?? []).length
   const confirmExact = async () => { await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter'); return until(async () => /Venta confirmada/.test(await box()) && box(), 10000, 50) }
   const lastReceipt = async () => { const s0 = (await T('sales', { limit: 1 })).v.sales[0]; return (await T('sale', { saleId: s0.saleId })).v.receipt }
+  // C7b: a slow computer finishes one add while the same code is already typed again and waiting for its Enter: both count.
+  await page.evaluate(() => window.runlyPos.clear()); await page.focus('#scan')
+  await page.evaluate(async (code) => {
+    const f = document.getElementById('scan'), enter = () => f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    for (let i = 0; i < 3; i++) { f.value = code; enter(); f.value = code; await window.runlyScan.engine.idle(); enter(); await window.runlyScan.engine.idle() }
+  }, SK3)
+  const c7b = await cur()
+  step('C7b. the same product read again while the previous add is still finishing is never lost (6 reads, 6 pieces)', c7b.lines.length === 1 && Number(c7b.lines[0].qty) === 6, JSON.stringify(c7b.lines))
   // C7: consecutive and repeated reads with no pause aggregate on the same lines of the same sale.
   await page.evaluate(() => window.runlyPos.clear()); await page.focus('#scan'); await page.fill('#scan', '')
   for (const code of [SK3, SK3, SK3, SK3, SK4, SK4]) { await page.keyboard.type(code, { delay: 0 }); await page.keyboard.press('Enter') }
