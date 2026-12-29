@@ -34,5 +34,23 @@ change too, with one forward migration (`20270314000000_pos_station_removal`). P
 | Web in a browser: charge with Enter, floor plan, table order, reconciliation, analytics, kitchen without permission | pass |
 
 Not run on rc.10: Edge and device labs, two registers, the Android emulator (the APK was only built), B3-19
-(`apps/local-runtime/scripts/Prueba de bloqueo.cmd`), physical devices, this register against the updated instance. With several labs
+(`apps/local-runtime/scripts/Prueba de bloqueo.cmd`), physical devices. With several labs
 at once, till step C7 failed once: that is the lost piece above.
+
+## First real use (2026-12-29)
+Installed over rc.9 on the owner's PC: link, PINs and data kept. Against the updated real instance (API build `7d9d854e317a`):
+
+| Step | Result |
+|---|---|
+| Open the till with a fund of 0 | accepted by the server in about a minute |
+| Cash sale | accepted in 30 s, nothing to review |
+| Cash sale with the interface offline, held 62 s (one sending cycle) | stayed pending, accepted 2 s after reconnecting |
+
+"Offline" was emulated in the WebView: the cable was not pulled. Acceptance was read on the register (acknowledged, nothing rejected
+or to review), not in the ERP screens. The till close was not run.
+
+Open findings:
+- rc.9, open for about 11 hours: closing it destroyed the window but the process stayed, idle, and had to be ended by hand before
+  installing. rc.10 closes at once when just opened; not checked after hours. While such a process lives it holds the database lock.
+- An outlet without sellable products shows "wait for the sync" although the sync is complete; it should say that no product is on
+  sale at this outlet and where to enable it.
