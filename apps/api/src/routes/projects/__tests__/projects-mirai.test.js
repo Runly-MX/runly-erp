@@ -27,7 +27,16 @@ test("projects_list_tasks: returns exact total and up to 30 rows with taskId", a
   const [projects_list_tasks] = createProjectsMiraiQueries({ prisma, projectsSvc: fakeProjectsSvc() });
   const out = await projects_list_tasks.run({}, actx);
   assert.equal(out.total, 1);
-  assert.deepEqual(out.tareas[0], { taskId: "t1", titulo: "A", proyecto: "Lanzamiento", estado: "Backlog", prioridad: "HIGH", asignado: null, vence: null });
+  assert.deepEqual(out.tareas[0], { taskId: "t1", titulo: "A", proyecto: "Lanzamiento", estado: "Backlog", terminada: false, prioridad: "HIGH", asignado: null, vence: null });
+});
+
+test("projects_list_tasks: pending asks only for tasks in an unfinished column", async () => {
+  let where;
+  const prisma = { task: { count: async (q) => { where = q.where; return 0; }, findMany: async () => [] } };
+  const [projects_list_tasks] = createProjectsMiraiQueries({ prisma, projectsSvc: fakeProjectsSvc() });
+  await projects_list_tasks.run({ pending: true, assignee: "yo" }, actx);
+  assert.deepEqual(where.status, { isDone: false });
+  assert.equal(where.assigneeId, actx.actorProfileId);
 });
 
 test("projects_list_tasks: no accessible projects short-circuits without querying tasks", async () => {

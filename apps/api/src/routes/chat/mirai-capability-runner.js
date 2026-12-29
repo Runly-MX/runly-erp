@@ -95,7 +95,7 @@ export function createMiraiCapabilityRunner({ prisma, registry, env = process.en
       if (target?.runtime === "home-query") return { ...row, usar: `show_query_result con module=${i.moduleKey} entity=${i.entityKey}` };
       return { ...row, parametros: paramsOf(reg().universal.schema(dctx, i.capabilityId)?.inputSchema ?? {}) };
     });
-    return items.length ? { candidatas: items, ambiguo: out.ambiguous || undefined } : { candidatas: [], nota: "No hay una consulta autorizada y compatible para eso. No inventes datos: explica la limitacion." };
+    return items.length ? { candidatas: items, ambiguo: out.ambiguous || undefined } : { candidatas: [], nota: "Aqui no hay una consulta para eso. No inventes datos. Si el modulo esta en la lista de modulos disponibles y aun no lo activas, llama use_module con el y usa sus herramientas. Si tampoco sirve, explica la limitacion." };
   }
 
   async function run(args, ctx) {
@@ -131,6 +131,6 @@ export function createMiraiCapabilityRunner({ prisma, registry, env = process.en
     defs: () => (enabled() ? [FIND_CAPABILITIES_DEF, RUN_CAPABILITY_DEF] : []),
     has: name => enabled() && (name === "find_capabilities" || name === "run_capability"),
     run: (name, args, ctx) => (name === "find_capabilities" ? find(args, ctx) : run(args, ctx)),
-    hint: "Para consultas de solo lectura sobre inventarios, compras, vehiculos, proyectos/tareas, archivos y contactos: find_capabilities y luego run_capability (o show_query_result si asi lo indica). Sin candidata compatible, explica la limitacion.",
+    hint: "Para consultas de solo lectura sobre inventarios, compras, vehiculos, proyectos/tareas, archivos y contactos: find_capabilities y luego run_capability (o show_query_result si asi lo indica). Para los demas modulos (por ejemplo ventas del punto de venta): use_module y sus herramientas. Sin candidata compatible en ninguno, explica la limitacion.",
   };
 }

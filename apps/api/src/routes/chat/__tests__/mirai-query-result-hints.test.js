@@ -5,8 +5,8 @@ import { createShowQueryResultTool } from '../mirai-query-result.js';
 const run = (service, args) => createShowQueryResultTool({ getService: async () => service }).run(args, { userText: 'x', conversationId: 'c' });
 
 test('invalid filters tell the model that brand/category/text go in terms', async () => {
-  const r = await run({ run: async () => { throw Object.assign(new Error('Filtros no válidos.'), { status: 400 }); } }, { module: 'm', entity: 'e', op: 'list', filters: { brand: 'Dell' } });
-  assert.equal(r.error, 'Filtros no válidos.'); assert.match(r.note, /terms/);
+  const r = await run({ run: async () => { throw Object.assign(new Error('Filtros no válidos.'), { status: 400, validFilters: { open: 'Sin terminar (true)' } }); } }, { module: 'm', entity: 'e', op: 'list', filters: { brand: 'Dell' } });
+  assert.equal(r.error, 'Filtros no válidos.'); assert.match(r.note, /terms/); assert.ok(r.filtros_validos.open);
 });
 
 test('unmatched words without ambiguity point serial/folio lookups to find_capabilities', async () => {

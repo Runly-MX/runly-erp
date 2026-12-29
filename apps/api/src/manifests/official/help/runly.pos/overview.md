@@ -1,6 +1,6 @@
 ---
 title: POS
-summary: Punto de venta para tienda, restaurante u operacion mixta, con cajas por enlace, citas y cocina en tiempo real.
+summary: Punto de venta para tienda, restaurante u operación mixta, con cajas por enlace, citas y cocina en tiempo real.
 ---
 Runly POS es la terminal de venta: abre y cierra caja, cobra ventas de mostrador, atiende mesas, manda comandas a cocina y agenda citas que se cobran desde la caja.
 
@@ -23,6 +23,16 @@ Una caja puede abrirse fuera del ERP, en el dispositivo del mostrador, con un en
 - Los productos y servicios que vendes vienen del modulo de Catalogo.
 - Una venta o una cita puede vincularse a un contacto de Contactos.
 - Las citas se reflejan en el Calendario.
+
+### Con MirAI
+
+MirAI responde sobre las ventas de tus cajas con las mismas cifras de Analítica:
+
+- "¿Cuánto vendimos hoy?" o "¿Cómo vamos contra la semana pasada?"
+- "¿Qué producto se vendió más este mes?" o "¿A qué hora vendemos más?"
+- "¿Hubo diferencia en los cortes de ayer?"
+
+Necesitas permiso para ver la analítica del POS. Si solo puedes ver tus propias ventas, MirAI te lo dice. No puede cobrar, devolver ni cerrar cajas.
 
 ### Alcances y limites
 

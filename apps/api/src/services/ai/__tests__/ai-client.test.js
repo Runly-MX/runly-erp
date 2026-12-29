@@ -110,6 +110,22 @@ describe('ai-client chatComplete', () => {
     assert.equal(attempts, 1)
   })
 
+  it('asks once more when the provider rejects the tool call the model wrote, plain or streamed', async () => {
+    const detail = JSON.stringify({ error: { message: 'Tool call validation failed', code: 'tool_use_failed' } })
+    const good = { ok: true, status: 200, json: async () => ({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }) }
+    const rejections = [
+      () => ({ ok: false, status: 400, text: async () => detail }),
+      () => new Response(`data: ${detail}\n\n`, { status: 200 }),
+    ]
+    for (const [i, reject] of rejections.entries()) {
+      let calls = 0
+      const result = await chatComplete(baseArgs({ retryDelayMs: 1, ...(i ? { onDelta: () => {} } : {}), fetchImpl: async () => (++calls === 1 ? reject() : good) }))
+      assert.equal(calls, 2)
+      assert.equal(result.message.content, 'ok')
+      await assert.rejects(chatComplete(baseArgs({ retryDelayMs: 1, ...(i ? { onDelta: () => {} } : {}), fetchImpl: async () => reject() })), (err) => err.stop.stopReason === 'invalid_response' && err.attempts === 2)
+    }
+  })
+
   it('respectRateLimit widens the retry delay from Retry-After on a 429, still retries', async () => {
     let attempts = 0
     const fetchImpl = async () => {

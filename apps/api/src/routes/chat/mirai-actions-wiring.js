@@ -30,6 +30,7 @@ import { createAutomationsMiraiCapabilities } from "../automations/mirai-capabil
 import { createDocumentsMiraiCapabilities } from "../documents/mirai-capabilities.js";
 import { createGrowthMiraiCapabilities } from "../growth/mirai-capabilities.js";
 import { createCallsMiraiCapabilities } from "../calls/mirai-capabilities.js";
+import { createPosMiraiCapabilities } from "../pos/mirai-capabilities.js";
 import { guardUpdates, homeActionAllowed, writesEnabled } from "./mirai-write-policy.js";
 import { addBulkActions } from "./mirai-bulk-actions.js";
 import { addEnterpriseActions } from "./mirai-enterprise-actions.js";
@@ -103,6 +104,7 @@ export function createMiraiModuleCapabilities({prisma,broadcaster=null,notificat
     createDocumentsMiraiCapabilities({ prisma }),
     createGrowthMiraiCapabilities({ prisma }),
     createCallsMiraiCapabilities({ prisma }),
+    createPosMiraiCapabilities({ prisma }),
   ];
 }
 

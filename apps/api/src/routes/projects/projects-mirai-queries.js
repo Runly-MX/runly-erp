@@ -63,6 +63,7 @@ export function createProjectsMiraiQueries({ prisma, projectsSvc }) {
           project: { type: "string", description: "Nombre del proyecto (opcional; si no se indica busca en todos)." },
           assignee: { type: "string", description: "Nombre, correo o 'yo' para el propio usuario." },
           status: { type: "string", description: "Nombre del estado (columna) a filtrar." },
+          pending: { type: "boolean", description: "Solo tareas sin terminar. Usalo cuando pidan tareas pendientes o por hacer." },
           priority: { type: "string", enum: PRIORITIES },
           dueFrom: { type: "string", description: "YYYY-MM-DD" },
           dueTo: { type: "string", description: "YYYY-MM-DD" },
@@ -96,7 +97,7 @@ export function createProjectsMiraiQueries({ prisma, projectsSvc }) {
       if (Object.keys(dueDate).length) where.dueDate = dueDate;
       const assigneeId = assignee.userId ?? (args?.assignee?.toLowerCase() === "yo" || args?.assignee?.toLowerCase() === "me" ? actx.actorProfileId : null);
       if (assigneeId) where.assigneeId = assigneeId;
-      if (args?.overdue) where.status = { ...(where.status ?? {}), isDone: false };
+      if (args?.overdue || args?.pending) where.status = { ...(where.status ?? {}), isDone: false };
 
       const [total, tasks] = await Promise.all([
         prisma.task.count({ where }),
@@ -106,7 +107,7 @@ export function createProjectsMiraiQueries({ prisma, projectsSvc }) {
           orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
           include: {
             project: { select: { name: true } },
-            status: { select: { name: true } },
+            status: { select: { name: true, isDone: true } },
             assignee: { select: { displayName: true } },
           },
         }),
@@ -118,6 +119,7 @@ export function createProjectsMiraiQueries({ prisma, projectsSvc }) {
           titulo: t.title,
           proyecto: t.project?.name ?? null,
           estado: t.status?.name ?? null,
+          terminada: Boolean(t.status?.isDone),
           prioridad: t.priority,
           asignado: t.assignee?.displayName ?? null,
           // eslint-disable-next-line no-restricted-syntax -- dueDate is a @db.Date (date-only); format as UTC calendar date

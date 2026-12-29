@@ -166,8 +166,9 @@ everything goes through the global MirAI sidebar and the user's MirAI conversati
 | runly.attendance | `routes/attendance/mirai-capabilities.js` | who is inside now (by kind/group/category), contractor quota compliance, hours worked per person; read-only, no actions |
 | runly.growth | `routes/growth/mirai-capabilities.js` | site monitors: counts up/down/degraded with problems first, recent incidents (open first); read-only, no actions. Analytics and leads are not exposed yet. Not in the MCP server: its scope string is capped at 500 characters |
 | runly.chat (meetings) | `routes/calls/mirai-capabilities.js` | transcribed meetings the person can open (current conversation member, same company): list, and read one. A stored minute keeps the tasks said in the meeting (with a quote verified against the transcript) apart from MirAI's suggestions (at most 3); without a minute, 4 evenly spaced fragments sized to the context profile's tool-result limit, marked untrusted. Read-only: tasks are created through a confirmed `runly.projects` proposal or the meeting's review dialog |
+| runly.pos | `routes/pos/mirai-capabilities.js` | sales summary with the previous period, sales grouped (product, category, hour, seller, register, payment method...), register shifts and their cash difference; read-only over the F05-A analytics service. Without `pos.analytics.all` only the person's own sales, said in the result. Costs are never returned |
 
-Not covered yet: runly.files, runly.documents, runly.pos, runly.website, and RME3 custom modules (they keep `moduleContext.ai`).
+Not covered yet: runly.files, runly.documents, runly.website, and RME3 custom modules (they keep `moduleContext.ai`).
 
 Core tools that stay outside modules: chat history/search/files, `describe_image`,
 `read_attachment`, `search_runly` (people/companies across modules),

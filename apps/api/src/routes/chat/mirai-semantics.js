@@ -28,7 +28,8 @@ export function semanticsHint(text, now = new Date()) {
   const parts = [];
   const periods = resolvePeriods(text, now);
   if (periods.length) parts.push(`periodos: ${periods.map((p) => `${p.label}=${p.from}..${p.to}`).join('; ')}`);
-  if (refersToMine(text)) parts.push(`"mis"/"que registre" = el usuario autenticado (nunca pidas su id)${/tarea/.test(norm(text)) ? '; tareas: find_capabilities + run_capability projects_list_tasks con input {"assignee":"yo"}' : ''}`);
+  if (refersToMine(text)) parts.push(`"mis"/"que registre" = el usuario autenticado (nunca pidas su id)${/tarea/.test(norm(text)) ? '; tareas: find_capabilities + run_capability projects_list_tasks con input {"assignee":"yo"} (agrega "pending":true si pide pendientes)' : ''}`);
+  if (/tarea/.test(norm(text)) && /pendiente|por hacer|sin terminar/.test(norm(text))) parts.push('tareas pendientes = sin terminar: en show_query_result usa filters {"open":true}');
   if (refersToPrevious(text)) parts.push('"esos/los demas" = el ultimo resultado de la conversacion (usa su resultSetId; no repitas la consulta)');
   if (/\b(a todos|a todas|todos los|todas las)\b/.test(norm(text)) && /\b(asigna\w*|cambia\w*|pon|ponles|actualiza\w*|marca\w*|mueve\w*)\b/.test(norm(text))) parts.push('cambio masivo: 1) show_query_result con module, entity y terms (tipo de equipo, marca) para obtener el resultSetId; 2) propose_action inventory.items.bulk_update con ese resultSetId y set (status, location o customField). No uses inventory_search');
   if (/\b(grupo|campo)\b/.test(norm(text))) parts.push('"grupo"/"campo X" = campo personalizado: el nombre del campo es esa palabra y lo que sigue es el VALOR/opcion; busca el campo con use_module runly.inventory + inventory_catalogs {search:"grupo"} y, si el campo y la opcion existen, propon sin preguntar');
@@ -38,7 +39,7 @@ export function semanticsHint(text, now = new Date()) {
 }
 
 // The question is about the company's own records (not general knowledge): used to refuse an answer that no tool backed.
-const RECORDS = /\b(tareas?|inventarios?|equipos?|switch(es)?|computadoras?|laptops?|vehiculos?|camionetas?|compras?|ordenes? de compra|facturas?|proveedores?|contactos?|numeros? de serie|series?|archivos?|proyectos?|mantenimientos?)\b/;
+const RECORDS = /\b(tareas?|inventarios?|equipos?|switch(es)?|computadoras?|laptops?|vehiculos?|camionetas?|compras?|ordenes? de compra|facturas?|proveedores?|contactos?|ventas?|vendi(mos|do|eron)?|numeros? de serie|series?|archivos?|proyectos?|mantenimientos?)\b/;
 const ASKS = /\b(cuant[oa]s?|cuales|que|muestra(me)?|lista(me)?|busca(me)?|hay|tengo|tenemos|existe[n]?|mis|dame|dime)\b/;
 export const needsErpData = (text) => { const t = norm(text); return RECORDS.test(t) && ASKS.test(t); };
 // Tools that read nothing from the company: calling only these leaves a data answer unsupported.

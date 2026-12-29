@@ -39,6 +39,11 @@ export class AiClientError extends Error {
   }
 }
 
+// The provider refused the MODEL's own output (a tool call that does not match its schema, or a tool that was not offered),
+// not our request: asking again usually works. Groq reports it as a 400, or inside the stream.
+const badGeneration = (detail) => /tool_use_failed|json_validate_failed|failed_generation|tool call validation failed/i.test(String(detail));
+const badGenerationError = (provider, attempts, charged) => new AiClientError(`${provider} descarto la respuesta del modelo por formato.`, { status: 502, attempts, failure: "invalid", charged, stopReason: "invalid_response" });
+
 // "Please try again in 13m22.5s" (the provider's own figure; never assumed when absent).
 export function resetFromDetail(detail = '') {
   const m = /try again in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i.exec(detail);
@@ -166,6 +171,7 @@ export async function chatComplete({
     }
     if (!res.ok) {
       const detail = (await res.text().catch(() => "")).slice(0, 600);
+      if (res.status === 400 && badGeneration(detail)) { charged += 1; lastErr = badGenerationError(provider, attempt + 1, charged); continue; }
       // Rejected before inference (nothing charged). The detail is the provider's own message, never our request.
       throw new AiClientError(`${provider} rechazo la peticion (${res.status}).`, { status: 502, attempts: attempt + 1,
         failure: failureOf(res.status, detail), charged, stopReason: providerStopReason(res.status, detail) });
@@ -229,6 +235,7 @@ async function readStream(res, { controller, signal, onCancel, timeoutMs, onDelt
     signal?.removeEventListener("abort", onCancel);
   }
   // A failure reported inside the stream may have been charged.
+  if (streamError && !emitted && badGeneration(`${streamError.code} ${streamError.message}`)) return { retry: true, error: badGenerationError(provider, attempt + 1, charged + 1), charged: charged + 1 };
   if (streamError) throw fail("invalid", `${provider} devolvio un error durante la respuesta.`);
   return { acc };
 }

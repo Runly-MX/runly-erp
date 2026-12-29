@@ -28,6 +28,7 @@ test('bulk phrasing gets the two-step bulk hint; serials and data questions are 
   assert.match(semanticsHint('A todos los switches asignales el grupo Necesidades Aeropuerto'), /cambio masivo.*show_query_result.*bulk_update/);
   assert.equal(semanticsHint('Cuantos switches tengo?'), null);
   assert.equal(serialInText('Busca el numero de serie SWX-002'), 'SWX-002'); assert.equal(serialInText('el serial de mi laptop'), null);
+  assert.match(semanticsHint('Que tareas tengo pendientes esta semana?'), /"open":true/); assert.equal(needsErpData('Cuanto vendimos hoy?'), true);
   assert.equal(needsErpData('Cuales son mis tareas pendientes?'), true); assert.equal(needsErpData('Hola, como estas?'), false);
   assert.equal(hasDataEvidence([{ name: 'use_module', ok: true }, { name: 'run_capability', ok: false }]), false); assert.equal(hasDataEvidence([{ name: 'run_capability', ok: true }]), true);
 });

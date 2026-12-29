@@ -116,7 +116,7 @@ export function createShowQueryResultTool({ getService }) {
     } catch (err) {
       const message = String(err?.message ?? "No se pudo consultar.").slice(0, 200);
       // A model that guesses filter keys (brand, category) loops on a bare error: say where those words go.
-      return /Filtros no v/i.test(message) ? { error: message, note: "filters solo acepta las claves propias del tipo de registro (estado, ubicacion, area...). Marca, modelo, categoria o texto libre van en terms, por ejemplo terms:[\"Dell\",\"laptop\"]. No repitas el mismo filtro." } : { error: message };
+      return /Filtros no v/i.test(message) ? { error: message, note: "filters solo acepta las claves propias del tipo de registro (estado, ubicacion, area...). Marca, modelo, categoria o texto libre van en terms, por ejemplo terms:[\"Dell\",\"laptop\"]. No repitas el mismo filtro, y si quitas un filtro no digas que se aplico.", ...(err.validFilters ? { filtros_validos: err.validFilters } : {}) } : { error: message };
     }
   }
   async function revalidateResults(ctx){

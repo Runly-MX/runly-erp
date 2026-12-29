@@ -140,7 +140,10 @@ export function createHomeQueryService({ prisma, registry, sources = createHomeS
       }
     }
     const checked = schemas.get(sourceKey(source)).safeParse(filters);
-    if (!checked.success) throw new HomeQueryError('Filtros no válidos.', 400);
+    if (!checked.success) {
+      // The caller that guessed a key (MirAI) learns the ones this source has.
+      throw Object.assign(new HomeQueryError('Filtros no válidos.', 400), { validFilters: Object.fromEntries(Object.entries(source.filters ?? {}).map(([k, f]) => [k, f.flag ? `${f.label} (true)` : f.values ? `${f.label}: ${Object.keys(f.values).join('|')}` : f.label])) });
+    }
     plan = { ...plan, filters: checked.data, terms: undefined };
     const chips = [];
     for (const [key, value] of Object.entries(checked.data)) {
