@@ -249,3 +249,10 @@
 .cart-head #cancelCart { margin-left: 10px; }
 .setup-review { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 14px; border-radius: var(--r-m); background: var(--sunken); } .setup-review svg { flex: none; } .setup-review span { flex: 1; min-width: 0; } .setup-review :is(b, small) { display: block; } .setup-review small { color: var(--ink-2); font-size: 14px; }
 .lg-tools { display: flex; gap: 18px; }
+
+/* The company's own logo and accent (Administración > Apariencia). With its own accent, it also charges with it, as on the web. */
+.app[data-accent] { --primary: var(--co-fill); --on-primary: var(--co-on); --primary-ink: var(--co-ink); --primary-soft: color-mix(in srgb, var(--co-fill) 11%, white); --pay: var(--co-fill); --on-pay: var(--co-on); --pay-soft: var(--primary-soft); --c1: var(--co-fill); }
+.app[data-accent][data-theme=dark] { --primary: var(--co-dark); --on-primary: #111827; --primary-ink: var(--co-dark); --primary-soft: color-mix(in srgb, var(--co-fill) 30%, #1a242e); --pay: var(--co-dark); --on-pay: #111827; --c1: var(--co-dark); }
+.co-logo { display: block; width: 44px; height: 44px; padding: 4px; border-radius: 12px; background: #fff; border: 1px solid var(--line); object-fit: contain; flex: none; }
+.lg-brand .co-logo { width: 56px; height: 56px; border-radius: 16px; }
+.lg-brand > .lg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

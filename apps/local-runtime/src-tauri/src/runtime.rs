@@ -639,6 +639,8 @@ impl Runtime {
                 "serial": c["serial"], "iat": c["iat"], "exp": c["exp"], "capabilities": c["capabilities"],
                 "users": c["users"].as_array().map(|u| u.iter().map(|x| json!({ "userId": x["userId"], "name": x["name"], "capabilities": x["capabilities"], "enrolled": id.credentials.contains_key(x["userId"].as_str().unwrap_or("")) })).collect::<Vec<_>>()),
             })),
+            "brand": id.company_id.as_deref().and_then(|c| self.store.as_ref().and_then(|s| s.profile_get(&s.conn, c).ok().flatten()))
+                .map(|p| json!({ "name": p["businessName"], "accent": p["brand"]["accent"], "logo": p["brand"]["logoPngBase64"] })),
             "operator": self.session.as_ref().map(|s| s.user_id.clone()),
             "pending": self.pending()?.len(),
             "storage": self.storage_status(),

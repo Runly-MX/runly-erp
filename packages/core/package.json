@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.js",
     "./native-runtime": "./src/native-runtime.js",
+    "./brand-colors": "./src/brand-colors.js",
     "./browser": "./src/browser.js",
     "./labels": "./src/labels/index.js",
     "./scan": "./src/scan/index.js"

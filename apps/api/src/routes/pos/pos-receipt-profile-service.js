@@ -1,6 +1,7 @@
 // F02-D: company receipt profile (basic ticket customization). One versioned row per company; sale documents copy the
 // fields they were issued with (pos-receipt-documents.js), so an edit only affects new documents. Devices pull the
 // profile signed by their proof (routes/offline-devices.js) and keep it for offline sales.
+import { registerBrand } from './pos-register-brand.js';
 import { createHash } from 'node:crypto';
 import { layoutReceipt, modelFromServerDocument, receiptHtml } from '@runly/local-identity';
 import { createPosCommandService } from './pos-command-service.js';
@@ -62,7 +63,7 @@ const SAMPLE = { kind: 'SALE', header: { receiptNumber: 1, folioText: 'SUC-C01-0
   totals: { subtotalAmount: '43.10', taxAmount: '6.90', totalAmount: '50.00', capturedAmount: '50.00', refundedAmount: '0.00', netPaidAmount: '50.00' },
   notice: 'Comprobante comercial. No es un CFDI.' };
 
-export function createPosReceiptProfileService({ prisma }) {
+export function createPosReceiptProfileService({ prisma, supabaseAdmin = null }) {
   const commands = createPosCommandService({ prisma });
   const dto = (row, companyName) => ({ ...profileFields(row ?? { businessName: companyName, version: 0 }), hasLogo: Boolean(row?.logoPng),
     logoPngBase64: row?.logoPng ? Buffer.from(row.logoPng).toString('base64') : null, updatedAt: row?.updatedAt ?? null });
@@ -112,7 +113,8 @@ export function createPosReceiptProfileService({ prisma }) {
     // R04/R05: only the logo hashes the register asks for (valid hex, this company, max 10); absent ones are simply not returned.
     const wanted = [...new Set(needLogo.filter((h) => /^[0-9a-f]{64}$/.test(h)))].slice(0, 10);
     const logoHistory = wanted.length ? (await prisma.posReceiptLogoAsset.findMany({ where: { companyId, sha256: { in: wanted } } })).map((a) => ({ sha256: a.sha256, pngBase64: Buffer.from(a.png).toString('base64') })) : [];
-    return { profile: { ...dto(row, company?.name ?? null), outletName: outlet?.name ?? null, terminalName: terminal?.name ?? null, templates, logoHistory }, serverTime: Date.now() };
+    const brand = await registerBrand({ prisma, supabaseAdmin, companyId });
+    return { profile: { ...dto(row, company?.name ?? null), ...(brand && { brand }), outletName: outlet?.name ?? null, terminalName: terminal?.name ?? null, templates, logoHistory }, serverTime: Date.now() };
   }
 
   /** Preview of a draft (unsaved) profile on a fixed sample sale, at both paper widths. */

@@ -73,6 +73,20 @@ fn logo_validation_refuses_text_chunks_oversize_and_garbage() {
 }
 
 #[test]
+fn the_screen_brand_is_kept_validated_and_survives_a_reply_without_it() {
+    let d = dir("brand");
+    let mut s = setup(&d);
+    let logo = b64(&png(48, 24, false));
+    let with = |v: i64, brand: Value| { let mut p = profile(v, "Cafe", None); p["brand"] = brand; p };
+    let kept = |s: &Store| s.profile_get(&s.conn, "co").unwrap().unwrap()["brand"].clone();
+    s.profile_install("co", &with(1, json!({ "accent": { "fill": "#be123c" }, "logoPngBase64": logo })), 10).unwrap();
+    s.profile_install("co", &profile(2, "Cafe", None), 11).unwrap();
+    assert_eq!(kept(&s), json!({ "accent": { "fill": "#be123c" }, "logoPngBase64": logo }));
+    s.profile_install("co", &with(2, json!({ "accent": null, "logoPngBase64": b64(b"<svg onload=x>") })), 12).unwrap();
+    assert_eq!(kept(&s), json!({ "accent": null, "logoPngBase64": null }));
+}
+
+#[test]
 fn profile_versions_are_monotonic_and_a_sale_keeps_the_profile_it_was_issued_with() {
     let d = dir("profile");
     let mut s = setup(&d);

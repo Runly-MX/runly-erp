@@ -162,6 +162,7 @@ export default defineConfig({
       "@atlas/sdk": resolve(__dirname, "../../packages/sdk/src/index.js"),
       "@atlas/ui": resolve(__dirname, "../../packages/ui/src/index.js"),
       "@atlas/validators": resolve(__dirname, "../../packages/validators/src/index.js"),
+      "@runly/core/brand-colors": resolve(__dirname, "../../packages/core/src/brand-colors.js"),
       "@runly/core/browser": resolve(__dirname, "../../packages/core/src/browser.js"),
       "@runly/core/native-runtime": resolve(__dirname, "../../packages/core/src/native-runtime.js"),
       "@runly/core/labels": resolve(__dirname, "../../packages/core/src/labels/index.js"),

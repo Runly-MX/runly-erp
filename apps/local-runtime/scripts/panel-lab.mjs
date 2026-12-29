@@ -39,13 +39,21 @@ const spills = (root) => page.evaluate((sel) => {
 }, root)
 const settle = () => page.evaluate(async () => { const b = document.getElementById('tillbar'); let last = ''; for (let i = 0; i < 25; i++) { await new Promise((r) => setTimeout(r, 60)); const now = `${b.innerHTML.length}`; if (now === last && !/Buscando…/.test(b.textContent)) return; last = now } })
 
-const B = await startRealBackend({ products: 40 })
+const storage = new Map(), B = await startRealBackend({ products: 40, storage })
 try {
   if (SHOTS) mkdirSync(SHOTS, { recursive: true })
   const terminal = await B.uuid()
   await B.db.posTerminal.create({ data: { id: terminal, companyId: B.company.id, outletId: B.outletA, name: 'Caja 1' } })
   await fetch(`${B.apiUrl}/pos/commercial/series`, { method: 'POST', headers: { authorization: 'Bearer lab-token', 'content-type': 'application/json' }, body: JSON.stringify({ outletId: B.outletA, terminalId: terminal, code: 'LAB-P01', issuer: 'DEVICE' }) })
   const product = await B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[3] } })
+  // the company's own logo and accent, as Administración > Apariencia saves them
+  storage.set('brand/logo.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><circle cx="200" cy="200" r="190" fill="#9f1239"/><path d="M110 270 200 110 290 270Z" fill="#fde68a"/></svg>'))
+  const logoFile = await B.db.fileAsset.create({ data: { bucket: 'brand', objectKey: 'logo.svg', originalName: 'logo.svg', mimeType: 'image/svg+xml', sizeBytes: 200 } })
+  const brand = async (accentColor, logoFileId) => {
+    await B.db.posSettings.upsert({ where: { companyId: B.company.id }, update: { accentColor }, create: { companyId: B.company.id, accentColor } })
+    await B.db.brandingConfig.upsert({ where: { companyId: B.company.id }, update: { logoFileId }, create: { companyId: B.company.id, primaryColor: '#2563eb', logoFileId } })
+  }
+  await brand('#be123c', logoFile.id)
   app = spawn(EXE, [], { env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, 'wv2'), RUNLY_LR_DATA_DIR: join(ROOT, 'data'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
   browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${CDP}`), 60000, 300)
   page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
@@ -57,6 +65,15 @@ try {
   const sync = await inv('sync_run', { baseUrl: B.apiUrl, real: true })
   await page.evaluate(() => window.runly.refresh())
   step('0. register linked and synchronized', prov.ok && sync.ok, prov.e ?? sync.e)
+
+  // ---- company logo and accent -------------------------------------------------------------------------------------
+  const look = () => page.evaluate(() => { const a = document.getElementById('app'), i = document.querySelector('#lock .co-logo'); return { accent: a.hasAttribute('data-accent'), primary: getComputedStyle(a).getPropertyValue('--co-fill').trim(), logo: Boolean(i?.complete && i.naturalWidth), rail: Boolean(document.querySelector('#navMark .co-logo')) } })
+  const own = await until(async () => { const l = await look(); return l.logo && l.rail && l.primary === '#be123c' ? l : null }, 6000)
+  await shot('marca'); await page.evaluate(() => { document.getElementById('app').dataset.theme = 'dark' }); await shot('marca-oscuro'); await page.evaluate(() => { document.getElementById('app').dataset.theme = 'light' })
+  await brand(null, null); await inv('sync_run', { baseUrl: B.apiUrl, real: true }); await page.evaluate(() => window.runly.refresh())
+  const plain = await until(async () => { const l = await look(); return !l.accent && !l.logo && !l.rail ? l : null }, 6000)
+  step('0b. the company logo and accent reach the register, and leave it when they are removed', own && plain, JSON.stringify(await look()))
+  await brand('#be123c', logoFile.id); await inv('sync_run', { baseUrl: B.apiUrl, real: true }); await page.evaluate(() => window.runly.refresh())
 
   // ---- PIN from the keyboard --------------------------------------------------------------------------------------
   const operator = async () => (await inv('identity_status')).v?.operator ?? null

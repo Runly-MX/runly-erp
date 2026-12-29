@@ -25,14 +25,14 @@
     const users = (s.grant?.users ?? []).filter((u) => u.enrolled)
     if (!users.some((u) => u.userId === who)) who = users[0]?.userId ?? null
     const left = (s.grant?.exp ?? 0) - Date.now(), expiring = !s.revoked && left < SOON
-    const k = `${users.map((u) => u.userId).join()}|${s.edge?.name ?? ''}|${expiring}|${left <= 0}|${!!s.revoked}`
+    const k = `${users.map((u) => u.userId).join()}|${s.edge?.name ?? ''}|${expiring}|${left <= 0}|${!!s.revoked}|${s.brand?.name ?? ''}|${s.brand?.logo?.length ?? 0}`
     if (k === key && box.childElementCount) return dots() // background refreshes keep the digits typed so far
     key = k
     const c = now()
     const clockEl = h('div.lg-clock', {}, h('strong', { id: 'lockTime' }, c.t), h('span', { id: 'lockDate' }, c.d))
     clearInterval(clock); clock = setInterval(() => { const n = now(); $('lockTime').textContent = n.t; $('lockDate').textContent = n.d }, 20_000)
     const aside = h('aside.lg-aside', {},
-      h('div.lg-brand', {}, mark(28), h('span', {}, 'Runly POS'), window.runlyAirflow?.themeButton()), clockEl,
+      h('div.lg-brand', {}, logo(s.brand) ?? mark(28), h('span.lg-name', {}, s.brand?.logo && s.brand.name ? s.brand.name : 'Runly POS'), window.runlyAirflow?.themeButton()), clockEl,
       h('div.lg-store', {}, h('b', {}, s.edge?.name ? `Caja conectada a ${s.edge.name}` : localStorage.getItem('runly.place') || 'Caja conectada a Runly'),
         s.revoked ? window.RunlyPosUI.state('bad', 'Desconectada desde Runly') : window.RunlyPosUI.state(navigator.onLine ? 'ok' : 'warn', navigator.onLine ? 'Red disponible' : 'Sin internet: puedes vender en efectivo')))
     const ops = h('div.lg-ops', { attrs: { role: 'radiogroup', 'aria-label': 'Cajero' } }, users.map((u) => h('button', {
@@ -90,11 +90,13 @@
     const m = $('lockMsg'); m.textContent = ERR[code] ?? (window.runlyPos?.explain(r) || 'No se pudo entrar'); m.className = 'lg-hint sub bad'; window.runlyPos?.say(m.textContent, 'bad') // also on the sale status line, read by assistive tech and labs
     dots(); focusPin()
   }
+  // The company's logo, or null while it has none (the runtime validated the image).
+  const logo = (brand) => (brand?.logo ? h('img.co-logo', { src: `data:image/png;base64,${brand.logo}`, alt: '' }) : null)
   function mark(size) {
     const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg')
     svg.setAttribute('viewBox', '180 200 920 900'); svg.setAttribute('width', size); svg.setAttribute('height', size); svg.setAttribute('fill', 'currentColor'); svg.setAttribute('aria-hidden', 'true')
     for (const d of ['M272 222H828C960 222 1076 340 1076 488 1076 640 960 757 800 757H747L990 1040C1000 1055 990 1077 972 1077H740Q718 1077 702 1058L365 670C340 640 360 596 410 596H735C785 596 822 560 822 512 822 465 785 428 750 428H384L494 540Q496 547 488 547H310C255 547 204 490 204 435V290C204 250 235 222 272 222Z', 'M362 704L653 1042C662 1055 655 1077 636 1077H488Q465 1077 447 1056L360 952Q342 930 342 905V712Q344 695 362 704Z']) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.append(p) }
     return svg
   }
-  window.runlyLogin = { render, mark, remember, reset() { key = ''; pin = ''; clearInterval(clock) } }
+  window.runlyLogin = { render, mark, logo, remember, reset() { key = ''; pin = ''; clearInterval(clock) } }
 })()

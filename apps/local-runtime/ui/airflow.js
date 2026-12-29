@@ -213,6 +213,19 @@
     if (matchMedia('(pointer:fine)').matches) setTimeout(() => input.focus(), 0)
   }
 
+  // ---- company logo and accent ------------------------------------------------------------------------------------
+  const COLOUR = /^(#[0-9a-f]{6}|hsl\([\d.]+ [\d.]+% [\d.]+%\))$/i
+  let brandKey = null
+  function renderBrand(brand) {
+    const k = JSON.stringify(brand ?? null)
+    if (k === brandKey) return
+    brandKey = k
+    $('navMark').replaceChildren(window.runlyLogin.logo(brand) ?? window.runlyLogin.mark(28))
+    const a = brand?.accent, ok = !!a && ['fill', 'on', 'ink', 'dark'].every((n) => COLOUR.test(a[n] ?? ''))
+    app.toggleAttribute('data-accent', ok)
+    for (const n of ['fill', 'on', 'ink', 'dark']) ok ? app.style.setProperty(`--co-${n}`, a[n]) : app.style.removeProperty(`--co-${n}`)
+  }
+
   // ---- status, operator and the closed-till note ------------------------------------------------------------------
   function renderTop(s) {
     const off = !navigator.onLine, pend = s.pending ?? 0, nodest = s.provisioned && !s.edge && !s.instanceUrl, bad = s.revoked || s.storage?.ok === false || nodest
@@ -232,6 +245,7 @@
   window.runlyRefreshed.push(async (s) => {
     const was = ident?.operator
     ident = s
+    renderBrand(s.brand)
     if (s.operator !== was) { skipOpen = false; loadedFor = null; window.runlyTill?.dismissDone(); window.runlyLogin.reset() }
     if (s.appId === 'runly.pos') {
       renderTop(s)

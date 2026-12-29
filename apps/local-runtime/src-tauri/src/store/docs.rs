@@ -117,6 +117,19 @@ impl Store {
         let mut body = p.clone();
         if let Some(o) = body.as_object_mut() { for k in ["logoPngBase64", "hasLogo", "updatedAt", "logoHistory"] { o.remove(k); } }
         body["logoSha256"] = json!(logo);
+        // Company logo and accent of the screen. A reply without them (an Edge, a failed read) keeps the ones already here; an
+        // invalid logo is dropped.
+        match body.get_mut("brand").filter(|b| b.is_object()) {
+            Some(b) => {
+                use base64::Engine;
+                let ok = b["logoPngBase64"].as_str().is_some_and(|s| base64::engine::general_purpose::STANDARD.decode(s).is_ok_and(|png| validate_png(&png).is_ok()));
+                if !ok { b["logoPngBase64"] = Value::Null; }
+            }
+            None => {
+                let old: Option<String> = tx.query_row("SELECT body FROM receipt_profile WHERE company_id=?1", [company], |r| r.get(0)).optional().map_err(db_err)?;
+                body["brand"] = old.and_then(|o| serde_json::from_str::<Value>(&o).ok()).map_or(Value::Null, |o| o["brand"].clone());
+            }
+        }
         // F05-B: templates travel with the profile and install in the same transaction (all or none, last valid kept).
         let templates = if p.get("templates").is_some() { Store::templates_install(&tx, company, &p["templates"], now)? } else { Value::Null };
         if let Some(o) = body.as_object_mut() { o.remove("templates"); }
