@@ -61,7 +61,7 @@
     const st = $('tillstate')
     if (!c?.ok) { st.textContent = 'Caja: sin acceso'; st.className = 'pill bad' }
     else if (c.state === 'NONE') { st.textContent = 'Caja cerrada'; st.className = 'pill bad' }
-    else { st.textContent = `${c.state === 'CLOSING' ? 'En arqueo' : 'Caja abierta'} · fondo ${c.opening} · ${c.salesCount} venta(s)${c.summary ? ` · esperado ${c.summary.expected}` : ''}`; st.className = `pill ${c.state === 'OPEN' ? 'ok' : 'warn'}` }
+    else { st.textContent = `${c.state === 'CLOSING' ? 'En arqueo' : 'Caja abierta'} · fondo ${c.opening} · ${c.salesCount} ${Number(c.salesCount) === 1 ? 'venta' : 'ventas'}${c.summary ? ` · esperado ${c.summary.expected}` : ''}`; st.className = `pill ${c.state === 'OPEN' ? 'ok' : 'warn'}` }
     $('tillOpen').hidden = c?.state !== 'NONE'
     const alert = $('tillalert')
     if (alert.querySelector('input') || alert.dataset.busy) return // preserve a supervisor's pending PIN/note while background sync refreshes

@@ -85,8 +85,8 @@
     const out = el('div')
     const args = () => ({ deviceId: dev.value, templateId: tpl.value, itemCode: code.value.trim() || undefined, quantity: Number(qty.value), fields: Object.fromEntries(Object.entries(fields).map(([k, i]) => [k, i.value])) })
     const showPreview = (pv) => {
-      const notes = [`${pv.language} · ${pv.dpi} dpi · ${pv.quantity} etiqueta(s) · ${pv.bytes} bytes`]
-      if (pv.replacedChars) notes.push(`${pv.replacedChars} caracter(es) no imprimibles en esta impresora se reemplazaron por ? o '`)
+      const notes = [`${pv.language} · ${pv.dpi} dpi · ${pv.quantity} ${pv.quantity === 1 ? 'etiqueta' : 'etiquetas'} · ${pv.bytes} bytes`]
+      if (pv.replacedChars) notes.push(`Esta impresora no puede imprimir ${pv.replacedChars} ${pv.replacedChars === 1 ? 'carácter: se cambió' : 'caracteres: se cambiaron'} por ? o '`)
       return [el('div', { className: 'sub', textContent: 'Vista previa aproximada: el resultado real depende de la impresora.' }), drawPreview(pv), el('div', { className: 'sub', textContent: notes.join(' · ') }), el('details', {}, el('summary', { textContent: 'Comandos generados' }), el('pre', { textContent: pv.commands }))]
     }
     return el('div', { className: 'panel' }, el('strong', { textContent: 'Imprimir etiquetas' }),

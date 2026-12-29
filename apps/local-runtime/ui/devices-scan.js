@@ -116,7 +116,7 @@
     const ul = el('ul')
     for (const p of r.profiles) {
       const active = p.profileId === r.activeKeyboardProfile
-      const lt = p.lastTest ? `Última prueba: ${new Date(p.lastTest.at).toLocaleString('es-MX')} · ${p.lastTest.length} car. · sufijo ${SUFFIX[p.lastTest.suffix] ?? p.lastTest.suffix} · ${p.lastTest.count} lectura(s)` : 'Sin prueba'
+      const lt = p.lastTest ? `Última prueba: ${new Date(p.lastTest.at).toLocaleString('es-MX')} · ${p.lastTest.length} car. · sufijo ${SUFFIX[p.lastTest.suffix] ?? p.lastTest.suffix} · ${p.lastTest.count} ${p.lastTest.count === 1 ? 'lectura' : 'lecturas'}` : 'Sin prueba'
       ul.append(el('li', {}, h('span.two', {}, h('b', {}, p.name), h('small', {}, `${SOURCE[p.source] ?? p.source} · termina con ${SUFFIX[p.suffix]}${p.prefix ? ` · empieza con "${p.prefix}"` : ''} · ${p.minLength} a ${p.maxLength} caracteres`), h('small', {}, lt)),
         pill(!p.enabled ? 'Desactivado' : active ? 'En uso' : 'Guardado', !p.enabled ? '' : active ? 'ok' : 'warn'),
         el('span', { className: 'row' }, ...(p.enabled ? [btn('Editar', () => wizard(out, rerender, p)), btn('Desactivar', async () => { if (await call(() => doc('scanProfileDisable', { profileId: p.profileId, version: p.version }), 'Perfil desactivado')) { await window.runlyScan.loadProfiles(); rerender() } })] : []))))

@@ -178,7 +178,7 @@
     const r = await run('list', { states: ['SUSPENDED'] }); const ul = $('held'); ul.textContent = ''
     for (const h of r?.carts ?? []) {
       const li = document.createElement('li'); li.className = 'pick'; li.tabIndex = 0
-      li.textContent = `Venta ${h.cartId.slice(-6)} · ${h.lineCount} línea(s) · ${h.total}${h.reservationReleased ? ' · reserva liberada' : ''}`
+      li.textContent = `Venta ${h.cartId.slice(-6)} · ${h.lineCount} ${Number(h.lineCount) === 1 ? 'producto' : 'productos'} · ${h.total}${h.reservationReleased ? ' · reserva liberada' : ''}`
       const go = async () => { const x = await run('resume', { cartId: h.cartId }); if (x) { render(x); renderHeld() } }
       li.onclick = go; li.onkeydown = (e) => { if (e.key === 'Enter') go() }
       ul.append(li)
