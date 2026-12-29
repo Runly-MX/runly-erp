@@ -103,7 +103,7 @@ function KitchenBoard({ outlet, token, caps, companyId, online, userProfile }) {
         )}
         <Button variant="outline" size="lg" className="h-11 gap-2" onClick={() => board.refetch()} loading={board.isFetching}><RefreshCw className="h-4 w-4" aria-hidden="true" />Actualizar</Button>
       </div>
-      {!caps.kitchenOperate && (
+      {!caps.kitchenOperate && board.data && (
         <Alert><AlertTitle>Solo consulta</AlertTitle><AlertDescription>Tu puesto puede ver las comandas pero no cambiar su estado.</AlertDescription></Alert>
       )}
       {board.data?.truncated && (

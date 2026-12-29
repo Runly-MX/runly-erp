@@ -55,6 +55,7 @@ function TablesBoard({ outlet, token, caps, currency, companyId, online }) {
     refetchInterval: 10_000,
     retry: (n, e) => ![401, 403, 404].includes(e?.status) && n < 2,
   })
+  const disabledCount = (query.data?.data ?? []).filter((t) => t.enabled === false).length
   const tables = (query.data?.data ?? []).filter((t) => t.enabled !== false || caps.floorPlanner&&showDisabled)
 
   const clean = usePosCommand({
@@ -119,7 +120,7 @@ function TablesBoard({ outlet, token, caps, currency, companyId, online }) {
           <Button variant={layout === 'list' ? 'default' : 'outline'} size="icon" className="h-11 w-11 sm:h-11 sm:w-11" aria-label="Lista" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><List className="h-5 w-5" aria-hidden="true" /></Button>
         </div>
         {caps.floorPlanner && <Button size="lg" className="h-11 gap-2" onClick={() => setCreating(true)}><Plus className="h-4 w-4" aria-hidden="true" />Nueva mesa</Button>}
-        {caps.floorPlanner&&<Button size="lg" variant="outline" className="min-h-11" aria-pressed={showDisabled} onClick={()=>setShowDisabled(!showDisabled)}>Mesas deshabilitadas</Button>}
+        {caps.floorPlanner && (disabledCount > 0 || showDisabled) && <Button size="lg" variant="outline" className="min-h-11" aria-pressed={showDisabled} onClick={()=>setShowDisabled(!showDisabled)}>{showDisabled ? 'Ocultar deshabilitadas' : `Deshabilitadas · ${disabledCount}`}</Button>}
       </div>
       <ConnectionNotice online={online} isError={query.isError} hasData={Boolean(query.data)} isFetching={query.isFetching} pending={pending} updatedAt={query.dataUpdatedAt} onRetry={query.refetch} />
       <CommandFailureAlert failure={clean.failure} onRetry={clean.retry} retrying={clean.isPending} />

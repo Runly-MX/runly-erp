@@ -120,7 +120,7 @@ function ReportsBody({ report, filters, exportQuery }) {
       {report === 'mermas' && data?.totals ? <p className="text-sm text-[hsl(var(--muted-foreground))]">Valor de las mermas del periodo: <strong className="text-[hsl(var(--foreground))]">{fmtMoney(data.totals.value)}</strong>{data.totals.movementsWithoutCost ? ` · ${data.totals.movementsWithoutCost} sin costo no se valoran` : ''}</p> : null}
       <ReportChart report={report} group={group} groupLabel={GROUPS.find((g) => g[0] === group)?.[1] ?? ''} filters={filters} codes={WASTE_CODES} labelOf={(r) => (group === 'channel' ? CHANNELS[r.key] ?? r.key : r.label)} />
       <ReportTable columns={columns} rows={data?.rows} total={data?.total ?? 0} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(n) => { setPageSize(n); setPage(1) }}
-        loading={q.isLoading || q.isFetching && !data} error={q.error} onRetry={q.refetch} search={spec.search ? text : undefined} onSearch={spec.search ? setText : undefined}
+        loading={q.isLoading || q.isFetching && !data} error={q.error} onRetry={q.refetch} search={spec.search ? text : undefined} onSearch={spec.search ? setText : undefined} searchPlaceholder={report === 'inventario' ? 'Buscar por producto, SKU o marca...' : undefined}
         sort={sort.key} dir={sort.dir} onSort={report === 'transacciones' ? (key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' })) : undefined}
         onRow={report === 'transacciones' ? (r) => setOpen(r.id) : undefined} empty={spec.empty ? { description: spec.empty } : undefined}
         footerNote={data?.note} />

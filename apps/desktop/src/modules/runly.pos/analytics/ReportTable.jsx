@@ -3,11 +3,11 @@ import { ArrowDown, ArrowUp, FileSearch } from 'lucide-react'
 import { cn } from '@runly/ui'
 
 // Server-paged table. columns: { key, label, render?(row), align?, sort? }. Sorting is delegated to the API (sortable columns only).
-export default function ReportTable({ columns, rows, total = 0, page, pageSize, onPage, onPageSize, loading, error, onRetry, search, onSearch, sort, dir, onSort, onRow, empty, footerNote }) {
+export default function ReportTable({ columns, rows, total = 0, page, pageSize, onPage, onPageSize, loading, error, onRetry, search, onSearch, sort, dir, onSort, onRow, empty, footerNote, searchPlaceholder = 'Buscar por folio, número o cliente...' }) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
   return (
     <div className="flex flex-col gap-3">
-      {onSearch ? <SearchInput value={search} onChange={(e) => onSearch(e.target.value)} onClear={() => onSearch('')} placeholder="Buscar por folio, número o cliente..." className="max-w-sm" /> : null}
+      {onSearch ? <SearchInput value={search} onChange={(e) => onSearch(e.target.value)} onClear={() => onSearch('')} placeholder={searchPlaceholder} className="max-w-sm" /> : null}
       {error ? <ErrorState title="No se pudo cargar el reporte" description={error.message} onRetry={onRetry} /> : (
         <div className="overflow-x-auto rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
           <Table>

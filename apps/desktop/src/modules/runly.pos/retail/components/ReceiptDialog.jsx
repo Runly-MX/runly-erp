@@ -58,7 +58,7 @@ export default function ReceiptDialog({ receiptId, token, onClose }) {
             <>
               <div className="flex flex-wrap items-center gap-2">
                 {status && <StatusPill tone={status.tone} icon={receipt.printStatus === 'FAILED' ? CircleAlert : receipt.printStatus === 'SUBMITTED' ? Send : Printer}>{status.label}</StatusPill>}
-                {receipt.printJobs?.length > 0 && <span className="text-xs text-[hsl(var(--muted-foreground))]">{receipt.printJobs.length} intento(s) de impresión</span>}
+                {receipt.printJobs?.length > 0 && <span className="text-xs text-[hsl(var(--muted-foreground))]">{receipt.printJobs.length === 1 ? '1 intento' : `${receipt.printJobs.length} intentos`} de impresión</span>}
               </div>
               <article aria-label="Vista previa del comprobante" className="mx-auto w-full max-w-sm rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 font-mono text-sm text-[hsl(var(--foreground))]">
                 <header className="space-y-0.5 border-b border-dashed border-[hsl(var(--border))] pb-2 text-center">

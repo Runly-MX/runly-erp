@@ -44,6 +44,13 @@ test('server documents: the new series folio is primary and the legacy number a 
   assert.ok(!/Ref\. anterior/.test(legacy))
 })
 
+test('server documents show the time of the outlet; without a known zone they say UTC', () => {
+  const at = (timezone) => modelFromServerDocument({ kind: 'SALE', header: { receiptNumber: 1, issuedAt: '2026-12-06T03:05:00.000Z', timezone }, lines: [], payments: [], totals: {} }).localTime
+  assert.equal(at('America/Mexico_City'), '2026-12-05 21:05')
+  assert.equal(at(undefined), '2026-12-06 03:05 UTC')
+  assert.equal(at('Not/AZone'), '2026-12-06 03:05 UTC')
+})
+
 test('HTML escapes everything, carries a CSP and only accepts a PNG data URL for the logo', () => {
   const lines = [{ logo: 'x' }, { t: '<script>alert(1)</script>', b: 1 }]
   const h = receiptHtml(lines, { logoDataUrl: 'https://evil.example/x.png' })

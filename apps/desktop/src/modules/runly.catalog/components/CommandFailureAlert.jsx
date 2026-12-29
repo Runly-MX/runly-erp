@@ -12,6 +12,9 @@ const TITLES = {
   validation: 'No se pudo guardar',
 }
 
+// Conflicts that are not a race with someone else's change.
+const CODE_TITLES = { TERMINAL_DEVICE_AUTHORITY: 'Esta caja se usa en su equipo' }
+
 // Inline result of a failed command, with the one action that makes sense:
 // a lost response retries the same attempt; the rest ask for a correction.
 export default function CommandFailureAlert({ failure, onRetry, retrying = false, className }) {
@@ -20,7 +23,7 @@ export default function CommandFailureAlert({ failure, onRetry, retrying = false
   return (
     <Alert variant={failure.kind === 'lost' ? 'warning' : 'destructive'} className={className}>
       <Icon className="h-4 w-4" aria-hidden="true" />
-      <AlertTitle>{TITLES[failure.kind] ?? TITLES.validation}</AlertTitle>
+      <AlertTitle>{CODE_TITLES[failure.code] ?? TITLES[failure.kind] ?? TITLES.validation}</AlertTitle>
       <AlertDescription>
         <p>{failure.message}</p>
         {failure.kind === 'lost' && onRetry && (

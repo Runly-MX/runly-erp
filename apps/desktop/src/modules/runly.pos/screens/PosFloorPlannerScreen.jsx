@@ -536,7 +536,6 @@ export default function PosFloorPlannerScreen() {
               placeholder="Ej. Planta baja, Terraza..."
               value={newFloorName}
               onChange={(e) => setNewFloorName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleCreateFloor()}
               autoFocus
             />
           </div>
@@ -562,7 +561,6 @@ export default function PosFloorPlannerScreen() {
               label="Nombre del plano"
               value={editFloorName}
               onChange={(e) => setEditFloorName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleEditFloor()}
               autoFocus
             />
           </div>

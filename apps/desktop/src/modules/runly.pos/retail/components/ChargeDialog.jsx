@@ -1,5 +1,5 @@
 // apps/desktop/src/modules/runly.pos/retail/components/ChargeDialog.jsx
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, AlertDescription, AlertTitle, Button, CurrencyField, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, TextField, cn } from '@runly/ui'
 import { Banknote, CreditCard, Delete, Landmark, Loader2, Star, Wallet } from 'lucide-react'
@@ -61,6 +61,10 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
     onError: (info) => { if (info.kind === 'conflict') onConflict?.() },
   })
   const processing = command.isPending
+  // With a keyboard, focus stays on the field being filled so typing and Enter always work. On touch it is left
+  // alone: focusing a field would open the on-screen keyboard over the dialog.
+  const entry = useRef(null)
+  const focusEntry = () => { if (window.matchMedia?.('(pointer: fine)').matches) setTimeout(() => entry.current?.focus(), 0) }
 
   function submit() {
     const applied = toMoneyString(amount)
@@ -69,6 +73,8 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
     if (!applied || Number(applied) <= 0) next.amount = 'El importe a aplicar debe ser mayor que cero.'
     else if (Number(applied) > Number(order.remainingAmount)) next.amount = `No puede ser mayor que lo pendiente (${money(order.remainingAmount)}).`
     if (cash && Number(tendered) < Number(applied)) next.tendered = 'El efectivo recibido no alcanza para el importe a aplicar.'
+    // A scanner aimed at this dialog types a barcode and Enter into the cash field.
+    if (cash && Number(tendered) - Number(applied) >= 100000) next.tendered = 'Revisa el efectivo recibido: parece demasiado alto.'
     if ((method?.requiresReference || isTransfer) && !reference.trim()) next.reference = 'Este método requiere la referencia de la operación.'
     setErrors(next)
     if (Object.keys(next).length) return
@@ -92,7 +98,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
   // Keypad (AirFlow): types the cash received; the first key replaces the suggested amount.
   function key(k) {
     const next = keypadAmount(typed, k)
-    setTyped(next); setTendered(Number(next || 0)); setErrors({})
+    setTyped(next); setTendered(Number(next || 0)); setErrors({}); focusEntry()
   }
   const locked = (m) => ['CREDIT', 'POINTS'].includes(m.kind) && !order.customerId
   // What can be used first, in the order people pay; what needs a customer goes last.
@@ -102,7 +108,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
 
   return (
     <Dialog open onOpenChange={(v) => !v && !processing && onClose()}>
-      <DialogContent size="2xl" scrollable className="p-0 md:max-w-5xl md:p-0" onEscapeKeyDown={(e) => processing && e.preventDefault()} onInteractOutside={(e) => processing && e.preventDefault()}>
+      <DialogContent size="2xl" scrollable className="p-0 md:max-w-5xl md:p-0" onOpenAutoFocus={() => focusEntry()} onEscapeKeyDown={(e) => processing && e.preventDefault()} onInteractOutside={(e) => processing && e.preventDefault()}>
         <form onSubmit={(e) => { e.preventDefault(); if (!processing) submit() }} className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(16rem,1fr)]" noValidate>
           <div className="flex min-h-0 flex-col overflow-y-auto p-5">
             <DialogHeader icon={Banknote} className="md:pr-10 lg:pr-0">
@@ -121,7 +127,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
                     const off = locked(m)
                     return (
                       <button key={m.id} type="button" role="radio" aria-checked={active} disabled={processing || off}
-                        onClick={() => { setMethodId(m.id); setErrors({}); setTransferId(null) }}
+                        onClick={() => { setMethodId(m.id); setErrors({}); setTransferId(null); focusEntry() }}
                         className={cn('flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border px-2 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:cursor-not-allowed',
                           active ? 'border-(--pos-accent,var(--brand-primary)) bg-(--pos-accent,var(--brand-primary)) text-(--pos-accent-foreground,var(--brand-primary-foreground))'
                             : off ? 'border-[hsl(var(--border))] bg-transparent text-[hsl(var(--muted-foreground))]' : 'border-transparent bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent))]')}>
@@ -147,10 +153,10 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
               {cash ? (
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
                   <div className="space-y-3">
-                    <CurrencyField label="Recibido" value={tendered} onChange={(v) => { setTendered(v); setTyped(null) }} currency={currency} min={0} error={errors.tendered} disabled={processing} className="h-14 text-right text-2xl font-bold" />
+                    <CurrencyField ref={entry} label="Recibido" value={tendered} onChange={(v) => { setTendered(v); setTyped(null) }} currency={currency} min={0} error={errors.tendered} disabled={processing} className="h-14 text-right text-2xl font-bold" />
                     <div className="flex flex-wrap gap-2" aria-label="Importes rápidos">
                       {tenderSuggestions(amount).slice(0, 4).map((value, i) => (
-                        <Button key={value} type="button" variant="outline" className="h-11 grow px-3 text-sm font-semibold" disabled={processing} onClick={() => { setTendered(Number(value)); setTyped(null) }}>
+                        <Button key={value} type="button" variant="outline" className="h-11 grow px-3 text-sm font-semibold" disabled={processing} onClick={() => { setTendered(Number(value)); setTyped(null); focusEntry() }}>
                           {i === 0 ? 'Exacto' : money(value)}
                         </Button>
                       ))}
@@ -172,7 +178,7 @@ export default function ChargeDialog({ order, sessionId, token, methods, onPaid,
               ) : method ? (
                 <div className="space-y-3">
                   <p className="text-sm text-[hsl(var(--muted-foreground))]">{isTransfer ? 'Registra la referencia. La transferencia se aplica solo cuando otra persona la confirma contra el banco en Conciliación.' : 'Registra un pago ya realizado en la terminal bancaria. No hay cambio.'}</p>
-                  <TextField label={method.requiresReference || isTransfer ? 'Referencia' : 'Referencia (opcional)'} required={method.requiresReference || isTransfer} value={reference} onChange={(e) => setReference(e.target.value)} error={errors.reference} maxLength={120} disabled={processing || Boolean(transferId)} icon={null} />
+                  <TextField ref={entry} label={method.requiresReference || isTransfer ? 'Referencia' : 'Referencia (opcional)'} required={method.requiresReference || isTransfer} value={reference} onChange={(e) => setReference(e.target.value)} error={errors.reference} maxLength={120} disabled={processing || Boolean(transferId)} icon={null} />
                   {isTransfer && transferId && (
                     <Alert variant={tState === 'REJECTED' ? 'destructive' : tState === 'CONFIRMED' ? 'success' : 'default'} role="status" aria-live="polite">
                       <AlertTitle>{tState === 'CONFIRMED' ? 'Transferencia confirmada' : tState === 'REJECTED' ? 'Transferencia rechazada' : 'Esperando confirmación'}</AlertTitle>

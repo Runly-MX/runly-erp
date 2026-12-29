@@ -178,7 +178,7 @@ function DiscountDialog({ line, currency, onClose, onApply }) {
       onOpenChange={(v) => !v && onClose()}
       icon={BadgePercent}
       title={`Descuento en ${line.productName}`}
-      description="El servidor recalcula el total y el impuesto de la línea."
+      description="El total y el impuesto se actualizan solos."
       size="md"
       onSubmit={() => {
         if (!reason.trim()) { setError('Escribe el motivo del descuento.'); return }

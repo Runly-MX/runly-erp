@@ -11,7 +11,7 @@ const VIEW = {
   pending: { icon: Hourglass, tone: 'text-amber-900 dark:text-amber-300', text: (p) => (p.pending === 1 ? 'Una operación está pendiente de confirmar: reintenta para recuperar su resultado antes de repetirla.' : `${p.pending} operaciones están pendientes de confirmar: reintenta para recuperar su resultado antes de repetirlas.`) },
   stale: { icon: TriangleAlert, tone: 'text-amber-900 dark:text-amber-300', text: () => 'No se pudo actualizar: información potencialmente desactualizada.' },
   recovering: { icon: RefreshCw, tone: 'text-[hsl(var(--muted-foreground))]', text: () => 'Recuperando información…' },
-  confirmed: { icon: CircleCheck, tone: 'text-[hsl(var(--muted-foreground))]', text: (p) => (p.updatedAt ? `Confirmado por el servidor a las ${clockLabel(p.updatedAt)}` : 'Confirmado por el servidor') },
+  confirmed: { icon: CircleCheck, tone: 'text-[hsl(var(--muted-foreground))]', text: (p) => (p.updatedAt ? `Actualizado a las ${clockLabel(p.updatedAt)}` : 'Actualizado') },
 }
 
 export default function ConnectionNotice({ online, isError, hasData, isFetching, pending = 0, updatedAt, onRetry }) {

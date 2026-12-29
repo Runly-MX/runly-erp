@@ -195,15 +195,16 @@ function OrderView({ outlet, token, caps, currency, companyId, userProfile, onli
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 sm:px-4">
         <Button variant="outline" size="icon" className="h-11 w-11 sm:h-11 sm:w-11" aria-label="Volver a las mesas" onClick={() => navigate(TABLES_PATH)}><ArrowLeft className="h-5 w-5" aria-hidden="true" /></Button>
-        <div className="min-w-0">
+        <div className="min-w-0 max-sm:flex-1">
           <p className="truncate text-lg font-extrabold text-[hsl(var(--foreground))]">{table.name} · Cuenta #{order.orderNumber}</p>
           <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">Mesero: {order.waiterName ?? '—'}</p>
         </div>
         <StatusPill tone={table.status === 'BILL_REQUESTED' ? 'brand' : 'neutral'}>{table.status === 'BILL_REQUESTED' ? 'Cuenta solicitada' : draft.length ? 'Tomando pedido' : sentCount ? 'En servicio' : 'Abierta'}</StatusPill>
-        <span className="flex-1" />
+        <div className="flex items-center justify-between gap-3 max-sm:basis-full sm:ml-auto">
         <span className="flex items-center gap-2 text-sm font-semibold"><Users className="h-4 w-4" aria-hidden="true" />Comensales</span>
         <NumberStepper label="Número de comensales" value={order.guestCount ?? order.guests?.length ?? 1} min={Math.max(1, order.guests?.length ?? 1)} max={99} disabled={!canEdit || !online || guestsCmd.isPending}
           onChange={(n) => guestsCmd.mutate({ expectedVersion: order.version, guestCount: n })} />
+        </div>
       </div>
       <CommandFailureAlert failure={guestsCmd.failure} onRetry={guestsCmd.retry} retrying={guestsCmd.isPending} className="m-3" />
       <div className="flex min-h-0 flex-1">

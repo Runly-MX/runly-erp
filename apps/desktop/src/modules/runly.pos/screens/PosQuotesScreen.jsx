@@ -154,7 +154,7 @@ export default function PosQuotesScreen() {
       </Dialog>
 
       <ConfirmDialog open={Boolean(confirm)} onOpenChange={(o) => { if (!o) setConfirm(null) }} title={confirm?.kind === 'quote' ? 'Cancelar cotización' : 'Cancelar apartado'}
-        description={confirm?.kind === 'quote' ? 'La cotización dejará de poder convertirse.' : 'Se libera la mercancía reservada. Si hay anticipos, devuélvelos antes desde Caja.'} confirmLabel="Sí, cancelar" destructive
+        description={confirm?.kind === 'quote' ? 'La cotización dejará de poder convertirse.' : 'Se libera la mercancía reservada. Si hay anticipos, devuélvelos antes desde Caja.'} cancelLabel="Volver" confirmLabel={confirm?.kind === 'quote' ? 'Cancelar cotización' : 'Cancelar apartado'} destructive
         onConfirm={() => (confirm.kind === 'quote' ? act.mutate({ id: confirm.id, action: 'cancel' }, { onSuccess: () => setConfirm(null) }) : lay.mutate({ orderId: confirm.id, action: 'cancel' }))} />
     </PosListPage>
   )

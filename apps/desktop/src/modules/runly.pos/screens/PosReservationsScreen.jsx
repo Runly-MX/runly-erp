@@ -219,7 +219,7 @@ function ReservationDialog({ reservation, outletId, day, tz, token, onClose, onS
         <DateTimeField label="Fecha y hora" required value={form.scheduledAt} onChange={set('scheduledAt')} hint={`Hora de la sucursal (${tz.replace(/_/g, ' ')})`} />
         <TextField label="Personas" type="number" inputMode="numeric" min={1} max={50} value={form.partySize} onChange={set('partySize')} icon={null} />
         <SelectField label="Duración" value={form.durationMinutes} onChange={set('durationMinutes')} options={DURATIONS} />
-        <SelectField label="Mesa" value={form.tableId} onChange={set('tableId')} options={options} hint={busy ? `${busy} mesa(s) ocupadas, reservadas o chicas para ese horario.` : undefined} />
+        <SelectField label="Mesa" value={form.tableId} onChange={set('tableId')} options={options} hint={busy ? `No aparecen ${busy === 1 ? '1 mesa ocupada, reservada o chica' : `${busy} mesas ocupadas, reservadas o chicas`} para ese horario.` : undefined} />
       </div>
       <TextareaField label="Notas" value={form.notes} onChange={set('notes')} rows={2} maxLength={1000} />
       {error ? <p role="alert" className="text-sm text-[hsl(var(--destructive))]">{error}</p> : null}

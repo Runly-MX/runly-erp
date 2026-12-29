@@ -14,6 +14,7 @@ const KIND = {
   appointments: { title: 'Citas', what: 'citas', legacy: 'Las citas no se revisan contra otras: pueden empalmarse.' },
 }
 const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Mexico_City' } catch { return 'America/Mexico_City' } }
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 const when = (value) => new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 
 // Per outlet: move table reservations and/or appointments onto the Reservaciones engine
@@ -51,7 +52,7 @@ function LinkRow({ outlet, kind }) {
     setBusy(true)
     try {
       const res = (await runly.pos.bookings.rollback({ outletId: outlet.id, kind }, token)).data
-      toast.success(`Modo anterior activo. ${res.copied + res.updated} reserva(s) siguen disponibles en POS.`)
+      toast.success(`Modo anterior activo. ${plural(res.copied + res.updated, 'reserva sigue disponible', 'reservas siguen disponibles')} en POS.`)
       client.invalidateQueries({ queryKey: ['pos-bookings-links'] })
     } catch (error) { toast.error(error?.message ?? 'No se pudo volver al modo anterior.') } finally { setBusy(false); setConfirmBack(false) }
   }
@@ -103,7 +104,7 @@ function ActivateDialog({ outlet, kind, hasLink, token, onClose, onDone }) {
     setState('activating')
     try {
       const res = (await runly.pos.bookings.activate(body(), token)).data
-      toast.success(`Reservaciones activo en ${outlet.name}. ${res.carried} registro(s) trasladado(s).`)
+      toast.success(`Reservaciones activo en ${outlet.name}. ${plural(res.carried, 'registro trasladado', 'registros trasladados')}.`)
       onDone()
     } catch (e) { setError(e?.message ?? 'No se pudo activar.'); if (e?.details?.report) setReport(e.details.report); setState('reviewed') }
   }
@@ -144,12 +145,12 @@ function ActivateDialog({ outlet, kind, hasLink, token, onClose, onDone }) {
           ) : null}
           {report ? (
             <div className="space-y-2" aria-live="polite">
-              <p className="text-sm"><strong>{report.carried}</strong> registro(s) vigente(s) se trasladan{kind === 'tables' ? ` · ${report.resources} mesa(s)` : ''}.{report.reconciled ? ` ${report.reconciled} cambio(s) del modo anterior se aplican.` : ''}</p>
+              <p className="text-sm">{plural(report.carried, 'registro vigente se traslada', 'registros vigentes se trasladan')}{kind === 'tables' ? ` · ${plural(report.resources, 'mesa', 'mesas')}` : ''}.{report.reconciled ? ` ${plural(report.reconciled, 'cambio del modo anterior se aplica', 'cambios del modo anterior se aplican')}.` : ''}</p>
               {report.conflicts?.length ? (
                 <Alert variant="destructive">
                   <AlertTriangle className="h-4 w-4" />
                   <AlertDescription>
-                    <p className="font-medium">No se puede activar todavía: {report.conflicts.length} registro(s) no caben. Cancélalos, cámbialos de hora o de mesa en POS y vuelve a revisar.</p>
+                    <p className="font-medium">No se puede activar todavía: {plural(report.conflicts.length, 'registro no cabe', 'registros no caben')}. Cancela, cambia de hora o de mesa en POS y vuelve a revisar.</p>
                     <ul className="mt-2 list-disc space-y-1 pl-5">
                       {report.conflicts.map((c) => <li key={c.id}>{c.name ?? 'Registro'} · {when(c.startsAt)}: {c.reason}</li>)}
                     </ul>

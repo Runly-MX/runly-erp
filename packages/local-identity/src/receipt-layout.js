@@ -158,6 +158,12 @@ export function modelFromDeviceRefund(r, { copy = false, copyNote = null, localT
   }
 }
 
+/** "YYYY-MM-DD HH:MM" in an IANA zone; null without a zone or with one this runtime does not know. */
+function zonedTime(date, timeZone) {
+  if (!timeZone) return null
+  try { return new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'short' }).format(date) } catch { return null }
+}
+
 /** Server receipt document (schemaVersion 1, pos-receipt-documents.js) -> model. The new series folio is primary. */
 export function modelFromServerDocument(doc, { copy = false, profile = null } = {}) {
   const h = doc.header ?? {}, p = profile ?? {}
@@ -167,12 +173,12 @@ export function modelFromServerDocument(doc, { copy = false, profile = null } = 
     // A cancellation shows the folio of the sale it cancels; a legacy sale without a series shows its own receipt number.
     folio: h.folioText ? { text: h.folioText, legacyRef: doc.kind === 'CANCELLATION' ? null : `#${h.receiptNumber}` } : { text: `#${doc.kind === 'CANCELLATION' ? (h.originalReceiptNumber ?? h.receiptNumber) : h.receiptNumber}`, legacyRef: null },
     refs: [...(h.orderNumber != null ? [['Orden', `#${h.orderNumber}`]] : []), ...(doc.cancellation?.reason ? [['Motivo', doc.cancellation.reason]] : [])],
-    // eslint-disable-next-line no-restricted-syntax -- an historical document without a stored local time: the UTC value is shown and labelled UTC on purpose
-    localTime: issued && !Number.isNaN(issued.getTime()) ? `${issued.toISOString().slice(0, 16).replace('T', ' ')} UTC` : null,
+    // eslint-disable-next-line no-restricted-syntax -- an historical document without a stored time zone: the UTC value is shown and labelled UTC on purpose
+    localTime: issued && !Number.isNaN(issued.getTime()) ? zonedTime(issued, h.timezone) ?? `${issued.toISOString().slice(0, 16).replace('T', ' ')} UTC` : null,
     header: { businessName: p.businessName ?? h.companyName ?? 'Comprobante historico', address: p.address ?? null, phone: p.phone ?? null, taxId: p.taxId ?? null, outletName: h.outletName ?? null, terminalName: h.terminalName ?? null, cashierName: null, logo: null },
     lines: (doc.lines ?? []).map((l) => ({ quantity: String(l.quantity).replace(/\.000$/, ''), name: l.name, variantLabel: l.variantLabel, sku: l.sku, unitPrice: l.unitPrice, discountAmount: l.discountAmount, taxRate: null, taxAmount: l.taxAmount, totalAmount: l.totalAmount })),
     totals: { netBase: doc.totals?.subtotalAmount, taxAmount: doc.totals?.taxAmount, totalAmount: doc.totals?.totalAmount, currency: h.currency ?? null,
-      extra: doc.kind === 'SALE' ? [['Capturado', doc.totals.capturedAmount], ['Devuelto', doc.totals.refundedAmount], ['Aplicado neto', doc.totals.netPaidAmount]] : [] },
+      extra: doc.kind === 'SALE' ? [['Pagado', doc.totals.capturedAmount], ['Devuelto', doc.totals.refundedAmount], ['Neto pagado', doc.totals.netPaidAmount]] : [] },
     payments: (doc.payments ?? []).map((x) => ({ label: x.name ?? x.kind, amount: x.amount, tendered: x.tenderedAmount, change: x.changeAmount })),
     messages: [p.thanks, p.promo, p.returnPolicy].filter(Boolean), texts: { thanks: p.thanks ?? null, promo: p.promo ?? null, returnPolicy: p.returnPolicy ?? null }, notice: doc.notice ?? null, documentId: null,
     options: { showLogo: false, showSku: Boolean(p.showSku), showTaxBreakdown: false, showCashier: false },

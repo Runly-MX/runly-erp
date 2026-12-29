@@ -85,7 +85,7 @@ export default function RestaurantShell({ title, requires, nav, children, action
           {userProfile?.displayName && <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{userProfile.displayName}</p>}
         </div>
         {nav?.map((item) => (
-          <Link key={item.to} to={item.to} className="inline-flex h-11 items-center rounded-md border border-[hsl(var(--border))] px-3 text-sm font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">{item.label}</Link>
+          <Link key={item.to} to={item.to} className="max-sm:hidden inline-flex h-11 items-center rounded-md border border-[hsl(var(--border))] px-3 text-sm font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">{item.label}</Link>
         ))}
         <span className="flex-1" />
         {actions}

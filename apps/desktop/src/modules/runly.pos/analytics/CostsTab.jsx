@@ -56,7 +56,7 @@ export default function CostsTab() {
         <Button type="button" variant="outline" disabled={!range.from || !range.to || backfill.isPending} onClick={() => backfill.mutate()}>Aplicar a ventas anteriores</Button>
       </div>
       <ReportTable columns={columns} rows={q.data?.rows} total={q.data?.total ?? 0} page={page} pageSize={pageSize} onPage={setPage} onPageSize={(n) => { setPageSize(n); setPage(1) }}
-        loading={q.isLoading} error={q.error} onRetry={q.refetch} search={text} onSearch={(v) => { setText(v); setPage(1) }} footerNote={q.data?.withoutCost ? `${q.data.withoutCost} productos sin costo en esta página de resultados.` : undefined} />
+        loading={q.isLoading} error={q.error} onRetry={q.refetch} searchPlaceholder="Buscar producto..." search={text} onSearch={(v) => { setText(v); setPage(1) }} footerNote={q.data?.withoutCost ? `${q.data.withoutCost} productos sin costo en esta página de resultados.` : undefined} />
       <Dialog open={Boolean(edit)} onOpenChange={(o) => { if (!o) setEdit(null) }}>
         <DialogContent size="md">
           <DialogHeader icon={Coins}><DialogTitle>{edit?.name}</DialogTitle><DialogDescription>Costo, marca y stock mínimo para analítica.</DialogDescription></DialogHeader>

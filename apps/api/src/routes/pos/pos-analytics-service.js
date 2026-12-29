@@ -427,7 +427,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
       ORDER BY s.opened_at DESC, s.id DESC LIMIT ${limit} OFFSET ${offset}`);
     return {
       contract: CONTRACT, filters: f, scope: await scopeInfo(companyId, scope, f), total: rows[0]?.n ?? 0,
-      note: 'Efectivo esperado = apertura + cobros en efectivo + entradas - salidas + entregas de mesero - devoluciones en efectivo (contrato de caja).',
+      note: 'Efectivo esperado = apertura + cobros en efectivo + entradas - salidas + entregas de mesero - devoluciones en efectivo.',
       rows: rows.map((r) => ({
         id: r.id, status: r.status, openedAt: r.opened_at, closedAt: r.closed_at, outlet: r.outlet, terminal: r.terminal, openedBy: r.opened_by, closedBy: r.closed_by,
         opening: money(r.opening), cashSales: money(r.cash_sales), otherSales: money(r.other_sales), cashIn: money(r.cash_in), cashOut: money(r.cash_out),
