@@ -11,7 +11,7 @@ import { chromium } from 'playwright'
 import { freeLabPort } from './lab-release.mjs'
 
 const [EXE, OUT] = process.argv.slice(2)
-const ROOT = join(tmpdir(), `runly-b319p-${randomUUID().slice(0, 8)}`), URLS = ['https://1.1.1.1/', 'https://8.8.8.8/'] // addresses: no DNS involved
+const ROOT = join(tmpdir(), `runly-b319p-${randomUUID().slice(0, 8)}`), URLS = ['https://one.one.one.one/', 'https://dns.google/']
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 mkdirSync(ROOT, { recursive: true })
 // The lab binary only starts on a folder marked as a laboratory's.
