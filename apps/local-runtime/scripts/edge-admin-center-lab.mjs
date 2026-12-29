@@ -19,7 +19,7 @@ import { createInstallKit, until, why } from './edge-install-kit.mjs'
 import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
 import { edgeFaultProxy } from '../../api/scripts/edge-fault-proxy.mjs'
 import { createKeyStore } from '../../api/src/edge/edge-keystore.js'
-import { tap } from './lab-ui.mjs'
+import { tap, authorize } from './lab-ui.mjs'
 
 const RUN = `f03e-admin-${process.pid}-${randomUUID().slice(0, 8)}`
 const ROOT = join(tmpdir(), `runly-${RUN}`), EVIDENCE = resolve('.artifacts', RUN)
@@ -140,8 +140,7 @@ try {
   const cReady = await wsBody()
   await rp.screenshot({ path: join(EVIDENCE, 'a4-caja-lista.png') })
   await rp.locator('#edgeWorkspaceBody').getByRole('button', { name: 'Activar con supervisor' }).click()
-  await rp.getByLabel('ID de supervisor', { exact: true }).fill(supervisor.id); await rp.getByRole('button', { name: 'Aceptar' }).click()
-  await rp.getByLabel('PIN del supervisor', { exact: true }).fill(PIN.supervisor); await rp.getByRole('button', { name: 'Aceptar' }).click()
+  await rp.waitForSelector('.panel.ask'); await authorize(rp, supervisor.id, PIN.supervisor)
   await until(async () => /Contingencia activa/.test(await wsMsg()) && /Contingencia activa/.test(await wsBody()), 30000)
   const cAct = await wsMsg()
   const local = await sell(T1, 'REF600', 2)

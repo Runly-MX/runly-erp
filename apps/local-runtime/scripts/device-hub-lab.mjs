@@ -21,7 +21,7 @@ import { freeLabPort } from './lab-release.mjs'
 import { LAB_SINK_PRINTER, authorizedSpoolerPrinter } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
-import { tap } from './lab-ui.mjs'
+import { tap, unfold } from './lab-ui.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(DEBUG_EXE, { kind: 'debug' })
@@ -95,7 +95,7 @@ async function scan(code) { await page.focus('#scan'); await page.fill('#scan', 
 async function answer(text) { const i = page.locator('#tillform input').last(); await i.waitFor({ timeout: 5000 }); await i.fill(text); await i.press('Enter'); await sleep(150) }
 async function uiSale(code) {
   // F04-C: an open devices panel blocks reads into the sale; close it (its own Cerrar button) like a cashier would.
-  await page.evaluate(() => [...document.querySelectorAll('#tillform button')].find((b) => b.textContent === 'Cerrar')?.click())
+  await page.evaluate(() => window.runlySheet.close())
   await page.evaluate(() => window.runlyPos.clear()); await scan(code)
   await page.keyboard.press('F8')
   await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
@@ -146,8 +146,8 @@ try {
   // The lab destination is not a Windows printer, so it is seeded once; the screen then lists it as the configured one.
   await D('printerSet', { printer: LAB_SINK_PRINTER, paper: 80, mode: 'MANUAL', version: (await D('printer')).v.printer.version })
   await tap(page, '#tillPrinter'); await page.waitForSelector('#tillform select[aria-label="Impresora"]', { timeout: 8000 })
-  await shot('hub-initial')
-  await pick('Metodo', 'ESCPOS_RAW'); await pick('Perfil', 'generic-58'); await pick('Impresora', LAB_SINK_PRINTER)
+  await shot('hub-initial'); await unfold(page)
+  await pick('Método', 'ESCPOS_RAW'); await pick('Perfil', 'generic-58'); await pick('Impresora', LAB_SINK_PRINTER)
   await page.fill('#tillform input[aria-label="Nombre corto"]', 'Caja 1 termica'); await pick('Modo', 'MANUAL')
   const visible = await page.evaluate(() => ({ profile: !document.querySelector('label:has(select[aria-label="Perfil"])').hidden, paper: !document.querySelector('label:has(select[aria-label="Papel"])').hidden, cols: document.querySelector('#tillform input[aria-label="Columnas"]').value }))
   await page.click('#tillform button:has-text("Guardar")')
@@ -160,13 +160,13 @@ try {
   // ---- test page 58 mm through the screen, then the honest confirmation ----
   await tap(page, '#tillPrinter'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 })
   await page.click('#tillform button:has-text("Imprimir prueba")')
-  await page.waitForSelector('#tillform button:has-text("Si, salio")', { timeout: 15000 })
+  await page.waitForSelector('#tillform button:has-text("Sí, salió")', { timeout: 15000 })
   const tj = (await D('jobs', { limit: 5 })).v.jobs.find((j) => j.docKind === 'TEST')
   const b58 = await sinkBytes(tj.jobId)
   await shot('hub-test-sent')
   const lvlSent = (await D('devices')).v.devices[0].testLevel
   step('T1. 58 mm test page: ESC @ + code page 19, QR (GS ( k) and Code128/EAN13 barcodes, accents in PC858 (a e i o u n N inverted marks euro), NO cut command for a profile without cutter; the job is SUBMITTED, never "printed"', tj.state === 'SUBMITTED' && tj.adapter === 'ESCPOS_RAW' && has(b58, 0x1b, 0x40, 0x1b, 0x74, 19) && has(b58, 0x1d, 0x28, 0x6b) && has(b58, 0x1d, 0x6b, 73) && has(b58, 0x1d, 0x6b, 67) && !has(b58, 0x1d, 0x56) && hasText(b58, 'Acentos: \xa0\x82\xa1\xa2\xa3 \xa4\xa5 \xa8? \xad! \xd5 $ \x9c') && lvlSent === 'SENT', `${tj.state} ${b58?.length} bytes; level ${lvlSent}`)
-  await page.click('#tillform button:has-text("Si, salio")')
+  await page.click('#tillform button:has-text("Sí, salió")')
   await until(async () => (await D('devices')).v.devices[0].testLevel === 'OPERATOR_CONFIRMED', 6000)
   const dev = (await D('devices')).v.devices[0]
   await tap(page, '#tillPrinter'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 }); await shot('hub-confirmed')

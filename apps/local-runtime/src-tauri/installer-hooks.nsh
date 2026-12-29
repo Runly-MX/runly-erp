@@ -11,8 +11,11 @@
 ; upgrade and uninstall:
 ;   - while our process is listed: up to 5 s (a closing process leaves in about 1 s; one still there is really running,
 ;     and Tauri's check closes it or asks to);
-;   - then while Restart Manager lists any holder of the executable: up to 60 s (only reached if something keeps it
-;     open; the check that follows then reports it as before).
+;   - then while Restart Manager lists any holder of the executable: up to 10 s. Some antivirus services never let go
+;     (McAfee Framework Host, 2026-12-28: every upgrade ended with exit 2). Our process is gone by then, so the old
+;     executable is moved aside: Windows allows it while a reader shares the file, the check that follows finds nothing
+;     running, and the leftover is deleted at the end or on the next restart. If it cannot be moved, that check reports
+;     it as before.
 ; It ends as soon as nothing holds the file, so a clean machine pays one poll.
 ; Concurrent attempts (a second installer, an uninstall started during an install): one named mutex per product
 ; identifier serializes them. Held until the process ends (released even if it dies: WAIT_ABANDONED still acquires).
@@ -51,9 +54,13 @@
     !insertmacro RestartManager_EndSession $R6
   runly_release_checked:
     StrCmp $R7 0 runly_release_done
-    IntCmp $R9 240 runly_release_done 0 runly_release_done
+    IntCmp $R9 40 runly_release_aside 0 runly_release_aside
     Sleep 250
     Goto runly_release_poll
+  runly_release_aside:
+    Delete "$INSTDIR\${MAINBINARYNAME}.old"
+    Rename "$INSTDIR\${MAINBINARYNAME}.exe" "$INSTDIR\${MAINBINARYNAME}.old"
+    ClearErrors
   runly_release_done:
   DetailPrint "Runly POS: executable released after $R9 checks"
 !macroend
@@ -64,10 +71,17 @@
   !insertmacro RunlyWaitForRelease
 !macroend
 
+!macro NSIS_HOOK_POSTINSTALL
+  Delete /REBOOTOK "$INSTDIR\${MAINBINARYNAME}.old"
+  SetRebootFlag false ; the register works already: nobody has to restart for a leftover file
+!macroend
+
 !macro NSIS_HOOK_PREUNINSTALL
   StrCpy $DeleteAppDataCheckboxState 0
   !insertmacro RunlySetupLock
   !insertmacro RunlyWaitForRelease
+  Delete /REBOOTOK "$INSTDIR\${MAINBINARYNAME}.old"
+  SetRebootFlag false
   IfSilent +2
     MessageBox MB_OK|MB_ICONINFORMATION "Runly POS conserva los datos de esta caja (ventas, devoluciones, cortes y su identidad). Las operaciones pendientes no se pierden al desinstalar. Para retirarlos, sigue el procedimiento autorizado de retirada de datos."
 !macroend

@@ -7,26 +7,23 @@
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
   const till = (action, args = {}) => { const p = invoke('pos_till', { action, args }); return window.runlyHub ? window.runlyHub.watch(p) : p } // F04-B: a confirmed commercial result schedules the drawer flush
   Object.assign(P.ERR, {
-    NO_OPEN_SESSION: 'Abre la caja antes de cobrar', SESSION_ALREADY_OPEN: 'La caja ya esta abierta', SESSION_CLOSING: 'La caja esta en arqueo: no se puede cobrar',
-    INSUFFICIENT_CASH: 'Efectivo insuficiente', INVALID_AMOUNT: 'Importe invalido (maximo 2 decimales)', PAYMENT_METHOD_UNAVAILABLE_OFFLINE: 'Tarjeta y transferencia no disponibles sin conexion',
+    NO_OPEN_SESSION: 'Abre la caja antes de cobrar', SESSION_ALREADY_OPEN: 'La caja ya está abierta', SESSION_CLOSING: 'La caja está en arqueo: no se puede cobrar',
+    INSUFFICIENT_CASH: 'Efectivo insuficiente', INVALID_AMOUNT: 'Importe inválido (máximo 2 decimales)', PAYMENT_METHOD_UNAVAILABLE_OFFLINE: 'Tarjeta y transferencia no disponibles sin conexión',
     SPLIT_NOT_ENABLED: 'Pago dividido no disponible', ATTEMPT_CONFLICT: 'Conflicto grave: el mismo cobro con otro importe. Avisa a un supervisor', ALREADY_CHARGED: 'Esta venta ya fue cobrada',
     PREPARED_CHANGED: 'La venta cambio desde que se preparo: vuelve a prepararla', NOT_PREPARED: 'Prepara la venta antes de cobrar', SERIES_UNKNOWN: 'Sin serie de folios: sincroniza con la instancia',
-    LEASE_REQUIRED: 'Sin rango de folios: sincroniza con la instancia', LEASE_EXHAUSTED: 'Rango de folios agotado: conectate para obtener mas', LEASE_FROM_BEFORE_RESTORE: 'Folios bloqueados tras una restauracion: conectate',
-    RESERVATION_LOST: 'Las existencias reservadas ya no estan: revisa la venta', REASON_REQUIRED: 'Indica el motivo', UNRESOLVED_CHARGE: 'Hay un cobro interrumpido sin resolver',
-    COUNT_REQUIRED: 'Realiza el arqueo primero', DENOMINATIONS_MISMATCH: 'Las denominaciones no suman el importe', CORRECTION_NEEDS_REFERENCE: 'La correccion necesita el movimiento original',
-    SUPERVISOR_REQUIRED: 'Requiere autorizacion de un supervisor', APPROVER_NOT_AUTHORIZED: 'El supervisor no tiene ese permiso', APPROVER_PIN: 'PIN de supervisor incorrecto o bloqueado',
+    LEASE_REQUIRED: 'Sin rango de folios: sincroniza con la instancia', LEASE_EXHAUSTED: 'Rango de folios agotado: conéctate para obtener más', LEASE_FROM_BEFORE_RESTORE: 'Folios bloqueados tras una restauración: conéctate',
+    RESERVATION_LOST: 'Las existencias reservadas ya no están: revisa la venta', REASON_REQUIRED: 'Indica el motivo', UNRESOLVED_CHARGE: 'Hay un cobro interrumpido sin resolver',
+    COUNT_REQUIRED: 'Realiza el arqueo primero', DENOMINATIONS_MISMATCH: 'Las denominaciones no suman el importe', CORRECTION_NEEDS_REFERENCE: 'La corrección necesita el movimiento original',
+    SUPERVISOR_REQUIRED: 'Requiere autorización de un supervisor', APPROVER_NOT_AUTHORIZED: 'El supervisor no tiene ese permiso', APPROVER_PIN: 'PIN de supervisor incorrecto o bloqueado',
     STORAGE_FULL: 'Almacenamiento lleno: la venta NO se registro', SNAPSHOT_MISMATCH: 'La venta preparada no cuadra: vuelve a prepararla', ATTEMPT_ABANDONED: 'Ese cobro fue cancelado',
-    CURRENCY_MISMATCH: 'La caja usa otra moneda', CURRENCY_UNKNOWN: 'Sin moneda de la empresa: sincroniza el catalogo', INVALID_TRANSITION: 'Accion no valida en este estado', SALE_NOT_FOUND: 'Venta no encontrada',
+    CURRENCY_MISMATCH: 'La caja usa otra moneda', CURRENCY_UNKNOWN: 'Sin moneda de la empresa: sincroniza el catálogo', INVALID_TRANSITION: 'Acción no válida en este estado', SALE_NOT_FOUND: 'Venta no encontrada',
     INSUFFICIENT: 'Efectivo insuficiente', BAD_PIN: 'PIN incorrecto', LOCKED: 'Demasiados intentos: espera', NOT_ENROLLED: 'Operador sin PIN en este equipo',
     CARD_EXCEEDS_DUE: 'El importe con tarjeta supera lo que falta por cobrar', CARD_DATA_FORBIDDEN: 'No escribas el número de la tarjeta: solo la autorización y los últimos 4 dígitos',
     INVALID_AUTH_CODE: 'Autorización inválida (4 a 12 letras o números)', INVALID_LAST4: 'Los últimos dígitos deben ser 4 números', PAYMENT_METHOD_NOT_ENABLED: 'Tarjeta no habilitada para esta caja',
     TENDER_CONFLICT: 'Esa tarjeta ya se registró con otros datos', TOO_MANY_TENDERS: 'Demasiadas tarjetas en una venta', TENDER_UNKNOWN: 'Esa tarjeta ya no está registrada', ATTEMPT_CLOSED: 'Ese cobro ya terminó',
     REFUND_METHOD_EXCEEDED: 'Cada forma de pago solo puede devolver lo que cobró',
   })
-  /** One line per payment of a stored receipt (card approvals and cash with its change). */
   const HOLD = ['CREDIT', 'POINTS']
-  const ONLINE = { CREDIT: 'Credito', POINTS: 'Puntos', TRANSFER: 'Transferencia' }
-  const payText = (pays = []) => pays.map((x) => (x.method === 'CARD' ? `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} aut. ${x.reference?.authCode ?? ''} ${x.applied}` : ONLINE[x.method] ? `${ONLINE[x.method]} ${x.applied}` : `Efectivo ${x.tendered} · Cambio ${x.change}`)).join(' · ')
   const SYNC = { PENDING_SYNC: 'se enviará sola a Runly', IN_RECONCILIATION: 'en revisión', ATTENTION: 'necesita revisión', SYNCED: 'enviada a Runly' }
   let charging = null // { cartId, attemptId, total, busy }
   let status = null
@@ -46,17 +43,7 @@
   }
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
   const btn = (text, onclick, secondary = false) => el('button', { type: 'button', textContent: text, onclick, className: secondary ? 'secondary' : '' })
-  // Inline input row in the till area (no native dialogs).
-  function ask(label, { secret = false, value = '', into = null } = {}) {
-    return new Promise((resolve) => {
-      const i = el('input', { type: secret ? 'password' : 'text', placeholder: label, value }); i.setAttribute('aria-label', label)
-      const row = el('div', { className: 'row' }, i, btn('Aceptar', () => end(i.value)), btn('Cancelar', () => end(null), true))
-      const end = (v) => { row.remove(); resolve(v === null ? null : v.trim()) }
-      i.onkeydown = (e) => { if (e.key === 'Enter') end(i.value); if (e.key === 'Escape') { e.preventDefault(); end(null) } }
-      (into ?? $('tillform')).append(row); i.focus()
-    })
-  }
-  async function supervisor(into = null) { const userId = await ask('ID de supervisor', { into }); if (!userId) return null; const pin = await ask('PIN del supervisor', { secret: true, into }); return pin ? { userId, pin } : null }
+  const F = window.runlyForms, sheet = window.runlySheet
   const list = (items) => { const ul = $('tillout'); ul.textContent = ''; for (const x of items) ul.append(x) }
   const cents = (s) => (/^\d{1,12}(\.\d{1,2})?$/.test(s) ? Number(s.split('.')[0]) * 100 + Number((s.split('.')[1] ?? '').padEnd(2, '0')) : null)
   const money = (c) => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, '0')}`
@@ -79,19 +66,18 @@
     const alert = $('tillalert')
     if (alert.querySelector('input') || alert.dataset.busy) return // preserve a supervisor's pending PIN/note while background sync refreshes
     alert.textContent = ''; alert.hidden = true
-    if (c?.reconciliationRequired) { alert.hidden = false; alert.append('Hay una caja que requiere conciliacion (dispositivo revocado o sin autoridad). Sus ventas se conservan.') }
+    if (c?.reconciliationRequired) { alert.hidden = false; alert.append('Hay una caja que requiere conciliación (dispositivo revocado o sin autoridad). Sus ventas se conservan.') }
     const pend = await till('attempts').catch(() => null)
     for (const a of pend?.attempts ?? []) {
       if (!a.interrupted || charging?.attemptId === a.attemptId) continue
       alert.hidden = false
       const cards = (a.tenders ?? []).filter((x) => !HOLD.includes(x.method)).map((x) => x.method === 'CARD' ? `tarjeta ${x.last4 ? `****${x.last4} ` : ''}aut. ${x.authCode} por ${x.amount}` : `transferencia confirmada por ${x.amount}`).join(', ')
       const holds = (a.tenders ?? []).filter((x) => HOLD.includes(x.method)).map((x) => `${x.method === 'CREDIT' ? 'credito' : 'puntos'} por ${x.amount}`).join(', ')
-      alert.append(el('div', { className: 'row' }, `Cobro interrumpido (venta ${a.cartId.slice(-6)}): el resultado no se registro.${cards ? ` Ya se registro ${cards}.` : ''}${holds ? ` Autorizacion de ${holds}: si no se cobra, se libera en la siguiente sincronizacion.` : ''} Si recibiste el pago, registralo; si no, indicalo.`,
+      alert.append(el('div', { className: 'row' }, `Cobro interrumpido (venta ${a.cartId.slice(-6)}): el resultado no se registro.${cards ? ` Ya se registro ${cards}.` : ''}${holds ? ` Autorizacion de ${holds}: si no se cobra, se libera en la siguiente sincronizacion.` : ''} Si recibiste el pago, regístralo; si no, indícalo.`,
         btn('Registrar cobro', async () => { const r = await P.run('get', { cartId: a.cartId }); if (r) { P.render(r); openCharge(r, a.attemptId) } }),
-        btn('No se cobro', async () => {
-          // Asked inside the notice itself: the Caja sheet that holds #tillform is closed while selling.
-          const why = await ask('Motivo (obligatorio)', { into: alert }); if (!why) return
-          const approver = cards ? await supervisor(alert) : undefined // a recorded card is dropped only by a supervisor
+        btn('No se cobró', async () => {
+          const why = await F.text('¿Por qué no se cobró?', { into: alert, action: 'Continuar' }); if (!why) return
+          const approver = cards ? await F.supervisor('sale.create', { into: alert }) : undefined // a recorded card is dropped only by a supervisor
           if (cards && !approver) return
           if (await t('chargeAbandon', { attemptId: a.attemptId, reason: why, approver }, 'Registrado como incidencia')) window.runly.refresh()
         }, true)))
@@ -112,6 +98,7 @@
     const prior = (await till('attempts').catch(() => null))?.attempts?.find((a) => a.attemptId === b.attemptId)
     charging = { cartId: c.cartId, attemptId: b.attemptId, total: c.totals.totalAmount, busy: false, tenders: prior?.tenders ?? [], card: pm?.card === true,
       online: { credit: pm?.credit === true, points: pm?.points === true, transfer: pm?.transfer === true, why: pm?.onlineReason ?? null }, customer: c.customer ?? null }
+    window.runlySheet.close() // charging leaves the tool that was open: it must not be waiting behind the finished sale
     const box = $('chargebox'); box.hidden = false; box.textContent = ''; delete box.dataset.done
     const dueC = () => cents(charging.total) - charging.tenders.reduce((n, x) => n + cents(x.amount), 0)
     const cash = h('input.cash', { inputMode: 'decimal', placeholder: '0.00', autocomplete: 'off', attrs: { 'aria-label': 'Efectivo recibido' } })
@@ -234,7 +221,7 @@
       charging.tenders = r.tenders; paint(); P.say('Autorización liberada', 'ok')
     }
     async function voidCard(x) {
-      const approver = await supervisor(paidEl.parentElement)
+      const approver = await F.supervisor('sale.create', { into: paidEl.parentElement })
       if (!approver) return
       const r = await t('chargeTenderVoid', { attemptId: charging.attemptId, tenderId: x.tenderId, approver }, 'Tarjeta quitada (revierte el cargo en la terminal bancaria)')
       if (r) { charging.tenders = r.tenders; paint() }
@@ -280,8 +267,8 @@
   }
 
   // F03-B2: under an Edge the sale exists only when the Edge's verified ack says so. A good HTTP reply is not enough.
-  const EDGE_WHY = { INSUFFICIENT_STOCK: 'No hay existencias suficientes en la sucursal (otra caja vendio la ultima unidad)', PRICE_CHANGED: 'El precio cambio en el Edge: revisa el carrito', TAX_CHANGED: 'El impuesto cambio en el Edge: revisa el carrito',
-    ITEM_UNAVAILABLE: 'Un articulo ya no esta disponible', OPERATOR_NOT_AUTHORIZED: 'El operador no tiene permiso de venta', DISCOUNT_NOT_AUTHORIZED: 'El operador no puede aplicar descuentos', SESSION_CLOSED: 'La caja ya estaba cerrada en el Edge' }
+  const EDGE_WHY = { INSUFFICIENT_STOCK: 'No hay existencias suficientes en la sucursal (otra caja vendió la última unidad)', PRICE_CHANGED: 'El precio cambió en el Edge: revisa el carrito', TAX_CHANGED: 'El impuesto cambio en el Edge: revisa el carrito',
+    ITEM_UNAVAILABLE: 'Un artículo ya no está disponible', OPERATOR_NOT_AUTHORIZED: 'El operador no tiene permiso de venta', DISCOUNT_NOT_AUTHORIZED: 'El operador no puede aplicar descuentos', SESSION_CLOSED: 'La caja ya estaba cerrada en el Edge' }
   async function edgeConfirm(sale) {
     const box = $('chargebox'); box.hidden = false; box.textContent = ''; delete box.dataset.done
     box.append(el('div', { className: 'sub', textContent: 'Confirmando con el Edge...' }))
@@ -290,8 +277,8 @@
     if (res.state === 'CONFIRMED_EDGE') return { ...res.sale, state: 'CONFIRMED_EDGE' }
     box.textContent = ''
     if (res.state === 'VOIDED') {
-      box.append(el('div', { className: 'done bad' }, el('strong', { textContent: `El Edge rechazo la venta · Folio ${sale.folio} anulado` }),
-        el('div', { textContent: EDGE_WHY[res.code] ?? res.reason ?? res.code ?? 'Rechazada' }), el('div', { textContent: 'No se vendio nada: devuelve el efectivo recibido y no entregues la mercancia.' })),
+      box.append(el('div', { className: 'done bad' }, el('strong', { textContent: `El Edge rechazó la venta · Folio ${sale.folio} anulado` }),
+        el('div', { textContent: EDGE_WHY[res.code] ?? res.reason ?? res.code ?? 'Rechazada' }), el('div', { textContent: 'No se vendio nada: devuelve el efectivo recibido y no entregues la mercancía.' })),
         el('div', { className: 'row' }, btn('Entendido', () => { charging = null; box.hidden = true; box.textContent = ''; P.clear(); P.focusScan(); $('scan').focus() })))
       P.say('Venta rechazada por el Edge', 'bad'); window.runly.refresh(); return null
     }
@@ -356,7 +343,7 @@
     for (const x of (charging.tenders ?? []).filter((x) => HOLD.includes(x.method))) await invoke('tender_online', { action: 'release', args: { attemptId: charging.attemptId, tenderId: x.tenderId, method: x.method } }).catch(() => null)
     if ((charging.tenders ?? []).some((x) => !HOLD.includes(x.method))) {
       P.say('Hay un pago recibido (tarjeta o transferencia): revierte o devuelve el pago y pide a un supervisor que cancele', 'warn')
-      approver = await supervisor($('chargebox').querySelector('.ledger')); if (!approver) return
+      approver = await F.supervisor('sale.create', { into: $('chargebox').querySelector('.ledger') }); if (!approver) return
     }
     // A refused abandon keeps the sheet open with its reason: closing it would leave the attempt open, shown later as interrupted.
     if (!await t('chargeAbandon', { attemptId: charging.attemptId, approver, reason: approver ? 'Tarjeta revertida en la terminal bancaria' : undefined })) return
@@ -374,59 +361,84 @@
     if (await t('open', { opId: opId('open'), opening: v }, 'Caja abierta')) { done('open'); window.runly.refresh(); return true }
     return false
   }
-  $('tillOpen').onclick = async () => {
-    const v = await ask('Fondo inicial (ej. 500.00)', { value: '0.00' }); if (v == null) return
-    await openTill(v)
-  }
-  $('tillMove').onclick = async () => {
-    const kind = await ask('Tipo: E = entrada de efectivo, R = retiro'); if (!kind) return
-    const k = /^r/i.test(kind) ? 'OUT' : /^e/i.test(kind) ? 'IN' : null; if (!k) return P.say('Tipo no valido', 'bad')
-    const amount = await ask('Importe'); if (!amount) return
-    const reason = await ask('Motivo (obligatorio)'); if (!reason) return
-    const approver = k === 'OUT' ? await supervisor() : undefined
-    if (k === 'OUT' && !approver) return
-    if (await t('movement', { opId: opId(`mv-${k}-${amount}-${reason}`), kind: k, amount, reason, approver }, k === 'IN' ? 'Entrada registrada' : 'Retiro registrado')) { done(`mv-${k}-${amount}-${reason}`); showMovements(); window.runly.refresh() }
+  $('tillOpen').onclick = () => window.runlyAirflow.showOpening()
+  const act = (label, kind, onclick) => h(`button.btn.btn-${kind}.btn-lg`, { type: onclick ? 'button' : 'submit', onclick }, label)
+  const MOVE = { OPENING: 'Fondo inicial', IN: 'Entrada', OUT: 'Retiro', CORRECTION_IN: 'Corrección a favor', CORRECTION_OUT: 'Corrección en contra' }
+  const time = (ms) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
+
+  $('tillMove').onclick = () => {
+    let kind = 'IN'
+    const amount = F.amount('Importe'), reason = h('input', { maxLength: 200, autocomplete: 'off', placeholder: 'Por ejemplo, cambio para la caja' }), sup = F.supervisorFields('cash.movement')
+    const auth = h('div.panel', { hidden: true }, h('div.panel-head', {}, h('h3', {}, 'Un retiro lo autoriza un supervisor'), h('p.sub', {}, 'Debe ser otra persona, con su propio PIN.')), sup.node)
+    const ok = act('Registrar entrada', 'primary')
+    const pick = (k) => { kind = k; auth.hidden = k === 'IN'; ok.textContent = k === 'IN' ? 'Registrar entrada' : 'Registrar retiro'; ok.disabled = k === 'OUT' && !sup.any }
+    const form = h('form.stack', { noValidate: true, attrs: { 'aria-label': 'Registrar entrada o retiro' }, onsubmit: async (e) => {
+      e.preventDefault(); if (ok.disabled) return
+      const v = amount.input.value.trim(), why = reason.value.trim()
+      if (!cents(v)) { P.say('Escribe el importe, por ejemplo 200.00', 'bad'); return amount.input.focus() }
+      if (!why) { P.say('Escribe el motivo', 'bad'); return reason.focus() }
+      const approver = kind === 'OUT' ? sup.value : undefined
+      if (kind === 'OUT' && !approver) { P.say('Escribe el PIN de quien autoriza', 'bad'); return sup.pin.focus() }
+      const k = `mv-${kind}-${v}-${why}`; ok.disabled = true
+      const done1 = await t('movement', { opId: opId(k), kind, amount: v, reason: why, approver }, kind === 'IN' ? 'Entrada registrada' : 'Retiro registrado')
+      ok.disabled = false; sup.pin.value = ''
+      if (!done1) return
+      done(k); amount.input.value = reason.value = ''; amount.input.focus(); showMovements(); window.runly.refresh()
+    } }, F.choice('Qué quieres registrar', [['IN', 'Entra efectivo', 'arrow-down-left'], ['OUT', 'Sale efectivo', 'arrow-up-right']], 'IN', pick), amount.node, F.labeled('Motivo', reason), auth, h('div.acts', {}, ok))
+    $('tillform').append(form); amount.input.focus(); showMovements()
   }
   async function showMovements() {
-    const r = await t('movements'); if (!r) return
-    list(r.movements.map((m) => el('li', {}, el('span', { textContent: `${new Date(m.at).toLocaleTimeString('es-MX')} · ${{ OPENING: 'Fondo', SALE: `Venta ${m.folio ?? ''}`, IN: 'Entrada', OUT: 'Retiro', CORRECTION_IN: 'Correccion +', CORRECTION_OUT: 'Correccion -', REFUND_OUT: `Devolucion ${m.folio ?? ''} de ${m.saleFolio ?? ''}` }[m.kind] ?? m.kind}${m.reason && m.kind !== 'OPENING' ? ` · ${m.reason}` : ''}${m.approvedBy ? ' · autorizado' : ''}` }), el('strong', { textContent: `${['OUT', 'CORRECTION_OUT', 'REFUND_OUT'].includes(m.kind) ? '-' : ''}${m.amount}` }))))
+    const live = sheet.live(), r = await t('movements'); if (!r || !live()) return
+    const out = (m) => ['OUT', 'CORRECTION_OUT', 'REFUND_OUT'].includes(m.kind)
+    const what = (m) => (m.kind === 'SALE' ? `Venta ${m.folio ?? ''}` : m.kind === 'REFUND_OUT' ? `Devolución ${m.folio ?? ''} de ${m.saleFolio ?? ''}` : MOVE[m.kind] ?? m.kind)
+    list([h('li.list-title', {}, 'Efectivo de este turno'), ...r.movements.map((m) => h('li', {}, h('span.two', {}, h('b', {}, what(m)), h('small', {}, [time(m.at), m.kind !== 'OPENING' ? m.reason : null, m.approvedBy ? 'autorizado' : null].filter(Boolean).join(' · '))), h('strong', {}, `${out(m) ? '-' : ''}$${m.amount}`)))])
   }
-  $('tillClose').onclick = async () => {
-    const counted = await ask('Efectivo contado'); if (counted == null) return
-    const k = await t('count', { counted }); if (!k) return
-    const box = $('tillform'); box.textContent = ''
-    box.append(el('div', {}, `Esperado ${k.summary.expected} · Contado ${k.count.counted} · Diferencia ${k.difference}`),
-      el('div', { className: 'row' }, btn('Cerrar caja', async () => {
-        const reason = k.difference !== '0.00' ? await ask('Motivo de la diferencia (obligatorio)') : null
-        if (k.difference !== '0.00' && !reason) return
-        const approver = k.approvalRequired ? await supervisor() : undefined
-        if (k.approvalRequired && !approver) return
-        const r = await t('close', { opId: opId('close'), reason, approver }, 'Caja cerrada'); if (!r) return
-        done('close'); box.textContent = ''
-        const c = r.close
-        if (window.runlyDocs) { window.runlyDocs.showClose(r.sessionId); window.runly.refresh(); return }
-        list([el('li', {}, `Corte: fondo ${c.summary.opening} · ventas ${c.summary.cashSales} (${c.summary.salesCount}) · entradas ${c.summary.cashIn} · retiros ${c.summary.cashOut} · devoluciones ${c.summary.refundsOut ?? '0.00'} (${c.summary.refundsCount ?? 0}) · esperado ${c.summary.expected} · contado ${c.counted} · diferencia ${c.difference}`)])
-        window.runly.refresh()
-      }), btn('Volver a contar', async () => { if (await t('resume')) { box.textContent = ''; window.runly.refresh() } }, true)))
-    window.runly.refresh()
+
+  /** Leaves an unfinished count and lets the register sell again. */
+  async function resume() { if (await t('resume', {}, 'La caja sigue abierta')) { if ($('app').dataset.tool === 'tillClose') sheet.close(); window.runly.refresh() } }
+  $('tillClose').onclick = () => countForm()
+  function countForm() {
+    const amount = F.amount('Efectivo contado'), ok = act('Continuar', 'primary')
+    const form = h('form.stack', { noValidate: true, attrs: { 'aria-label': 'Contar el efectivo' }, onsubmit: async (e) => {
+      e.preventDefault(); if (ok.disabled) return
+      const v = amount.input.value.trim(); if (cents(v) == null) { P.say('Escribe cuánto efectivo contaste, por ejemplo 1500.00', 'bad'); return amount.input.focus() }
+      const live = sheet.live(); ok.disabled = true
+      const k = await t('count', { counted: v }); ok.disabled = false
+      if (k) { if (live()) review(k); window.runly.refresh() }
+    } }, h('p.lead', {}, 'Cuenta todos los billetes y monedas del cajón, incluido el fondo con el que abriste.'), amount.node,
+    h('div.acts', {}, session?.state === 'CLOSING' ? act('Seguir vendiendo', 'soft', resume) : null, ok))
+    $('tillform').replaceChildren(form); amount.input.focus()
   }
-  $('tillSales').onclick = async () => {
-    const folio = await ask('Folio (vacio = ultimas ventas)'); if (folio == null) return
-    const r = await t('sales', folio ? { folio } : { limit: 50 }); if (!r) return
-    list(r.sales.length ? r.sales.map((x) => { const li = el('li', { className: 'pick', tabIndex: 0 }, el('span', { textContent: `${x.folio} · ${new Date(x.at).toLocaleString('es-MX')} · ${SYNC[x.sync] ?? x.sync}` }), el('strong', { textContent: x.total })); li.onclick = () => receipt(x.saleId); li.onkeydown = (e) => { if (e.key === 'Enter') receipt(x.saleId) }; return li }) : [el('li', { textContent: 'Sin ventas' })])
+  /** What the register expected against what was counted; a difference needs a reason, and sometimes a supervisor. */
+  function review(k) {
+    const diff = k.difference !== '0.00', short = k.difference.startsWith('-')
+    const reason = h('input', { maxLength: 200, autocomplete: 'off', placeholder: 'Por ejemplo, un error al dar cambio' }), sup = k.approvalRequired ? F.supervisorFields('session.close') : null
+    const ok = act('Cerrar caja', 'primary'); if (sup && !sup.any) ok.disabled = true
+    const tile = (label, value, cls = '') => h(`div.tally${cls}`, {}, h('span', {}, label), h('strong', {}, value))
+    const form = h('form.stack', { noValidate: true, attrs: { 'aria-label': 'Revisar y cerrar caja' }, onsubmit: async (e) => {
+      e.preventDefault(); if (ok.disabled) return
+      const why = reason.value.trim(), approver = sup?.value ?? undefined
+      if (diff && !why) { P.say('Escribe el motivo de la diferencia', 'bad'); return reason.focus() }
+      if (sup && !approver) { P.say('Escribe el PIN de quien autoriza', 'bad'); return sup.pin.focus() }
+      const live = sheet.live(); ok.disabled = true
+      const r = await t('close', { opId: opId('close'), reason: diff ? why : null, approver }, 'Caja cerrada')
+      ok.disabled = false; if (sup) sup.pin.value = ''
+      if (!r) return
+      done('close'); window.runly.refresh()
+      if (live()) { $('tillform').replaceChildren(); window.runlyDocs.showClose(r.sessionId) }
+    } }, h('div.tallies', {}, tile('Debería haber', `$${k.summary.expected}`), tile('Contaste', `$${k.count.counted}`), tile(diff ? (short ? 'Falta' : 'Sobra') : 'Diferencia', `$${k.difference.replace('-', '')}`, diff ? '.bad' : '.ok')),
+    diff ? F.labeled('Motivo de la diferencia', reason) : h('p.lead', {}, 'El efectivo coincide. Ya puedes cerrar la caja.'),
+    sup ? h('div.panel', {}, h('div.panel-head', {}, h('h3', {}, 'La diferencia necesita autorización'), h('p.sub', {}, 'Otra persona con permiso escribe su PIN.')), sup.node) : null,
+    h('div.acts', {}, act('Seguir vendiendo', 'ghost', resume), act('Volver a contar', 'soft', countForm), ok))
+    $('tillform').replaceChildren(form); (diff ? reason : ok).focus()
   }
-  async function receipt(saleId) {
-    const r = await t('sale', { saleId }); if (!r) return
-    const rc = r.receipt
-    list([el('li', {}, el('strong', { textContent: `Folio ${rc.folio.text} · ${new Date(rc.issuedAt).toLocaleString('es-MX')}${r.receiptIntact ? '' : ' · INTEGRIDAD NO VERIFICADA'}` })),
-      ...rc.lines.map((l) => el('li', {}, el('span', { textContent: `${l.quantity} x ${l.snapshot.name}${l.snapshot.sku ? ` (${l.snapshot.sku})` : ''} @ ${l.snapshot.unitPrice}${l.discountAmount !== '0' ? ` desc. ${l.discountAmount}` : ''}` }), el('strong', { textContent: l.totalAmount }))),
-      el('li', {}, `Subtotal ${rc.totals.netBase} · Impuestos ${rc.totals.taxAmount} · Total ${rc.totals.totalAmount} · ${payText(rc.payments)}`),
-      el('li', { className: 'sub', textContent: rc.notice }), el('li', {}, el('span', { textContent: `Devoluciones: ${{ NONE: 'ninguna', PARTIAL: 'parcial', FULL: 'total' }[r.refundState] ?? '-'}` }), btn('Devolver (F12)', () => window.runlyRefund?.start(saleId), true))])
-  }
+  const INCIDENT = { CASH_SHORTAGE: 'Faltó efectivo en el corte', CASH_SURPLUS: 'Sobró efectivo en el corte', CHARGE_ABANDONED_WITH_CARD: 'Venta cancelada con un pago ya recibido', CHARGE_INTERRUPTED_ABANDONED: 'Cobro interrumpido que no se cobró', CARD_TENDER_VOIDED: 'Pago con tarjeta quitado de una venta', ONLINE_TENDER_RELEASED: 'Crédito o puntos liberados',
+    REFUND_ATTEMPT_CONFLICT: 'Devolución repetida con datos distintos', REFUND_INTERRUPTED_ABANDONED: 'Devolución interrumpida que no se hizo', EDGE_REFUND_CASH_UNCERTAIN: 'Efectivo de una devolución sin confirmar', EDGE_REFUND_CASH_HANDOVER: 'Entrega de efectivo por revisar' }
   $('tillIncidents').onclick = async () => {
-    const r = await t('incidents'); if (!r) return
-    list(r.incidents.length ? r.incidents.map((x) => el('li', { textContent: `${new Date(x.at).toLocaleString('es-MX')} · ${x.kind} · ${x.detail.difference ?? ''} ${x.detail.reason ?? x.detail.note ?? ''} ${x.detail.outcome ?? ''}` })) : [el('li', { textContent: 'Sin incidencias' })])
+    const live = sheet.live(), r = await t('incidents'); if (!r || !live()) return
+    list(r.incidents.length ? r.incidents.map((x) => h('li', {}, h('span.two', {}, h('b', {}, INCIDENT[x.kind] ?? (/HANDOVER|DELIVER/.test(x.kind) ? 'Entrega de efectivo por revisar' : x.kind)), h('small', {}, [new Date(x.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }), x.detail.reason ?? x.detail.note].filter(Boolean).join(' · '))), x.detail.difference ?? x.detail.amount ? h('strong', {}, `$${x.detail.difference ?? x.detail.amount}`) : null)) : [none('circle-check', 'Sin incidencias', 'Aquí verás faltantes, sobrantes y cobros cancelados.')])
   }
+  const none = (ic, title, text) => h('li.none', {}, window.RunlyPosUI.empty(ic, title, text))
   $('switchOp').onclick = async () => { await invoke('identity_logout').catch(() => null); P.clear(); window.runly.refresh() }
   $('charge').onclick = () => openCharge(P.current)
 
@@ -438,5 +450,5 @@
     if (keys[e.key]) { e.preventDefault(); keys[e.key]() }
   })
   window.runlyRefreshed.push(refreshTill)
-  window.runlyTill = { charge: (c) => openCharge(c), busy: () => !!charging, dismissDone, till, get status() { return status }, get session() { return session }, open: openTill }
+  window.runlyTill = { charge: (c) => openCharge(c), busy: () => !!charging, dismissDone, till, get status() { return status }, get session() { return session }, open: openTill, resume }
 })()

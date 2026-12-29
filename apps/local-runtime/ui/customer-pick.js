@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id)
   const P = window.runlyPos
   const button = $('customerBtn')
-  let enabled = false, row = null
+  let enabled = false
 
   /** The button shows only where the instance imports customers (the grant says so) and the sale can still change. */
   function update(c) {
@@ -19,16 +19,14 @@
     enabled = r?.enabled === true
     update(P.current)
   }
-  const close = () => { row?.remove(); row = null; P.focusScan() }
-
   async function choose(c, customerId) {
     const r = await P.run('setCustomer', { cartId: c.cartId, customerId })
     if (r) { P.render(r); P.say(customerId ? `Cliente: ${r.customer?.name ?? ''}` : 'Venta sin cliente', 'ok') }
-    close(); window.runlyAirflow?.closeSheet()
+    window.runlySheet.close()
   }
   async function open() {
     const c = await P.ensureCart(); if (!c) return
-    close()
+    if (!window.runlySheet.open('customer')) return
     const input = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Nombre del cliente', attrs: { 'aria-label': 'Buscar cliente' } })
     const list = h('ul.pick-list', { attrs: { 'aria-label': 'Clientes' } })
     const search = async () => {
@@ -40,10 +38,8 @@
     }
     let timer = null
     input.oninput = () => { clearTimeout(timer); timer = setTimeout(search, 150) }
-    input.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); window.runlyAirflow?.closeSheet() } if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button.pick')?.click() } }
-    row = h('div.panel', { attrs: { 'aria-label': 'Cliente de la venta' } },
-      h('div.row', {}, h('strong', {}, 'Cliente de la venta'), c.customer ? btn('Quitar cliente', () => choose(c, null), { icon: 'user-round-x' }) : null, btn('Cancelar', () => { close(); window.runlyAirflow?.closeSheet() })),
-      input, list)
+    input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button.pick')?.click() } }
+    const row = h('div.stack', {}, window.runlyForms.labeled('Nombre del cliente', input, { name: 'Buscar cliente' }), c.customer ? h('div.note.calm', {}, h('span', {}, `Ahora: ${c.customer.name}`), btn('Quitar cliente', () => choose(c, null), { icon: 'user-round-x' })) : null, list)
     row.dataset.scanSensitive = '1' // a barcode read never types into the customer search
     $('tillform').append(row); input.focus(); search()
   }

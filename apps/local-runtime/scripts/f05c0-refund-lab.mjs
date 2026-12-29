@@ -174,7 +174,7 @@ try {
   await kill(); B.faults.offline = true
   await launch()
   await login(B.users.supervisor, PIN.supervisor)
-  const dev = await PR('peripheralSave', { kind: 'SCALE', name: 'Bascula mostrador', target: 'LABSCALE1', options: OPTS })
+  const dev = await PR('peripheralSave', { kind: 'SCALE', name: 'Báscula mostrador', target: 'LABSCALE1', options: OPTS })
   step('N2. a supervisor registers the simulated scale', dev.ok, JSON.stringify(dev.v ?? dev.e).slice(0, 160))
   await login(B.users.cashier, PIN.cashier)
   must(await T('open', { opId: crypto.randomUUID(), opening: '500.00' }), 'till open')

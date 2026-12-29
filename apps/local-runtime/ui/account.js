@@ -40,10 +40,11 @@
     const p1 = field('PIN nuevo', { type: 'password', inputMode: 'numeric', maxLength: 12, required: true }, '6 a 12 números, no todos iguales.'), p2 = field('Repite el PIN', { type: 'password', inputMode: 'numeric', maxLength: 12, required: true })
     who.input.value = (users.find((u) => !u.enrolled) ?? users[0])?.userId ?? ''
     const a = account()
-    open({ ic: 'key-round', title: 'Crear o cambiar un PIN', text: 'Un administrador lo autoriza con su cuenta. Hace falta internet.', body: [who.node, p1.node, p2.node, a.user.node, a.pass.node], action: 'Guardar PIN', submit: async () => {
+    open({ ic: 'key-round', title: 'Crear o cambiar un PIN', text: 'Un administrador lo autoriza con su cuenta. Hace falta internet.', body: [who.node, h('div.pair', {}, p1.node, p2.node), h('div.pair', {}, a.user.node, a.pass.node)], action: 'Guardar PIN', submit: async () => {
       if (!window.runlyPin.valid(p1.input.value)) throw new Error('PIN_FORMAT')
       if (p1.input.value !== p2.input.value) throw new Error('PIN_DIFFERENT')
       await invoke('identity_enroll', { identifier: a.user.input.value.trim(), password: a.pass.input.value, userId: who.input.value, pin: p1.input.value })
+      window.runlyLogin.remember(who.input.value, p1.input.value.length)
       for (const f of [p1, p2, a.pass]) f.input.value = ''
       done(after)
     } })

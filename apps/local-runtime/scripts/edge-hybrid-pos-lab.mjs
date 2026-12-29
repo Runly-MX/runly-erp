@@ -273,12 +273,12 @@ try {
     await p.evaluate(() => { window.runlyPos.clear(); return window.runly.refresh() })
     if (await p.locator('#tillRefund').count()) await tap(p, '#tillRefund'); else await p.keyboard.press('F12')
     await p.getByLabel('Folio de la venta', { exact: true }).fill(hFolio); await p.getByLabel('Folio de la venta', { exact: true }).press('Enter')
-    if (!await until(async () => (await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)) throw new Error('REFUND_LOOKUP_FAILED ' + (await p.locator('#posmsg').textContent().catch(() => '')))
+    if (!await until(async () => (await p.getByRole('button', { name: 'Confirmar devolución (Enter)', exact: true }).count()) > 0, 15000)) throw new Error('REFUND_LOOKUP_FAILED ' + (await p.locator('#posmsg').textContent().catch(() => '')))
     await p.locator('#refundbox input[inputmode=decimal]').first().waitFor({ timeout: 8000 })
     await p.locator('#refundbox input[inputmode=decimal]').first().fill(qty)
     // Under an Edge the button turns on only after the Edge quotes the amount: if it never does, say why (the panel's own text).
-    if (!await until(async () => p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).isEnabled(), 20000, 200)) throw new Error('REFUND_QUOTE_FAILED ' + (await p.locator('#refundbox [role=status]').first().textContent().catch(() => '')) + ' | ' + (await p.locator('#posmsg').textContent().catch(() => '')))
-    await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
+    if (!await until(async () => p.getByRole('button', { name: 'Confirmar devolución (Enter)', exact: true }).isEnabled(), 20000, 200)) throw new Error('REFUND_QUOTE_FAILED ' + (await p.locator('#refundbox [role=status]').first().textContent().catch(() => '')) + ' | ' + (await p.locator('#posmsg').textContent().catch(() => '')))
+    await p.getByRole('button', { name: 'Confirmar devolución (Enter)', exact: true }).click()
     await uiApproveH(t)
     const text = await until(async () => { const x = await p.locator('#refundbox').textContent(); return /confirmada por Edge|no se pudo|rechaz|excede|supera|REFUND_/i.test(x) ? x : null }, 25000, 200)
     return { text: (text ?? '').replace(/\s+/g, ' ').slice(0, 140), confirmed: /confirmada por Edge/.test(text ?? '') }
@@ -322,12 +322,12 @@ try {
     if (await handover.isVisible().catch(() => false)) { await handover.click(); await sleep(300) }
     if (await p.locator('#tillRefund').count()) await tap(p, '#tillRefund'); else await p.keyboard.press('F12')
     await p.getByLabel('Folio de la venta', { exact: true }).fill(rhFolio); await p.getByLabel('Folio de la venta', { exact: true }).press('Enter')
-    const lookedUp = await until(async () => (await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)
+    const lookedUp = await until(async () => (await p.getByRole('button', { name: 'Confirmar devolución (Enter)', exact: true }).count()) > 0, 15000)
     if (!lookedUp) return { stage: 'lookup', confirmed: false, text: ((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 120) }
     if (!(await p.getByRole('button', { name: 'Cancelar venta completa', exact: true }).count())) return { stage: 'no-cancel-button', confirmed: false, text: ((await p.locator('#refundbox').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 120) }
     await p.getByRole('button', { name: 'Cancelar venta completa', exact: true }).click()
-    if (!(await until(async () => await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).isEnabled(), 30000, 200))) return { stage: 'quote', confirmed: false, text: `QUOTE_NOT_READY status=${((await p.locator('#refundbox [role=status]').first().textContent().catch(() => '')) ?? '').slice(0, 160)} posmsg=${((await p.locator('#posmsg').textContent().catch(() => '')) ?? '').slice(0, 160)}` } // Edge quote after "Cancelar venta completa" is asynchronous: wait for it, report if it never comes
-    await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
+    if (!(await until(async () => await p.getByRole('button', { name: 'Confirmar devolución (Enter)', exact: true }).isEnabled(), 30000, 200))) return { stage: 'quote', confirmed: false, text: `QUOTE_NOT_READY status=${((await p.locator('#refundbox [role=status]').first().textContent().catch(() => '')) ?? '').slice(0, 160)} posmsg=${((await p.locator('#posmsg').textContent().catch(() => '')) ?? '').slice(0, 160)}` } // Edge quote after "Cancelar venta completa" is asynchronous: wait for it, report if it never comes
+    await p.getByRole('button', { name: 'Confirmar devolución (Enter)', exact: true }).click()
     await uiApproveH(t)
     const text = await until(async () => { const x = await p.locator('#refundbox').textContent(); return /confirmada por Edge|no se pudo|rechaz|ya fue|REFUND_/i.test(x) ? x : null }, 25000, 200)
     const dom = text ? '' : await p.evaluate(() => { const b = document.querySelector('#refundbox'); return JSON.stringify({ buttons: [...b.querySelectorAll('button')].map((x) => `${x.textContent.trim().slice(0, 28)}${x.disabled ? '(off)' : ''}`), inputs: [...b.querySelectorAll('input,select')].map((x) => `${x.getAttribute('aria-label') ?? x.type}=${String(x.value).slice(0, 12)}`), status: b.querySelector('[role=status]')?.textContent?.slice(0, 80) }) }).catch(() => '')
@@ -416,14 +416,14 @@ try {
   const auto = cur ? await D1('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'AUTO', version: cur.version }) : { ok: false, e: 'NO_PRINTER_CONFIG' }
   // The drawer through the Device Hub screen (same clicks as the F04-B lab).
   await tap(T1.page, '#tillPrinter'); await T1.page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(400)
-  await T1.page.click('#devicesHub button[role="tab"]:has-text("Cajon de dinero")'); await sleep(500)
+  await T1.page.click('#devicesHub button[role="tab"]:has-text("Cajón de dinero")'); await sleep(500)
   if (lan) await T1.page.selectOption('#devicesHub select[aria-label="Impresora asociada"]', lan.deviceId)
-  await T1.page.click('#devicesHub button:has-text("Configurar cajon")')
+  await T1.page.click('#devicesHub button:has-text("Configurar cajón")')
   const drawer = await until(async () => ((await D1('deviceRegistry')).v?.devices ?? []).find((d) => d.kind === 'DRAWER'), 8000)
   const contState = (await T1.inv('edge_contingency_status')).v?.state ?? (await T1.inv('identity_status')).v?.contingency?.state
   step('HP1. register 1 (Edge down, contingency active) gets a LAN printer for sales, AUTO printing and a cash drawer wired to it through the Device Hub (screen for the drawer, Hub commands for the printer); a supervisor configures it',
     !!lan && roleOk && auto.v?.ok !== false && !!auto.v && drawer?.parentDeviceId === lan?.deviceId && drawer?.openOn?.includes('SALE'), `lan=${lan?.deviceId?.slice(0, 8)} role=${roleOk} auto=${why(auto)} drawer=${JSON.stringify(drawer ?? null).slice(0, 120)} cont=${contState}`)
-  await T1.page.locator('#tillform button:has-text("Cerrar")').first().click() // F04-C: an open Device Hub blocks reads into the sale
+  await T1.page.click('#sheetClose') // F04-C: an open Device Hub blocks reads into the sale
   for (const t of [T1, T2]) { await t.page.keyboard.press('Escape'); await t.page.evaluate(() => { const b = document.getElementById('refundbox'); if (b) { b.hidden = true; b.textContent = '' } }) } // CP4H: close the refund panels left open by the refund block
   await as(B.users.cashier, PIN.cashier)
   const salesN = async () => (await till(T1, 'sales', { limit: 200 })).v?.sales ?? []

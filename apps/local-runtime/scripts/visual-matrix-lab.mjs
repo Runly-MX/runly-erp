@@ -49,12 +49,12 @@ const inv = (c, a) => page.evaluate(([c, a]) => window.runly.invoke(c, a ?? {}).
 const login = async () => { await inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); await page.evaluate(() => window.runly.refresh()); await sleep(500) }
 const lines = () => page.evaluate(() => window.runlyPos.current?.lines?.length ?? 0)
 /** Theme and control size through the real Más > Apariencia controls, as a cashier sets them. */
-const NAMES = { light: 'Claro', dark: 'Oscuro', compact: 'Compacto', standard: 'Estándar', touch: 'Táctil' }
+const NAMES = { light: 'Claro', dark: 'Oscuro', compact: 'Compacto', standard: 'Normal', touch: 'Grande' }
 async function prefs(theme, density) {
   await page.evaluate(() => document.querySelector('#nav button[data-go=more]').click())
   const d = page.locator('#moreDialog')
   await d.getByRole('radiogroup', { name: 'Tema' }).getByRole('radio', { name: NAMES[theme], exact: true }).click()
-  await d.getByRole('radiogroup', { name: 'Tamaño de controles' }).getByRole('radio', { name: NAMES[density], exact: true }).click()
+  await d.getByRole('radiogroup', { name: 'Tamaño de los botones' }).getByRole('radio', { name: NAMES[density], exact: true }).click()
   await page.evaluate(() => document.getElementById('moreDialog').close())
   await sleep(150)
 }

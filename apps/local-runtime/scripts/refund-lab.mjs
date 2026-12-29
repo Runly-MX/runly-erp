@@ -160,7 +160,7 @@ try {
   await p1.waitForSelector('#refundbox li input', { timeout: 10000 })
   await p1.locator('#refundbox li input').first().fill('1')
   await shot('t1', 'refund-panel')
-  await p1.getByRole('button', { name: /Confirmar devolucion/ }).click()
+  await p1.getByRole('button', { name: /Confirmar devolución/ }).click()
   await p1.locator('#refundbox select[aria-label="Supervisor"]').selectOption(B.users.supervisor)
   await p1.fill('#refundbox input[type=password]', PIN.supervisor); await p1.keyboard.press('Enter')
   const uiDone = await until(async () => (await p1.locator('#refundbox .done').count()) > 0, 15000)

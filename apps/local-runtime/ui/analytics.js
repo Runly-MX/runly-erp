@@ -9,8 +9,8 @@
   const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
   const PERIODS = {
     today: ['Hoy', () => [startOfDay(new Date()), null]],
-    d7: ['7 dias', () => { const d = startOfDay(new Date()); d.setDate(d.getDate() - 6); return [d, null] }],
-    d30: ['30 dias', () => { const d = startOfDay(new Date()); d.setDate(d.getDate() - 29); return [d, null] }],
+    d7: ['7 días', () => { const d = startOfDay(new Date()); d.setDate(d.getDate() - 6); return [d, null] }],
+    d30: ['30 días', () => { const d = startOfDay(new Date()); d.setDate(d.getDate() - 29); return [d, null] }],
     month: ['Este mes', () => { const d = startOfDay(new Date()); d.setDate(1); return [d, null] }],
   }
   let period = 'today'
@@ -25,27 +25,26 @@
     return { from: from.getTime(), to: to.getTime() }
   }
   const stat = (label, value, sub) => el('div', { className: 'panel' }, el('span', { className: 'sub', textContent: label }), el('strong', { className: 'tot', textContent: value }), ...(sub ? [el('span', { className: 'sub', textContent: sub })] : []))
-  const section = (title, rows, empty) => [el('li', {}, el('strong', { textContent: title })), ...(rows.length ? rows : [el('li', { className: 'sub', textContent: empty })])]
+  const section = (title, rows, empty) => [el('li', { className: 'list-title', textContent: title }), ...(rows.length ? rows : [el('li', { className: 'sub', textContent: empty })])]
   const line = (left, right) => el('li', {}, el('span', { textContent: left }), el('strong', { textContent: right }))
 
   function render(a) {
     last = a
     const c = a.current, s = a.scope
     const out = $('tillout'); out.textContent = ''
-    const head = el('li', {}, el('span', { className: 'pill warn', textContent: s.restrictedToOwn ? 'Información local · solo tus operaciones' : 'Información local de esta caja' }),
-      el('span', { className: 'sub', textContent: ` ${s.note}` }))
+    const head = el('li', {}, el('span', { className: 'pill warn', textContent: s.restrictedToOwn ? 'Información local · solo tus operaciones' : 'Información local de esta caja' }))
     out.append(head)
     const sync = []
     if (s.pendingSync > 0) sync.push(`${s.pendingSync} operaciones pendientes de sincronizar: las cifras pueden cambiar al consolidar`)
-    if (s.attention > 0) sync.push(`${s.attention} requieren atencion`)
-    if (s.capped) sync.push('periodo demasiado grande: acota las fechas, el resultado esta incompleto')
+    if (s.attention > 0) sync.push(`${s.attention} requieren atención`)
+    if (s.capped) sync.push('periodo demasiado grande: elige menos días, el resultado está incompleto')
     sync.push(s.lastSyncAt ? `última sincronización ${new Date(s.lastSyncAt).toLocaleString('es-MX')}` : 'sin sincronización registrada')
     out.append(el('li', { className: 'sub', textContent: sync.join(' · ') }))
-    const grid = el('li', { className: 'row' },
+    const grid = el('li', { className: 'stats' },
       stat('Ventas netas', c.netTotal, `Brutas ${c.salesTotal}`), stat('Transacciones', String(c.transactions), `Ticket promedio ${c.avgTicket ?? '-'}`),
       stat('Descuentos', c.discounts), stat('Devoluciones', c.returns.total, `${c.returns.documents} documentos`), stat('Cancelaciones', c.cancellations.total, `${c.cancellations.documents} documentos`), stat('Impuestos (netos)', c.netTax))
-    out.append(grid, el('li', { className: 'sub', textContent: `Costo y utilidad: no disponible en caja. ${a.cost.reason}` }))
-    out.append(...section('Ventas por dia', a.series.map((d) => line(`${d.key} · ${d.transactions} trans.`, d.netTotal)), 'Sin ventas en el periodo'))
+    out.append(grid, el('li', { className: 'sub', textContent: `Costo y utilidad: se consultan en Runly.` }))
+    out.append(...section('Ventas por día', a.series.map((d) => line(`${new Date(`${d.key}T12:00:00`).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.transactions} ${d.transactions === 1 ? 'venta' : 'ventas'}`, d.netTotal)), 'Sin ventas en el periodo'))
     out.append(...section('Formas de pago', a.payments.map((p) => line(METHODS[p.method] ?? p.method, `cobrado ${p.collected} · devuelto ${p.refunded} · neto ${p.net}`)), 'Sin cobros'))
     out.append(...section('Productos', a.topProducts.map((p) => line(p.label || p.key, `${Number(p.net)} ${UNITS[p.unit] ?? p.unit} · ${p.netTotal}`)), 'Sin productos vendidos'))
     out.append(...section('Cantidades por unidad', a.quantities.map((q) => line(UNITS[q.unit] ?? q.unit, `vendidas ${Number(q.sold)} · devueltas ${Number(q.returned)} · neto ${Number(q.net)}`)), 'Sin cantidades'))
@@ -58,8 +57,8 @@
   function csv() {
     if (!last) return
     const a = last, c = a.current
-    const rows = [['Reporte', 'Analitica local de la caja'], ['Periodo', `${new Date(a.from).toLocaleDateString('es-MX')} a ${new Date(a.to - 1).toLocaleDateString('es-MX')}`], ['Alcance', `Local (terminal ${a.scope.terminalId})${a.scope.partial ? ' - parcial' : ''}${a.scope.pendingSync ? `, ${a.scope.pendingSync} operaciones pendientes de sincronizar` : ''}`], [],
-      ['Dia', 'Transacciones', 'Brutas', 'Descuentos', 'Impuestos', 'Devoluciones', 'Cancelaciones', 'Netas (c/imp.)'],
+    const rows = [['Reporte', 'Analítica local de la caja'], ['Periodo', `${new Date(a.from).toLocaleDateString('es-MX')} a ${new Date(a.to - 1).toLocaleDateString('es-MX')}`], ['Alcance', `Local (terminal ${a.scope.terminalId})${a.scope.partial ? ' - parcial' : ''}${a.scope.pendingSync ? `, ${a.scope.pendingSync} operaciones pendientes de sincronizar` : ''}`], [],
+      ['Día', 'Transacciones', 'Brutas', 'Descuentos', 'Impuestos', 'Devoluciones', 'Cancelaciones', 'Netas (c/imp.)'],
       ...a.series.map((d) => [d.key, d.transactions, d.grossSales, d.discounts, d.tax, d.returns.total, d.cancellations.total, d.netTotal]),
       ['Total', c.transactions, c.grossSales, c.discounts, c.tax, c.returns.total, c.cancellations.total, c.netTotal], [],
       ['Producto', 'Unidad', 'Vendido', 'Devuelto', 'Neto', 'Venta neta (c/imp.)'], ...a.topProducts.map((p) => [p.label, p.unit, p.sold, p.returned, p.net, p.netTotal])]
@@ -69,17 +68,19 @@
   }
 
   async function load() {
+    const live = window.runlySheet.live()
     try {
       const a = await invoke('pos_till', { action: 'analytics', args: range() })
+      if (!live()) return
       if (a?.ok === false) { P.say(P.explain(a), 'bad'); return }
       render(a)
     } catch (e) { P.say(P.explain(e), 'bad') }
   }
   $('tillAnalytics').onclick = () => {
     const f = $('tillform'); f.textContent = ''
-    f.append(el('div', { className: 'row' }, el('strong', { textContent: 'Analitica de esta caja' }),
+    f.append(el('div', { className: 'row' },
       ...Object.entries(PERIODS).map(([k, [label]]) => { const b = btn(label, () => { period = k; [...f.querySelectorAll('[data-period]')].forEach((x) => x.classList.toggle('secondary', x.dataset.period !== k)); load() }, k !== period); b.dataset.period = k; return b }),
-      btn('Exportar CSV', csv), btn('Imprimir', () => window.print()), btn('Cerrar', () => { f.textContent = ''; $('tillout').textContent = '' })))
+      btn('Exportar CSV', csv), btn('Imprimir', () => window.print())))
     load()
   }
 })()

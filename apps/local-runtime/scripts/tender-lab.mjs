@@ -197,7 +197,7 @@ try {
   const hold10 = await review({ kind: 'CREDIT', state: 'CONFIRMED' })
   await abandon()
   const closed10 = await until(async () => page.locator('#chargebox').isHidden(), 8000)
-  const supervisor10 = await page.locator('input[aria-label="ID de supervisor"]').count()
+  const supervisor10 = await page.locator('select[aria-label="Supervisor"]').count()
   step('U10. cancelling a sale that holds only a credit authorization asks no supervisor and releases the hold at the central (REJECTED)', Boolean(hold10) && closed10 && supervisor10 === 0 && (await review({ id: hold10?.id }))?.state === 'REJECTED', `${(await review({ id: hold10?.id }))?.state}`)
 
   // ---- U11. Lost answer, then the register restarts mid-charge: the central kept a hold the register never heard of.
@@ -209,9 +209,9 @@ try {
   const lost11 = await review({ kind: 'CREDIT', state: 'CONFIRMED' })
   const att11 = (await T('attempts')).v?.attempts?.at(-1)?.cartId?.slice(-6)
   await kill(); await launch(); await login()
-  await page.click(`#tillalert .row:has-text("${att11}") button:has-text("No se cobro")`)
-  await page.fill('#tillalert input[aria-label="Motivo (obligatorio)"]', 'El cliente se fue; la caja se reinicio')
-  await page.press('#tillalert input[aria-label="Motivo (obligatorio)"]', 'Enter')
+  await page.click(`#tillalert .row:has-text("${att11}") button:has-text("No se cobró")`)
+  await page.fill('#tillalert input[aria-label="¿Por qué no se cobró?"]', 'El cliente se fue; la caja se reinicio')
+  await page.press('#tillalert input[aria-label="¿Por qué no se cobró?"]', 'Enter')
   await until(async () => !(await T('attempts')).v?.attempts?.some((a) => a.interrupted), 10000)
   await syncNow()
   const after11 = await until(async () => { const r = await review({ id: lost11?.id }); return r?.state === 'REJECTED' && r }, 20000)
@@ -229,8 +229,8 @@ try {
   const g13 = (await cartCmd('get', { cartId: c13.cartId })).v
   await page.evaluate((x) => window.runlyPos.render(x), g13)
   await page.evaluate(() => window.runlyAirflow.openSheet())
-  await page.click('#tillQuotes')
-  await page.click('#tillout button:has-text("Cotizar esta venta")')
+  await tap(page, '#tillQuotes')
+  await page.click('#tillbar button:has-text("Cotizar esta venta")')
   const q13 = await until(() => B.db.posQuote.findFirst({ where: { companyId: A }, orderBy: { number: 'desc' } }), 15000)
   await shot('quote-list')
   step('U13. "Cotizar esta venta" creates the quote at the central with today\'s price (DRAFT, the cart total)', q13?.status === 'DRAFT' && Number(q13.totalAmount).toFixed(2) === g13.totals.totalAmount, `${q13?.status} ${q13?.totalAmount} vs ${g13.totals.totalAmount}`)
@@ -238,7 +238,7 @@ try {
 
   // ---- U14. The price rises; charging the quote keeps the quoted price and uses the quote once ----
   await B.db.catalogProduct.update({ where: { id: P3.id }, data: { price: Number(P3.price) + 50 } })
-  await page.click('#tillQuotes')
+  await tap(page, '#tillQuotes')
   await page.click(`#tillout li:has-text("Cotización ${q13?.number} ") button:has-text("Cobrar")`)
   const pinned14 = await until(async () => { const c = await page.evaluate(() => window.runlyPos.current); return c?.lines?.[0]?.quote && c }, 10000)
   const locked14 = await cartCmd('setQty', { cartId: pinned14?.cartId, lineId: pinned14?.lines?.[0]?.lineId, qty: 3 })
@@ -255,7 +255,7 @@ try {
 
   // ---- U15. A charged quote cannot be charged again (the central says so, the list offers no "Cobrar") ----
   await page.evaluate(() => window.runlyAirflow.openSheet())
-  await page.click('#tillQuotes')
+  await tap(page, '#tillQuotes')
   await page.waitForSelector(`#tillout li:has-text("Cotización ${q13?.number} ")`, { timeout: 10000 })
   const row15 = page.locator(`#tillout li:has-text("Cotización ${q13?.number} ")`)
   const again15 = await inv('quote_online', { action: 'get', args: { quoteId: q13?.id } })

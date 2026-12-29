@@ -157,7 +157,7 @@ try {
   await kill(); B.faults.offline = true
   await launch()
   await login(B.users.supervisor, PIN.supervisor)
-  const dev = await PR('peripheralSave', { kind: 'SCALE', name: 'Bascula mostrador', target: 'LABSCALE1', options: OPTS })
+  const dev = await PR('peripheralSave', { kind: 'SCALE', name: 'Báscula mostrador', target: 'LABSCALE1', options: OPTS })
   step('N2. a supervisor registers the simulated scale', dev.ok, JSON.stringify(dev.v ?? dev.e).slice(0, 160))
   await login(B.users.cashier, PIN.cashier)
   must(await T('open', { opId: crypto.randomUUID(), opening: '500.00' }), 'till open')
@@ -216,7 +216,7 @@ try {
   const r3 = await tryQty('0.855')
   step('C3. an increment-incompatible quantity (0.855, step 0.010) is refused with the multiple-of-step message and nothing is added', r3.unchanged && /multiplo del incremento/i.test(r3.msg), r3.msg)
   const r4 = await tryQty('0.04')
-  step('C4. below the minimum (0.04 < 0.050) is refused with the minimum message and nothing is added', r4.unchanged && /menor que el minimo/i.test(r4.msg), r4.msg)
+  step('C4. below the minimum (0.04 < 0.050) is refused with the minimum message and nothing is added', r4.unchanged && /menor que el mínimo/i.test(r4.msg), r4.msg)
   await capRow().fill('0.850'); await page.waitForFunction(() => /Importe: \$76\.42/.test(document.querySelector('[data-scan-sensitive]')?.innerText ?? ''), null, { timeout: 5000, polling: 'raf' })
   const shown = await page.locator('[data-scan-sensitive]').innerText()
   step('C5. the capture row shows unit, price per unit, availability, increment and amount before adding', /kg/.test(shown) && /89\.9/.test(shown) && /Disponible en esta caja: 5 kg/.test(shown) && /incremento 0\.010/.test(shown) && /Importe: \$76\.42/.test(shown), shown.replace(/\s+/g, ' ').slice(0, 200))
@@ -227,11 +227,11 @@ try {
   // ---- D. the mandatory scenario: 0.850 kg on the scale, offline ----
   await scan(got.KG.sku)
   SIM.set('LABSCALE1', { mode: 'DYNAMIC', value: '0.850', unit: 'kg' })
-  await page.click('button:has-text("Leer bascula")')
+  await page.click('button:has-text("Leer báscula")')
   await page.waitForFunction(() => /no estable|movimiento/i.test(document.querySelector('[data-scan-sensitive] .sub.bad')?.textContent ?? ''), null, { timeout: 5000, polling: 'raf' })
   step('D1. an unstable reading cannot be applied (button disabled, refusal shown, no line added)', (await page.locator('button:has-text("Aplicar peso")').isDisabled()) && (await lines()) === 0, await badText())
   SIM.set('LABSCALE1', { mode: 'STABLE', value: '0.850', unit: 'kg' })
-  await page.click('button:has-text("Leer bascula")'); await applyEnabled() // the button re-enables only when the NEW reading is stable (the old text also says SIMULADA)
+  await page.click('button:has-text("Leer báscula")'); await applyEnabled() // the button re-enables only when the NEW reading is stable (the old text also says SIMULADA)
   const okRead = await page.locator('[data-scan-sensitive]').innerText()
   step('D2. a stable reading shows its origin as SIMULATED and stays pending until the operator applies it', /0\.85/.test(okRead) && /SIMULADA/.test(okRead) && !/no se puede aplicar/.test(okRead) && (await lines()) === 0 && !(await page.locator('button:has-text("Aplicar peso")').isDisabled()), okRead.replace(/\s+/g, ' ').slice(-170))
   await sleep(3500) // the product's own 3 s validity window must elapse; this is the thing under test, not a response time
@@ -239,7 +239,7 @@ try {
   // Only the POS message line: the capture row keeps the (older) unstable-reading text of D1, which would satisfy the check by itself.
   const staleMsg = await page.waitForFunction(() => { const m = document.getElementById('posmsg'); return m.classList.contains('bad') && m.textContent.trim() ? m.textContent.trim() : false }, null, { timeout: 3000, polling: 'raf' }).then((h) => h.jsonValue()).catch(() => '')
   step('D3. a reading older than its 3 s validity is refused even though it was stable (refusal shown, no line)', (await lines()) === 0 && /caduc/i.test(staleMsg), staleMsg)
-  await page.click('button:has-text("Leer bascula")'); await applyEnabled()
+  await page.click('button:has-text("Leer báscula")'); await applyEnabled()
   await page.click('button:has-text("Aplicar peso")'); await page.waitForFunction(() => document.querySelectorAll('#lines li').length === 1, null, { timeout: 5000 })
   const kgCart = await curCart()
   const after = must(await cartCmd('get', { cartId: kgCart }), 'cart get').v
@@ -342,7 +342,7 @@ try {
     const nw = Math.min(n, 30)
     for (let i = 0; i < nw; i++) {
       await scan(got.KG.sku); await capRow().waitFor({ timeout: 5000 })
-      t = performance.now(); await page.click('button:has-text("Leer bascula")'); await applyEnabled(); m.weightRead.push(performance.now() - t)
+      t = performance.now(); await page.click('button:has-text("Leer báscula")'); await applyEnabled(); m.weightRead.push(performance.now() - t)
       t = performance.now(); await page.click('button:has-text("Aplicar peso")')
       await page.waitForFunction(() => document.querySelectorAll('#lines li').length === 1, null, { timeout: 5000, polling: 'raf' }); m.weightApply.push(performance.now() - t)
       const line = (await cartCmd('get', { cartId: await curCart() })).v.lines[0]

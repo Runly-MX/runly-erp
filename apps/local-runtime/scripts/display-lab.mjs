@@ -88,7 +88,7 @@ try {
   step('C1. monitors listed (real ones plus the simulated lab monitor, labelled); an unknown monitor, an unknown mode, a control character and an out-of-range return time are refused', mons.some((m) => m.primary && !m.simulated) && mons.some((m) => m.name === 'LAB-MONITOR-2' && m.simulated) && bad.every((r) => !r.ok), JSON.stringify([mons.map((m) => [m.name, m.primary, m.simulated]), bad.map((r) => r.e ?? r.v?.reason)]))
   metrics.realMonitors = mons.filter((m) => !m.simulated).length
   await page.selectOption('#devicesHub select[aria-label="Monitor"]', 'LAB-MONITOR-2')
-  await page.fill('#devicesHub input[aria-label="Titulo de bienvenida"]', OPTS.welcomeTitle)
+  await page.fill('#devicesHub input[aria-label="Título de bienvenida"]', OPTS.welcomeTitle)
   await page.fill('#devicesHub input[aria-label="Mensaje"]', OPTS.welcomeMessage)
   await page.fill('#devicesHub input[aria-label="Volver a bienvenida tras la venta (s)"]', '3')
   await page.click('#devicesHub button:has-text("Guardar pantalla")')
@@ -99,7 +99,7 @@ try {
   // ---- O. open, no duplicates, isolation ----
   await page.click('#devicesHub button:has-text("Abrir")')
   let cp = await customerPage()
-  const w0 = cp && await waitPhase(cp, 'WELCOME')
+  const w0 = cp && await until(async () => { const w = await waitPhase(cp, 'WELCOME'); return /Tienda Lab/.test(w?.text ?? '') && w }, 6000)
   const again = (await PR('displayOpen')).v
   await sleep(300)
   step('O1. "Abrir" opens ONE customer window showing the welcome view; opening again reuses it (still one window)', w0 && /Bienvenido a Tienda Lab/.test(w0.text) && /Gracias por su visita/.test(w0.text) && again.reused === true && (await customers()).length === 1, JSON.stringify([w0, again, (await customers()).length]))
@@ -209,7 +209,7 @@ try {
   const v11 = cp && await waitPhase(cp, 'WELCOME')
   step('L9. after restart and login the display reopens on its own (once) with the welcome view, nothing from before the restart', Boolean(v11) && (await customers()).length === 1 && !v11.text.includes('x $'), JSON.stringify(v11?.text?.slice(0, 80)))
   // company change: provisioning closes it first
-  const reprov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'wrong', companyId: B.company.id, label: 'Caja 1', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [] } })
+  const reprov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'wrong', companyId: B.company.id, label: 'Caja 1', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [{ userId: B.users.cashier, pin: PIN.cashier }] } })
   const closedOnProv = await until(async () => (await customers()).length === 0, 5000)
   step('L10. a (re)provisioning attempt for another company/terminal closes the customer window before anything else', Boolean(closedOnProv), JSON.stringify(reprov.e ?? reprov.v?.reason ?? '').slice(0, 80))
 

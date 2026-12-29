@@ -16,7 +16,7 @@ import { claimLabRoot, releaseLabRoot } from './lab-owner.mjs'
 import { startScaleSim } from './scale-sim.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
-import { tap } from './lab-ui.mjs'
+import { tap, unfold } from './lab-ui.mjs'
 
 const EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(EXE, { kind: 'debug' })
@@ -80,18 +80,18 @@ try {
 
   // ---- H. Device Hub "Basculas": ports, wizard, save ----
   await tap(page, '#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
-  await page.click('#devicesHub button[role="tab"]:has-text("Basculas")'); await page.waitForSelector('#devicesHub button:has-text("Agregar bascula")')
+  await page.click('#devicesHub button[role="tab"]:has-text("Básculas")'); await page.waitForSelector('#devicesHub button:has-text("Agregar báscula")')
   const empty = await hub(); await shot('scales-empty')
   const ports = await PR('scalePorts')
-  step('H1. empty Basculas tab; the lab ports are offered and labelled as simulated; only the documented protocol is offered', /Sin basculas configuradas/.test(empty) && ports.v.ports.filter((p) => p.simulated).map((p) => p.name).join() === 'LABSCALE1,LABSCALE2' && ports.v.protocols.join() === 'MT_SICS', JSON.stringify(ports.v))
-  await page.click('#devicesHub button:has-text("Agregar bascula")')
-  await page.fill('#devicesHub input[aria-label="Nombre"]', 'Bascula mostrador')
+  step('H1. empty Básculas tab; the lab ports are offered and labelled as simulated; only the documented protocol is offered', /compatibles con Mettler Toledo \(MT-SICS\)/.test(empty) && ports.v.ports.filter((p) => p.simulated).map((p) => p.name).join() === 'LABSCALE1,LABSCALE2' && ports.v.protocols.join() === 'MT_SICS', JSON.stringify(ports.v))
+  await page.click('#devicesHub button:has-text("Agregar báscula")')
+  await page.fill('#devicesHub input[aria-label="Nombre"]', 'Báscula mostrador')
   await page.selectOption('#devicesHub select[aria-label="Puerto serie"]', 'LABSCALE1')
-  await page.fill('#devicesHub input[aria-label="Espera (ms)"]', '800')
+  await unfold(page, '#devicesHub'); await page.fill('#devicesHub input[aria-label="Espera (ms)"]', '800')
   const wiz = await hub(); await shot('scales-wizard')
-  await page.click('#devicesHub button:has-text("Guardar bascula")')
-  const dev = await until(async () => (await PR('peripherals')).v.devices.find((d) => d.kind === 'SCALE' && d.name === 'Bascula mostrador'), 6000)
-  step('H2. wizard saves the scale (SERIAL, LABSCALE1, 9600 8N1, kg, protocol MT_SICS); the wizard states which commands are sent', dev?.transport === 'SERIAL' && dev.target === 'LABSCALE1' && dev.options.baud === 9600 && dev.options.parity === 'N' && dev.options.unit === 'kg' && /S, SI\), consulta de tara \(TA\) y tara \(T\)/.test(wiz) && dev.physicallyCertified === false, JSON.stringify(dev))
+  await page.click('#devicesHub button:has-text("Guardar báscula")')
+  const dev = await until(async () => (await PR('peripherals')).v.devices.find((d) => d.kind === 'SCALE' && d.name === 'Báscula mostrador'), 6000)
+  step('H2. wizard saves the scale (SERIAL, LABSCALE1, 9600 8N1, kg, protocol MT_SICS); the wizard says where its connection settings come from', dev?.transport === 'SERIAL' && dev.target === 'LABSCALE1' && dev.options.baud === 9600 && dev.options.parity === 'N' && dev.options.unit === 'kg' && /Vienen en el manual de la báscula/.test(wiz) && dev.physicallyCertified === false, JSON.stringify(dev))
   const id = dev.deviceId
 
   // ---- V. configuration is validated by Rust, not by the page ----
@@ -149,7 +149,7 @@ try {
   await sleep(3300)
   const stale = (await PR('peripherals')).v.devices.find((d) => d.deviceId === id).last
   step('X1. a reading older than its 3 s validity is marked stale and unusable', stale.stale === true && stale.usable === false && stale.net === '5', JSON.stringify(stale))
-  await page.click('#devicesHub button[role="tab"]:has-text("Basculas")'); await until(async () => /Lectura caducada/.test(await hub()), 4000)
+  await page.click('#devicesHub button[role="tab"]:has-text("Básculas")'); await until(async () => /Lectura caducada/.test(await hub()), 4000)
   step('X2. the hub shows the stale reading as "Lectura caducada"', /Lectura caducada/.test(await hub()))
   await SIM.stop()
   r = (await PR('scaleTest', { deviceId: id })).v

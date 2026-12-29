@@ -9,12 +9,12 @@
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
   const btn = (text, onclick, secondary = true) => el('button', { type: 'button', textContent: text, onclick, className: secondary ? 'secondary' : '' })
   Object.assign(P.ERR, {
-    QUANTITY_REQUIRED: 'Este articulo se vende por peso, volumen o longitud: captura la cantidad', QTY_BELOW_MINIMUM: 'La cantidad es menor que el minimo del articulo', QTY_NOT_MULTIPLE_OF_STEP: 'La cantidad debe ser multiplo del incremento del articulo',
-    QTY_FRACTION_NOT_ALLOWED: 'Este articulo se vende por pieza entera', FRACTIONAL_NOT_AVAILABLE_IN_MODE: 'Este modo aun no vende por peso, volumen o longitud',
-    WEIGHT_NOT_CURRENT: 'Esa lectura ya no es la actual: lee de nuevo', WEIGHT_STALE: 'La lectura caduco: lee de nuevo', WEIGHT_UNSTABLE: 'El peso no esta estable: espera y lee de nuevo', WEIGHT_ZERO: 'La bascula marca cero',
-    WEIGHT_UNIT_MISMATCH: 'La unidad de la bascula no coincide con la del articulo: no se convierte', WEIGHT_DISCONNECTED: 'Bascula desconectada: no hay peso', WEIGHT_TIMEOUT: 'La bascula no respondio', WEIGHT_MALFORMED: 'Respuesta invalida de la bascula',
-    WEIGHT_ALREADY_APPLIED: 'Esa lectura ya se uso: pesa de nuevo', WEIGHT_PRECISION: 'El peso trae mas decimales de los que admite la venta: no se redondea', WEIGHT_NEGATIVE: 'Peso negativo: revisa la tara', WEIGHT_BUSY: 'La bascula esta ocupada',
-    WEIGHT_OVERLOAD: 'Sobrecarga de la bascula', WEIGHT_UNDERLOAD: 'Peso por debajo del rango', WEIGHT_UNIT_UNKNOWN: 'Unidad de la bascula no reconocida', WEIGHT_DEVICE_ERROR: 'La bascula informo un error',
+    QUANTITY_REQUIRED: 'Este artículo se vende por peso, volumen o longitud: captura la cantidad', QTY_BELOW_MINIMUM: 'La cantidad es menor que el mínimo del artículo', QTY_NOT_MULTIPLE_OF_STEP: 'La cantidad debe ser multiplo del incremento del artículo',
+    QTY_FRACTION_NOT_ALLOWED: 'Este artículo se vende por pieza entera', FRACTIONAL_NOT_AVAILABLE_IN_MODE: 'Este modo aun no vende por peso, volumen o longitud',
+    WEIGHT_NOT_CURRENT: 'Esa lectura ya no es la actual: lee de nuevo', WEIGHT_STALE: 'La lectura caduco: lee de nuevo', WEIGHT_UNSTABLE: 'El peso no está estable: espera y lee de nuevo', WEIGHT_ZERO: 'La báscula marca cero',
+    WEIGHT_UNIT_MISMATCH: 'La unidad de la báscula no coincide con la del artículo: no se convierte', WEIGHT_DISCONNECTED: 'Báscula desconectada: no hay peso', WEIGHT_TIMEOUT: 'La báscula no respondió', WEIGHT_MALFORMED: 'Respuesta inválida de la báscula',
+    WEIGHT_ALREADY_APPLIED: 'Esa lectura ya se usó: pesa de nuevo', WEIGHT_PRECISION: 'El peso trae más decimales de los que admite la venta: no se redondea', WEIGHT_NEGATIVE: 'Peso negativo: revisa la tara', WEIGHT_BUSY: 'La báscula está ocupada',
+    WEIGHT_OVERLOAD: 'Sobrecarga de la báscula', WEIGHT_UNDERLOAD: 'Peso por debajo del rango', WEIGHT_UNIT_UNKNOWN: 'Unidad de la báscula no reconocida', WEIGHT_DEVICE_ERROR: 'La báscula informó un error',
   })
   const isMeasured = (it) => it && it.quantityUnit && it.quantityUnit !== 'PIECE'
   const clean = (v) => String(v).trim().replace(',', '.')
@@ -35,7 +35,7 @@
     return new Promise((resolve) => {
       const row = el('div', { className: 'panel' }); row.dataset.scanSensitive = '1' // a reader never types into, nor answers, this row
       const input = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: `Cantidad en ${unit.short}` }); input.setAttribute('aria-label', `Cantidad de ${item.name} en ${unit.name}s`)
-      const info = el('div', { className: 'sub', textContent: `${item.name} · $${item.price ?? (item.priceMinor / 100).toFixed(2)} por ${unit.short} · minimo ${item.quantityMin ?? '1'} ${unit.short} · incremento ${item.quantityStep ?? '1'} ${unit.short}` })
+      const info = el('div', { className: 'sub', textContent: `${item.name} · $${item.price ?? (item.priceMinor / 100).toFixed(2)} por ${unit.short} · mínimo ${item.quantityMin ?? '1'} ${unit.short} · incremento ${item.quantityStep ?? '1'} ${unit.short}` })
       const avail = el('div', { className: 'sub', textContent: quota ? `Disponible en esta caja: ${quota.availableText} ${unit.short}` : 'Disponible: sin cupo vigente' })
       const amount = el('div', { className: 'sub', textContent: 'Importe: --' })
       const msg = el('div', { className: 'sub' })
@@ -64,20 +64,20 @@
   /** "Leer bascula" shows the reading and where it comes from; only "Aplicar peso" (a second, deliberate press) adds it. */
   function weighing(c, item, ss, applied, msg) {
     const box = el('div', { className: 'panel' })
-    const pick = el('select'); pick.setAttribute('aria-label', 'Bascula'); for (const d of ss) pick.append(el('option', { value: d.deviceId, textContent: d.name }))
+    const pick = el('select'); pick.setAttribute('aria-label', 'Báscula'); for (const d of ss) pick.append(el('option', { value: d.deviceId, textContent: d.name }))
     const out = el('div', { className: 'sub', textContent: 'Sin lectura' })
     let ev = null
     const apply = btn('Aplicar peso', async () => {
       const r = await P.run('addWeight', { cartId: c.cartId, itemId: item.id, deviceId: pick.value, readingId: ev.readingId }); if (r) applied(r); else { ev = null; apply.disabled = true }
     }, false)
     apply.disabled = true
-    const read = btn('Leer bascula', async () => {
+    const read = btn('Leer báscula', async () => {
       apply.disabled = true; ev = null
       const r = await invoke('pos_print', { action: 'scaleRead', args: { deviceId: pick.value } }).catch((e) => ({ ok: false, reason: String(e?.reason ?? e).replace(/^Error: /, '') }))
       if (r?.ok === false) { out.textContent = P.explain(r); return }
       ev = r.event
       const ok = ev.status === 'OK' && ev.stability === 'STABLE' && !ev.stale
-      out.textContent = `${ev.net != null ? `${ev.net} ${ev.unit}` : '--'} · ${ev.stability === 'STABLE' ? 'estable' : ev.stability === 'UNSTABLE' ? 'en movimiento' : 'sin dato'} · ${ev.status}${ev.simulated ? ' · SIMULADA (laboratorio)' : ' · reportada por la bascula'}`
+      out.textContent = `${ev.net != null ? `${ev.net} ${ev.unit}` : '--'} · ${ev.stability === 'STABLE' ? 'estable' : ev.stability === 'UNSTABLE' ? 'en movimiento' : 'sin dato'} · ${ev.status}${ev.simulated ? ' · SIMULADA (laboratorio)' : ' · reportada por la báscula'}`
       out.className = `sub ${ok ? 'ok' : 'bad'}`; apply.disabled = !ok
       if (ok) { msg.textContent = ''; msg.className = 'sub' } // a usable reading must not leave the previous refusal on screen
       if (!ok) { msg.textContent = 'La lectura no se puede aplicar: ' + (ev.status !== 'OK' ? ev.status : 'peso no estable'); msg.className = 'sub bad' }

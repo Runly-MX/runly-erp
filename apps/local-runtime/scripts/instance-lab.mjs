@@ -88,7 +88,7 @@ try {
 
   // ---- I2. The cashier picks dark theme, touch controls and counter mode on screen; a normal close keeps them ----
   await page.click('#nav button[data-go="more"]')
-  for (const t of ['Oscuro', 'Táctil']) await page.click(`dialog[open] button[role="radio"]:has-text("${t}")`)
+  for (const t of ['Oscuro', 'Grande']) await page.click(`dialog[open] button[role="radio"]:has-text("${t}")`)
   await page.click('dialog[open] button[aria-label="Cerrar"]')
   await page.click('#modeSeg button[data-mode="counter"]')
   const chosen = await display()

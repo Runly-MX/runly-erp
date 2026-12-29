@@ -77,7 +77,7 @@ try {
   const person = page.locator('.setup-users li').first(); await person.locator('input[type=checkbox]').check()
   const pins = person.locator('input[type=password]')
   await pins.nth(0).fill('1234'); await pins.nth(1).fill('1234'); await press('Conectar esta caja')
-  const badPin = await person.locator('small.bad').textContent(); await shot('3-personas-pin-invalido')
+  const badPin = await person.locator('small.bad').textContent(); await shot('3-personas-pin-inválido')
   step('S5. a PIN that breaks the rule is explained beside the person and nothing is linked', /6 a 12 números/.test(badPin) && (await B.db.offlineDevice.count({ where: { companyId: co } })) === 0, badPin)
 
   await press('Atrás'); const kept = [await page.inputValue('#setupTerminal'), await page.inputValue('#setupLabel'), await page.inputValue('#setupValidity')]
@@ -99,7 +99,7 @@ try {
   const enrolled = (await inv('identity_status')).v.grant.users.find((u) => u.enrolled); await d.locator('select').selectOption(enrolled.userId)
   await d.getByLabel('Repite el PIN').fill('593824'); await press('Guardar PIN', 'dialog[open]')
   const closed = await until(async () => (await page.locator('dialog[open]').count()) === 0)
-  await page.locator('#lockPin').pressSequentially('593824'); await page.click('#lockEnter')
+  await page.locator('#lockPin').pressSequentially('593824'); await page.press('#lockPin', 'Enter').catch(() => {})
   const inside = await until(async () => (await inv('identity_status')).v?.operator)
   step('S8. a forgotten PIN is replaced from the sign-in screen and the person gets in with the new one', !!diff && !!closed && !!inside, `${diff} in=${!!inside}`)
 
@@ -121,14 +121,14 @@ try {
   await press('Crear un PIN nuevo', 'dialog[open]'); const fromHelp = await until(() => page.locator('dialog[open]').getByLabel('PIN nuevo').isVisible()); await press('Cancelar', 'dialog[open]')
   step('S11. help answers in steps without internet and its button opens the solution', topics >= 8 && !!fromHelp, `${topics} topics`)
 
-  await page.locator('#lockPin').pressSequentially('593824'); await page.click('#lockEnter'); await until(async () => (await inv('identity_status')).v?.operator)
+  await page.locator('#lockPin').pressSequentially('593824'); await page.press('#lockPin', 'Enter').catch(() => {}); await until(async () => (await inv('identity_status')).v?.operator)
   const saved = await inv('pos_print', { action: 'deviceSave', args: { kind: 'PRINTER', name: 'Cocina', transport: 'TCP', host: '127.0.0.1', port: 9100, columns: 42, paper: 80, profile: 'generic-80' } })
   const cfg = await page.evaluate(() => window.runlyConfig.build()), text = JSON.stringify(cfg)
   step('S12. the exported file carries the address and the devices, and no PIN, key, person or authorization', cfg.kind === 'runly-pos-config' && !!cfg.instanceUrl && saved.ok && cfg.devices[0]?.name === 'Cocina' && !/pin|grant|token|secret|userId|deviceId|password|privateKey/i.test(text.replace(/drawerPin/g, '')), `${saved.ok ? '' : `printer: ${saved.e ?? saved.v?.reason} `}${text.slice(0, 400)}`)
 
   const openConfig = async () => { await page.evaluate(() => window.runlyConfig.open()); await until(() => page.isVisible('.config-list')) }
   const choose = async (content) => { const [c] = await Promise.all([page.waitForEvent('filechooser'), press('Elegir archivo', 'dialog[open]')]); await c.setFiles({ name: 'config.json', mimeType: 'application/json', buffer: Buffer.from(content) }) }
-  await openConfig(); await shot('12-configuracion')
+  await openConfig(); await shot('12-configuración')
   await choose('{"kind":"otra"}'); const bad = await until(async () => { const t = await page.locator('dialog[open] [role=status]').textContent(); return /no es una configuración/.test(t) && t })
   await choose(JSON.stringify({ ...cfg, devices: [...cfg.devices, { kind: 'PRINTER', name: 'Cocina copia', transport: 'TCP', host: '127.0.0.1', port: 9100, columns: 42, paper: 80, profile: 'generic-80' }, { kind: 'PRINTER', name: 'Mala', transport: 'TCP', host: 'no-existe.invalid', port: 9100, columns: 42, paper: 80, profile: 'generic-80' }], scanners: [{ name: 'Lector mostrador', source: 'KEYBOARD', prefix: '', suffix: 'ENTER', minLength: 4, maxLength: 40, maxGapMs: 50, symbologies: [], normalize: { trim: true, upper: false } }] }))
   await until(() => page.locator('dialog[open]').getByText('Cargar configuración').isVisible()); await page.locator('dialog[open] footer .btn-primary').last().click()
@@ -159,7 +159,7 @@ try {
 
   await connect(); const who2 = page.locator('.setup-users li').first(), pin2 = who2.locator('input[type=password]'); await who2.locator('input[type=checkbox]').check(); await pin2.nth(0).fill('602417'); await pin2.nth(1).fill('602417'); await press('Conectar esta caja')
   const back = await until(async () => /La caja está lista/.test(await body()), 40000); await press('Ir a la caja'); await until(() => page.isVisible('.lg-pin'))
-  await page.locator('#lockPin').pressSequentially('602417'); await page.click('#lockEnter'); await until(async () => (await inv('identity_status')).v?.operator)
+  await page.locator('#lockPin').pressSequentially('602417'); await page.press('#lockPin', 'Enter').catch(() => {}); await until(async () => (await inv('identity_status')).v?.operator)
   await openConfig(); await choose(JSON.stringify(cfg)); await until(() => page.locator('dialog[open]').getByText('Cargar configuración').isVisible()); await page.locator('dialog[open] footer .btn-primary').last().click()
   await until(() => page.isVisible('#configResult')); const restored = await page.textContent('#configResult')
   const active = await B.db.offlineDevice.count({ where: { companyId: co, status: { not: 'REVOKED' } } })

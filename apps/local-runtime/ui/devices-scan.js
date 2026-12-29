@@ -8,12 +8,12 @@
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
   const doc = (action, args = {}) => invoke('pos_doc', { action, args })
   Object.assign(P.ERR, {
-    'INVALID_ARG:suffix': 'Sufijo no valido', 'INVALID_ARG:maxGapMs': 'El tiempo entre caracteres debe estar entre 5 y 200 ms', 'INVALID_ARG:length': 'Revisa las longitudes minima y maxima',
-    'INVALID_ARG:prefix': 'Prefijo no valido (hasta 8 caracteres visibles)', 'INVALID_ARG:symbologies': 'Simbologia no reconocida', TOO_MANY_PROFILES: 'Se alcanzo el maximo de 8 perfiles en esta caja', PROFILE_NOT_FOUND: 'Perfil no encontrado',
+    'INVALID_ARG:suffix': 'Sufijo no válido', 'INVALID_ARG:maxGapMs': 'El tiempo entre caracteres debe estar entre 5 y 200 ms', 'INVALID_ARG:length': 'Revisa las longitudes mínima y máxima',
+    'INVALID_ARG:prefix': 'Prefijo no válido (hasta 8 caracteres visibles)', 'INVALID_ARG:symbologies': 'Simbología no reconocida', TOO_MANY_PROFILES: 'Se alcanzó el máximo de 8 perfiles en esta caja', PROFILE_NOT_FOUND: 'Perfil no encontrado',
   })
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
   const btn = (text, onclick, secondary = true) => el('button', { type: 'button', textContent: text, onclick, className: secondary ? 'secondary' : '' })
-  const field = (label, control) => { control.setAttribute('aria-label', label); return el('label', { className: 'sub' }, `${label} `, control) }
+  const F = window.runlyForms, { h } = window.RunlyPosUI, field = F.labeled
   const pill = (t, kind = '') => el('span', { className: `pill ${kind}`, textContent: t })
   async function call(fn, okMsg) {
     try { const r = await fn(); if (r?.ok === false && r.reason) { P.say(P.explain(r), 'bad'); return null } if (okMsg) P.say(okMsg, 'ok'); return r }
@@ -28,7 +28,7 @@
   function record(box) {
     return new Promise((resolve) => {
       const keys = []
-      const area = el('input', { placeholder: 'Escanea aqui un codigo de prueba', autocomplete: 'off' }); area.setAttribute('aria-label', 'Lectura de prueba')
+      const area = el('input', { placeholder: 'Escanea aquí un código de prueba', autocomplete: 'off' }); area.setAttribute('aria-label', 'Lectura de prueba')
       let timer
       const done = () => { window.runlyScan.pause(false); window.removeEventListener('keydown', on, true); resolve(keys) }
       const on = (e) => {
@@ -60,33 +60,32 @@
     const step = (title, ...body) => { const li = el('li', {}, el('strong', { textContent: title }), ...body); steps.append(li); return li }
     // 1. type
     const source = el('select'); for (const [v, t] of Object.entries(SOURCE)) source.append(el('option', { value: v, textContent: t, selected: (existing?.source ?? 'KEYBOARD') === v }))
-    step('1. Tipo de captura', field('Tipo', source), el('div', { className: 'sub', textContent: 'Android (intents) y camara no estan disponibles en esta caja Windows.' }))
+    step('1. Tipo de captura', field('Tipo', source))
     // 2-4. test read
     const result = el('div', { className: 'sub', role: 'status' })
-    const s2 = step('2. Escanea un codigo de prueba', result)
+    const s2 = step('2. Escanea un código de prueba', result)
     const name = el('input', { value: existing?.name ?? 'Lector de caja', maxLength: 60 })
-    const prefix = el('input', { value: existing?.prefix ?? '', maxLength: 8, style: 'width:80px' })
+    const prefix = el('input', { value: existing?.prefix ?? '', maxLength: 8 })
     const suffix = el('select'); for (const [v, t] of Object.entries(SUFFIX)) suffix.append(el('option', { value: v, textContent: t, selected: (existing?.suffix ?? 'ENTER') === v }))
-    const minL = el('input', { type: 'number', min: 1, max: 256, value: existing?.minLength ?? 4, style: 'width:70px' }), maxL = el('input', { type: 'number', min: 1, max: 256, value: existing?.maxLength ?? 128, style: 'width:70px' })
-    const gap = el('input', { type: 'number', min: 5, max: 200, value: existing?.maxGapMs ?? 35, style: 'width:70px' })
+    const minL = el('input', { type: 'number', min: 1, max: 256, value: existing?.minLength ?? 4 }), maxL = el('input', { type: 'number', min: 1, max: 256, value: existing?.maxLength ?? 128 })
+    const gap = el('input', { type: 'number', min: 5, max: 200, value: existing?.maxGapMs ?? 35 })
     const upper = el('input', { type: 'checkbox', checked: !!existing?.normalize?.upper })
     const sound = el('input', { type: 'checkbox', checked: existing?.feedback?.sound !== false })
     const syms = window.__scanSymbologies ?? []
     const symBoxes = syms.map((s) => { const c = el('input', { type: 'checkbox', checked: (existing?.symbologies ?? []).includes(s), value: s }); return field(s, c) })
     let test = null
-    s2.append(btn('Leer codigo de prueba', async () => {
+    s2.append(btn('Leer código de prueba', async () => {
       result.textContent = 'Escanea ahora (Esc para cancelar)...'
       const keys = await record(s2); if (!keys.length) { result.textContent = 'Sin lectura.'; return }
       test = suggest(keys)
-      result.textContent = `Recibido: "${shown(test.raw)}" · ${test.length} caracteres · sufijo detectado: ${SUFFIX[test.suffix]} · pausa maxima entre teclas ${test.maxGap} ms · ${test.looksLikeReader ? 'parece un lector (sugerencia, no comprobado)' : 'parece escrito a mano'}`
+      result.textContent = `Recibido: "${shown(test.raw)}" · ${test.length} caracteres · sufijo detectado: ${SUFFIX[test.suffix]} · pausa máxima entre teclas ${test.maxGap} ms · ${test.looksLikeReader ? 'parece un lector (sugerencia, no comprobado)' : 'parece escrito a mano'}`
       suffix.value = test.suffix; gap.value = test.maxGapMs
       if (test.length < Number(minL.value)) minL.value = Math.max(1, test.length)
     }, false))
-    step('3. Ajusta el perfil', el('div', { className: 'row' }, field('Nombre', name), field('Prefijo', prefix), field('Sufijo', suffix)),
-      el('div', { className: 'row' }, field('Longitud minima', minL), field('Longitud maxima', maxL), field('Pausa maxima entre caracteres (ms)', gap)),
-      el('div', { className: 'row' }, field('Convertir a mayusculas', upper), field('Sonido', sound)),
-      el('div', { className: 'sub', textContent: 'Simbologias admitidas (solo informativas: un lector que escribe como teclado no informa la simbologia):' }), el('div', { className: 'row' }, ...symBoxes),
-      el('div', { className: 'sub', textContent: 'Los ceros iniciales, las mayusculas y los numeros de serie se conservan: no se eliminan caracteres.' }))
+    step('3. Ajusta el perfil', el('div', { className: 'row' }, field('Nombre', name), field('Al terminar el lector envía', suffix, { name: 'Sufijo' }), field('Sonido', sound)),
+      F.more('Opciones avanzadas', el('div', { className: 'row' }, field('Empieza con', prefix, { name: 'Prefijo' }), field('Longitud mínima', minL), field('Longitud máxima', maxL), field('Pausa máxima entre caracteres (ms)', gap)),
+        el('div', { className: 'row checks' }, field('Convertir a mayúsculas', upper)),
+        el('p', { className: 'sub', textContent: 'Tipos de código que lee (solo como referencia):' }), el('div', { className: 'row checks' }, ...symBoxes)))
     const draft = () => ({ profileId: existing?.profileId, version: existing?.version, name: name.value.trim(), source: source.value, prefix: prefix.value, suffix: suffix.value, minLength: Number(minL.value), maxLength: Number(maxL.value), maxGapMs: Number(gap.value),
       symbologies: symBoxes.map((l) => l.querySelector('input')).filter((c) => c.checked).map((c) => c.value), normalize: { trim: true, upper: upper.checked }, autoConfirm: true, feedback: { sound: sound.checked, visual: true } })
     // 5. consecutive reads through the engine with the draft profile
@@ -114,20 +113,17 @@
     const out = el('div')
     const r = await call(() => doc('scanProfiles')); if (!r) return out
     window.__scanSymbologies = r.symbologies ?? []
-    out.append(el('strong', { textContent: 'Lectores y perfiles de captura' }),
-      el('div', { className: 'sub', textContent: 'Un lector USB o Bluetooth que escribe como teclado no se puede identificar individualmente aqui: se configura como perfil de captura por teclado. Ningun lector esta certificado fisicamente.' }))
     const ul = el('ul')
     for (const p of r.profiles) {
       const active = p.profileId === r.activeKeyboardProfile
-      const lt = p.lastTest ? `Ultima prueba: ${new Date(p.lastTest.at).toLocaleString('es-MX')} · ${p.lastTest.length} car. · sufijo ${SUFFIX[p.lastTest.suffix] ?? p.lastTest.suffix} · ${p.lastTest.count} lectura(s)` : 'Sin prueba'
-      ul.append(el('li', {}, el('span', { textContent: `${p.name} · ${SOURCE[p.source] ?? p.source} · sufijo ${SUFFIX[p.suffix]}${p.prefix ? ` · prefijo "${p.prefix}"` : ''} · ${p.minLength}-${p.maxLength} car. · pausa max. ${p.maxGapMs} ms · contexto: venta (agregar producto) · ${lt} · Perfil de captura, no certificado` }),
+      const lt = p.lastTest ? `Última prueba: ${new Date(p.lastTest.at).toLocaleString('es-MX')} · ${p.lastTest.length} car. · sufijo ${SUFFIX[p.lastTest.suffix] ?? p.lastTest.suffix} · ${p.lastTest.count} lectura(s)` : 'Sin prueba'
+      ul.append(el('li', {}, h('span.two', {}, h('b', {}, p.name), h('small', {}, `${SOURCE[p.source] ?? p.source} · termina con ${SUFFIX[p.suffix]}${p.prefix ? ` · empieza con "${p.prefix}"` : ''} · ${p.minLength} a ${p.maxLength} caracteres`), h('small', {}, lt)),
         pill(!p.enabled ? 'Desactivado' : active ? 'En uso' : 'Guardado', !p.enabled ? '' : active ? 'ok' : 'warn'),
         el('span', { className: 'row' }, ...(p.enabled ? [btn('Editar', () => wizard(out, rerender, p)), btn('Desactivar', async () => { if (await call(() => doc('scanProfileDisable', { profileId: p.profileId, version: p.version }), 'Perfil desactivado')) { await window.runlyScan.loadProfiles(); rerender() } })] : []))))
     }
-    if (!r.profiles.length) ul.append(el('li', { className: 'sub', textContent: 'Sin perfiles: se usa el perfil por defecto (sufijo Enter, 4 a 128 caracteres, 35 ms entre caracteres).' }))
+    if (!r.profiles.length) ul.append(el('li', { className: 'sub', textContent: 'Tu lector ya funciona con los ajustes normales. Configúralo solo si algún código no se lee bien.' }))
     const st = window.runlyScan.engine.stats(), last = window.runlyScan.last
-    out.append(ul, btn('Configurar lector', () => wizard(out, rerender, null), false),
-      el('div', { className: 'sub', textContent: `Diagnostico de esta sesion: entregadas ${st.delivered}, rechazadas ${st.rejected}, bloqueadas por una accion sensible ${st.blocked}, sin destino ${st.noContext}. Ultima: ${last ? `${ORIGIN[last.origin] ?? last.origin ?? '-'}, ${last.length} car., ${last.status}` : 'ninguna'}. No se guardan valores leidos.` }))
+    out.append(F.card('Lector de códigos', 'Sirven los lectores USB y Bluetooth que escriben como un teclado. Conéctalo y escanea: no hay que instalar nada.', ul, el('div', { className: 'acts' }, btn('Configurar lector', () => wizard(out, rerender, null), false)), F.more('Lecturas de esta sesión', el('div', { className: 'sub', textContent: `Diagnóstico de esta sesión: entregadas ${st.delivered}, rechazadas ${st.rejected}, bloqueadas por una acción sensible ${st.blocked}, sin destino ${st.noContext}. Última: ${last ? `${ORIGIN[last.origin] ?? last.origin ?? '-'}, ${last.length} car., ${last.status}` : 'ninguna'}. No se guardan valores leidos.` }))))
     return out
   }
   window.runlyHubScan = { tab }

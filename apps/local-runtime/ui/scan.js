@@ -16,8 +16,8 @@
     : [...document.querySelectorAll('input[type=password]')].some((e) => visible(e) && !e.closest('#devmain')) ? 'PIN' : [...($('tillform')?.querySelectorAll('input,select,textarea') ?? [])].some((e) => visible(e) && !e.closest('[data-scan-free]')) ? 'TILL_FORM'
       : [...document.querySelectorAll('[data-scan-sensitive]')].some(visible) ? 'APPROVAL' : !window.runly?.identity?.operator ? 'NO_OPERATOR' : null)
   const sensitive = () => sensitiveReason() !== null
-  const TEXT = { UNKNOWN: 'Codigo desconocido', DUPLICATE: 'Ya registrado (duplicado)', REJECTED: 'Lectura rechazada', BLOCKED: 'Lectura rechazada: termina primero la accion en curso', NO_CONTEXT: 'Lectura sin destino: abre la venta' }
-  const BLOCKED_BY = { CHARGE: 'termina primero el cobro', REFUND: 'termina primero la devolucion', DEVICE_HUB: 'cierra primero la configuracion de dispositivos', PIN: 'termina primero la captura del PIN', TILL_FORM: 'termina primero la accion de caja en curso', APPROVAL: 'termina primero la autorizacion', NO_OPERATOR: 'identifica primero al operador' }
+  const TEXT = { UNKNOWN: 'Código desconocido', DUPLICATE: 'Ya registrado (duplicado)', REJECTED: 'Lectura rechazada', BLOCKED: 'Lectura rechazada: termina primero la acción en curso', NO_CONTEXT: 'Lectura sin destino: abre la venta' }
+  const BLOCKED_BY = { CHARGE: 'termina primero el cobro', REFUND: 'termina primero la devolución', DEVICE_HUB: 'cierra primero la configuración de dispositivos', PIN: 'termina primero la captura del PIN', TILL_FORM: 'termina primero la acción de caja en curso', APPROVAL: 'termina primero la autorización', NO_OPERATOR: 'identifica primero al operador' }
   let audio = null
   function tone(ok) {
     try {

@@ -99,7 +99,7 @@ try {
   await shot('printer-form')
   await page.click('#devicesHub button:has-text("Guardar impresora")')
   const lan = await until(async () => (await PR('peripherals')).v.devices.find((d) => d.kind === 'LABEL_PRINTER' && d.name === 'Etiquetas LAN'), 6000)
-  step('P1. from the hub: a ZPL 203 dpi 50x30 mm LAN label printer is saved with declared capabilities and NOTHING verified; its address stays inside Rust', /Sin impresoras de etiquetas/.test(empty) && lan?.transport === 'TCP' && lan.target === null && lan.options.language === 'ZPL' && lan.options.dpi === 203 && lan.options.declared.length === 3 && lan.options.verified.length === 0, JSON.stringify(lan))
+  step('P1. from the hub: a ZPL 203 dpi 50x30 mm LAN label printer is saved with declared capabilities and NOTHING verified; its address stays inside Rust', /compatibles con Zebra \(ZPL\) o TSC \(TSPL\)/.test(empty) && lan?.transport === 'TCP' && lan.target === null && lan.options.language === 'ZPL' && lan.options.dpi === 203 && lan.options.declared.length === 3 && lan.options.verified.length === 0, JSON.stringify(lan))
   const tspl = (await PR('peripheralSave', { kind: 'LABEL_PRINTER', name: 'Etiquetas TSPL', transport: 'WINDOWS_RAW', target: LAB_SINK_PRINTER, options: { ...ZPL, language: 'TSPL', dpi: 300, widthMm: 60, heightMm: 40 } })).v?.device
   const bad = await Promise.all([
     PR('peripheralSave', { kind: 'LABEL_PRINTER', name: 'x', transport: 'WINDOWS_RAW', target: 'OneNote (Desktop)', options: ZPL }),
@@ -138,7 +138,7 @@ try {
   await page.waitForSelector('#devicesHub button:has-text("Vista previa")')
   await page.selectOption('#devicesHub select[aria-label="Plantilla"]', 'PRODUCT_BARCODE')
   await page.selectOption('#devicesHub select[aria-label="Impresora"]', lan.deviceId)
-  await page.fill('#devicesHub input[aria-label="Producto (catalogo local)"]', prod.sku)
+  await page.fill('#devicesHub input[aria-label="Producto (catálogo local)"]', prod.sku)
   await page.fill('#devicesHub input[aria-label="Cantidad"]', '3')
   await page.click('#devicesHub button:has-text("Vista previa")'); await until(async () => /Vista previa aproximada/.test(await hub()), 5000)
   await shot('preview')

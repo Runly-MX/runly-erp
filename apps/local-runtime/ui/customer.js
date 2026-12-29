@@ -18,7 +18,7 @@
   }
   function cart(p, heading) {
     const box = el('div', 'lines')
-    if (p.hiddenLines) box.append(el('div', 'sub', `y ${p.hiddenLines} articulos mas`))
+    if (p.hiddenLines) box.append(el('div', 'sub', `y ${p.hiddenLines} artículos más`))
     for (const l of p.lines ?? []) {
       const row = el('div', 'line')
       const name = el('div', '', l.name ?? '')

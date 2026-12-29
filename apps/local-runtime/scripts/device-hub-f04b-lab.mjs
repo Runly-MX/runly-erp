@@ -60,7 +60,8 @@ function labLogo() {
 }
 /** Row counts of the commercial tables, from a COPY of the store (call it with the process stopped). */
 function peek(fn) {
-  const copy = join(ROOT, `peek-${Date.now()}`); cpSync(DATA, copy, { recursive: true })
+  const copy = join(ROOT, `peek-${randomUUID()}`)
+  for (let i = 0; ; i++) try { cpSync(DATA, copy, { recursive: true, force: true }); break } catch (e) { if (e.code !== 'ENOENT' || i > 4) throw e } // a journal file may vanish while a live store is copied
   const db = new DatabaseSync(join(copy, 'store.db'))
   try { return fn(db) } finally { db.close(); rmSync(copy, { recursive: true, force: true }) }
 }
@@ -105,7 +106,7 @@ async function scan(code) { await page.focus('#scan'); await page.fill('#scan', 
 async function answer(text) { const i = page.locator('#tillform input').last(); await i.waitFor({ timeout: 5000 }); await i.fill(text); await i.press('Enter'); await sleep(150) }
 async function uiSale(code) {
   // F04-C: an open devices panel blocks reads into the sale; close it (its own Cerrar button) like a cashier would.
-  await page.evaluate(() => [...document.querySelectorAll('#tillform button')].find((b) => b.textContent === 'Cerrar')?.click())
+  await page.evaluate(() => window.runlySheet.close())
   await page.evaluate(() => window.runlyPos.clear()); await scan(code)
   await page.keyboard.press('F8')
   await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
@@ -155,8 +156,8 @@ try {
   rcA = receiver(9101); rcB = receiver(9102)
   await openHub(); await hshot('b-hub-empty')
   await page.click('#devicesHub button:has-text("Agregar impresora")')
-  await page.selectOption('#devicesHub select[aria-label="Como se conecta"]', 'TCP')
-  await page.fill('#devicesHub input[aria-label="Nombre"]', 'Caja LAN'); await page.fill('#devicesHub input[aria-label="Direccion o nombre"]', '127.0.0.1'); await page.fill('#devicesHub input[aria-label="Puerto"]', '9101')
+  await page.selectOption('#devicesHub select[aria-label="Cómo se conecta"]', 'TCP')
+  await page.fill('#devicesHub input[aria-label="Nombre"]', 'Caja LAN'); await page.fill('#devicesHub input[aria-label="Dirección o nombre"]', '127.0.0.1'); await page.fill('#devicesHub input[aria-label="Puerto"]', '9101')
   await page.selectOption('#devicesHub select[aria-label="Perfil ESC/POS"]', 'generic-80')
   await page.click('#devicesHub button:has-text("Comprobar acceso")'); await until(async () => /Alcanzable/.test(await page.locator('#devicesHub').innerText()), 8000, 100)
   const probeText = await page.locator('#devicesHub').innerText()
@@ -164,15 +165,15 @@ try {
   await page.click('#devicesHub button:has-text("Guardar impresora")'); await until(async () => await named('Caja LAN'), 8000)
   const lan1 = await named('Caja LAN'); await until(async () => /no certificada/.test(await page.locator('#devicesHub').innerText()), 6000, 150)
   const noCert = /no certificada/.test(await page.locator('#devicesHub').innerText())
-  step('B1. wizard LAN: the probe says only "alcanzable" (a connection opened, nothing about paper); the saved device is TCP, profile generic-80, "Compatible segun perfil, no certificada"', /Alcanzable: la conexion abrio\. Esto no prueba que imprima/.test(probeText) && lan1?.transport === 'TCP' && lan1.profile === 'generic-80' && lan1.physicallyCertified === false && noCert, `probe ${/Alcanzable/.test(probeText)} cert ${noCert} ${lan1?.transport} ${lan1?.profile}`)
-  await page.click('#devicesHub button:has-text("Imprimir prueba")'); await page.waitForSelector('#devicesHub button:has-text("Si, salio")', { timeout: 15000 })
+  step('B1. wizard LAN: the probe says only "alcanzable" (a connection opened, nothing about paper); the saved device is TCP, profile generic-80, "Compatible según perfil, no certificada"', /Alcanzable: la conexión abrió\. Esto no prueba que imprima/.test(probeText) && lan1?.transport === 'TCP' && lan1.profile === 'generic-80' && lan1.physicallyCertified === false && noCert, `probe ${/Alcanzable/.test(probeText)} cert ${noCert} ${lan1?.transport} ${lan1?.profile}`)
+  await page.click('#devicesHub li:has-text("Caja LAN") button:has-text("Imprimir prueba")'); await page.waitForSelector('#devicesHub button:has-text("Sí, salió")', { timeout: 15000 })
   const tjob = (await D('jobs', { limit: 5 })).v.jobs.find((j) => j.docKind === 'TEST')
   await until(async () => rcA.conns.some((c) => c.buf), 6000, 100)
   const tb = docsOf(rcA)[0]?.buf
   const tpay = payloadSha(tjob.jobId)
   await hshot('b-test-sent')
   step('B2. LAN test page: the controlled receiver gets exactly the bytes the job hashed (ESC @, QR), the job is SUBMITTED ("enviado", never "impreso") and waits for a person to confirm the paper', tjob.state === 'SUBMITTED' && tjob.deviceId === lan1.deviceId && tb && sha(tb) === tpay.s && tb.length === tpay.n && tpay.adapter === 'ESCPOS_TCP' && has(tb, 0x1b, 0x40) && has(tb, 0x1d, 0x28, 0x6b), `${tpay.adapter} ${tb?.length}/${tpay.n}`)
-  await page.click('#devicesHub button:has-text("Si, salio")'); await until(async () => /Prueba confirmada por una persona/.test(await page.locator('#devicesHub').innerText()), 6000, 150)
+  await page.click('#devicesHub button:has-text("Sí, salió")'); await until(async () => /Prueba confirmada por una persona/.test(await page.locator('#devicesHub').innerText()), 6000, 150)
   step('B3. the operator confirms the paper: the evidence level of THAT printer becomes "Prueba confirmada por una persona", still not a model certification', /Prueba confirmada por una persona/.test(await page.locator('#devicesHub').innerText()) && !(await named('Caja LAN')).physicallyCertified)
 
   // ---- B4. second printer + purposes (UI for sales, API for the rest) ----
@@ -206,10 +207,10 @@ try {
 
   // ---- B8. drawer configured through the UI; sale routed by purpose ----
   await login(B.users.supervisor, PIN.supervisor); await cfg({ mode: 'AUTO' })
-  await openHub(); await hubTab('Cajon de dinero'); await hshot('b-drawer-empty')
+  await openHub(); await hubTab('Cajón de dinero'); await hshot('b-drawer-empty')
   await page.selectOption('#devicesHub select[aria-label="Impresora asociada"]', lan1.deviceId)
   for (const t of ['Reembolso en efectivo', 'Entrada de efectivo', 'Retiro de efectivo']) await page.check(`#devicesHub input[aria-label="${t}"]`)
-  await page.click('#devicesHub button:has-text("Configurar cajon")'); await until(async () => (await devs()).devices.find((d) => d.kind === 'DRAWER'), 8000)
+  await page.click('#devicesHub button:has-text("Configurar cajón")'); await until(async () => (await devs()).devices.find((d) => d.kind === 'DRAWER'), 8000)
   const drawer = (await devs()).devices.find((d) => d.kind === 'DRAWER')
   await hshot('b-drawer-configured')
   step('B8. drawer configured from the screen: wired to the LAN printer, pin 2, 100/200 ms pulse, opens on cash sale, cash refund, cash in and cash out; manual opening needs a supervisor', drawer?.parentDeviceId === lan1.deviceId && drawer.drawerPin === 2 && ['SALE', 'REFUND', 'IN', 'OUT'].every((k) => drawer.openOn.includes(k)) && drawer.manualNeedsSupervisor === true, JSON.stringify(drawer).slice(0, 200))
@@ -252,10 +253,11 @@ try {
   // ---- B10. manual opening ----
   const fx0 = await live()
   await login(B.users.supervisor, PIN.supervisor)
-  await openHub(); await hubTab('Cajon de dinero')
-  await page.fill('#devicesHub input[aria-label="Motivo"]', 'Cambio de billetes'); await page.click('#devicesHub button:has-text("Abrir cajon (manual)")')
-  await page.fill('#devicesHub input[aria-label="ID del supervisor"]', B.users.supervisor); await page.fill('#devicesHub input[aria-label="PIN del supervisor"]', PIN.supervisor); await hshot('b-manual-supervisor')
-  await page.click('#devicesHub button:has-text("Autorizar")'); await sleep(1500)
+  await openHub(); await hubTab('Cajón de dinero')
+  await page.fill('#devicesHub input[aria-label="Motivo"]', 'Cambio de billetes'); await page.click('#devicesHub button:has-text("Abrir cajón (manual)")')
+  // the only supervisor is the one selling: the screen says nobody else can authorize
+  const alone = await until(async () => /Nadie más puede autorizar/.test(await page.locator('#posmsg').textContent()), 4000)
+  const asSelf = await PR('drawerOpen', { requestId: randomUUID(), reason: 'yo mismo', approver: { userId: B.users.supervisor, pin: PIN.supervisor } }); await hshot('b-manual-supervisor')
   const ownApproval = (await D('actionsList', { limit: 30 })).v.actions.filter((a) => a.origin === 'MANUAL').length
   await login(B.users.cashier, PIN.cashier)
   const noReason = await PR('drawerOpen', { requestId: randomUUID(), reason: '', approver: sup })
@@ -266,7 +268,7 @@ try {
   const ok1 = await PR('drawerOpen', { requestId: rid, reason: 'Cambio de billetes', approver: sup }); const ok2 = await PR('drawerOpen', { requestId: rid, reason: 'Cambio de billetes', approver: sup })
   await sleep(800)
   const mAct = (await D('actionsList', { limit: 30 })).v.actions.find((a) => a.actionId === rid)
-  step('M1. manual opening: needs a reason and a DIFFERENT authorized supervisor (a supervisor approving themselves, an empty reason, no supervisor, a wrong PIN and an operator without cash permission are all refused); with the same request id a double click is one pulse; the result is "comando enviado", never "abierto"', ownApproval === 0 && !noReason.ok && !noSup.ok && !badPin.ok && !plainOpen.ok && ok1.ok && ok1.v.action?.state === 'DELIVERED' && ok2.v?.replayed === true && pulsesOf(rcA).length === pBeforeM + 1 && mAct?.approvedBy === B.users.supervisor, `${ownApproval} | ${why(noReason)} | ${why(noSup)} | ${why(badPin)} | ${why(plainOpen)}`)
+  step('M1. manual opening: needs a reason and a DIFFERENT authorized supervisor (a supervisor approving themselves, an empty reason, no supervisor, a wrong PIN and an operator without cash permission are all refused); with the same request id a double click is one pulse; the result is "comando enviado", never "abierto"', alone && !asSelf.ok && ownApproval === 0 && !noReason.ok && !noSup.ok && !badPin.ok && !plainOpen.ok && ok1.ok && ok1.v.action?.state === 'DELIVERED' && ok2.v?.replayed === true && pulsesOf(rcA).length === pBeforeM + 1 && mAct?.approvedBy === B.users.supervisor, `${ownApproval} | ${why(noReason)} | ${why(noSup)} | ${why(badPin)} | ${why(plainOpen)}`)
   const fx1m = await live()
   step('M2. the manual opening created no sale and no cash movement', JSON.stringify(fx1m) === JSON.stringify(fx0), `${JSON.stringify(fx0)} -> ${JSON.stringify(fx1m)}`)
   step('X1. no document that reached a receiver contains a drawer pulse (ESC p): only the separate pulse connections carry it', docsOf(rcA).concat(docsOf(rcB)).every((c) => !has(c.buf, 0x1b, 0x70)), `${docsOf(rcA).length + docsOf(rcB).length} documents`)
@@ -282,7 +284,7 @@ try {
   await openHub(); await hubTab('Trabajos e incidencias'); await hshot('b-jobs-unknown')
   const ui = await page.locator('#devicesHub').innerText()
   const unkBtns = await page.locator('#devicesHub li:has-text("Resultado desconocido") button').allInnerTexts()
-  step('U2. jobs screen: the UNKNOWN job offers only "Si salio / No salio / Cancelar" - there is no generic retry, resend or alternate for it', /Resultado desconocido/.test(ui) && unkBtns.includes('Si salio el papel') && unkBtns.includes('No salio') && !unkBtns.some((t) => /Enviar|Reintentar|alterna/i.test(t)), unkBtns.join(','))
+  step('U2. jobs screen: the UNKNOWN job offers only "Sí salió / No salió / Cancelar" - there is no generic retry, resend or alternate for it', /Resultado desconocido/.test(ui) && unkBtns.includes('Sí salió el papel') && unkBtns.includes('No salió') && !unkBtns.some((t) => /Enviar|Reintentar|alterna/i.test(t)), unkBtns.join(','))
   const opRes = await D('resolve', { jobId: jP.jobId, outcome: 'NOT_PRINTED' }); const opCancel = await D('resolve', { jobId: jP.jobId, outcome: 'CANCEL' })
   const badPinRes = await D('resolve', { jobId: jP.jobId, outcome: 'NOT_PRINTED', approver: { userId: B.users.supervisor, pin: '000000' } })
   await login(B.users.plain, PIN.plain); const plainRes = await D('resolve', { jobId: jP.jobId, outcome: 'NOT_PRINTED', approver: sup }); const plainRetry = await D('retry', { jobId: jP.jobId }); await login(B.users.cashier, PIN.cashier)
@@ -298,7 +300,7 @@ try {
   const docsFor = await jobsOf(saleP.saleId)
   step('U3. after a supervisor says the paper did not come out, the alternate takes it: one new job on Cocina LAN with the SAME issued document (same folio text), the old one CANCELLED and linked; the original printer received nothing more', mv.ok && sent?.ok && newB && hasText(newB, saleP.folio) && docsOf(rcA).length === rA && peek((db) => db.prepare('SELECT replaces_job AS r FROM print_job WHERE job_id=?').get(nj).r) === jP.jobId && (await D('job', { jobId: jP.jobId })).v.job.state === 'CANCELLED' && docsFor.filter((j) => j.state !== 'CANCELLED').length === 1, `${why(mv)}`)
   await openHub(); await hubTab('Trabajos e incidencias')
-  const spent = page.locator('#devicesHub li:has-text("Un supervisor indico que no salio el papel")').first()
+  const spent = page.locator('#devicesHub li:has-text("Un supervisor indicó que no salió el papel")').first()
   const spentText = await spent.innerText().catch(() => ''), spentBtns = await spent.locator('button').allInnerTexts().catch(() => ['?'])
   const retrySpent = await D('retry', { jobId: jP.jobId })
   step('U3b. the screen reflects the spent resend: the job a supervisor closed, already replaced, says "Ya reenviado como trabajo nuevo" and offers no "Reenviar"; Rust still refuses a second replacement (ALREADY_REPLACED)', /Ya reenviado como trabajo nuevo/.test(spentText) && !spentBtns.some((t) => /Reenviar/.test(t)) && retrySpent.v?.reason === 'ALREADY_REPLACED', `${spentText.slice(0, 140)} | btns=${spentBtns.join(',')} | ${why(retrySpent)}`)
@@ -360,13 +362,13 @@ try {
   const BT = join(ROOT, 'bt'); mkdirSync(BT, { recursive: true })
   await kill(); await launch({ env: { RUNLY_LR_BT_SIM_DIR: BT } }); await login(B.users.supervisor, PIN.supervisor)
   const ports = (await PR('ports')).v.ports
-  await openHub(); await page.click('#devicesHub button:has-text("Agregar impresora")'); await page.selectOption('#devicesHub select[aria-label="Como se conecta"]', 'BLUETOOTH_COM')
+  await openHub(); await page.click('#devicesHub button:has-text("Agregar impresora")'); await page.selectOption('#devicesHub select[aria-label="Cómo se conecta"]', 'BLUETOOTH_COM')
   const btText = await page.locator('#devicesHub').innerText(); await hshot('b-wizard-bluetooth')
   await page.fill('#devicesHub input[aria-label="Nombre"]', 'Movil BT'); await page.selectOption('#devicesHub select[aria-label="Perfil ESC/POS"]', 'generic-58'); await page.click('#devicesHub button:has-text("Guardar impresora")')
   const bt = await until(async () => await named('Movil BT'), 8000)
   const testBt = async () => { const j = (await D('enqueue', { kind: 'TEST', deviceId: bt.deviceId })).v.jobId; await PR('print', { jobId: j }); return (await D('job', { jobId: j })).v.job }
   const bt1 = await testBt(); const btBytes = existsSync(join(BT, 'LABBT1.bin')) ? readFileSync(join(BT, 'LABBT1.bin')) : null
-  step('Y1. Bluetooth Classic adapter on a SIMULATED COM port (software evidence, not a Bluetooth link): the wizard explains pairing and that BLE is not available, lists only COM ports flagged Bluetooth, saves, and the test page reaches the port with ESC @', ports.some((p) => p.name === 'LABBT1' && p.bluetooth && p.simulated) && /emparejada en Windows/.test(btText) && /BLE\) no esta disponible/.test(btText) && bt?.transport === 'BLUETOOTH_COM' && bt1.state === 'SUBMITTED' && has(btBytes, 0x1b, 0x40), `${bt1.state} ${btBytes?.length}`)
+  step('Y1. Bluetooth Classic adapter on a SIMULATED COM port (software evidence, not a Bluetooth link): the wizard explains pairing and that BLE is not available, lists only COM ports flagged Bluetooth, saves, and the test page reaches the port with ESC @', ports.some((p) => p.name === 'LABBT1' && p.bluetooth && p.simulated) && /emparejada en Windows/.test(btText) && /BLE\) no está disponible/.test(btText) && bt?.transport === 'BLUETOOTH_COM' && bt1.state === 'SUBMITTED' && has(btBytes, 0x1b, 0x40), `${bt1.state} ${btBytes?.length}`)
   writeFileSync(join(BT, 'LABBT1.fault'), 'partial'); const btPj = await testBt()
   writeFileSync(join(BT, 'LABBT1.fault'), 'absent'); const btAj = await testBt()
   writeFileSync(join(BT, 'LABBT1.fault'), 'after'); const btLj = await testBt()
@@ -377,7 +379,7 @@ try {
   await kill(); await launch(); await login(B.users.supervisor, PIN.supervisor)
   const reg2 = await devs()
   step('P1. after a restart the printers, the purposes, the alternate and the drawer are all still configured', reg2.devices.filter((d) => d.kind === 'PRINTER').length === 3 && reg2.roles.length === 2 && reg2.devices.some((d) => d.kind === 'DRAWER'), `${reg2.devices.length} devices ${reg2.roles.length} roles`)
-  await openHub(); await hubTab('Diagnostico'); await hshot('b-diagnostics')
+  await openHub(); await hubTab('Diagnóstico'); await hshot('b-diagnostics')
   const exp = await PR('diagnosticsExport'); const diagTxt = exp.ok ? readFileSync(exp.v.path, 'utf8') : ''
   step('P2. diagnostics export: configuration, states, byte counts and SHA-256 hashes only - no receipt text, no PINs, no reasons typed by operators, no printer IP addresses', exp.ok && /payloadSha256/.test(diagTxt) && !/Abarrotes Laboratorio|Gracias por su compra|LAB-C01-0|Cambio de billetes|482913|735204|127\.0\.0\.1/.test(diagTxt), diagTxt.length)
   await kill()

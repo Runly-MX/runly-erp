@@ -133,6 +133,7 @@
         $('setup').dataset.after = '1'; delete $('setup').dataset.relink
         localStorage.setItem(KEY, creds.apiUrl)
         localStorage.setItem('runly.place', shop) // only a label; the authority is the identity
+        for (const r of chosen) window.runlyLogin.remember(r.u.userId, r.pin.value.length)
         creds = null; draft = fresh() // passwords and PINs leave memory with it
         await firstDownload()
       } catch (err) { fail(err); go.disabled = false; if (/RECOVER_PENDING_FIRST/.test(String(err)) && !$('setupRecovery')) go.after(recoveryButton()) }

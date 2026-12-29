@@ -178,7 +178,7 @@ try {
   await login(B.users.supervisor, PIN.supervisor)
   const lan = (await PR('deviceSave', { kind: 'PRINTER', name: 'Caja LAN', transport: 'TCP', host: '127.0.0.1', port: 9101, profile: 'generic-80' })).v.device
   await D('roleSet', { purpose: 'SALE', deviceId: lan.deviceId }); await D('roleSet', { purpose: 'REFUND', deviceId: lan.deviceId })
-  await PR('deviceSave', { kind: 'DRAWER', name: 'Cajon', parentDeviceId: lan.deviceId, openOn: ['SALE', 'IN', 'OUT', 'REFUND'] })
+  await PR('deviceSave', { kind: 'DRAWER', name: 'Cajón', parentDeviceId: lan.deviceId, openOn: ['SALE', 'IN', 'OUT', 'REFUND'] })
   await login(B.users.cashier, PIN.cashier)
   const lanStats = await series(40)
   await PR('actionsFlush')

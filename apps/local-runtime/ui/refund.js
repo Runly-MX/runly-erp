@@ -8,20 +8,20 @@
   const edge = () => !!window.runly?.identity?.edge
   const edgeCall = (action, args) => { const p = window.__TAURI_INTERNALS__.invoke('edge_refund', { action, args }); return window.runlyHub ? window.runlyHub.watch(p) : p }
   Object.assign(P.ERR, {
-    REFUND_EXCEEDS_QUANTITY: 'La cantidad excede lo pendiente de devolver', REFUND_EXCEEDS_AMOUNT: 'El importe excede lo cobrado en la venta', REFUND_LIMIT_EXCEEDED: 'El importe supera el maximo permitido sin conexion',
-    REFUND_WINDOW_EXPIRED: 'La venta esta fuera del plazo de devolucion', REFUND_POLICY_MISSING: 'Esta terminal no tiene politica de devoluciones: conectate con la instancia',
-    REFUND_AUTHORITY_RELEASED: 'Esta venta ya se libero a la instancia: devuelvela desde el ERP', SALE_IN_CONFLICT: 'La venta esta en conciliacion: no se puede devolver', LINE_NOT_IN_SALE: 'La linea no pertenece a la venta',
-    CANCEL_NOT_FULL: 'La cancelacion debe cubrir todas las piezas de la venta', CANCEL_AFTER_REFUND: 'Una venta con devoluciones previas no se puede cancelar completa', REFUND_ZERO: 'Indica al menos una pieza a devolver', INVALID_DISPOSITION: 'Indica el destino de la mercancia', INVALID_REASON: 'Elige el motivo', INVALID_QTY: 'Cantidad invalida (piezas enteras)', DUPLICATE_LINE: 'Linea repetida',
-    REFUND_NOT_FOUND: 'Devolucion no encontrada', HANDOVER_ALREADY_RECORDED: 'La entrega del efectivo ya se registro', UNRESOLVED_REFUND: 'Hay una devolucion interrumpida sin resolver',
-    UNRESOLVED_REFUND_HANDOVER: 'Falta registrar la entrega del efectivo de una devolucion', NON_RETURNABLE: 'Ese articulo no admite devolucion', ATTEMPT_UNKNOWN: 'Devolucion no iniciada', SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona',
+    REFUND_EXCEEDS_QUANTITY: 'La cantidad excede lo pendiente de devolver', REFUND_EXCEEDS_AMOUNT: 'El importe excede lo cobrado en la venta', REFUND_LIMIT_EXCEEDED: 'El importe supera el máximo permitido sin conexión',
+    REFUND_WINDOW_EXPIRED: 'La venta está fuera del plazo de devolución', REFUND_POLICY_MISSING: 'Esta terminal no tiene política de devoluciones: conéctate con la instancia',
+    REFUND_AUTHORITY_RELEASED: 'Esta venta ya se libero a la instancia: devuélvela desde el ERP', SALE_IN_CONFLICT: 'La venta está en conciliación: no se puede devolver', LINE_NOT_IN_SALE: 'La línea no pertenece a la venta',
+    CANCEL_NOT_FULL: 'La cancelación debe cubrir todas las piezas de la venta', CANCEL_AFTER_REFUND: 'Una venta con devoluciones previas no se puede cancelar completa', REFUND_ZERO: 'Indica al menos una pieza a devolver', INVALID_DISPOSITION: 'Indica el destino de la mercancía', INVALID_REASON: 'Elige el motivo', INVALID_QTY: 'Cantidad inválida (piezas enteras)', DUPLICATE_LINE: 'Línea repetida',
+    REFUND_NOT_FOUND: 'Devolución no encontrada', HANDOVER_ALREADY_RECORDED: 'La entrega del efectivo ya se registro', UNRESOLVED_REFUND: 'Hay una devolución interrumpida sin resolver',
+    UNRESOLVED_REFUND_HANDOVER: 'Falta registrar la entrega del efectivo de una devolución', NON_RETURNABLE: 'Ese artículo no admite devolución', ATTEMPT_UNKNOWN: 'Devolución no iniciada', SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona',
   })
   // F05-C0 CP4: a measured line (kg, L, m) is refunded in exact decimals (up to three), sent as text; a piece line stays a whole number.
 const UNIT_LABEL = { KG: 'kg', L: 'L', M: 'm' }
 const unitOf = (l) => (l.measured ? ` ${UNIT_LABEL[l.unit] ?? l.unit}` : '')
 const qtyValid = (x) => { const v = x.qty.value.trim(); return (x.l.measured ? /^\d+(\.\d{1,3})?$/ : /^\d+$/).test(v) && Number(v) > 0 }
 const qtyArg = (x) => (x.l.measured ? x.qty.value.trim() : Number(x.qty.value))
-const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 'Defectuoso'], ['INSPECTION', 'En revision'], ['NOT_RECEIVED', 'No recibido'], ['WRITE_OFF', 'Baja']]
-  const REASONS = [['WRONG_PRODUCT', 'Producto incorrecto'], ['DEFECT', 'Defecto'], ['DAMAGED', 'Producto danado'], ['CAPTURE_ERROR', 'Error de captura'], ['DUPLICATE_PURCHASE', 'Compra duplicada'], ['DISSATISFIED', 'Insatisfaccion'], ['OTHER', 'Otro motivo documentado']]
+const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE', 'Defectuoso'], ['INSPECTION', 'En revisión'], ['NOT_RECEIVED', 'No recibido'], ['WRITE_OFF', 'Baja']]
+  const REASONS = [['WRONG_PRODUCT', 'Producto incorrecto'], ['DEFECT', 'Defecto'], ['DAMAGED', 'Producto dañado'], ['CAPTURE_ERROR', 'Error de captura'], ['DUPLICATE_PURCHASE', 'Compra duplicada'], ['DISSATISFIED', 'Insatisfacción'], ['OTHER', 'Otro motivo documentado']]
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
   const btn = (text, onclick, secondary = false) => el('button', { type: 'button', textContent: text, onclick, className: secondary ? 'secondary' : '' })
   const select = (label, options, value) => { const s = el('select'); s.setAttribute('aria-label', label); for (const [v, t] of options) s.append(el('option', { value: v, textContent: t, selected: v === value })); return s }
@@ -32,55 +32,39 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
   }
   let panel = null // { saleId, attemptId, busy }
 
-  /** Supervisor picker + PIN inside the refund box (never a native dialog). Resolves { userId, pin } or null. */
-  function supervisor(where) {
-    return new Promise((resolve) => {
-      const operator = window.runlyTill?.status?.operator
-      const me = typeof operator === 'string' ? operator : operator?.userId
-      const users = (window.runlyTill?.status?.grant?.users ?? []).filter((u) => u.enrolled && u.userId !== me && u.capabilities?.includes('device.recover') && u.capabilities?.includes('pos.return.create'))
-      const who = select('Supervisor', users.map((u) => [u.userId, u.name ?? u.userId.slice(-6)]))
-      const pin = el('input', { type: 'password', inputMode: 'numeric', placeholder: 'PIN del supervisor', autocomplete: 'off' }); pin.setAttribute('aria-label', 'PIN del supervisor')
-      const row = el('div', { className: 'row' }, el('strong', { textContent: 'Autoriza:' }), who, pin, btn('Autorizar', () => end(true)), btn('Cancelar', () => end(false), true))
-      const end = (yes) => { row.remove(); resolve(yes && who.value && pin.value ? { userId: who.value, pin: pin.value } : null) }
-      pin.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); end(true) } if (e.key === 'Escape') { e.preventDefault(); end(false) } }
-      if (!users.length) { P.say('No hay otro supervisor con PIN en este equipo', 'bad'); resolve(null); return }
-      where.append(row); pin.focus()
-    })
-  }
-  function askText(where, label) {
-    return new Promise((resolve) => {
-      const i = el('input', { placeholder: label }); i.setAttribute('aria-label', label)
-      const row = el('div', { className: 'row' }, i, btn('Aceptar', () => end(i.value.trim() || null)), btn('Cancelar', () => end(null), true))
-      const end = (v) => { row.remove(); resolve(v) }
-      i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); end(i.value.trim() || null) } if (e.key === 'Escape') end(null) }
-      where.append(row); i.focus()
-    })
-  }
+  const F = window.runlyForms, sheet = window.runlySheet, { h } = window.RunlyPosUI
+  const supervisor = (where) => F.supervisor('return.create', { into: where })
+  const askText = (where, label) => F.text(label, { into: where, action: 'Continuar' })
 
   // ---- find the sale ----------------------------------------------------------------------------------------------
   async function start(saleId) {
     if (window.runlyTill?.busy()) return P.say('Termina el cobro en curso antes de devolver', 'warn')
+    if (!sheet.open('tillRefund')) return
     const b = box(); b.hidden = false; b.textContent = ''
     if (saleId) return quote({ saleId })
     // A HID scanner reading the folio barcode types it and Enter: that is exactly what this field wants.
-    const f = el('input', { placeholder: 'Folio de la venta (escanea o escribe)', autocomplete: 'off', style: 'flex:1; min-width:220px' }); f.setAttribute('aria-label', 'Folio de la venta')
-    const go = () => f.value.trim() && quote({ folio: f.value.trim() })
-    f.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go() } if (e.key === 'Escape') { e.preventDefault(); close() } }
-    b.append(el('strong', { textContent: 'Devolucion en efectivo' }), el('div', { className: 'row' }, f, btn('Buscar', go), btn('Cancelar (Esc)', close, true)))
+    const f = el('input', { placeholder: 'Escanea el ticket o escribe el folio', autocomplete: 'off' })
+    const go = () => (f.value.trim() ? quote({ folio: f.value.trim() }) : f.focus())
+    f.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go() } }
+    b.append(h('div.finder', {}, F.labeled('Folio de la venta', f), btn('Buscar', go)), h('p.sub', {}, 'El folio está en el ticket. También puedes buscar la venta en Ventas y comprobantes y pulsar Devolver.'))
     f.focus()
   }
-  function close() { panel = null; const b = box(); b.hidden = true; b.textContent = ''; $('scan')?.focus() }
+  /** Empties the panel; an unrecorded handover stays in the notice over the sale. */
+  function reset() { panel = null; const b = box(); b.hidden = true; b.textContent = ''; b.onkeydown = null }
+  const close = () => sheet.close()
 
   // ---- choose lines -----------------------------------------------------------------------------------------------
   async function quote(q) {
+    const live = sheet.live()
     let r
     try { r = edge() ? await edgeCall('quote', q) : await call('refundQuote', q) } catch (e) { return P.say(P.explain(e), 'bad') }
+    if (!live()) return
     if (!r || r.ok === false) return P.say(P.explain(r), 'bad')
     const b = box(); b.textContent = ''
     panel = { saleId: r.saleId, quoteHash: r.quoteHash, attemptId: panel?.saleId === r.saleId ? panel.attemptId : crypto.randomUUID(), busy: false }
     const ends = r.policy.windowEndsAt ? new Date(r.policy.windowEndsAt).toLocaleDateString('es-MX') : '-'
-    b.append(el('div', { className: 'row' }, el('strong', { textContent: `Devolucion de la venta ${r.folio}` }), el('span', { className: 'sub', textContent: `${r.localTime ?? new Date(r.at).toLocaleString('es-MX')} · total ${r.totals.totalAmount} · cajero ${r.cashier ?? '-'}` })),
-      el('div', { className: 'sub', textContent: `Plazo hasta ${ends} · maximo sin conexion ${r.policy.maxAmount ?? '-'} · siempre autoriza un supervisor` }))
+    b.append(h('div.panel-head', {}, h('h3', {}, `Devolución de la venta ${r.folio}`), h('p.sub', {}, `${r.localTime ?? new Date(r.at).toLocaleString('es-MX')} · total $${r.totals.totalAmount} · cajero ${r.cashier ?? '-'}`),
+      h('p.sub', {}, `Se puede devolver hasta el ${ends}${r.policy.maxAmount ? `, máximo $${r.policy.maxAmount} sin conexión` : ''}. Siempre lo autoriza un supervisor.`)))
     if (r.refunds.length) b.append(el('div', { className: 'sub', textContent: `Devoluciones anteriores: ${r.refunds.map((x) => `${x.folio} (${x.total})`).join(', ')}` }))
     if (edge()) {
       b.append(el('div', { className: 'sub', textContent: `Autoridad: Edge · caja de origen ${r.originTerminalId} · caja de devolución ${r.refundTerminalId}` }))
@@ -91,18 +75,19 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
       return
     }
     const rows = []
-    const ul = el('ul')
+    const ul = el('ul', { className: 'rf-lines' })
     for (const l of r.lines) {
-      const qty = el('input', { inputMode: l.measured ? 'decimal' : 'numeric', value: '0', style: `width:${l.measured ? 88 : 64}px; text-align:center`, disabled: !l.returnable }); qty.setAttribute('aria-label', l.measured ? `Cantidad a devolver de ${l.name} (${UNIT_LABEL[l.unit] ?? l.unit})` : `Piezas a devolver de ${l.name}`)
+      const qty = el('input', { inputMode: l.measured ? 'decimal' : 'numeric', value: '0', disabled: !l.returnable }); qty.setAttribute('aria-label', l.measured ? `Cantidad a devolver de ${l.name} (${UNIT_LABEL[l.unit] ?? l.unit})` : `Piezas a devolver de ${l.name}`)
       const disp = select(`Destino de ${l.name}`, DISP, 'RESALABLE'); disp.disabled = !l.returnable
       const all = btn(`Todo (${l.availableQty}${unitOf(l)})`, () => { qty.value = String(l.availableQty); qty.dispatchEvent(new Event('input')); qty.focus() }, true); all.disabled = !l.returnable
-      const info = `${l.name}${l.variantLabel ? ` ${l.variantLabel}` : ''} ${l.sku ? `(${l.sku}) ` : ''}· vendidas ${l.soldQty}${unitOf(l)} · devueltas ${l.returnedQty}${unitOf(l)} · disponibles ${l.availableQty}${unitOf(l)} · ${l.availableAmount}`
-      ul.append(el('li', {}, el('span', { className: 'line-name', textContent: l.reason === 'NON_RETURNABLE' ? `${info} · no admite devolucion` : info }), qty, all, disp))
+      const left = `Vendidas ${l.soldQty}${unitOf(l)}${Number(l.returnedQty) ? ` · ya devueltas ${l.returnedQty}${unitOf(l)}` : ''} · quedan ${l.availableQty}${unitOf(l)} por $${l.availableAmount}`
+      ul.append(h('li', {}, h('span.two.line-name', {}, h('b', {}, `${l.name}${l.variantLabel ? ` ${l.variantLabel}` : ''}`), h('small', {}, l.reason === 'NON_RETURNABLE' ? 'Este producto no admite devolución' : `${l.sku ? `${l.sku} · ` : ''}${left}`)),
+        l.returnable ? h('div.rf-pick', {}, h('label.fld', {}, h('span', {}, 'Cantidad'), qty), all, h('label.fld', {}, h('span', {}, 'Qué pasa con el producto'), disp)) : null))
       rows.push({ l, qty, disp })
     }
     const reason = select('Motivo', REASONS, 'DEFECT')
-    const text = el('input', { placeholder: 'Detalle del motivo (obligatorio si es otro)', style: 'flex:1; min-width:200px' }); text.setAttribute('aria-label', 'Detalle del motivo')
-    const ok = btn('Confirmar devolucion (Enter)', () => confirm(rows, reason, text, ok))
+    const text = el('input', { placeholder: 'Obligatorio si eliges otro motivo' }); text.setAttribute('aria-label', 'Detalle del motivo')
+    const ok = btn('Confirmar devolución (Enter)', () => confirm(rows, reason, text, ok))
     const selectedAmount = el('div', { className: 'sub', role: 'status', textContent: edge() ? 'Selecciona las piezas para consultar el importe reembolsable.' : '' })
     panel.note = (msg) => { selectedAmount.textContent = msg } // a refused confirmation is also said INSIDE the panel, never only in the global bar
     if (edge()) {
@@ -127,39 +112,42 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
     // AirFlow D2: a sale paid (partly) by card gives that part back as a reversal made on the bank terminal, registered here.
     const cardPaid = (r.payments ?? []).filter((x) => x.method === 'CARD')
     const cardRow = !edge() && cardPaid.length ? (() => {
-      const amt = el('input', { inputMode: 'decimal', placeholder: '0.00', style: 'width:110px' }); amt.setAttribute('aria-label', 'Importe a devolver a la tarjeta')
-      const code = el('input', { placeholder: 'Autorizacion de la reversa', maxLength: 12, style: 'width:180px' }); code.setAttribute('aria-label', 'Autorizacion de la reversa')
-      const last = el('input', { inputMode: 'numeric', placeholder: 'Ultimos 4', maxLength: 4, style: 'width:90px' }); last.setAttribute('aria-label', 'Ultimos 4 digitos (opcional)')
+      const amt = el('input', { inputMode: 'decimal', placeholder: '0.00' })
+      const code = el('input', { maxLength: 12 })
+      const last = el('input', { inputMode: 'numeric', maxLength: 4 })
       panel.card = { amt, code, last }
-      return el('div', {}, el('div', { className: 'row' }, el('strong', { textContent: 'A tarjeta' }), amt, code, last),
-        el('div', { className: 'sub', textContent: `Se pago con tarjeta ${cardPaid.map((x) => `${x.applied} (aut. ${x.reference?.authCode ?? '-'})`).join(', ')}. Haz la reversa en la terminal bancaria y anota su autorizacion; el resto se devuelve en efectivo.` }))
+      return F.card('Parte pagada con tarjeta', `Se pago con tarjeta ${cardPaid.map((x) => `$${x.applied} (aut. ${x.reference?.authCode ?? '-'})`).join(', ')}. Haz la reversa en la terminal bancaria y anota su autorización; el resto se devuelve en efectivo.`,
+        h('div.row', {}, F.labeled('Importe a devolver a la tarjeta', amt), F.labeled('Autorización de la reversa', code), F.labeled('Últimos 4 dígitos (opcional)', last)))
     })() : null
-    b.append(ul, el('div', { className: 'row' }, el('strong', { textContent: 'Motivo' }), reason, text), ...(cardRow ? [cardRow] : []),
+    b.append(ul, el('div', { className: 'row' }, F.labeled('Motivo', reason), F.labeled('Detalle del motivo', text)), ...(cardRow ? [cardRow] : []),
       selectedAmount,
-      el('div', { className: 'row' }, ok, btn('Cancelar venta completa', () => { panel.cancel = true; for (const x of rows) if (x.l.returnable) { x.qty.value = String(x.l.availableQty); x.qty.dispatchEvent(new Event('input')) } P.say('Se devolverá toda la venta como CANCELACIÓN (conserva el folio de la venta)', 'ok') }, true), btn('Cerrar (Esc)', close, true), ...(edge() ? [] : [btn('Liberar a la instancia', () => release(r), true)])),
-      el('div', { className: 'sub', textContent: 'El importe lo calcula la terminal con el reparto de la venta original. Liberar entrega a la instancia las devoluciones futuras de esta venta.' }))
+      el('div', { className: 'acts' }, btn('Cancelar venta completa', () => { panel.cancel = true; for (const x of rows) if (x.l.returnable) { x.qty.value = String(x.l.availableQty); x.qty.dispatchEvent(new Event('input')) } P.say('Se devolverá toda la venta como CANCELACIÓN (conserva el folio de la venta)', 'ok') }, true), ok),
+      ...(edge() ? [] : [F.more('¿La devolverán en otra caja o desde Runly?', el('p', { className: 'sub', textContent: 'Al liberarla, las siguientes devoluciones de esta venta se hacen en Runly y ya no en esta caja.' }), btn('Liberar a la instancia', () => release(r), true))]))
     // HID scanner guard: a burst of keys + Enter in a quantity field is a scan, never a confirmation.
     let last = 0, fast = 0
     b.onkeydown = (e) => {
       const now = performance.now(); fast = now - last < 35 ? fast + 1 : 0; last = now
-      if (e.key === 'Escape') { e.preventDefault(); close(); return }
+      if (e.target.closest('form.ask')) return // the authorization answers its own keys
       if (e.key !== 'Enter' || e.target.tagName === 'BUTTON' || e.target.type === 'password') return
       e.preventDefault()
-      if (fast >= 4) { if (e.target.tagName === 'INPUT') e.target.value = e.target === text ? '' : '0'; P.say('Escaneo ignorado durante la devolucion', 'warn'); fast = 0; return }
+      if (fast >= 4) { if (e.target.tagName === 'INPUT') e.target.value = e.target === text ? '' : '0'; P.say('Escaneo ignorado durante la devolución', 'warn'); fast = 0; return }
       confirm(rows, reason, text, ok)
     }
     rows.find((x) => x.l.returnable)?.qty.focus()
   }
 
   async function confirm(rows, reason, text, button) {
-    if (!panel || panel.busy || button.disabled) return // the first request is the only one in flight
+    if (!panel || panel.busy || panel.asking || button.disabled) return // the first request is the only one in flight
     const lines = rows.filter((x) => x.l.returnable && qtyValid(x)).map((x) => ({ lineId: x.l.lineId, qty: qtyArg(x), disposition: x.disp.value }))
     if (rows.some((x) => x.qty.value.trim() && !qtyValid(x) && !/^0+(\.0+)?$/.test(x.qty.value.trim()))) return P.say(P.ERR.INVALID_QTY, 'bad')
     if (!lines.length) return P.say(P.ERR.REFUND_ZERO, 'bad')
     if (reason.value === 'OTHER' && !text.value.trim()) return P.say('Describe el motivo', 'bad')
-    panel.busy = true; button.disabled = true
+    const mine = panel // the panel may be closed while the supervisor answers
+    mine.asking = true; button.disabled = true
     const approver = await supervisor(box())
-    if (!approver) { panel.busy = false; button.disabled = false; return }
+    mine.asking = false
+    if (!approver || panel !== mine) { button.disabled = false; return }
+    panel.busy = true
     let r = null
     const cancellation = panel.cancel === true && rows.every((x) => x.l.returnable && x.qty.value.trim() === String(x.l.availableQty))
     const c = panel.card, toCard = c && c.amt.value.trim() && !/^0+(\.0+)?$/.test(c.amt.value.trim())
@@ -175,13 +163,13 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
         }
       } else if (await call('refundBegin', { attemptId: panel.attemptId, saleId: panel.saleId })) {
         r = await till('refund', args)
-        if (r?.ok === false) { P.say(P.explain(r), 'bad'); panel?.note?.(`No se realizo la devolucion: ${P.explain(r)}`); r = null }
+        if (r?.ok === false) { P.say(P.explain(r), 'bad'); panel?.note?.(`No se realizó la devolución: ${P.explain(r)}`); r = null }
       }
     } catch (e) {
       // The reply may be lost after the commit: ask the runtime what happened to THIS attempt first.
       const st = await till('refundStatus', { attemptId: panel.attemptId }).catch(() => null)
       if (st?.attemptState === 'CONFIRMED') r = st
-      else { P.say(P.explain(e), 'bad'); panel?.note?.(`No se realizo la devolucion: ${P.explain(e)}`) }
+      else { P.say(P.explain(e), 'bad'); panel?.note?.(`No se realizó la devolución: ${P.explain(e)}`) }
     }
     if (panel) { panel.busy = false; button.disabled = false }
     if (r) done(r)
@@ -197,9 +185,9 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
   }
   function done(r) {
     panel = null
-    const b = box(); b.textContent = ''; b.onkeydown = null; b.dataset.refund = r.refundId
+    const b = box(); b.hidden = false; b.textContent = ''; b.onkeydown = null; b.dataset.refund = r.refundId
     const st = el('span')
-    const handed = el('div', { className: 'row' })
+    const handed = el('div', { className: 'acts' })
     const deliver = async (outcome) => {
       const supervised = outcome === 'NOT_DELIVERED' || r.replayed
       const approver = supervised ? await supervisor(b) : undefined
@@ -211,13 +199,13 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
       window.runly.refresh()
     }
     const yes = btn('Efectivo entregado (Enter)', () => deliver('DELIVERED'))
-    handed.append(yes, btn('No se entrego', () => deliver('NOT_DELIVERED'), true))
+    handed.append(btn('No se entregó', () => deliver('NOT_DELIVERED'), true), yes)
     b.append(el('div', { className: 'done' }, el('strong', { textContent: `Devolución confirmada ${r.state === 'CONFIRMED_EDGE' ? 'por Edge' : 'en esta terminal'} · Folio ${r.folio}` }),
-      el('div', { textContent: `${r.replayed ? 'Resultado recuperado: verifica la entrega anterior; no reembolses de nuevo.' : refundText(r)} · venta ${r.saleFolio}` }), el('div', { className: 'sub', textContent: `Estado: ${{ PENDING_SYNC: 'pendiente de sincronizar', SYNCED: 'sincronizada', ATTENTION: 'requiere atencion', IN_RECONCILIATION: 'en conciliacion' }[r.sync] ?? r.sync}` })),
+      el('div', { textContent: `${r.replayed ? 'Resultado recuperado: verifica la entrega anterior; no reembolses de nuevo.' : refundText(r)} · venta ${r.saleFolio}` }), el('div', { className: 'sub', textContent: `Estado: ${{ PENDING_SYNC: 'pendiente de sincronizar', SYNCED: 'sincronizada', ATTENTION: 'requiere atención', IN_RECONCILIATION: 'en conciliación' }[r.sync] ?? r.sync}` })),
       handed, el('div', { className: 'row' }, el('strong', { textContent: 'Comprobante:' }), st, btn('Imprimir', () => window.runlyDocs?.printDoc('REFUND', r.refundId, st), true),
         btn('Ver', async () => { const pre = await window.runlyDocs?.preview('REFUND', r.refundId); if (pre) { $('tillout').textContent = ''; $('tillout').append(el('li', {}, pre)) } }, true), btn('Cerrar', close, true)))
     if (r.handover !== 'PENDING') { handed.textContent = ''; handed.append(el('strong', { textContent: `Entrega: ${r.handover}` })) }
-    P.say(`Devolucion ${r.folio}: entrega ${r.total}`, 'ok'); yes.focus()
+    P.say(`Devolución ${r.folio}: entrega ${r.total}`, 'ok'); yes.focus()
     const job = r.effects?.print
     if (job?.origin === 'AUTO' && job.state === 'QUEUED') window.runlyDocs?.dispatch(job.jobId, st) // an effect after the commit, never awaited
     window.runly.refresh()
@@ -241,9 +229,9 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
     const alert = $('tillalert')
     for (const a of r.attempts.filter((x) => x.interrupted)) {
       alert.hidden = false
-      alert.append(el('div', { className: 'row' }, 'Devolucion interrumpida: el resultado no se registro. Revisa si se entrego efectivo.',
-        btn('Revisar', async () => { try { const st = a.edge ? await edgeCall('recover', { attemptId: a.attemptId }) : await call('refundStatus', { attemptId: a.attemptId }); if (st?.attemptState === 'CONFIRMED') { box().hidden = false; done({ ...st, replayed: true }) } else if (st) P.say(a.edge ? 'Edge todavía no confirmó la devolución. Conserva el intento y no entregues efectivo.' : 'No se confirmó ninguna devolución: indica que no se devolvió', 'warn'); window.runly.refresh() } catch (e) { P.say(P.explain(e), 'bad') } }),
-        ...(a.edge ? [btn('Reportar efectivo entregado', () => reportIncident(a.attemptId, alert), true)] : [btn('No se devolvio', async () => { const why = await askText(alert, 'Motivo (obligatorio)'); if (why && await call('refundAbandon', { attemptId: a.attemptId, reason: why }, 'Registrado como incidencia')) window.runly.refresh() }, true)])))
+      alert.append(el('div', { className: 'row' }, 'Devolución interrumpida: el resultado no se registro. Revisa si se entregó efectivo.',
+        btn('Revisar', async () => { try { const st = a.edge ? await edgeCall('recover', { attemptId: a.attemptId }) : await call('refundStatus', { attemptId: a.attemptId }); if (st?.attemptState === 'CONFIRMED') { if (sheet.open('tillRefund')) done({ ...st, replayed: true }) } else if (st) P.say(a.edge ? 'Edge todavía no confirmó la devolución. Conserva el intento y no entregues efectivo.' : 'No se confirmó ninguna devolución: indica que no se devolvió', 'warn'); window.runly.refresh() } catch (e) { P.say(P.explain(e), 'bad') } }),
+        ...(a.edge ? [btn('Reportar efectivo entregado', () => reportIncident(a.attemptId, alert), true)] : [btn('No se devolvió', async () => { const why = await askText(alert, 'Motivo (obligatorio)'); if (why && await call('refundAbandon', { attemptId: a.attemptId, reason: why }, 'Registrado como incidencia')) window.runly.refresh() }, true)])))
     }
     // Unrecorded handovers: interrupted ones, and any of this run whose panel was closed (never left without a way to record it).
     const shown = !box().hidden && box().querySelector('.done') ? box().dataset.refund : null
@@ -251,12 +239,12 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Danado'], ['DEFECTIVE', 
       alert.hidden = false
       const ask = async (outcome) => { let saved = false; alert.dataset.busy = '1'; try { const approver = await supervisor(alert); if (!approver) return; const note = await askText(alert, 'Nota del supervisor (obligatoria)'); if (!note) return
         saved = await call('refundHandover', { refundId: h.refundId, outcome, approver, note }, 'Registrado como incidencia') } finally { delete alert.dataset.busy } if (saved) window.runly.refresh() }
-      alert.append(el('div', { className: 'row' }, `Devolucion ${h.folio}: falta registrar si el efectivo se entrego${h.interrupted ? ' (la terminal se cerro)' : ''}. Nunca se paga de nuevo automaticamente.`,
-        btn('Se entrego', () => ask('DELIVERED')), btn('No se entrego', () => ask('NOT_DELIVERED'), true)))
+      alert.append(el('div', { className: 'row' }, `Devolución ${h.folio}: falta registrar si el efectivo se entregó${h.interrupted ? ' (la terminal se cerró)' : ''}. Nunca se paga de nuevo automáticamente.`,
+        btn('Se entregó', () => ask('DELIVERED')), btn('No se entregó', () => ask('NOT_DELIVERED'), true)))
     }
   }
 
   $('tillRefund').onclick = () => start()
   addEventListener('keydown', (e) => { if (e.key === 'F12' && !window.runlyTill?.busy()) { e.preventDefault(); start() } })
-  window.runlyRefund = { start, close, pending, reportIncident, get busy() { return !!panel?.busy } }
+  window.runlyRefund = { start, close, reset, pending, reportIncident, get busy() { return !!panel?.busy } }
 })()

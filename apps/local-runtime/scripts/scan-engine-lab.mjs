@@ -122,7 +122,7 @@ try {
   await page.click('#devicesHub button[role="tab"]:has-text("Lectores")'); await page.waitForSelector('#devicesHub button:has-text("Configurar lector")')
   const emptyText = await page.locator('#devicesHub').innerText(); await shot('hub-readers-empty', '#devicesHub')
   await page.click('#devicesHub button:has-text("Configurar lector")')
-  await page.click('#devicesHub button:has-text("Leer codigo de prueba")'); await page.waitForSelector('#devicesHub input[aria-label="Lectura de prueba"]')
+  await page.click('#devicesHub button:has-text("Leer código de prueba")'); await page.waitForSelector('#devicesHub input[aria-label="Lectura de prueba"]')
   await read('0012345678905', 'Tab')
   await until(async () => /sufijo detectado/.test(await page.locator('#devicesHub').innerText()), 3000)
   const wizText = await page.locator('#devicesHub').innerText()
@@ -141,11 +141,11 @@ try {
   const saved = await until(async () => (await D("scanProfiles")).v.profiles.find((p) => p.name === "Lector mostrador" && p.lastTest), 6000)
   await until(async () => /Lector mostrador/.test(await page.locator('#devicesHub').innerText()), 4000)
   const listText = await page.locator('#devicesHub').innerText(); await shot('hub-readers-saved', '#devicesHub')
-  step('W2. saved from the screen: keyboard capture profile, suffix Tab, in use; the last test keeps length/suffix/count only (no value); the list says it is a capture profile, not an identified or certified device',
-    saved?.suffix === 'TAB' && saved.source === 'KEYBOARD' && saved.lastTest?.length === 13 && saved.lastTest.count === 3 && saved.physicallyCertified === false && !JSON.stringify(saved).includes('0012345678905') && /En uso/.test(listText) && /no se puede identificar individualmente/.test(emptyText) && /no certificado/.test(listText),
+  step('W2. saved from the screen: keyboard capture profile, suffix Tab, in use; the last test keeps length/suffix/count only (no value); without a profile the tab says a normal reader already works',
+    saved?.suffix === 'TAB' && saved.source === 'KEYBOARD' && saved.lastTest?.length === 13 && saved.lastTest.count === 3 && saved.physicallyCertified === false && !JSON.stringify(saved).includes('0012345678905') && /En uso/.test(listText) && /escriben como un teclado/.test(emptyText),
     `${JSON.stringify(saved?.lastTest)} profiles ${JSON.stringify((await D('scanProfiles')).v?.profiles?.map((p) => [p.name, p.suffix]))}`)
   step('W3. the wizard test context is gone after saving; the sale context is the only one again', JSON.stringify(await contexts()) === '["pos.sale"]', JSON.stringify(await contexts()))
-  await page.click('#tillform button:has-text("Cerrar")').catch(() => {}); await sleep(300)
+  await page.click('#sheetClose').catch(() => {}); await sleep(300)
 
   // ---- open the till for sales ----
   await login(B.users.cashier, PIN.cashier)
@@ -177,10 +177,10 @@ try {
   step('R4. case is significant: "SN-ab12" and "SN-AB12" are two different products (two lines)', cs.length === 2, JSON.stringify(cs.map((l) => l.name)))
   await fresh(); await read('7509999999999'); await settle(); await sleep(400)
   const amb = { qty: await qtySum(), msg: await msg(), found: await page.locator('#found li').count() }
-  step('R5. a barcode shared by two products is AMBIGUOUS: nothing added, the message says so and the candidates are listed for a person to choose', amb.qty === 0 && /varios articulos/.test(amb.msg) && amb.found >= 2, JSON.stringify(amb))
+  step('R5. a barcode shared by two products is AMBIGUOUS: nothing added, the message says so and the candidates are listed for a person to choose', amb.qty === 0 && /varios artículos/.test(amb.msg) && amb.found >= 2, JSON.stringify(amb))
   await fresh(); await read('9990001112223'); await settle(); await sleep(300)
   const unk = { qty: await qtySum(), msg: await msg(), last: await last() }
-  step('R6. unknown code: nothing added, never read as a quantity or price; "Codigo desconocido" in words; feedback status UNKNOWN', unk.qty === 0 && /Codigo desconocido: 9990001112223|Sin coincidencia exacta/.test(unk.msg) && unk.last.status === 'UNKNOWN', JSON.stringify(unk))
+  step('R6. unknown code: nothing added, never read as a quantity or price; "Código desconocido" in words; feedback status UNKNOWN', unk.qty === 0 && /Código desconocido: 9990001112223|Sin coincidencia exacta/.test(unk.msg) && unk.last.status === 'UNKNOWN', JSON.stringify(unk))
   await fresh(); await read(BC1); await settle(); await sleep(300)
   const inact = { qty: await qtySum(), msg: await msg() }
   step('R7. inactive product: found by its exact code but refused (nothing added, reason in words)', inact.qty === 0 && inact.msg.length > 0 && !/Agregado/.test(inact.msg), JSON.stringify(inact))
@@ -242,7 +242,7 @@ try {
   // Device Hub open (drawer opening, UNKNOWN resolution and printer configuration live there)
   await login(B.users.supervisor, PIN.supervisor)
   await tap(page, '#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 })
-  await page.click('#devicesHub button[role="tab"]:has-text("Cajon de dinero")'); await sleep(400)
+  await page.click('#devicesHub button[role="tab"]:has-text("Cajón de dinero")'); await sleep(400)
   const q0 = await qtySum(); await read(SK4); await settle(); await sleep(300)
   step('P6. Device Hub open (drawer, UNKNOWN job resolution, configuration): a read is refused and nothing in the cart changes', (await qtySum()) === q0 && (await last()).status === 'BLOCKED', JSON.stringify(await last()))
   // closing the hub mid-test must hand reads back to the sale (alive())

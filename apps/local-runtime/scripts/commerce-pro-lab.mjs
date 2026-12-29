@@ -167,7 +167,7 @@ try {
   await tap(page, '#tillAnalytics')
   const panel = await until(async () => { const t = await page.evaluate(() => `${document.getElementById('tillform')?.textContent ?? ''} ${document.getElementById('tillout')?.textContent ?? ''}`); return /100\.00/.test(t) ? t : null }, 15000, 200, 'analytics panel')
   step('A1. the local Analytics panel shows this register\'s sale (net 100.00) inside the executable', /100\.00/.test(panel), strip(panel).slice(0, 200))
-  step('A2. the panel states that the data is local to this register and shows no cost', /Información local/.test(panel) && /Costo y utilidad: no disponible en caja/.test(panel) && !/Utilidad bruta|Margen \d/.test(panel) && /Descuentos100\.00/.test(panel), strip(panel).slice(0, 160))
+  step('A2. the panel states that the data is local to this register and shows no cost', /Información local/.test(panel) && /Costo y utilidad: se consultan en Runly/.test(panel) && !/Utilidad bruta|Margen \d/.test(panel) && /Descuentos100\.00/.test(panel), strip(panel).slice(0, 160))
 
   // parity with the central: the consolidation re-evaluates the rule set version and must not raise PRICE_RULE_MISMATCH
   B.faults.offline = false

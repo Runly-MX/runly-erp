@@ -288,7 +288,7 @@ try {
   step('F3. the process dies right after the commit: the sale survives, the attempt is CONFIRMED, nothing is pending, a retry only replays it', !dead2.ok && st4.v?.attemptState === 'CONFIRMED' && st4.v.folio === 'LAB-C01-00000005' && pend4.length === 0 && rep4.v?.replayed === true && (await salesN()) === 5, `${st4.v?.attemptState} ${st4.v?.folio} pending=${pend4.length}`)
 
   // ---- 9. Cash movements, roles ----
-  await tap(page, '#tillMove'); await answer('E'); await answer('100.00'); await answer('Cambio adicional')
+  await tap(page, '#tillMove'); await page.fill('#tillform input[aria-label="Importe"]', '100.00'); await page.fill('#tillform input[aria-label="Motivo"]', 'Cambio adicional'); await page.keyboard.press('Enter')
   const mvIn = await until(async () => (await T('movements')).v?.movements?.find((m) => m.kind === 'IN'))
   const outNoSup = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '50.00', reason: 'Pago proveedor' })
   const outSelf = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '50.00', reason: 'Pago proveedor', approver: { userId: B.users.cashier, pin: PIN.cashier } })
@@ -419,11 +419,11 @@ try {
   const countTxt = await page.evaluate(() => document.getElementById('tillform').textContent)
   const busyCharge = await chargeDirect((await prepCart([[{ code: SK3 }, 1]])).v, '100.00')
   await shot('count')
-  await page.click('#tillform button:has-text("Cerrar caja")'); await answer('Faltante en arqueo de laboratorio')
+  await page.fill('#tillform input[aria-label="Motivo de la diferencia"]', 'Faltante en arqueo de laboratorio'); await page.click('#tillform button:has-text("Cerrar caja")')
   const closed = await until(async () => (await T('current')).v?.state === 'NONE')
   const inc = (await T('incidents')).v.incidents
   const cutTxt = await page.evaluate(() => document.getElementById('tillout').textContent)
-  step('X1. F7 counts: expected vs counted with a -10.00 difference; while counting no sale is accepted; closing asks for the reason and records a CASH_SHORTAGE incident', countTxt.includes('Diferencia -10.00') && !busyCharge.ok && closed && inc.some((i) => i.kind === 'CASH_SHORTAGE' && i.detail.difference === '-10.00') && /Diferencia\s+-10\.00/i.test(cutTxt), `${countTxt.slice(0, 90)} | ${why(busyCharge)} | ${cutTxt.slice(0, 120)}`)
+  step('X1. F7 counts: expected vs counted with a -10.00 difference; while counting no sale is accepted; closing asks for the reason and records a CASH_SHORTAGE incident', /Falta\$10\.00/.test(countTxt) && !busyCharge.ok && closed && inc.some((i) => i.kind === 'CASH_SHORTAGE' && i.detail.difference === '-10.00') && /Diferencia\s+-10\.00/i.test(cutTxt), `${countTxt.slice(0, 90)} | ${why(busyCharge)} | ${cutTxt.slice(0, 120)}`)
   await shot('closed')
   const reclose = await T('close', { opId: randomUUID(), reason: 'x' }), afterClose = await chargeDirect((await prepCart([[{ code: SK3 }, 1]])).v, '100.00')
   const hist2 = (await T('sessions')).v.sessions

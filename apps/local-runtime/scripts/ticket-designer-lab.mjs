@@ -134,8 +134,8 @@ try {
   const cashierTest = await D('templateTest', { sha256: st1.active.SALE.sha256 })
   await login(B.users.supervisor, PIN.supervisor); await setPrinter({})
   await tap(page, '#tillPrinter'); await page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(300)
-  await page.click('#devicesHub button[role="tab"]:has-text("Disenos de comprobante")')
-  await page.waitForSelector('#devicesHub button:has-text("Imprimir prueba del diseno")', { timeout: 8000 })
+  await page.click('#devicesHub button[role="tab"]:has-text("Diseños de comprobante")')
+  await page.waitForSelector('#devicesHub button:has-text("Imprimir prueba del diseño")', { timeout: 8000 })
   const hubText = await page.evaluate(() => document.getElementById('devicesHub').textContent)
   await shot('hub-designs')
   await kill(); const fx0 = effects(); await launch(); await login(B.users.supervisor, PIN.supervisor)
@@ -148,7 +148,7 @@ try {
   const plainJob = plainWithId.ok ? (await D('job', { jobId: plainWithId.v.jobId })).v.job : null
   await D('resolve', { jobId: plainWithId.v?.jobId, outcome: 'CANCEL' }).catch(() => null)
   await kill(); const fx1 = effects(); await launch(); await login(B.users.cashier, PIN.cashier)
-  step('T2. the device hub lists the design (Venta: Mostrador laboratorio V1); a cashier cannot print a design test; the supervisor\'s test is a TEST job sent to the lab PDF printer, an unknown version is refused, and a plain test page never names a design', /Mostrador laboratorio · V1/.test(hubText) && /Formato estandar/.test(hubText) && !cashierTest.ok && /CAPABILITY|DENIED|NOT_ALLOWED|FORBIDDEN/i.test(why(cashierTest)) && ttRun.ok && ttJob?.docKind === 'TEST' && ttJob.docId === st1.active.SALE.sha256 && ttPdf && /TEMPLATE_NOT_INSTALLED/.test(why(unknownTpl)) && plainJob?.docId == null, `cashier ${why(cashierTest)} | ${js(ttJob).slice(0, 120)} | unknown ${why(unknownTpl)} | plain doc ${plainJob?.docId}`)
+  step('T2. the device hub lists the design (Venta: Mostrador laboratorio V1); a cashier cannot print a design test; the supervisor\'s test is a TEST job sent to the lab PDF printer, an unknown version is refused, and a plain test page never names a design', /Mostrador laboratorio · V1/.test(hubText) && /Formato estándar/.test(hubText) && !cashierTest.ok && /CAPABILITY|DENIED|NOT_ALLOWED|FORBIDDEN/i.test(why(cashierTest)) && ttRun.ok && ttJob?.docKind === 'TEST' && ttJob.docId === st1.active.SALE.sha256 && ttPdf && /TEMPLATE_NOT_INSTALLED/.test(why(unknownTpl)) && plainJob?.docId == null, `cashier ${why(cashierTest)} | ${js(ttJob).slice(0, 120)} | unknown ${why(unknownTpl)} | plain doc ${plainJob?.docId}`)
   step('T3. the design test changed nothing commercial: same rows in sale, payment, stock, cash, journal, folio, outbox and drawer actions', JSON.stringify(fx0) === JSON.stringify(fx1), `${JSON.stringify(fx0)} vs ${JSON.stringify(fx1)}`)
 
   // ---- 3. Sale with V1 ----

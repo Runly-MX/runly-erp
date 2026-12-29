@@ -55,7 +55,7 @@
     // A closed till replaces the catalogue with the opening card; the tools and the navigation stay usable (printers first).
     const closed = !!(s?.operator && session?.state === 'NONE' && !skipOpen)
     if (pos.hasAttribute('data-closed') !== closed) pos.toggleAttribute('data-closed', closed)
-    for (const b of document.querySelectorAll('#nav button')) b.toggleAttribute('aria-current', (b.dataset.go === 'sale' && next === 'sale' && !app.dataset.sheet) || (b.dataset.go === 'till' && !!app.dataset.sheet))
+    for (const b of document.querySelectorAll('#nav button')) b.toggleAttribute('aria-current', (b.dataset.go === 'sale' && next === 'sale' && !app.dataset.sheet) || (!!app.dataset.sheet && b.dataset.go === ({ tillSales: 'sales', tillPrinter: 'devices' }[app.dataset.tool] ?? 'till')))
     if (next === 'login') window.runlyLogin.render(s)
     if (next === 'sale' && closed) renderOpening()
   }
@@ -64,39 +64,32 @@
   // ---- navigation and the tools sheet -----------------------------------------------------------------------------
   const press = (id) => () => { go('sale'); $(id)?.click() }
   function go(to) { view = to === 'sync' ? 'sync' : 'sale'; screen() }
-  function openSheet() { window.runlyTill?.dismissDone(); app.dataset.sheet = 'till'; screen() } // a finished sale never hides the tool just opened
-  // Closing dismisses the sheet's lists and an idle refund panel (an unrecorded handover stays in the till alert): left behind, any later refresh of the sheet would bring it back over the cart.
-  function closeSheet() { if (!app.dataset.sheet) return; delete app.dataset.sheet; $('tillout').textContent = ''; if (!window.runlyRefund?.busy) window.runlyRefund?.close(); screen(); window.runlyPos?.focusScan() }
-  $('sheetClose').onclick = closeSheet
-  const NAV = { sale: () => { closeSheet(); go('sale') }, till: () => (app.dataset.sheet ? closeSheet() : (go('sale'), openSheet())), sales: press('tillSales'), devices: press('tillPrinter'), more: () => more() }
+  const closeSheet = window.runlySheet.close
+  addEventListener('runly:sheet', (e) => (e.detail.open ? go('sale') : screen()))
+  const NAV = { sale: () => { closeSheet(); go('sale') }, till: () => (app.dataset.sheet && !app.dataset.tool ? closeSheet() : window.runlySheet.home()), sales: press('tillSales'), devices: press('tillPrinter'), more: () => more() }
   for (const b of document.querySelectorAll('#nav button')) b.onclick = () => NAV[b.dataset.go]()
-  // Any tool that writes into the sheet (prompts, lists, refunds, printer, Device Hub) brings it into view by itself.
-  const hasContent = () => $('tillform').childElementCount || $('tillout').childElementCount || !$('refundbox').hidden
-  // From the connection screen too: a shortcut (F12, F6...) must never act out of sight.
-  new MutationObserver(() => { if (!hasContent() || !['sale', 'sync'].includes(app.dataset.screen)) return; if (app.dataset.screen === 'sync') go('sale'); openSheet() }).observe($('tillbar'), { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] })
-  addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && app.dataset.sheet && !e.target.closest?.('#tillform, #refundbox, [data-scan-sensitive]') && !window.runlyRefund?.busy) closeSheet()
-  })
   $('statusBtn').onclick = () => go('sync')
-  // Edge workspace queries are always a person's request: show their answer where it is written.
-  new MutationObserver(() => { if (app.dataset.screen === 'sale') go('sync') }).observe($('edgeWorkspaceBody'), { childList: true })
+  // Edge queries start and show on this screen: a late answer never pulls the person away from what they are doing.
   $('syncClose').onclick = () => go('sale')
+
+  const showOpening = () => { closeSheet(); skipOpen = false; go('sale'); $('openFund')?.focus() }
 
   // "Más": every tool of this terminal, grouped. Each one presses the existing control, so behaviour stays in its module.
   function more() {
     const d = $('moreDialog'), close = () => d.close()
-    const item = (ic, text, fn, key) => h('button', { type: 'button', onclick: () => { close(); fn() } }, icon(ic), h('span', {}, text), key ? h('kbd', {}, key) : null)
-    const seg = (label, k, opts, cur) => h('div.field', {}, h('label', {}, label), h('div.seg.seg-fill', { attrs: { role: 'radiogroup', 'aria-label': label } }, opts.map(([v, t]) => h('button', { type: 'button', attrs: { role: 'radio', 'aria-checked': String(cur === v) }, onclick: () => { pref(k, v); applyPrefs(); more() } }, t))))
+    const item = (ic, text, fn, key) => h('button', { type: 'button', onclick: () => { close(); fn() } }, h('i', {}, icon(ic, 22)), h('span', {}, text), key ? h('kbd', {}, key) : null)
+    const seg = (label, k, opts, cur) => h('div.field', {}, h('label', {}, label), window.runlyForms.choice(label, opts, cur, (v) => { pref(k, v); applyPrefs() }))
+    const area = (title, ...kids) => h('section', {}, h('h3', {}, title), h('div.area', {}, ...kids))
     d.replaceChildren(h('div.dialog-in', {},
-      h('header', {}, h('span.dialog-ic', {}, icon('layout-grid', 22)), h('div', {}, h('h2', {}, 'Ir a'), h('p', {}, 'Todo lo que puedes hacer desde esta caja')), h('button.iconbtn', { type: 'button', onclick: close, attrs: { 'aria-label': 'Cerrar' } }, icon('x'))),
+      h('header', {}, h('span.dialog-ic', {}, icon('layout-grid', 22)), h('div', {}, h('h2', {}, 'Todas las opciones'), h('p', {}, 'Lo que puedes hacer desde esta caja')), h('button.iconbtn', { type: 'button', onclick: close, attrs: { 'aria-label': 'Cerrar' } }, icon('x'))),
       h('div.dialog-body', {}, h('div.areas', {},
-        h('section', {}, h('h3', {}, 'Vender'), item('shopping-bag', 'Venta', () => go('sale')), item('receipt-text', 'Ventas y comprobantes', press('tillSales'), 'F10'), item('rotate-ccw', 'Devolución', press('tillRefund'), 'F12'), item('printer', 'Impresiones', press('tillJobs'), 'F11')),
-        h('section', {}, h('h3', {}, 'Caja'), ...(session?.state === 'NONE' ? [item('wallet', 'Abrir caja', () => { skipOpen = false; go('sale') })] : [item('arrow-left-right', 'Entradas y salidas', press('tillMove'), 'F6'), item('calculator', 'Contar y cerrar caja', press('tillClose'), 'F7')]), item('file-text', 'Cortes anteriores', press('tillCloses')), item('circle-alert', 'Incidencias', press('tillIncidents'))),
-        h('section', {}, h('h3', {}, 'Tienda'), item('chart-no-axes-column', 'Analítica', press('tillAnalytics')), item('printer', 'Equipos y periféricos', press('tillPrinter')), item('wifi', 'Conexión y sincronización', () => go('sync')), item('settings', 'Configuración de la caja', () => window.runlyConfig.open()), item('life-buoy', 'Ayuda', () => window.runlyHelp.open()), item('stethoscope', 'Diagnóstico para soporte', () => $('diagOpen').click()), item('user-cog', 'Cambiar de cajero', () => $('switchOp').click(), 'F3'), item('key-round', 'Crear o cambiar un PIN', () => window.runlyAccount.pin()), item('refresh-cw', 'Renovar el permiso para vender', () => window.runlyAccount.renew())),
-        h('section', {}, h('h3', {}, 'Apariencia'),
-          seg('Tema', 'theme', [['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Oscuro']], pref('theme') ?? 'system'),
-          seg('Tamaño de controles', 'density', [['compact', 'Compacto'], ['standard', 'Estándar'], ['touch', 'Táctil']], pref('density') ?? 'standard'),
-          seg('Efectos', 'lite', [['0', 'Completos'], ['1', 'Ligeros']], pref('lite') ?? '0'))))))
+        area('Vender', item('shopping-bag', 'Venta', () => { closeSheet(); go('sale') }), item('receipt-text', 'Ventas y comprobantes', press('tillSales'), 'F10'), item('file-text', 'Cotizaciones', press('tillQuotes')), item('rotate-ccw', 'Devolución', press('tillRefund'), 'F12'), item('printer', 'Impresiones', press('tillJobs'), 'F11'), item('chart-no-axes-column', 'Resumen de ventas', press('tillAnalytics'))),
+        area('Caja', ...(session?.state === 'NONE' ? [item('wallet', 'Abrir caja', showOpening)] : [item('arrow-left-right', 'Entradas y salidas', press('tillMove'), 'F6'), item('calculator', 'Contar y cerrar caja', press('tillClose'), 'F7')]), item('calendar-check', 'Cortes anteriores', press('tillCloses')), item('circle-alert', 'Incidencias', press('tillIncidents')), item('user-cog', 'Cambiar de cajero', () => $('switchOp').click(), 'F3')),
+        area('Esta caja', item('settings', 'Equipos', press('tillPrinter')), item('wifi', 'Conexión con Runly', () => go('sync')), item('key-round', 'Crear o cambiar un PIN', () => window.runlyAccount.pin()), item('refresh-cw', 'Renovar el permiso para vender', () => window.runlyAccount.renew()), item('user-cog', 'Configuración de la caja', () => window.runlyConfig.open()), item('life-buoy', 'Ayuda', () => window.runlyHelp.open()), item('stethoscope', 'Diagnóstico para soporte', () => $('diagOpen').click()))),
+      h('section.looks', {}, h('h3', {}, 'Apariencia'), h('div.row', {},
+        seg('Tema', 'theme', [['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Oscuro']], pref('theme') ?? 'system'),
+        seg('Tamaño de los botones', 'density', [['compact', 'Compacto'], ['standard', 'Normal'], ['touch', 'Grande']], pref('density') ?? 'standard'),
+        seg('Efectos', 'lite', [['0', 'Completos'], ['1', 'Ligeros']], pref('lite') ?? '0'))))))
     if (!d.open) d.showModal()
   }
 
@@ -117,9 +110,12 @@
   let items = [], next = null, cat = 'all', loadedFor = null, inCart = new Map(), promos = []
   // rc.4: photo ref per catalogue item (cart lines carry only the item id), filled by the grid and by line lookups.
   const refByItem = new Map()
+  let catTurn = 0 // only the newest load counts: an answer from before a change of cashier is dropped
   async function loadCatalog(more = false) {
+    const mine = ++catTurn
     const r = await invoke('local_catalog_search', { query: '', limit: 120, after: more ? next : null }).catch(() => null)
-    if (!r || r.ok === false) { if (!more) { items = []; next = null } return renderGrid(r) }
+    if (mine !== catTurn) return
+    if (!r || r.ok === false) { if (!more) { items = []; next = null; loadedFor = null } return renderGrid(r) } // the next refresh tries again
     items = more ? items.concat(r.items) : r.items; next = r.next
     if (!more) promos = r.promos ?? []
     for (const it of r.items) refByItem.set(it.id, it.imageRef ?? null)
@@ -178,6 +174,7 @@
   }
   new MutationObserver(() => { $('matches').hidden = !$('found').childElementCount }).observe($('found'), { childList: true })
   // Each new status message shows for a few seconds (restart the animation); the text itself stays for screen readers.
+  // It floats over every layer of the register (panel, charge), so a refusal is never hidden behind what is open.
   new MutationObserver(() => { const m = $('posmsg'); m.removeAttribute('data-flash'); void m.offsetWidth; m.setAttribute('data-flash', '') }).observe($('posmsg'), { childList: true, characterData: true, subtree: true })
 
   // ---- the cart, the last reading and the phone bar ---------------------------------------------------------------
@@ -227,14 +224,15 @@
     const name = u?.name ?? (s.operator ? `Cajero ${s.operator.slice(-4)}` : 'Sin cajero')
     $('switchOp').replaceChildren(h(`span.avatar.av-${'abcd'[[...String(s.operator ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 4]}`, { attrs: { 'aria-hidden': 'true' } }, name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')), h('span', {}, name.split(' ')[0], h('small', {}, s.edge?.name ? `Edge ${s.edge.name}` : (localStorage.getItem('runly.place') ?? '').split(' · ').pop() || 'Esta caja')))
     const gate = $('tillGate')
-    gate.replaceChildren(...(session?.state === 'NONE' && s.operator ? [h('div.note', {}, icon('lock-keyhole', 18), h('span', {}, 'La caja está cerrada: puedes preparar ventas, pero no cobrarlas.'), btn('Abrir caja', () => { skipOpen = false; screen() }, { kind: 'primary', size: 'sm' }))] : []))
+    gate.replaceChildren(...(session?.state === 'CLOSING' && s.operator ? [h('div.note', {}, icon('calculator', 18), h('span', {}, 'El corte está a medias: mientras tanto no se puede cobrar.'), btn('Seguir vendiendo', () => window.runlyTill.resume(), { size: 'sm' }), btn('Continuar el corte', press('tillClose'), { kind: 'primary', size: 'sm' }))]
+      : session?.state === 'NONE' && s.operator ? [h('div.note', {}, icon('lock-keyhole', 18), h('span', {}, 'La caja está cerrada: puedes preparar ventas, pero no cobrarlas.'), btn('Abrir caja', showOpening, { kind: 'primary', size: 'sm' }))] : []))
   }
 
   addEventListener('runly:till', (e) => { session = e.detail; if (session?.state !== 'NONE') opening.replaceChildren(); if (ident) renderTop(ident); screen() })
   window.runlyRefreshed.push(async (s) => {
     const was = ident?.operator
     ident = s
-    if (s.operator !== was) { skipOpen = false; window.runlyLogin.reset() }
+    if (s.operator !== was) { skipOpen = false; loadedFor = null; window.runlyTill?.dismissDone(); window.runlyLogin.reset() }
     if (s.appId === 'runly.pos') {
       renderTop(s)
       const pj = s.provisioned ? (await invoke('sync_status').catch(() => null))?.status?.projection : null
@@ -253,6 +251,6 @@
     applyPrefs(); if (kept.mode && kept.mode !== pos.dataset.mode) setMode(kept.mode, false)
   }).catch(() => {})
   cartChanged(null)
-  window.runlyAirflow = { cartChanged, go, openSheet, closeSheet, setMode, lineArt, ruleName, themeButton }
+  window.runlyAirflow = { cartChanged, go, openSheet: window.runlySheet.home, closeSheet, showOpening, setMode, lineArt, ruleName, themeButton }
   window.runly.refresh() // the first refresh (app.js) ran before the later modules registered: run one with all of them
 })()

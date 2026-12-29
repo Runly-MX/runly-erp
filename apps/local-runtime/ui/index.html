@@ -10,7 +10,7 @@
 <body>
 <div class="app" id="app" data-screen="boot" data-theme="light">
   <!-- lab:start -->
-  <div id="prep" class="labbar" hidden>Runly POS - laboratorio: ventas en efectivo sin conexion con datos sinteticos. No usar en un establecimiento real.</div>
+  <div id="prep" class="labbar" hidden>Runly POS - laboratorio: ventas en efectivo sin conexión con datos sintéticos. No usar en un establecimiento real.</div>
   <!-- lab:end -->
   <nav class="nav" id="nav" aria-label="Principal" hidden>
     <span class="nav-mark" id="navMark"></span>
@@ -92,7 +92,6 @@
         <div class="catalog" id="catalog"><div id="tillGate"></div><div class="grid" id="grid"></div><div id="gridMore"></div></div>
         <div class="desk" id="desk"></div>
         <div class="matches" id="matches" hidden><ul id="found" role="listbox" aria-label="Resultados"></ul></div>
-        <div id="posmsg" class="sub" role="status" aria-live="polite"></div>
         <span id="catpill" class="pill" hidden>Catalogo: -</span>
       </section>
 
@@ -128,15 +127,12 @@
       <div class="keybar" id="keybar"></div>
       <div id="chargebox" class="charge-layer" hidden aria-label="Cobro"></div>
 
-      <aside class="sheet" id="tillbar" aria-label="Caja">
-        <header class="sheet-head"><span class="dialog-ic" data-icon="wallet" data-size="22"></span><div><h2>Caja</h2><span id="tillstate" class="pill">-</span></div><button type="button" class="iconbtn" id="sheetClose" aria-label="Cerrar panel" title="Cerrar panel (Esc)" data-icon="x"></button></header>
+      <aside class="sheet" id="tillbar" aria-labelledby="sheetTitle">
+        <header class="sheet-head"><button type="button" class="iconbtn" id="sheetBack" aria-label="Ver todas las opciones de caja" title="Ver todas las opciones de caja" data-icon="arrow-left" hidden></button><span class="dialog-ic" id="sheetIcon"></span><div><h2 id="sheetTitle">Caja</h2><p class="sub" id="sheetSub" hidden></p><span id="tillstate" class="pill">-</span></div><button type="button" class="iconbtn" id="sheetClose" aria-label="Cerrar panel" title="Cerrar panel (Esc)" data-icon="x"></button></header>
         <div class="sheet-body">
-          <div class="tools">
-            <button type="button" id="tillOpen">Abrir caja</button><button type="button" id="tillMove" class="secondary">Movimiento (F6)</button><button type="button" id="tillClose" class="secondary">Arqueo y corte (F7)</button>
-            <button type="button" id="tillSales" class="secondary">Ventas (F10)</button><button type="button" id="tillRefund" class="secondary">Devolución (F12)</button><button type="button" id="tillQuotes" class="secondary">Cotizaciones</button><button type="button" id="tillIncidents" class="secondary">Incidencias</button><button type="button" id="tillJobs" class="secondary">Impresiones (F11)</button><button type="button" id="tillCloses" class="secondary">Cortes</button><button type="button" id="tillAnalytics" class="secondary">Analítica</button><button type="button" id="tillPrinter" class="secondary">Impresora</button>
-          </div>
+          <div class="tools" id="tools"></div>
           <div id="tillform"></div>
-          <div id="refundbox" hidden aria-label="Devolucion"></div>
+          <div id="refundbox" hidden aria-label="Devolución"></div>
           <ul id="tillout"></ul>
         </div>
       </aside>
@@ -187,11 +183,14 @@
     </div>
     <!-- lab:end -->
   </main>
+  <div id="posmsg" class="sub" role="status" aria-live="polite"></div>
   <dialog class="dialog dialog-wide" id="moreDialog" aria-label="Ir a"></dialog>
 </div>
   <script src="pos-ui/pos-ui.js"></script>
   <script src="app.js"></script>
   <script src="messages.js"></script>
+  <script src="forms.js"></script>
+  <script src="sheet.js"></script>
   <script src="account.js"></script>
   <script src="help.js"></script>
   <script src="config.js"></script>

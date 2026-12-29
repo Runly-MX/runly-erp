@@ -16,13 +16,13 @@
   async function start() {
     if (overlay) return
     const say = (t, k = 'bad') => window.runlyPos?.say(t, k)
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }) } catch (e) { return say(e?.name === 'NotAllowedError' ? 'Permite el acceso a la camara para escanear.' : 'No se pudo abrir la camara.') }
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }) } catch (e) { return say(e?.name === 'NotAllowedError' ? 'Permite el acceso a la cámara para escanear.' : 'No se pudo abrir la cámara.') }
     let formats = FORMATS
-    try { const have = await BarcodeDetector.getSupportedFormats(); formats = FORMATS.filter((f) => have.includes(f)); if (!formats.length) throw new Error('none') } catch { stop(); return say('Este equipo no puede leer codigos con la camara.') }
+    try { const have = await BarcodeDetector.getSupportedFormats(); formats = FORMATS.filter((f) => have.includes(f)); if (!formats.length) throw new Error('none') } catch { stop(); return say('Este equipo no puede leer códigos con la cámara.') }
     const det = new BarcodeDetector({ formats })
     const video = el('video', { autoplay: true, muted: true, playsInline: true, srcObject: stream, style: 'width:100%;max-height:60vh;background:#000' })
-    overlay = el('div', { role: 'dialog', 'aria-label': 'Escanear con la camara', style: 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);display:flex;flex-direction:column;gap:8px;padding:12px' },
-      video, el('div', { className: 'sub', textContent: 'Apunta al codigo de barras. Se agrega solo.', style: 'color:#fff' }), el('button', { type: 'button', textContent: 'Cerrar camara', onclick: stop }))
+    overlay = el('div', { role: 'dialog', 'aria-label': 'Escanear con la cámara', style: 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);display:flex;flex-direction:column;gap:8px;padding:12px' },
+      video, el('div', { className: 'sub', textContent: 'Apunta al código de barras. Se agrega solo.', style: 'color:#fff' }), el('button', { type: 'button', textContent: 'Cerrar cámara', onclick: stop }))
     document.body.append(overlay)
     let last = '', lastAt = 0, busy = false
     timer = setInterval(async () => {

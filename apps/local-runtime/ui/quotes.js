@@ -32,24 +32,26 @@
   const act = (label, fn) => btn(label, fn, { size: 'sm' })
   function row(x) {
     const open = ['DRAFT', 'SENT'].includes(x.status)
-    return h('li', {}, h('span', {}, `Cotización ${x.number} · ${STATUS[x.status] ?? x.status} · vence ${new Date(x.validUntilMs).toLocaleDateString('es-MX')}`),
+    return h('li', {}, h('span.two', {}, h('b', {}, `Cotización ${x.number}`), h('small', {}, `${STATUS[x.status] ?? x.status} · vence ${new Date(x.validUntilMs).toLocaleDateString('es-MX')}`)),
       h('strong', {}, `$${x.totalAmount}`),
       h('span.row', {}, open ? act('Cobrar', () => charge(x)) : null,
         open || x.status === 'EXPIRED' ? act('Actualizar precios', async () => { const r = await call('refresh', { quoteId: x.id }); if (r) { P.say(`Cotización ${x.number} actualizada: $${r.quote.totalAmount}`, 'ok'); show() } }) : null,
         open || x.status === 'EXPIRED' ? act('Cancelar', async () => { const r = await call('cancel', { quoteId: x.id }); if (r) { P.say(`Cotización ${x.number} cancelada`, 'ok'); show() } }) : null))
   }
   async function show(number = '') {
-    const c = P.current
-    const head = h('li', {}, h('span.row', {},
-      c?.state === 'DRAFT' && c.lines?.length && !c.lines.some((l) => l.quote) ? btn('Cotizar esta venta', async () => {
+    const c = P.current, live = window.runlySheet.live(), F = window.runlyForms
+    const field = h('input', { inputMode: 'numeric', autocomplete: 'off', placeholder: 'Déjalo vacío para ver las recientes', value: number })
+    $('tillform').replaceChildren(h('form.finder', { dataset: { scanFree: '1' }, onsubmit: (e) => { e.preventDefault(); show(field.value.trim()) } }, F.labeled('Número de cotización', field), h('button.secondary', { type: 'submit' }, 'Buscar')),
+      ...(c?.state === 'DRAFT' && c.lines?.length && !c.lines.some((l) => l.quote) ? [h('div.note.calm', {}, h('span', {}, `La venta abierta suma $${c.totals?.totalAmount ?? ''}. Guárdala como cotización para cobrarla otro día.`), btn('Cotizar esta venta', async () => {
         const r = await call('create', { cartId: c.cartId }); if (!r) return
         P.say(`Cotización ${r.quote.number} creada por $${r.quote.totalAmount}`, 'ok'); show()
-      }, { icon: 'file-text' }) : null,
-      btn('Buscar por número', async () => { const n = await P.ask('Número de cotización (vacío = recientes)'); if (n != null) show(n.trim()) })))
-    out().replaceChildren(head, h('li.sub', {}, 'Consultando la instancia...'))
+      }, { icon: 'file-text', kind: 'primary' }))] : []))
+    out().replaceChildren(h('li.sub', {}, 'Buscando…'))
     const r = await q('list', number ? { number: Number(number) } : {}).catch((e) => ({ ok: false, reason: String(e) }))
-    if (!r?.ok) return out().replaceChildren(head, h('li.sub.bad', {}, `${P.explain(r)}. Las cotizaciones necesitan conexión con la instancia.`))
-    out().replaceChildren(head, ...(r.quotes.length ? r.quotes.map(row) : [h('li.sub', {}, 'Sin cotizaciones')]))
+    if (!live()) return
+    const none = (ic, title, text) => h('li.none', {}, window.RunlyPosUI.empty(ic, title, text))
+    if (!r?.ok) return out().replaceChildren(none('cloud-off', 'No pudimos consultar las cotizaciones', `${P.explain(r)}. Las cotizaciones necesitan internet.`))
+    out().replaceChildren(...(r.quotes.length ? r.quotes.map(row) : [none('file-text', 'Sin cotizaciones', 'Agrega productos a una venta y vuelve aquí para cotizarla.')]))
   }
   $('tillQuotes').onclick = () => show()
 })()

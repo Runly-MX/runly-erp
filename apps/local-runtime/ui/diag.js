@@ -35,7 +35,7 @@
     const report = await build()
     const text = JSON.stringify(report, null, 2)
     pre.textContent = text
-    $('diagCopy').onclick = async () => { await navigator.clipboard.writeText(text).then(() => ($('diagMsg').textContent = 'Copiado. Envialo solo al soporte autorizado.'), () => ($('diagMsg').textContent = 'No se pudo copiar; selecciona el texto.')) }
+    $('diagCopy').onclick = async () => { await navigator.clipboard.writeText(text).then(() => ($('diagMsg').textContent = 'Copiado. Envíalo solo al soporte autorizado.'), () => ($('diagMsg').textContent = 'No se pudo copiar; selecciona el texto.')) }
     $('diagSave').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = `runly-pos-diagnostico-${Date.now()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) }
   }
 

@@ -8,23 +8,23 @@
   const doc = (action, args = {}) => invoke('pos_doc', { action, args })
   const printCmd = (action, args = {}) => invoke('pos_print', { action, args })
   Object.assign(P.ERR, {
-    LABEL_ITEM_NOT_FOUND: 'No hay un producto activo con ese codigo en el catalogo local', LABEL_ITEM_REQUIRED: 'Esta plantilla necesita el codigo de un producto', LABEL_PRICE_MISSING: 'El producto no tiene precio en el catalogo local', LABEL_BARCODE_MISSING: 'El producto no tiene codigo de barras',
-    LABEL_BARCODE_TOO_WIDE: 'El codigo de barras no cabe en esta etiqueta', LABEL_TOO_SMALL: 'La etiqueta es demasiado pequena para esta plantilla', LABEL_QTY_OUT_OF_RANGE: 'La cantidad debe estar entre 1 y 500', LABEL_BARCODE_CHECK_DIGIT: 'El EAN-13 tiene un digito verificador incorrecto',
-    PRINTER_NOT_ALLOWED: 'Elige una impresora de Windows real (no OneNote, PDF, XPS ni Fax)', SUPERVISOR_REQUIRED: 'Mas de 50 etiquetas en una solicitud requieren un supervisor', 'INVALID_ARG:language': 'Elige el lenguaje de la impresora (ZPL o TSPL)',
+    LABEL_ITEM_NOT_FOUND: 'No hay un producto activo con ese código en el catálogo local', LABEL_ITEM_REQUIRED: 'Esta plantilla necesita el código de un producto', LABEL_PRICE_MISSING: 'El producto no tiene precio en el catálogo local', LABEL_BARCODE_MISSING: 'El producto no tiene código de barras',
+    LABEL_BARCODE_TOO_WIDE: 'El código de barras no cabe en esta etiqueta', LABEL_TOO_SMALL: 'La etiqueta es demasiado pequeña para esta plantilla', LABEL_QTY_OUT_OF_RANGE: 'La cantidad debe estar entre 1 y 500', LABEL_BARCODE_CHECK_DIGIT: 'El EAN-13 tiene un dígito verificador incorrecto',
+    PRINTER_NOT_ALLOWED: 'Elige una impresora de Windows real (no OneNote, PDF, XPS ni Fax)', SUPERVISOR_REQUIRED: 'Más de 50 etiquetas en una solicitud requieren un supervisor', 'INVALID_ARG:language': 'Elige el lenguaje de la impresora (ZPL o TSPL)',
   })
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
   const btn = (text, onclick, secondary = true) => el('button', { type: 'button', textContent: text, onclick, className: secondary ? 'secondary' : '' })
-  const field = (label, control) => { control.setAttribute('aria-label', label); return el('label', { className: 'sub' }, `${label} `, control) }
+  const F = window.runlyForms, field = F.labeled
   const pill = (t, kind = '') => el('span', { className: `pill ${kind}`, textContent: t })
   const select = (pairs, cur) => { const s = el('select'); for (const [v, t] of pairs) s.append(el('option', { value: v, textContent: t, selected: String(cur) === String(v) })); return s }
-  const num = (v, w = 70) => el('input', { type: 'number', value: v, style: `width:${w}px` })
+  const num = (v, w = 70) => el('input', { type: 'number', value: v })
   async function call(fn, okMsg) {
     try { const r = await fn(); if (r?.ok === false && r.reason) { P.say(P.explain(r), 'bad'); return null } if (okMsg) P.say(okMsg, 'ok'); return r }
     catch (e) { P.say(P.explain(e), 'bad'); return null }
   }
   const CAP = { code128: 'Code 128', ean13: 'EAN-13', qr: 'QR' }
-  const FIELDS = { ASSET_ID: [['assetId', 'Numero de activo'], ['name', 'Descripcion (opcional)']], EQUIPMENT_SERIAL: [['name', 'Equipo'], ['serial', 'Numero de serie']], LOGISTICS_SIMPLE: [['text1', 'Destino'], ['text2', 'Referencia (opcional)'], ['barcode', 'Codigo de envio']] }
-  const JOB = { SUBMITTED: ['Enviada a la impresora (falta confirmar el papel)', 'ok'], FAILED: ['No se envio', 'bad'], UNKNOWN: ['Resultado incierto: revisa la impresora antes de reenviar', 'warn'], QUEUED: ['En cola', 'warn'] }
+  const FIELDS = { ASSET_ID: [['assetId', 'Número de activo'], ['name', 'Descripción (opcional)']], EQUIPMENT_SERIAL: [['name', 'Equipo'], ['serial', 'Número de serie']], LOGISTICS_SIMPLE: [['text1', 'Destino'], ['text2', 'Referencia (opcional)'], ['barcode', 'Código de envio']] }
+  const JOB = { SUBMITTED: ['Enviada a la impresora (falta confirmar el papel)', 'ok'], FAILED: ['No se envió', 'bad'], UNKNOWN: ['Resultado incierto: revisa la impresora antes de reenviar', 'warn'], QUEUED: ['En cola', 'warn'] }
 
   /** Approximate drawing in millimetres; the real output depends on the printer. */
   function drawPreview(p) {
@@ -57,10 +57,10 @@
     const sync = () => where.replaceChildren(...(transport.value === 'TCP' ? [field('Host', host), field('Puerto', port)] : transport.value === 'WINDOWS_RAW' ? [field('Impresora de Windows', winSel)] : [field('Puerto COM', com)]))
     transport.onchange = sync; sync()
     return el('div', { className: 'panel' }, el('strong', { textContent: edit ? 'Editar impresora de etiquetas' : 'Agregar impresora de etiquetas' }),
-      el('div', { className: 'row' }, field('Nombre', name), field('Conexion', transport)), where,
-      el('div', { className: 'row' }, field('Lenguaje', lang), field('Resolucion', dpi), field('Ancho (mm)', w), field('Alto (mm)', h), field('Separacion (mm)', gap), field('Margen (mm)', margin), field('Orientacion', orient)),
-      el('div', { className: 'row' }, el('span', { className: 'sub', textContent: 'Capacidades que declara el fabricante:' }), ...Object.entries(caps).map(([k, c]) => field(CAP[k], c))),
-      el('div', { className: 'sub', textContent: 'Solo se envian etiquetas: nunca comandos que cambien la configuracion guardada de la impresora.' }),
+      el('div', { className: 'row' }, field('Nombre', name), field('Conexión', transport)), where,
+      el('div', { className: 'row' }, field('Lenguaje', lang), field('Ancho (mm)', w), field('Alto (mm)', h)),
+      F.more('Opciones avanzadas', el('div', { className: 'row' }, field('Resolución', dpi), field('Separación (mm)', gap), field('Margen (mm)', margin), field('Orientación', orient)),
+        el('div', { className: 'row checks' }, el('b', { textContent: 'Qué puede imprimir, según su manual:' }), ...Object.entries(caps).map(([k, c]) => field(CAP[k], c)))),
       el('div', { className: 'row' }, btn('Guardar impresora', async () => {
         const t = transport.value
         const r = await call(() => printCmd('peripheralSave', { kind: 'LABEL_PRINTER', name: name.value.trim(), transport: t, host: host.value.trim(), port: Number(port.value), target: t === 'WINDOWS_RAW' ? winSel.value : com.value, deviceId: edit?.deviceId, version: edit?.version,
@@ -72,14 +72,14 @@
   function printPanel(printers, templates) {
     const tpl = select(templates.map((t) => [t.id, t.name]), templates[0]?.id)
     const dev = select(printers.map((d) => [d.deviceId, `${d.name} (${d.options.language}, ${d.options.widthMm}x${d.options.heightMm} mm)`]), printers[0]?.deviceId)
-    const code = el('input', { placeholder: 'SKU o codigo de barras', maxLength: 64 })
-    const qty = el('input', { type: 'number', min: 1, max: 500, value: 1, style: 'width:80px' })
+    const code = el('input', { placeholder: 'SKU o código de barras', maxLength: 64 })
+    const qty = el('input', { type: 'number', min: 1, max: 500, value: 1 })
     const inputs = el('div', { className: 'row' })
     const fields = {}
     const sync = () => {
       const t = templates.find((x) => x.id === tpl.value)
       for (const k of Object.keys(fields)) delete fields[k]
-      inputs.replaceChildren(...(t?.usesCatalog ? [field('Producto (catalogo local)', code)] : (FIELDS[tpl.value] ?? []).map(([k, l]) => { fields[k] = el('input', { maxLength: 60 }); return field(l, fields[k]) })))
+      inputs.replaceChildren(...(t?.usesCatalog ? [field('Producto (catálogo local)', code)] : (FIELDS[tpl.value] ?? []).map(([k, l]) => { fields[k] = el('input', { maxLength: 60 }); return field(l, fields[k]) })))
     }
     tpl.onchange = sync; sync()
     const out = el('div')
@@ -109,22 +109,21 @@
     if (!list) return out
     const printers = list.devices.filter((d) => d.kind === 'LABEL_PRINTER')
     const area = el('div')
-    out.append(el('div', { className: 'sub', textContent: 'Impresoras de etiquetas ZPL o TSPL. Las capacidades declaradas no son pruebas: se marcan como verificadas solo cuando una persona confirma haber visto la etiqueta de prueba.' }))
     for (const d of printers) {
       const o = d.options
       const verified = new Set((o.verified ?? []).map((v) => v.capability))
       out.append(el('div', { className: 'panel' },
         el('div', { className: 'row' }, el('strong', { textContent: d.name }), pill({ TCP: 'Red', WINDOWS_RAW: 'Windows', BLUETOOTH_COM: 'Bluetooth' }[d.transport] ?? d.transport), pill(`${o.language} · ${o.dpi} dpi · ${o.widthMm}x${o.heightMm} mm`),
-          ...(o.declared ?? []).map((c) => pill(`${CAP[c]}: ${verified.has(c) ? 'verificada por una persona' : 'declarada'}`, verified.has(c) ? 'ok' : 'warn')), pill('Sin certificacion fisica', 'warn')),
+          ...(o.declared ?? []).map((c) => pill(`${CAP[c]}: ${verified.has(c) ? 'verificada por una persona' : 'declarada'}`, verified.has(c) ? 'ok' : 'warn')), pill('Sin certificación física', 'warn')),
         window.runlyHub.evidence(d.deviceId),
         el('div', { className: 'row' },
           ...(o.declared ?? []).filter((c) => !verified.has(c)).map((c) => btn(`Vi la prueba: ${CAP[c]} funciona`, async () => { if (await call(() => printCmd('labelConfirm', { deviceId: d.deviceId, capability: c }), 'Capacidad confirmada')) render() })),
           btn('Editar', () => area.replaceChildren(printerForm(win?.printers ?? [], ports?.ports ?? [], d, render))),
           btn('Quitar', async () => { if (await call(() => doc('deviceDisable', { deviceId: d.deviceId, version: d.version }), 'Impresora quitada')) render() }))))
     }
-    if (!printers.length) out.append(el('div', { className: 'sub', textContent: 'Sin impresoras de etiquetas configuradas.' }))
-    out.append(btn('Agregar impresora de etiquetas', () => area.replaceChildren(printerForm(win?.printers ?? [], ports?.ports ?? [], null, render)), false), area)
-    if (printers.length && tpls) out.append(printPanel(printers, tpls.templates))
+    if (!printers.length) area.append(F.card('Etiquetas', 'Imprime precios y códigos de barras en impresoras de etiquetas compatibles con Zebra (ZPL) o TSC (TSPL).'))
+    out.append(area, el('div', { className: 'acts' }, btn('Agregar impresora de etiquetas', () => area.replaceChildren(printerForm(win?.printers ?? [], ports?.ports ?? [], null, render)), false)))
+    if (printers.length && tpls) out.prepend(printPanel(printers, tpls.templates))
     return out
   }
   window.runlyHubLabels = { tab }

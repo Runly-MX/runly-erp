@@ -5,20 +5,20 @@
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
   const cart = (action, args) => invoke('pos_cart', { action, args: { opId: crypto.randomUUID(), ...args } })
   const ERR = {
-    NO_VALID_QUOTA: 'Sin cupo vigente para este articulo en esta caja', QUOTA_EXCEEDED: 'No hay mas unidades en el cupo de esta caja', STOCK_UNKNOWN: 'Existencias desconocidas: no se puede vender sin conexion',
-    ITEM_NOT_FOUND: 'Articulo no encontrado', ITEM_INACTIVE: 'Articulo inactivo', ITEM_NOT_COMMERCIAL: 'Articulo sin datos comerciales', INVALID_QTY: 'Cantidad invalida (usa hasta tres decimales)',
-    REVIEW_REQUIRED: 'El catalogo cambio: revisa y acepta los cambios', PROJECTION_INCOMPLETE: 'Catalogo no utilizable: sincroniza primero', CART_NOT_EDITABLE: 'La venta ya esta preparada o suspendida',
+    NO_VALID_QUOTA: 'Sin cupo vigente para este artículo en esta caja', QUOTA_EXCEEDED: 'No hay más unidades en el cupo de esta caja', STOCK_UNKNOWN: 'Existencias desconocidas: no se puede vender sin conexión',
+    ITEM_NOT_FOUND: 'Artículo no encontrado', ITEM_INACTIVE: 'Artículo inactivo', ITEM_NOT_COMMERCIAL: 'Artículo sin datos comerciales', INVALID_QTY: 'Cantidad inválida (usa hasta tres decimales)',
+    REVIEW_REQUIRED: 'El catálogo cambió: revisa y acepta los cambios', PROJECTION_INCOMPLETE: 'Catálogo no utilizable: sincroniza primero', CART_NOT_EDITABLE: 'La venta ya está preparada o suspendida',
     CHARGE_IN_PROGRESS: 'Hay un cobro en curso sobre esta venta', CART_OWNED_BY_OTHER: 'Esta venta pertenece a otro operador', DISCOUNT_NOT_AUTHORIZED: 'No tienes permiso para dar descuentos', SUPERVISOR_REQUIRED: 'Descuento mayor al limite: requiere supervisor',
-    SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona', DISCOUNT_EXCEEDS_LINE: 'El descuento excede la linea', INVALID_DISCOUNT: 'Descuento invalido', CART_EMPTY: 'La venta esta vacia',
-    TOTAL_MISMATCH: 'El total cambio: vuelve a revisar', PREPARATION_ONLY: 'No disponible en esta entrega', CAPABILITY_DENIED: 'Sin permiso', NO_OPERATOR: 'Inicia sesion con tu PIN',
-    CART_PAID: 'La venta ya esta cobrada', EXPIRED: 'Autorizacion vencida: renueva conectandote', REVOKED: 'Dispositivo revocado',
+    SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona', DISCOUNT_EXCEEDS_LINE: 'El descuento excede la línea', INVALID_DISCOUNT: 'Descuento inválido', CART_EMPTY: 'La venta está vacía',
+    TOTAL_MISMATCH: 'El total cambió: vuelve a revisar', PREPARATION_ONLY: 'No disponible en esta entrega', CAPABILITY_DENIED: 'Sin permiso', NO_OPERATOR: 'Inicia sesión con tu PIN',
+    CART_PAID: 'La venta ya está cobrada', EXPIRED: 'Autorización vencida: renueva conectandote', REVOKED: 'Dispositivo revocado',
     // AirFlow closure: credit, points and transfers, decided by the central instance (the register only records its answer).
     EDGE_ONLINE_ONLY: 'Crédito, puntos y transferencias solo se cobran con conexión a la instancia central (no con el Edge)', INSTANCE_URL_MISSING: 'La caja no conoce la dirección de su instancia: vincúlala o sincroniza una vez',
     UNREACHABLE: 'Sin conexión con la instancia: cobra con otro método', TENDER_EXCEEDS_DUE: 'El importe excede lo que falta por cobrar', CREDIT_NOT_ENABLED: 'El cliente no tiene crédito habilitado',
     CREDIT_LIMIT_EXCEEDED: 'La venta excede el límite de crédito del cliente', CREDIT_OVERDUE: 'El cliente tiene saldo vencido: cobra su abono antes de vender a crédito', INSUFFICIENT_POINTS: 'El cliente no tiene puntos suficientes',
     LOYALTY_DISABLED: 'El cliente no participa en puntos', METHOD_DISABLED: 'La empresa no tiene activo este método de pago', CUSTOMER_CHANGED: 'El cliente de la venta cambió: quita la autorización y pídela de nuevo',
     REFUND_AT_INSTANCE: 'Esta venta se pagó con crédito, puntos o transferencia: la devolución se hace en la instancia', IDEMPOTENCY_CONFLICT: 'Este cobro ya tiene otra autorización con otros datos', TENDER_CONFLICT: 'Este pago ya se registró con otros datos',
-    CODE_AMBIGUOUS: 'Ese codigo corresponde a varios articulos: elige uno de la lista', CUSTOMER_NOT_FOUND: 'Ese cliente ya no esta en la lista de la tienda: sincroniza', CUSTOMERS_NOT_ENABLED: 'La tienda no tiene clientes para esta caja', INVALID_CODE: 'Codigo no valido',
+    CODE_AMBIGUOUS: 'Ese código corresponde a varios artículos: elige uno de la lista', CUSTOMER_NOT_FOUND: 'Ese cliente ya no está en la lista de la tienda: sincroniza', CUSTOMERS_NOT_ENABLED: 'La tienda no tiene clientes para esta caja', INVALID_CODE: 'Código no válido',
   }
   const say = (m, cls = '') => { const e = $('posmsg'); e.textContent = m; e.className = `sub ${cls}` }
   const explain = (e) => { const code = String(e?.reason ?? e).replace(/^Error: /, ''); const base = code.split(':')[0]; return ERR[base] ?? ERR[code] ?? code }
@@ -61,7 +61,7 @@
       // discount.amount is the whole line discount (promotion first, then the manual part): show each part once.
       const manual = (Math.round(Number(l.discount?.amount ?? 0) * 100) - Math.round(Number(l.ruleDiscount ?? 0) * 100)) / 100
       const saved = [manual > 0 ? `Descuento${l.discount.type === 'PERCENT' && l.discount.value ? ` ${Number(l.discount.value)} %` : ''}, ahorra $${manual.toFixed(2)}` : null, l.pricing?.appliedRuleIds?.length && nonZero(l.ruleDiscount) ? `${window.runlyAirflow?.ruleName?.(l.pricing.appliedRuleIds) ?? 'Promoción'}, ahorra $${l.ruleDiscount}` : null].filter(Boolean).join(' · ')
-      const source = measured ? `${l.qtySource?.kind === 'SCALE' ? (l.qtySource.simulated ? ' (bascula simulada)' : ' (bascula)') : l.qtySource?.kind === 'MIXED' ? ' (mixto)' : ''}` : ''
+      const source = measured ? `${l.qtySource?.kind === 'SCALE' ? (l.qtySource.simulated ? ' (báscula simulada)' : ' (báscula)') : l.qtySource?.kind === 'MIXED' ? ' (mixto)' : ''}` : ''
       const qtyText = `${l.qtyText ?? l.qty}${measured ? ` ${unit.short}` : ''}${source}`
       const main = h('button.line-main', { type: 'button', attrs: { 'aria-expanded': String(sel) }, onclick: () => { selLine = sel ? null : l.lineId; render(current) } },
         window.runlyAirflow?.lineArt?.(l) ?? monogram(l.name, l.categoryName), h('span.line-name', {}, `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`, h('small', {}, l.sku ?? '')),
@@ -90,7 +90,7 @@
     $('total').textContent = t?.totalAmount ?? '0.00'
     const rv = $('review'); const reasons = c?.review ?? []
     rv.hidden = !reasons.length; $('accept').hidden = !reasons.length
-    rv.textContent = reasons.length ? `Cambios que requieren revision: ${reasons.map((r) => r.reason).join(', ')}. Los importes no se han modificado hasta que los aceptes.` : ''
+    rv.textContent = reasons.length ? `Cambios que requieren revisión: ${reasons.map((r) => r.reason).join(', ')}. Los importes no se han modificado hasta que los aceptes.` : ''
     $('prepare').disabled = !c || c.state !== 'DRAFT' || !c.lines.length || reasons.length > 0
     $('suspend').disabled = !c || !['DRAFT', 'READY_FOR_PAYMENT'].includes(c.state)
     $('cancelCart').disabled = !c || ['CANCELLED', 'PAID'].includes(c.state)
@@ -160,34 +160,25 @@
     if (!(res.items ?? []).length) say('Sin resultados', 'warn')
   }
 
+  /** Percent off one line. Over 10 % another person authorizes it, by name and PIN. */
   async function discount(l) {
+    const F = window.runlyForms, at = $('lines').parentElement
     const v = await ask(`Descuento % para ${l.name}`)
     if (v == null) return focusScan()
-    const approverNeeded = Number(v) > 10
-    let approver
-    if (approverNeeded) { const u = await ask('ID de supervisor'); const p = u && await ask('PIN del supervisor', true); if (u && p) approver = { userId: u, pin: p } }
+    if (!/^\d{1,3}(\.\d+)?$/.test(v) || Number(v) > 100) { say('Escribe un porcentaje entre 0 y 100', 'bad'); return focusScan() }
+    const approver = Number(v) > 10 ? await F.supervisor('discount.apply', { into: at }) : undefined
+    if (approver === null) return focusScan()
     const r = await run('discount', { cartId: current.cartId, lineId: l.lineId, kind: Number(v) === 0 ? 'NONE' : 'PERCENT', value: Number(v).toFixed(4), approver }, 'Descuento aplicado')
     if (r) render(r); focusScan()
   }
-  // Tiny non-native input row, reused for discount and supervisor approval.
-  /** `into`: a container on another screen (the Edge workspace); by default the prompt sits under the cart lines. */
-  function ask(label, secret = false, into = null) {
-    return new Promise((resolve) => {
-      const row = document.createElement('div'); row.className = 'row'; row.dataset.scanSensitive = '1' // a read never answers an approval prompt
-      const i = document.createElement('input'); i.type = secret ? 'password' : 'text'; i.setAttribute('aria-label', label); i.placeholder = label
-      const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Aceptar'
-      const no = document.createElement('button'); no.type = 'button'; no.className = 'secondary'; no.textContent = 'Cancelar'
-      const done = (v) => { row.remove(); resolve(v) }
-      ok.onclick = () => done(i.value); no.onclick = () => done(null); i.onkeydown = (e) => { if (e.key === 'Enter') done(i.value); if (e.key === 'Escape') done(null) }
-      row.append(i, ok, no); if (into) into.append(row); else $('lines').after(row); i.focus()
-    })
-  }
+  /** One question under the cart lines (percent, weight or length). */
+  const ask = (label) => window.runlyForms.text(label, { into: $('lines').parentElement })
 
   async function renderHeld() {
     const r = await run('list', { states: ['SUSPENDED'] }); const ul = $('held'); ul.textContent = ''
     for (const h of r?.carts ?? []) {
       const li = document.createElement('li'); li.className = 'pick'; li.tabIndex = 0
-      li.textContent = `Venta ${h.cartId.slice(-6)} · ${h.lineCount} linea(s) · ${h.total}${h.reservationReleased ? ' · reserva liberada' : ''}`
+      li.textContent = `Venta ${h.cartId.slice(-6)} · ${h.lineCount} línea(s) · ${h.total}${h.reservationReleased ? ' · reserva liberada' : ''}`
       const go = async () => { const x = await run('resume', { cartId: h.cartId }); if (x) { render(x); renderHeld() } }
       li.onclick = go; li.onkeydown = (e) => { if (e.key === 'Enter') go() }
       ul.append(li)
@@ -224,7 +215,7 @@
       if (code === 'QUANTITY_REQUIRED' && window.runlyPosQty) { say(ERR.QUANTITY_REQUIRED, 'warn'); const item = await window.runlyPosQty.byCode(ev.value); if (item) { await window.runlyPosQty.capture(item); if ($('scan').value === ev.value) $('scan').value = '' } return { status: 'ADDED', silent: true } }
       if (code === 'ITEM_NOT_FOUND' || code === 'CODE_AMBIGUOUS') {
         $('scan').value = ev.value; await search(ev.value)
-        const message = code === 'CODE_AMBIGUOUS' ? ERR.CODE_AMBIGUOUS : ev.origin === 'MANUAL' ? 'Sin coincidencia exacta: elige de la lista' : `Codigo desconocido: ${ev.value}`
+        const message = code === 'CODE_AMBIGUOUS' ? ERR.CODE_AMBIGUOUS : ev.origin === 'MANUAL' ? 'Sin coincidencia exacta: elige de la lista' : `Código desconocido: ${ev.value}`
         say(message, 'bad'); return { status: 'UNKNOWN', message, silent: true }
       }
       const message = explain(r); say(message, 'bad'); return { status: 'REJECTED', message, silent: true }
@@ -264,9 +255,9 @@
     if (s.operator && s.appId === 'runly.pos') acquireSale() // after scan.js reset the contexts for this identity; same id = no duplicate
     const pj = (await invoke('sync_status').catch(() => null))?.status?.projection
     const pill = $('catpill')
-    if (!pj) { pill.textContent = 'Catalogo: pendiente de descarga'; pill.className = 'pill warn' }
-    else if (pj.state === 'COMPLETE') { pill.textContent = `Catalogo: ${new Date(pj.completedAt).toLocaleDateString('es-MX')}`; pill.className = 'pill ok' }
-    else { pill.textContent = pj.state === 'DOWNLOADING' ? 'Catalogo: en descarga' : 'Catalogo: invalidado'; pill.className = 'pill bad' }
+    if (!pj) { pill.textContent = 'Catálogo: pendiente de descarga'; pill.className = 'pill warn' }
+    else if (pj.state === 'COMPLETE') { pill.textContent = `Catálogo: ${new Date(pj.completedAt).toLocaleDateString('es-MX')}`; pill.className = 'pill ok' }
+    else { pill.textContent = pj.state === 'DOWNLOADING' ? 'Catálogo: en descarga' : 'Catálogo: invalidado'; pill.className = 'pill bad' }
     if (s.operator && !current) { const open = await cart('list', { states: ['DRAFT', 'READY_FOR_PAYMENT'] }).catch(() => null); const mine = open?.carts?.find((x) => x.operatorId === s.operator); if (mine) { const r = await run('get', { cartId: mine.cartId }); if (r) render(r) } renderHeld() }
     if (!s.operator) { current = null; render(null) }
   })

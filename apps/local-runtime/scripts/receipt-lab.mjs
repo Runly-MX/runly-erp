@@ -18,7 +18,7 @@ import { chromium } from 'playwright'
 import { RELEASE_LAB_EXE, releaseRun, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
-import { tap } from './lab-ui.mjs'
+import { tap, authorize, unfold } from './lab-ui.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(DEBUG_EXE, { kind: 'debug' })
@@ -158,7 +158,7 @@ try {
   step('D3. "Imprimir prueba" produces a real spool job (Print to PDF, output file of the lab) reported as SUBMITTED, never as printed', testRun.ok && testRun.v.job.state === 'SUBMITTED' && Number.isInteger(testRun.v.job.spoolJob) && await pdfOk(test.v.jobId), JSON.stringify(testRun.v?.job ?? testRun.e).slice(0, 160))
 
   // ---- 3. Sale with AUTO printing ----
-  await page.locator('#tillform button:has-text("Cerrar")').first().click() // F04-C: an open devices panel blocks reads into the sale
+  await page.click('#sheetClose') // F04-C: an open devices panel blocks reads into the sale
   await login(B.users.cashier, PIN.cashier)
   await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter') // AirFlow opening card
   await until(async () => (await T('current')).v?.state === 'OPEN')
@@ -182,7 +182,7 @@ try {
   await page.click(`#tillout li.pick:has-text("${sale1.folio}")`)
   await page.waitForSelector('#tillout pre.receipt', { timeout: 8000 })
   await shot('sale-detail')
-  await page.click('#tillout button:has-text("Si salio el papel")')
+  await page.click('#tillout button:has-text("Sí salió el papel")')
   const confirmed = await until(async () => (await jobsOf(sale1.saleId))[0]?.state === 'PRINTED_CONFIRMED', 6000)
   // R08: a reprint is a supervisor action (pos.receipts.reprint is assigned explicitly; the lab cashier does not hold it)
   await kill(); const fx0 = effects(); await launch(); await login(B.users.supervisor, PIN.supervisor)
@@ -193,19 +193,19 @@ try {
   const rj = await until(async () => { const j = (await jobsOf(sale1.saleId)).find((x) => x.origin === 'REPRINT'); return j && j.state !== 'SENDING' && j.state !== 'QUEUED' && j })
   const cur1 = (await T('current')).v, hist1 = (await inv('local_history', { limit: 500 })).v.items
   await kill(); const fx1 = effects(); await launch(); await login(B.users.cashier, PIN.cashier)
-  step('R1. "Si salio el papel" -> PRINTED_CONFIRMED (only a person confirms paper); Ctrl+P on a printed sale is a REPRINT copy with the reason on the paper', confirmed && rj?.copy === true && rj.state === 'SUBMITTED' && /Reimpresion .* por .*Cliente pidio copia/.test(rj.note ?? ''), JSON.stringify(rj).slice(0, 200))
+  step('R1. "Sí salió el papel" -> PRINTED_CONFIRMED (only a person confirms paper); Ctrl+P on a printed sale is a REPRINT copy with the reason on the paper', confirmed && rj?.copy === true && rj.state === 'SUBMITTED' && /Reimpresion .* por .*Cliente pidio copia/.test(rj.note ?? ''), JSON.stringify(rj).slice(0, 200))
   step('R2. the reprint changed nothing commercial: same rows in sale/payment/stock/cash/journal/folio/outbox, same expected cash and sales count, no journal entry', JSON.stringify(fx0) === JSON.stringify(fx1) && cur0.summary.expected === cur1.summary.expected && cur0.salesCount === cur1.salesCount && hist1.length === hist0 && !hist1.some((h) => /reprint/i.test(h.type)), `${JSON.stringify(fx0)} vs ${JSON.stringify(fx1)} | journal ${hist0}->${hist1.length}`)
 
   // ---- 5. Faults: fail / offline keep the sale and let the operator retry ----
   await kill(); await launch({ env: { RUNLY_LR_PRINT_FAULT: 'fail' } }); await login(B.users.cashier, PIN.cashier)
   const sale2 = await uiSale(SK4); const j2 = await settled(sale2.saleId)
-  const m2 = await until(async () => { const t = await msg(); return /No se imprimio/.test(t) && t }, 6000)
-  step('F1. a failing printer: the sale is confirmed with its folio, the job is FAILED with a stable code, the operator is told the sale is recorded', sale2?.folio === 'LAB-C01-00000002' && j2?.state === 'FAILED' && j2.error === 'PRINT_FAULT_INJECTED' && /venta esta registrada/.test(m2 || ''), `${sale2?.folio} ${j2?.state} ${j2?.error} | ${m2}`)
+  const m2 = await until(async () => { const t = await msg(); return /No se imprimió/.test(t) && t }, 6000)
+  step('F1. a failing printer: the sale is confirmed with its folio, the job is FAILED with a stable code, the operator is told the sale is recorded', sale2?.folio === 'LAB-C01-00000002' && j2?.state === 'FAILED' && j2.error === 'PRINT_FAULT_INJECTED' && /venta está registrada/.test(m2 || ''), `${sale2?.folio} ${j2?.state} ${j2?.error} | ${m2}`)
   await kill(); await launch({ env: { RUNLY_LR_PRINT_FAULT: 'offline' } }); await login(B.users.cashier, PIN.cashier)
   const off = await PR('print', { jobId: j2.jobId })
   await kill(); await launch(); await login(B.users.cashier, PIN.cashier)
   await page.keyboard.press('F11'); await page.waitForSelector('#tillout li', { timeout: 8000 })
-  await page.click('#tillout li:has-text("PRINTER_OFFLINE") button:has-text("Reintentar"), #tillout li:has-text("fuera de linea") button:has-text("Reintentar")')
+  await page.click('#tillout li:has-text("PRINTER_OFFLINE") button:has-text("Reintentar"), #tillout li:has-text("fuera de línea") button:has-text("Reintentar")')
   const j2b = await until(async () => { const j = (await jobsOf(sale2.saleId))[0]; return j.state === 'SUBMITTED' && j })
   step('F2. offline printer -> FAILED PRINTER_OFFLINE; "Reintentar" from the jobs list (F11) sends the SAME job: still one job, still the original, attempts 3', off.v?.job?.error === 'PRINTER_OFFLINE' && j2b?.jobId === j2.jobId && j2b.copy === false && j2b.attempts === 3 && (await jobsOf(sale2.saleId)).length === 1 && await pdfOk(j2.jobId), `${why(off)} | ${JSON.stringify(j2b).slice(0, 140)}`)
 
@@ -223,12 +223,11 @@ try {
   await page.keyboard.press('F11'); await page.waitForSelector('#tillout li', { timeout: 8000 })
   await shot('jobs-unknown')
   step('U1. process killed after the spooler accepted the job: after restart the sale exists once (folio 3), its job is UNKNOWN (INTERRUPTED_WHILE_SENDING), not retried; a dispatch of UNKNOWN is refused', sale3?.folio === 'LAB-C01-00000003' && j3.length === 1 && j3[0].state === 'UNKNOWN' && j3[0].attempts === 1 && j3[0].error === 'INTERRUPTED_WHILE_SENDING' && /JOB_NOT_DISPATCHABLE/.test(why(retryUnknown)) && await pdfOk(j3[0].jobId), `${sale3?.folio} ${JSON.stringify(j3[0]).slice(0, 140)} | ${why(retryUnknown)}`)
-  await page.click('#tillout li:has-text("Resultado desconocido") button:has-text("Si salio el papel")')
-  // F04-B: an UNKNOWN job is a supervisor's decision; the screen asks for one (id + PIN for this call only).
-  await page.waitForSelector('#tillform input[placeholder="PIN del supervisor"]', { timeout: 6000 })
+  await page.click('#tillout li:has-text("Resultado desconocido") button:has-text("Sí salió el papel")')
+  // F04-B: an UNKNOWN job is a supervisor's decision; the screen asks for one (chosen by name, PIN for this call only).
+  await page.waitForSelector('.panel.ask select[aria-label="Supervisor"]', { timeout: 6000 })
   const askedSup = (await jobsOf(sale3.saleId))[0].state === 'UNKNOWN'
-  await page.fill('#tillform input[placeholder="ID del supervisor"]', B.users.supervisor); await page.fill('#tillform input[placeholder="PIN del supervisor"]', PIN.supervisor)
-  await page.click('#tillform button:has-text("Autorizar")')
+  await authorize(page, B.users.supervisor, PIN.supervisor)
   const j3b = await until(async () => { const j = (await jobsOf(sale3.saleId))[0]; return j.state === 'PRINTED_CONFIRMED' && j }, 6000)
   const after3 = await D('enqueue', { kind: 'SALE', id: sale3.saleId, origin: 'MANUAL' })
   const j3c = (await jobsOf(sale3.saleId)).find((j) => j.jobId === after3.v?.jobId)
@@ -249,7 +248,7 @@ try {
   const queuedAfterManual = (await D('jobs', { state: 'QUEUED', limit: 200 })).v.jobs.length
   await page.keyboard.press('F10'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 })
   const page1 = await page.locator('#tillout li.pick').count()
-  await page.click('#tillout button:has-text("Mostrar mas")'); await until(async () => (await page.locator('#tillout li.pick').count()) > page1, 6000)
+  await page.click('#tillout button:has-text("Mostrar más")'); await until(async () => (await page.locator('#tillout li.pick').count()) > page1, 6000)
   const allRows = await page.locator('#tillout li.pick').count()
   await shot('history')
   const h1 = (await D('history', { limit: 25 })).v, h2 = (await D('history', { limit: 25, after: h1.next })).v
@@ -258,7 +257,7 @@ try {
   const failedF = (await D('history', { print: 'NONE', limit: 100 })).v.sales.length
   const minT = (await D('history', { minTotal: '999999.00' })).v.sales.length
   await login(B.users.plain, PIN.plain); const plainHist = await D('history', {}); await login(B.users.cashier, PIN.cashier)
-  step('H1. 31 sales: the UI shows 25 then "Mostrar mas" adds the rest; keyset pages have no duplicates; folio/print-state/amount filters work; MANUAL mode creates no job; an operator without pos.orders.read is refused', page1 === 25 && allRows === 31 && new Set(ids).size === ids.length && ids.length === 31 && byFolio.length === 1 && byFolio[0].folio === 'LAB-C01-00000002' && failedF === 28 && minT === 0 && queuedAfterManual === 0 && !plainHist.ok, `ui ${page1}/${allRows} keyset ${ids.length} folio ${byFolio.length} none ${failedF} queued ${queuedAfterManual} plain ${why(plainHist)}`)
+  step('H1. 31 sales: the UI shows 25 then "Mostrar más" adds the rest; keyset pages have no duplicates; folio/print-state/amount filters work; MANUAL mode creates no job; an operator without pos.orders.read is refused', page1 === 25 && allRows === 31 && new Set(ids).size === ids.length && ids.length === 31 && byFolio.length === 1 && byFolio[0].folio === 'LAB-C01-00000002' && failedF === 28 && minT === 0 && queuedAfterManual === 0 && !plainHist.ok, `ui ${page1}/${allRows} keyset ${ids.length} folio ${byFolio.length} none ${failedF} queued ${queuedAfterManual} plain ${why(plainHist)}`)
 
   const byOp = (await D('history', { operatorId: B.users.cashier, limit: 100 })).v.sales.length, byOther = (await D('history', { operatorId: B.users.supervisor })).v.sales.length
   const pending = (await D('history', { limit: 100 })).v.sales.every((s) => s.sync === 'PENDING_SYNC')

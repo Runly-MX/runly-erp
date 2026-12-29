@@ -144,9 +144,9 @@ try {
   const term = cur ? await D('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'AUTO', version: cur.version }) : { ok: false }
   const lan = (await PR('deviceSave', { kind: 'PRINTER', name: 'Caja LAN', transport: 'TCP', host: '127.0.0.1', port: RX_PORT, profile: 'generic-80', writeTimeoutMs: 4000 })).v?.device
   const role = lan ? await D('roleSet', { purpose: 'SALE', deviceId: lan.deviceId }) : { ok: false }
-  const drawer = lan ? (await PR('deviceSave', { kind: 'DRAWER', name: 'Cajon', parentDeviceId: lan.deviceId, drawerPin: 2, pulseOnMs: 100, pulseOffMs: 200, openOn: ['SALE'], manualOpen: false, manualNeedsSupervisor: true })).v?.device : null
+  const drawer = lan ? (await PR('deviceSave', { kind: 'DRAWER', name: 'Cajón', parentDeviceId: lan.deviceId, drawerPin: 2, pulseOnMs: 100, pulseOffMs: 200, openOn: ['SALE'], manualOpen: false, manualNeedsSupervisor: true })).v?.device : null
   const prof = await D('scanProfileSave', { name: 'Lector mostrador', source: 'KEYBOARD', suffix: 'ENTER', prefix: '', minLength: 3, maxLength: 64, maxGapMs: 35, symbologies: [], normalize: {} })
-  const scale = (await PR('peripheralSave', { kind: 'SCALE', name: 'Bascula mostrador', target: 'LABSCALE1', options: SCALE })).v?.device
+  const scale = (await PR('peripheralSave', { kind: 'SCALE', name: 'Báscula mostrador', target: 'LABSCALE1', options: SCALE })).v?.device
   const disp = (await PR('peripheralSave', { kind: 'DISPLAY', name: 'Pantalla del cliente', target: 'LAB-MONITOR-2', options: { mode: 'WINDOW', welcomeTitle: 'Bienvenido', welcomeMessage: 'Caja 1', returnAfterMs: 60000 } })).v?.device
   const labelDev = (await PR('peripheralSave', { kind: 'LABEL_PRINTER', name: 'Etiquetas', transport: 'WINDOWS_RAW', target: LAB_SINK_PRINTER, options: ZPL })).v?.device
   step('I1. steps 1-6 configured through the Device Hub contract by a supervisor: receipt printer (terminal printer on the lab sink, AUTO; LAN printer for sales), drawer on the LAN printer, keyboard reader profile, simulated MT-SICS scale, customer display on the lab monitor, ZPL label printer on the lab sink',
