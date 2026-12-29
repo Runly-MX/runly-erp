@@ -1,6 +1,6 @@
 ---
 title: Empresa
-summary: Perfil de la compania, direccion, marca visual y miembros con acceso.
+summary: Perfil de la compania, dirección, marca visual y miembros con acceso.
 ---
 Runly Empresa administra la informacion propia de tu compania dentro de esta instancia: quien es, donde esta, como se ve y quien pertenece a ella. Es un modulo **core**: siempre esta instalado, porque la multi-compania es parte del diseño base de Runly.
 

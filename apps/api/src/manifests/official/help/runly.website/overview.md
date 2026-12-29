@@ -1,6 +1,6 @@
 ---
 title: Sitio web
-summary: "Crea y publica los sitios web de tu compania: paginas, blog, catalogo, formularios, cuentas de clientes y pagos."
+summary: "Crea y publica los sitios web de tu compania: páginas, blog, catálogo, formularios, cuentas de clientes y pagos."
 ---
 Runly Sitio web es un creador de sitios: armas paginas con bloques, publicas un blog, muestras productos de tu Catalogo, recibes formularios y pagos, y publicas con historial de versiones. Una empresa puede tener varios sitios.
 

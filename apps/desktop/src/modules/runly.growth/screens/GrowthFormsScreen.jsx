@@ -229,7 +229,7 @@ export default function GrowthFormsScreen() {
       ) : forms.length === 0 ? (
         <EmptyState
           title="Sin formularios"
-          description="Crea tu primer formulario para capturar envios desde este sitio."
+          description="Crea tu primer formulario para capturar envíos desde este sitio."
           action={{ label: "Crear primer formulario", onClick: () => setNewFormOpen(true) }}
         />
       ) : (
@@ -267,7 +267,7 @@ export default function GrowthFormsScreen() {
                     <TabsList className="min-w-max">
                       <TabsTrigger value="campos">Campos</TabsTrigger>
                       <TabsTrigger value="preview"><Eye size={13} className="mr-1.5" />Vista previa</TabsTrigger>
-                      <TabsTrigger value="configuracion">Configuracion</TabsTrigger>
+                      <TabsTrigger value="configuracion">Configuración</TabsTrigger>
                       <TabsTrigger value="api"><Code2 size={13} className="mr-1.5" />API</TabsTrigger>
                       <TabsTrigger value="envios">
                         Envios
@@ -350,7 +350,7 @@ export default function GrowthFormsScreen() {
         open={Boolean(deleteTarget)}
         onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}
         title="Eliminar formulario"
-        description={`Se eliminara permanentemente "${deleteTarget?.name}" con todos sus campos y envios.`}
+        description={`Se eliminará permanentemente "${deleteTarget?.name}" con todos sus campos y envíos.`}
         confirmLabel="Eliminar"
         loading={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate(deleteTarget?.id)}

@@ -223,7 +223,7 @@ export function WalletFormSheet({ open, onOpenChange, wallet }) {
                 name="creditLimit"
                 render={({ field }) => (
                   <CurrencyField
-                    label="Limite de credito"
+                    label="Límite de crédito"
                     error={errors.creditLimit?.message}
                     value={field.value}
                     onChange={field.onChange}
@@ -236,7 +236,7 @@ export function WalletFormSheet({ open, onOpenChange, wallet }) {
                   name="statementDay"
                   render={({ field }) => (
                     <NumberField
-                      label="Dia de corte"
+                      label="Día de corte"
                       min="1"
                       max="31"
                       allowNegative={false}
@@ -252,7 +252,7 @@ export function WalletFormSheet({ open, onOpenChange, wallet }) {
                   name="paymentDueDay"
                   render={({ field }) => (
                     <NumberField
-                      label="Dia limite de pago"
+                      label="Día límite de pago"
                       min="1"
                       max="31"
                       allowNegative={false}
@@ -290,7 +290,7 @@ export function WalletFormSheet({ open, onOpenChange, wallet }) {
                 <NumberField
                   label="Tasa anual esperada (%)"
                   allowNegative={false}
-                  hint="Rendimiento anual estimado; se acumula dia a dia"
+                  hint="Rendimiento anual estimado; se acumula día a día"
                   error={errors.expectedRate?.message}
                   value={field.value}
                   onChange={(e) => field.onChange(e.target.value)}
@@ -318,7 +318,7 @@ export function WalletFormSheet({ open, onOpenChange, wallet }) {
                 return (
                   <SelectField
                     label="Cuenta bancaria enlazada (opcional)"
-                    hint="Al enlazar, esta cartera refleja los movimientos de la cuenta del libro y no se editan aqui"
+                    hint="Al enlazar, esta cartera refleja los movimientos de la cuenta del libro y no se editan aquí"
                     options={opts}
                     value={field.value || NO_LEDGER}
                     onChange={field.onChange}
@@ -331,7 +331,7 @@ export function WalletFormSheet({ open, onOpenChange, wallet }) {
           <TextField
             label="Referencia (opcional)"
             placeholder="4821 o un apodo"
-            hint="Ultimos digitos de la tarjeta o una nota para reconocerla"
+            hint="Últimos dígitos de la tarjeta o una nota para reconocerla"
             error={errors.reference?.message}
             {...register("reference")}
           />

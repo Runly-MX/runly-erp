@@ -167,8 +167,8 @@ export default function CategoriesScreen() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
       <PageHeader
-        title="Categorias"
-        description="Tus categorias personales de gastos e ingresos"
+        title="Categorías"
+        description="Tus categorías personales de gastos e ingresos"
         actions={
           <Button onClick={openCreate}>
             <Plus className="mr-1.5 h-4 w-4" /> Nueva categoria
@@ -177,14 +177,14 @@ export default function CategoriesScreen() {
       />
 
       {isLoading && <LoadingState />}
-      {isError && <ErrorState title="No se pudieron cargar las categorias" onRetry={refetch} />}
+      {isError && <ErrorState title="No se pudieron cargar las categorías" onRetry={refetch} />}
 
       {!isLoading && !isError && categories.length === 0 && (
         <EmptyState
           icon={Tag}
-          title="Sin categorias"
-          description="Crea tu primera categoria para clasificar tus movimientos."
-          action={{ label: "Nueva categoria", onClick: openCreate }}
+          title="Sin categorías"
+          description="Crea tu primera categoría para clasificar tus movimientos."
+          action={{ label: "Nueva categoría", onClick: openCreate }}
         />
       )}
 
@@ -192,7 +192,7 @@ export default function CategoriesScreen() {
         <div className="space-y-6">
           <SectionCard title="Gastos">
             {expenses.length === 0 ? (
-              <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin categorias de gasto.</p>
+              <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin categorías de gasto.</p>
             ) : (
               <div className="space-y-2">
                 {expenses.map((c) => (
@@ -209,7 +209,7 @@ export default function CategoriesScreen() {
 
           <SectionCard title="Ingresos">
             {incomes.length === 0 ? (
-              <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin categorias de ingreso.</p>
+              <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin categorías de ingreso.</p>
             ) : (
               <div className="space-y-2">
                 {incomes.map((c) => (
@@ -231,7 +231,7 @@ export default function CategoriesScreen() {
       <ConfirmDialog
         open={Boolean(disableTarget)}
         onOpenChange={(v) => !v && setDisableTarget(null)}
-        title="Desactivar categoria"
+        title="Desactivar categoría"
         description={`"${disableTarget?.name ?? ""}" dejara de aparecer al registrar movimientos. Los movimientos ya registrados no se ven afectados.`}
         confirmLabel="Desactivar"
         onConfirm={async () => {

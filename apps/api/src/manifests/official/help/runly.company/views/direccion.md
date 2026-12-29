@@ -1,7 +1,7 @@
 ---
 viewKey: /company/address
-title: Direccion
-summary: La direccion fisica registrada de la compania.
+title: Dirección
+summary: La dirección fisica registrada de la compania.
 ---
 Registra la direccion fisica de la compania: calle, numero, colonia, ciudad, estado, codigo postal y pais.
 

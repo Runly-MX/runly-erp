@@ -136,7 +136,7 @@ export function MiraiProposalCard({ proposalId, conversationId, className = "mt-
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Confirmar eliminacion"
-        description="MirAI eliminara este registro. Esta accion no se puede deshacer desde el chat."
+        description="MirAI eliminará este registro. Esta acción no se puede deshacer desde el chat."
         confirmLabel="Eliminar"
         loading={decide.isPending}
         onConfirm={async () => { await run("confirm"); setConfirmOpen(false); }}

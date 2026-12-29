@@ -18,7 +18,7 @@ const TARGET_FIELDS = [
   { key: 'nombre',     label: 'Nombre *',   required: true  },
   { key: 'deposito',   label: 'Deposito',   required: false },
   { key: 'retiro',     label: 'Retiro',     required: false },
-  { key: 'numero',     label: 'Numero',     required: false },
+  { key: 'numero',     label: 'Número',     required: false },
   { key: 'referencia', label: 'Referencia', required: false },
   { key: 'concepto',   label: 'Concepto',   required: false },
 ]

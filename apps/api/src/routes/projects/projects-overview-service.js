@@ -14,7 +14,7 @@ export class OverviewServiceError extends Error {
 
 const DAY_MS = 86_400_000
 const WEEKS_BACK = 8
-const person = { select: { id: true, firstName: true, lastName: true } }
+const person = { select: { id: true, firstName: true, lastName: true, displayName: true } }
 
 export function createOverviewService({ prisma, now = () => new Date() }) {
   const todayNoon = () => { const n = now(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 12)) }

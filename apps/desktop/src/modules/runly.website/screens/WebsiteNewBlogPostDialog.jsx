@@ -128,7 +128,7 @@ export default function WebsiteNewBlogPostDialog({ siteId, open, onOpenChange, o
             value={form.excerpt}
             onChange={(e) => setForm((f) => ({ ...f, excerpt: e.target.value }))}
             rows={2}
-            placeholder="Breve descripcion de la entrada..."
+            placeholder="Breve descripción de la entrada..."
           />
 
           <DialogFooter>

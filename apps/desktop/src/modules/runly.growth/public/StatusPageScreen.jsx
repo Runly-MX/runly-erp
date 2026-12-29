@@ -14,7 +14,7 @@ const OVERALL = {
   degraded: { icon: AlertTriangle, label: "Algunos servicios tienen problemas", tone: "border-amber-600/40 bg-amber-600/10" },
   outage: { icon: XCircle, label: "Hay servicios sin funcionar", tone: "border-[hsl(var(--destructive)/0.35)] bg-[hsl(var(--destructive)/0.08)]" },
   maintenance: { icon: Wrench, label: "Mantenimiento en curso", tone: "border-[hsl(var(--border))] bg-[hsl(var(--muted))]" },
-  unknown: { icon: Activity, label: "Aun no hay datos suficientes", tone: "border-[hsl(var(--border))] bg-[hsl(var(--muted))]" },
+  unknown: { icon: Activity, label: "Aún no hay datos suficientes", tone: "border-[hsl(var(--border))] bg-[hsl(var(--muted))]" },
 };
 const ROW = {
   operational: { label: "Operativo", variant: "success" },
@@ -54,7 +54,7 @@ export default function StatusPageScreen() {
       </header>
       <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 pb-10">
         {query.isError ? (
-          <EmptyState icon={SearchX} title="Pagina no disponible" description="El enlace no existe o la pagina de estado ya no esta publicada." />
+          <EmptyState icon={SearchX} title="Página no disponible" description="El enlace no existe o la página de estado ya no esta publicada." />
         ) : query.isPending || !data ? (
           <>
             <Skeleton className="h-16 w-full rounded-md" />
@@ -69,7 +69,7 @@ export default function StatusPageScreen() {
 
             <section aria-label="Servicios" className="divide-y divide-[hsl(var(--border))] rounded-md border border-[hsl(var(--border))]">
               {data.monitors.length === 0 ? (
-                <p className={`p-4 text-sm ${MUTED}`}>Aun no hay servicios monitoreados.</p>
+                <p className={`p-4 text-sm ${MUTED}`}>Aún no hay servicios monitoreados.</p>
               ) : data.monitors.map((monitor) => (
                 <div key={monitor.name} className="flex items-center justify-between gap-3 p-3 text-sm">
                   <div className="min-w-0">
@@ -84,7 +84,7 @@ export default function StatusPageScreen() {
             </section>
 
             <section aria-label="Incidentes recientes" className="space-y-2">
-              <h2 className="text-base font-semibold">Incidentes de los ultimos 30 dias</h2>
+              <h2 className="text-base font-semibold">Incidentes de los últimos 30 días</h2>
               {data.incidents.length === 0 ? (
                 <p className={`text-sm ${MUTED}`}>Sin incidentes en este periodo.</p>
               ) : (

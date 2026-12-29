@@ -266,7 +266,7 @@ export default function UsersScreen() {
         open={canReadUsers && Boolean(deleteTarget)}
         onOpenChange={(value) => !value && setDeleteTarget(null)}
         title="Eliminar usuario"
-        description="Esta accion eliminara la cuenta del usuario de forma permanente."
+        description="Esta acción eliminará la cuenta del usuario de forma permanente."
         detail={deleteTarget?.displayName || deleteTarget?.email}
         confirmLabel="Eliminar"
         onConfirm={() => deleteUserMutation.mutate(deleteTarget.id)}

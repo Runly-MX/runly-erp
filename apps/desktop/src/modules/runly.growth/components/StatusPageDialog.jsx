@@ -41,7 +41,7 @@ export function StatusPageDialog({ open, onOpenChange, properties, pages, saving
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Pagina de estado publica</DialogTitle>
+          <DialogTitle>Página de estado pública</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
@@ -54,12 +54,12 @@ export function StatusPageDialog({ open, onOpenChange, properties, pages, saving
             options={properties.map((p) => ({ value: p.id, label: p.name }))}
             onValueChange={setPropertyId}
           />
-          <TextField label="Titulo de la pagina" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <TextField label="Título de la página" value={title} onChange={(e) => setTitle(e.target.value)} />
           <CheckboxField
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
-            label="Publicar la pagina"
-            hint="Los nombres de tus monitores seran publicos; revisalos antes de compartir el enlace."
+            label="Publicar la página"
+            hint="Los nombres de tus monitores serán publicos; revisalos antes de compartir el enlace."
           />
           {page ? (
             <div className="space-y-2">

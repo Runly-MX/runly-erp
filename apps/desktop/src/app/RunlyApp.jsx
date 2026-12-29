@@ -295,7 +295,7 @@ export function RunlyApp() {
       {showSidebar && !isPos && mobileOpen && (
         <button
           type="button"
-          aria-label="Cerrar menu lateral"
+          aria-label="Cerrar menú lateral"
           className="fixed inset-0 z-30 border-0 bg-black/50 p-0 lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
@@ -368,7 +368,7 @@ export function RunlyApp() {
           {sidebarOverlayOpen && (
             <button
               type="button"
-              aria-label="Cerrar menu del modulo"
+              aria-label="Cerrar menú del módulo"
               className="fixed inset-0 z-30 border-0 bg-black/25 p-0 backdrop-blur-[1px]"
               onClick={() => setSidebarOverlayOpen(false)}
             />

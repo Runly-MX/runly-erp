@@ -72,8 +72,8 @@ export default function InstanceSettings() {
       <div className="flex-1 p-4 md:p-6 space-y-6 max-w-3xl mx-auto w-full">
         <PageHeader
           eyebrow="Runly Core"
-          title="Configuracion"
-          description="Ajusta la configuracion general y las integraciones de tu instancia."
+          title="Configuración"
+          description="Ajusta la configuración general y las integraciones de tu instancia."
         />
         <CoreSettingsTabs />
 

@@ -92,7 +92,7 @@ export function ChannelDirectorySheet({ open, onOpenChange, onJoined }) {
             <EmptyState
               icon={Compass}
               title="No hay canales publicos disponibles"
-              description="Cuando alguien cree un canal publico, aparecera aqui."
+              description="Cuando alguien cree un canal público, aparecerá aquí."
             />
           )}
 

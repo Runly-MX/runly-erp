@@ -89,7 +89,7 @@ export default function WebsiteMenusScreen({ siteId: siteIdProp = null }) {
       return res.json();
     },
     onSuccess: (menu) => {
-      toast.success("Menu creado");
+      toast.success("Menú creado");
       queryClient.invalidateQueries({ queryKey: ["website-menus", siteId] });
       setSelectedMenuId(menu.id);
       setNewMenuOpen(false);
@@ -107,13 +107,13 @@ export default function WebsiteMenusScreen({ siteId: siteIdProp = null }) {
       if (!res.ok) throw new Error("Error al eliminar");
     },
     onSuccess: () => {
-      toast.success("Menu eliminado");
+      toast.success("Menú eliminado");
       setSelectedMenuId(null);
       setConfirmDelete(null);
       queryClient.invalidateQueries({ queryKey: ["website-menus", siteId] });
     },
     onError: () => {
-      toast.error("Error al eliminar el menu");
+      toast.error("Error al eliminar el menú");
       setConfirmDelete(null);
     },
   });

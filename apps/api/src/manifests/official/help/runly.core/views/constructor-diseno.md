@@ -1,6 +1,6 @@
 ---
 viewKey: /module-builder/diseno
-title: Constructor - Diseno de formulario y detalle
+title: Constructor - Diseño de formulario y detalle
 summary: Organiza el formulario y la ficha de detalle de una entidad en pestanas y secciones, con columnas, encabezado con foto, indicadores y vista previa en vivo.
 ---
 Cada entidad tiene un boton **Diseno** (en la pestana Datos, junto a "Crear campo"). Ahi decides como se ve el **formulario** (crear y editar) y el **detalle** (la ficha de solo lectura) de esa entidad. Si nunca abres el Diseno, Runly usa un diseno automatico con todos los campos en una sola seccion.

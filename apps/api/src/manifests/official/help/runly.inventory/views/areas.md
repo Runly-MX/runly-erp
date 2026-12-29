@@ -1,6 +1,6 @@
 ---
 viewKey: /inventory/areas
-title: Areas
+title: Áreas
 summary: Organiza el inventario en carpetas y decide quien puede ver cada una.
 ---
 Las areas son carpetas (con subcarpetas) para organizar los activos: por sucursal, departamento o proyecto. Ademas de ordenar, sirven para controlar quien ve que.

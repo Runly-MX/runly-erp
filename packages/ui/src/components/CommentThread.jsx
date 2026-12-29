@@ -200,7 +200,7 @@ function CommentRow({ comment, currentUserId, members, onUpdate, onDelete, onTog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Eliminar comentario"
-        description="Esta accion no se puede deshacer."
+        description="Esta acción no se puede deshacer."
         confirmLabel="Eliminar"
         onConfirm={() => onDelete(comment.id)}
       />

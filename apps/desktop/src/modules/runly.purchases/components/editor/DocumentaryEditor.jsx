@@ -115,7 +115,7 @@ export function DocumentaryEditor({ kind, meta, can, caps, inventoryIds = [], so
                 )} />
               </div>
               {date('issueDate', 'Fecha del documento', 'Opcional. No se usa la fecha de registro en su lugar.')}
-              {kind === 'orders' ? date('expectedDate', 'Entrega esperada', 'Opcional.') : text('fiscalUuid', 'UUID fiscal (CFDI)', { placeholder: '36 caracteres', hint: 'Opcional; se guarda como dato, no se valida.' })}
+              {kind === 'orders' ? date('expectedDate', 'Entrega esperada', 'Opcional.') : text('fiscalUuid', 'UUID fiscal (CFDI)', { placeholder: '36 caracteres', hint: 'Opcional; se guarda como dato, no se válida.' })}
             </div>
           </Section>
 

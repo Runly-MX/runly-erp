@@ -55,7 +55,7 @@ export default function RecurringScreen() {
         <EmptyState
           icon={Repeat}
           title="Sin cargos recurrentes"
-          description="Agrega tus suscripciones y pagos fijos para verlos en el calendario y en Proximos cargos."
+          description="Agrega tus suscripciones y pagos fijos para verlos en el calendario y en Próximos cargos."
           action={{ label: "Nuevo cargo recurrente", onClick: () => setSheetOpen(true) }}
         />
       )}

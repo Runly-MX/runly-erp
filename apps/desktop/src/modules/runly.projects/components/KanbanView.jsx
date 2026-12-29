@@ -37,9 +37,10 @@ function parseDateSafe(d) {
   return new Date(`${part}T12:00:00`)
 }
 
-function isOverdue(dueDate) {
-  if (!dueDate) return false
-  return parseDateSafe(dueDate) < new Date()
+// A finished task is never overdue, and one due today is overdue tomorrow.
+function isOverdue(dueDate, done) {
+  if (!dueDate || done) return false
+  return parseDateSafe(dueDate) < new Date().setHours(0, 0, 0, 0)
 }
 
 function formatDate(d) {
@@ -47,7 +48,7 @@ function formatDate(d) {
   return parseDateSafe(d).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
 }
 
-function TaskCard({ task, statusColor, onClick, isDragging, statuses, currentStatusId, onMove }) {
+function TaskCard({ task, done, statusColor, onClick, isDragging, statuses, currentStatusId, onMove }) {
   const { listeners, setNodeRef, transform, transition } = useSortable({ id: task.id })
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -128,8 +129,8 @@ function TaskCard({ task, statusColor, onClick, isDragging, statuses, currentSta
             <span className="text-xs text-muted-foreground">→</span>
           )}
           {task.dueDate && (
-            <span className={`text-xs ${isOverdue(task.dueDate) ? 'text-red-400 font-medium' : 'text-muted-foreground'}`}>
-              {isOverdue(task.dueDate) && <AlertCircle size={10} className="inline mr-0.5" />}
+            <span className={`text-xs ${isOverdue(task.dueDate, done) ? 'text-red-400 font-medium' : 'text-muted-foreground'}`}>
+              {isOverdue(task.dueDate, done) && <AlertCircle size={10} className="inline mr-0.5" />}
               {formatDate(task.dueDate)}
             </span>
           )}
@@ -166,7 +167,7 @@ function TaskCard({ task, statusColor, onClick, isDragging, statuses, currentSta
   )
 }
 
-function TaskCardPreview({ task, statusColor }) {
+function TaskCardPreview({ task, done, statusColor }) {
   return (
     <div
       className="bg-background border border-border rounded p-2.5"
@@ -190,7 +191,7 @@ function TaskCardPreview({ task, statusColor }) {
         )}
         <StackedAssignees assignees={task.assignees} fallback={task.assignee} />
         {task.dueDate && (
-          <span className={`text-xs ml-auto ${isOverdue(task.dueDate) ? 'text-red-400 font-medium' : 'text-muted-foreground'}`}>
+          <span className={`text-xs ml-auto ${isOverdue(task.dueDate, done) ? 'text-red-400 font-medium' : 'text-muted-foreground'}`}>
             {formatDate(task.dueDate)}
           </span>
         )}
@@ -337,6 +338,7 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
                       key={task.id}
                       task={task}
                       statusColor={status.color}
+                      done={status.isDone}
                       onClick={onTaskClick}
                       isDragging={task.id === activeId}
                       statuses={statuses}
@@ -386,7 +388,7 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
               </div>
               <div className="bg-muted/50 rounded-lg p-2 space-y-2 overflow-hidden">
                 {colTasks.slice(0, 6).map((t) => (
-                  <TaskCardPreview key={t.id} task={t} statusColor={activeColumn.color} />
+                  <TaskCardPreview key={t.id} task={t} done={activeColumn.isDone} statusColor={activeColumn.color} />
                 ))}
                 {colTasks.length > 6 && (
                   <div className="text-xs text-muted-foreground px-1">+{colTasks.length - 6} mas</div>

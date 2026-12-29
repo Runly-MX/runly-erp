@@ -97,7 +97,7 @@ export function Breadcrumbs() {
 
   return (
     <nav
-      aria-label="Ruta de navegacion"
+      aria-label="Ruta de navegación"
       className="hidden sm:flex items-center gap-0.5 text-xs min-w-0"
     >
       {crumbs.map((crumb, i) => (

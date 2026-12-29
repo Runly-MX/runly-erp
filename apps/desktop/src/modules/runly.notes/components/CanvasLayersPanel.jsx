@@ -511,7 +511,7 @@ function LayersBody({
         open={Boolean(confirmDel)}
         onOpenChange={(o) => !o && setConfirmDel(null)}
         title="Eliminar capa"
-        description={`La capa "${confirmDel?.name ?? ''}" y todo lo que contiene se eliminaran del lienzo.`}
+        description={`La capa "${confirmDel?.name ?? ''}" y todo lo que contiene se eliminarán del lienzo.`}
         confirmLabel="Eliminar"
         onConfirm={() => {
           if (confirmDel) onDelete(confirmDel.id)
@@ -566,7 +566,7 @@ export function CanvasLayersPanel({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuLabel>Mover la seleccion a</DropdownMenuLabel>
+              <DropdownMenuLabel>Mover la selección a</DropdownMenuLabel>
               {topFirst.map((l) => (
                 <DropdownMenuItem key={l.id} onSelect={() => onMoveSelectionHere(l.id)}>
                   <span className="w-2.5 h-2.5 rounded-full mr-2 shrink-0" style={{ backgroundColor: l.color }} />

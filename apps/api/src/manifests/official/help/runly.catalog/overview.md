@@ -1,6 +1,6 @@
 ---
-title: Catalogo
-summary: Productos, categorias, variantes e inventario de lo que vendes.
+title: Catálogo
+summary: Productos, categorías, variantes e inventario de lo que vendes.
 ---
 Runly Catalogo administra todo lo que tu compania vende o distribuye: productos con precio, variantes (talla, color, etc.), categorias para organizarlos, e inventario disponible.
 

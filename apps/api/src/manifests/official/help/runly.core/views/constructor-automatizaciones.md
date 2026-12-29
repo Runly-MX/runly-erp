@@ -1,7 +1,7 @@
 ---
 viewKey: /module-builder/automatizaciones
 title: Constructor - Automatizaciones
-summary: Hacer que tu modulo agende, notifique o registre informacion en otros modulos (Calendario, Contactos, Inventario, Proyectos, Libro de cuentas, Flota...) al guardar un registro o cuando algo pasa en otro modulo, sin programar.
+summary: Hacer que tu módulo agende, notifique o registre información en otros módulos (Calendario, Contactos, Inventario, Proyectos, Libro de cuentas, Flota...) al guardar un registro o cuando algo pasa en otro módulo, sin programar.
 ---
 Una **automatizacion** dice: "cuando pase esto, haz aquello en otro modulo". Por ejemplo:
 

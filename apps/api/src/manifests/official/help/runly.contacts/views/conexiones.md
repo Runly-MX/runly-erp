@@ -1,7 +1,7 @@
 ---
 viewKey: /contacts/connections
 title: Conexiones
-summary: Activa y configura los modulos que agregan campos o registros a la ficha de cada contacto.
+summary: Activa y configura los módulos que agregan campos o registros a la ficha de cada contacto.
 ---
 Algunos modulos propios de tu empresa pueden **conectarse** a Contactos para agregar informacion a cada contacto; por ejemplo, un modulo de Visitas que lista las visitas a cada cliente.
 

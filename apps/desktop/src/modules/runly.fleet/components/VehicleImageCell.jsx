@@ -119,8 +119,8 @@ export default function VehicleImageCell({ value, row, token, apiBaseUrl }) {
         onClick={openVehicleViewer}
         disabled={viewerLoading}
         className="relative inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))]"
-        title="Abrir imagenes del vehiculo"
-        aria-label="Abrir imagenes del vehiculo"
+        title="Abrir imágenes del vehículo"
+        aria-label="Abrir imágenes del vehículo"
       >
         {thumbLoading || viewerLoading ? (
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />

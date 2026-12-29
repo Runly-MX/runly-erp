@@ -809,7 +809,7 @@ export const MessageComposer = forwardRef(function MessageComposer(
             type="button"
             onClick={exitEdit}
             className="shrink-0 h-5 w-5 rounded-full flex items-center justify-center hover:bg-black/10 touch-manipulation"
-            aria-label="Cancelar edicion"
+            aria-label="Cancelar edición"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -974,7 +974,7 @@ export const MessageComposer = forwardRef(function MessageComposer(
                 onClick={() => { setShowEmoji(false); setEmojiModalOpen(true); }}
                 className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--border))] hover:text-[hsl(var(--foreground))] transition-colors touch-manipulation"
                 aria-label="Ver todos los emojis"
-                title="Mas emojis"
+                title="Más emojis"
               >
                 <Plus className="h-4 w-4" />
               </button>

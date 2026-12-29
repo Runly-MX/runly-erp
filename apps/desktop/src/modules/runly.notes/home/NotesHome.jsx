@@ -19,10 +19,10 @@ const TITLES = {
 
 const EMPTY = {
   all: { icon: FileText, title: 'Sin notas', description: 'Escribe tu primera nota en el cuadro de arriba.' },
-  recent: { icon: FileText, title: 'Sin notas recientes', description: 'Las notas que edites apareceran aqui.' },
-  shared: { icon: Users, title: 'Nada compartido', description: 'Las notas que compartan contigo apareceran aqui.' },
-  archive: { icon: Archive, title: 'Archivo vacio', description: 'Archiva las notas que ya no uses para sacarlas de la vista principal.' },
-  trash: { icon: Trash2, title: 'Papelera vacia', description: 'Las notas eliminadas apareceran aqui.' },
+  recent: { icon: FileText, title: 'Sin notas recientes', description: 'Las notas que edites aparecerán aquí.' },
+  shared: { icon: Users, title: 'Nada compartido', description: 'Las notas que compartan contigo aparecerán aquí.' },
+  archive: { icon: Archive, title: 'Archivo vacío', description: 'Archiva las notas que ya no uses para sacarlas de la vista principal.' },
+  trash: { icon: Trash2, title: 'Papelera vacia', description: 'Las notas eliminadas aparecerán aquí.' },
 }
 
 function GridSkeleton() {
@@ -162,7 +162,7 @@ export function NotesHome({
         ) : isError && notes.length === 0 ? (
           <ErrorState
             title="No se pudieron cargar las notas"
-            description="Revisa tu conexion e intenta de nuevo."
+            description="Revisa tu conexión e intenta de nuevo."
             onRetry={onRetry}
           />
         ) : notes.length === 0 ? (

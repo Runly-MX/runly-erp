@@ -1,7 +1,7 @@
 ---
 viewKey: /module-builder
-title: Constructor de modulos
-summary: Crea tus propios modulos sin programar - define entidades y campos, disena pantallas, vistas, menu y permisos, y publicalos en tu instancia.
+title: Constructor de módulos
+summary: Crea tus propios módulos sin programar - define entidades y campos, disena pantallas, vistas, menú y permisos, y publicalos en tu instancia.
 ---
 El Constructor de modulos te permite crear un modulo completo de Runly sin escribir codigo: una "Agenda de citas", un "Registro de visitas", un "Control de equipos"... Tu defines que datos guarda y como se ven; Runly genera las tablas, las pantallas, la API, los permisos y el menu.
 

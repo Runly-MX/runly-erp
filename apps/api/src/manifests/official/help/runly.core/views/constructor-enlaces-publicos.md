@@ -1,7 +1,7 @@
 ---
 viewKey: /module-builder/enlaces
-title: Constructor - Enlaces y paginas publicas
-summary: Compartir una ficha o un formulario por enlace con personas sin cuenta, que campos se exponen, vigencia, limite de usos y revocacion.
+title: Constructor - Enlaces y páginas publicas
+summary: Compartir una ficha o un formulario por enlace con personas sin cuenta, que campos se exponen, vigencia, límite de usos y revocación.
 ---
 Una **pagina publica** permite que alguien sin cuenta en Runly abra un enlace para ver un registro o llenar un formulario. Por ejemplo: un cliente consulta el estado de su pedido o un empleado responde una encuesta.
 

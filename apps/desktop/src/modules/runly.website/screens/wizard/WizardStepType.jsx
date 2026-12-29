@@ -2,7 +2,7 @@ const SITE_TYPES = [
   {
     value: 'website',
     label: 'Sitio informativo',
-    description: 'Paginas estaticas con formulario de contacto',
+    description: 'Páginas estáticas con formulario de contacto',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" className="w-10 h-10">
         <rect width="40" height="40" rx="12" fill="currentColor" fillOpacity="0.1"/>
@@ -16,7 +16,7 @@ const SITE_TYPES = [
   {
     value: 'ecommerce',
     label: 'Tienda online',
-    description: 'Catalogo de productos, carrito y pagos',
+    description: 'Catálogo de productos, carrito y pagos',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" className="w-10 h-10">
         <rect width="40" height="40" rx="12" fill="currentColor" fillOpacity="0.1"/>
@@ -44,7 +44,7 @@ const SITE_TYPES = [
   {
     value: 'landing',
     label: 'Landing page',
-    description: 'Pagina de captura con llamada a la accion',
+    description: 'Página de captura con llamada a la acción',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" className="w-10 h-10">
         <rect width="40" height="40" rx="12" fill="currentColor" fillOpacity="0.1"/>

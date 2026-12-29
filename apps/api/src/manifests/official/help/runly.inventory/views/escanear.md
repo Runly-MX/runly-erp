@@ -1,7 +1,7 @@
 ---
 viewKey: /inventory/scan
 title: Escanear
-summary: Escanea etiquetas QR, codigos de barras, folios, series o numeros de activo para armar una lista de equipos y actuar sobre ella.
+summary: Escanea etiquetas QR, códigos de barras, folios, series o números de activo para armar una lista de equipos y actuar sobre ella.
 ---
 Escanear convierte el telefono, la tableta o la computadora en un lector de inventario.
 

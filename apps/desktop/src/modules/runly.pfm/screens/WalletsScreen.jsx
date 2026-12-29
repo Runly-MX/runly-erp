@@ -33,7 +33,7 @@ export default function WalletsScreen() {
     <div className="mx-auto max-w-5xl px-4 py-6">
       <PageHeader
         title="Carteras"
-        description="Efectivo, debito y credito"
+        description="Efectivo, débito y crédito"
         actions={
           <Button
             onClick={() => {
@@ -51,7 +51,7 @@ export default function WalletsScreen() {
       {!isLoading && !isError && wallets.length === 0 && (
         <EmptyState
           icon={Wallet}
-          title="Aun no tienes carteras"
+          title="Aún no tienes carteras"
           description="Crea tu primera cartera para empezar a registrar ingresos y gastos."
           action={{ label: "Nueva cartera", onClick: () => setFormOpen(true) }}
         />

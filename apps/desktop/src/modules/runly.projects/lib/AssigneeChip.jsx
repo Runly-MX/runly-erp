@@ -1,13 +1,10 @@
 import { useState } from 'react'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@runly/ui'
+import { personInitials, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@runly/ui'
 import { useUserAvatarUrl } from './UserAvatarContext'
 
-function getInitials(user) {
-  return [user.firstName?.[0], user.lastName?.[0]].filter(Boolean).join('').toUpperCase() || '?'
-}
-
-function getFullName(user) {
-  return [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email || 'Usuario'
+// First and last name when captured, otherwise the display name or the email.
+export function personName(user) {
+  return [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.displayName || user?.email || ''
 }
 
 const SIZE_CLASSES = {
@@ -20,7 +17,7 @@ export function AssigneeAvatar({ user, size = 'sm' }) {
   const [imgError, setImgError] = useState(false)
   const contextAvatarUrl = useUserAvatarUrl(user?.id)
   const avatarUrl = user?.avatarUrl ?? contextAvatarUrl
-  const initials = getInitials(user)
+  const initials = personInitials(personName(user))
   const sizeClass = SIZE_CLASSES[size] ?? SIZE_CLASSES.md
 
   if (avatarUrl && !imgError) {
@@ -28,7 +25,7 @@ export function AssigneeAvatar({ user, size = 'sm' }) {
       <span className={`${sizeClass} rounded-full shrink-0 select-none overflow-hidden inline-flex`}>
         <img
           src={avatarUrl}
-          alt={getFullName(user)}
+          alt={personName(user)}
           onError={() => setImgError(true)}
           className="w-full h-full object-cover"
         />
@@ -45,7 +42,7 @@ export function AssigneeAvatar({ user, size = 'sm' }) {
 
 export function AssigneeChip({ user, maxChars = 14 }) {
   if (!user) return <span className="text-xs text-muted-foreground">—</span>
-  const fullName = getFullName(user)
+  const fullName = personName(user) || 'Usuario'
   const shortName = fullName.length > maxChars ? fullName.slice(0, maxChars) + '…' : fullName
 
   return (
@@ -76,7 +73,7 @@ export function StackedAssignees({ assignees, fallback }) {
   return (
     <div className="flex items-center -space-x-1.5">
       {shown.map((u, i) => (
-        <span key={u.id ?? i} title={[u.firstName, u.lastName].filter(Boolean).join(' ')} className="shrink-0 inline-flex">
+        <span key={u.id ?? i} title={personName(u)} className="shrink-0 inline-flex">
           <AssigneeAvatar user={u} size="sm" />
         </span>
       ))}

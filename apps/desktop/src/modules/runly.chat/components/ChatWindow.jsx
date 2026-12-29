@@ -598,7 +598,7 @@ export function ChatWindow({ conversation, onClose, initialFilesView = false, in
             <MessageSquare className="h-7 w-7 text-[var(--brand-primary)]/40" />
           </div>
           <div className="space-y-0.5">
-            <p className="text-sm font-medium text-[hsl(var(--foreground))]">Selecciona una conversacion</p>
+            <p className="text-sm font-medium text-[hsl(var(--foreground))]">Selecciona una conversación</p>
             <p className="text-xs text-[hsl(var(--muted-foreground))]">para empezar a chatear</p>
           </div>
         </div>

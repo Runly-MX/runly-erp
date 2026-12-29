@@ -36,7 +36,7 @@ export default function OcrSettingsScreen() {
   return (
     <div className="flex flex-col min-h-full">
       <div className="flex-1 p-4 md:p-6 pb-24 space-y-6 max-w-3xl mx-auto w-full">
-        <PageHeader eyebrow="Runly Core" title="Configuracion"
+        <PageHeader eyebrow="Runly Core" title="Configuración"
           description="Reconocimiento de texto en archivos para que las imágenes y los PDF escaneados se puedan buscar." />
         <CoreSettingsTabs />
         {!hasPermission ? (

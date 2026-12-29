@@ -1,7 +1,7 @@
 ---
 viewKey: /payments
 title: Pagos
-summary: Configura como tu sitio recibe pagos en linea.
+summary: Configura como tu sitio recibe pagos en línea.
 ---
 Configura los metodos de pago que tu sitio acepta, para vender directamente desde ahi.
 

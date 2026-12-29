@@ -195,7 +195,7 @@ function AttachmentTileActions({ att, messageId, isOwn, onToggleReaction, onDele
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
           title="Eliminar archivo"
-          description="Esta accion no se puede deshacer."
+          description="Esta acción no se puede deshacer."
           confirmLabel="Eliminar"
           loading={deleting}
           onConfirm={() => { onDeleteAttachment(att.id); setConfirmOpen(false); }}

@@ -1,7 +1,7 @@
 ---
 viewKey: /modules
-title: Modulos
-summary: Instala, habilita, deshabilita o desinstala los modulos disponibles en esta instancia.
+title: Módulos
+summary: Instala, habilita, deshabilita o desinstala los módulos disponibles en esta instancia.
 ---
 En esta pantalla ves el catalogo completo de modulos disponibles para tu instancia de Runly, con su version, categoria y estado actual (instalado, deshabilitado o disponible para instalar).
 

@@ -1,7 +1,7 @@
 ---
 viewKey: /module-builder/relaciones
 title: Constructor - Relaciones e integridad
-summary: Como protege Runly las relaciones entre entidades de tu modulo - registros validos al guardar y que pasa al desactivar un registro que otros usan (Bloquear, Dejar vacio, Desactivar tambien).
+summary: Como protege Runly las relaciones entre entidades de tu módulo - registros validos al guardar y que pasa al desactivar un registro que otros usan (Bloquear, Dejar vacio, Desactivar también).
 ---
 Un campo de **Relacion** liga un registro con otro de la misma aplicacion: el Pedido con su Cliente, la Visita con su Sucursal. Runly cuida que esas ligas siempre sean validas.
 

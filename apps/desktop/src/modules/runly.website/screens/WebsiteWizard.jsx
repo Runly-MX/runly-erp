@@ -40,7 +40,7 @@ const STEPS_ZIP = ["mode", "info"];
 
 const STEP_META = {
   mode: { n: 1, label: "Modo" },
-  info: { n: 2, label: "Informacion" },
+  info: { n: 2, label: "Información" },
   type: { n: 3, label: "Tipo de sitio" },
   identity: { n: 4, label: "Identidad" },
   template: { n: 5, label: "Plantilla" },

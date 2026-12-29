@@ -177,7 +177,7 @@ export function QuickAddMovementSheet({ open, onOpenChange, defaultWalletId, edi
             name="categoryId"
             render={({ field }) => (
               <CreatableComboboxField
-                label="Categoria"
+                label="Categoría"
                 placeholder="Buscar o crear..."
                 searchPlaceholder="Buscar o crear..."
                 options={categoryOptions}

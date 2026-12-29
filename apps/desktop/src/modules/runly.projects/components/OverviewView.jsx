@@ -1,12 +1,13 @@
 // Project overview ("Resumen"): progress by tasks and by hours, what is overdue, tasks per
 // status, per person, estimated vs logged hours by week and the next milestones. Spec
 // docs/superpowers/specs/2026-10-26-projects-depth-design.md, section 3.
+import { personName } from "../lib/AssigneeChip";
 import { ErrorState, LoadingState } from "@runly/ui";
 import { Flag, TriangleAlert } from "lucide-react";
 import { useProjectOverview } from "../hooks/useProjectsData";
 import { formatDuration } from "../lib/timeFormat";
 
-const nameOf = (user) => [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sin nombre";
+const nameOf = (user) => personName(user) || "Sin nombre";
 const percent = (part, total) => (total > 0 ? Math.min(100, Math.round((part / total) * 100)) : 0);
 
 function Card({ title, children, className = "" }) {

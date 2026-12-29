@@ -97,7 +97,7 @@ export function Topbar({
             <button type="button"
               className="h-9 w-9 flex items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition-colors duration-150 cursor-pointer"
               onClick={onModuleMenuToggle}
-              aria-label="Abrir navegacion del modulo"
+              aria-label="Abrir navegación del módulo"
             >
               <Menu size={18} />
             </button>
@@ -107,7 +107,7 @@ export function Topbar({
             <button type="button"
               className="lg:hidden h-9 w-9 flex items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition-colors duration-150 cursor-pointer"
               onClick={onMobileMenuToggle}
-              aria-label="Abrir menu"
+              aria-label="Abrir menú"
             >
               <Menu size={18} />
             </button>

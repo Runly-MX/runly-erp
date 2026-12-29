@@ -1,6 +1,6 @@
 ---
 viewKey: /app/m/runly.pos/pos/orders
-title: Ordenes
+title: Órdenes
 summary: Historial de ventas, comprobantes y devoluciones.
 ---
 Consulta las ventas anteriores con su estado (en curso, cobrada, cancelada, devuelta...) y sus detalles.

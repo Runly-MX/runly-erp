@@ -24,12 +24,12 @@ const DRIVER_TABLE = {
     columns: [
       { field: 'photo_asset_id_resolved', label: 'Foto', sortable: false, component: 'runly.fleet:DriverAvatarCell' },
       { field: 'full_name', label: 'Nombre completo', sortable: true, link: true },
-      { field: 'phone', label: 'Telefono', sortable: false },
+      { field: 'phone', label: 'Teléfono', sortable: false },
       { field: 'license_number', label: 'No. Licencia', sortable: true },
       { field: 'license_type', label: 'Tipo licencia', sortable: false, defaultVisible: false },
       { field: 'license_expiry_date', label: 'Vencimiento', sortable: true, type: 'date' },
       { field: 'license_status', label: 'Licencia', sortable: false, component: 'runly.fleet:DriverLicenseBadge' },
-      { field: 'assigned_plate', label: 'Vehiculo', sortable: false, component: 'runly.fleet:DriverAssignedVehicleCell' },
+      { field: 'assigned_plate', label: 'Vehículo', sortable: false, component: 'runly.fleet:DriverAssignedVehicleCell' },
       { field: 'hr_employee_name', label: 'Colaborador RH', sortable: false, defaultVisible: false },
       { field: 'status', label: 'Estado', sortable: true, component: 'runly.fleet:DriverStatusBadge' },
     ],
@@ -64,7 +64,7 @@ export const DRIVER_FORM = {
         fields: [
           { field: 'first_name', label: 'Nombre', type: 'text', required: true },
           { field: 'last_name', label: 'Apellido', type: 'text', required: true },
-          { field: 'phone', label: 'Telefono', type: 'phone', required: true, hint: 'Numero de contacto del chofer' },
+          { field: 'phone', label: 'Teléfono', type: 'phone', required: true, hint: 'Número de contacto del chofer' },
           { field: 'email', label: 'Correo', type: 'email' },
         ],
       },
@@ -146,7 +146,7 @@ const DRIVER_DETAIL = {
       ],
     },
     kpis: [
-      { label: 'Telefono', field: 'phone', icon: 'Phone' },
+      { label: 'Teléfono', field: 'phone', icon: 'Phone' },
       { label: 'No. Licencia', field: 'license_number', icon: 'Hash' },
       { label: 'Tipo licencia', field: 'license_type', icon: 'Tag' },
       { label: 'Vencimiento', field: 'license_expiry_date', type: 'date', icon: 'CalendarDays' },
@@ -157,7 +157,7 @@ const DRIVER_DETAIL = {
         columns: 2,
         fields: [
           { field: 'full_name', label: 'Nombre completo', icon: 'User' },
-          { field: 'phone', label: 'Telefono', icon: 'Phone' },
+          { field: 'phone', label: 'Teléfono', icon: 'Phone' },
           { field: 'email', label: 'Correo', icon: 'Mail' },
           { field: 'license_number', label: 'No. Licencia', icon: 'Hash' },
           { field: 'license_type', label: 'Tipo licencia', icon: 'Tag' },

@@ -1,7 +1,7 @@
 ---
 viewKey: /desactivados
 title: Desactivados
-summary: "Donde ver, reactivar o eliminar definitivamente los registros desactivados de cada modulo."
+summary: "Donde ver, reactivar o eliminar definitivamente los registros desactivados de cada módulo."
 ---
 Cuando desactivas un registro (un articulo, un contacto, un colaborador o un registro de un modulo propio) deja de mostrarse en las listas, pero sus datos se conservan.
 

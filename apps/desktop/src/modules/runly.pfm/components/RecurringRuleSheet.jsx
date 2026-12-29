@@ -30,7 +30,7 @@ const FREQ_OPTIONS = [
   { value: "MONTHLY", label: "Cada mes" },
   { value: "WEEKLY", label: "Cada semana" },
   { value: "YEARLY", label: "Cada ano" },
-  { value: "DAILY", label: "Cada dia" },
+  { value: "DAILY", label: "Cada día" },
 ];
 
 const schema = z
@@ -207,7 +207,7 @@ export function RecurringRuleSheet({ open, onOpenChange, rule, defaultWalletId }
             )}
           />
           <ComboboxField
-            label="Categoria"
+            label="Categoría"
             placeholder="Buscar..."
             options={categoryOptions}
             value={categoryId ?? ""}
@@ -277,7 +277,7 @@ export function RecurringRuleSheet({ open, onOpenChange, rule, defaultWalletId }
               name="byMonthDay"
               render={({ field }) => (
                 <NumberField
-                  label="Dia del mes"
+                  label="Día del mes"
                   min="1"
                   max="31"
                   allowNegative={false}

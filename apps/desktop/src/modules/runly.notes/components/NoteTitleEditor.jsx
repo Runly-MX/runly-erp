@@ -64,7 +64,7 @@ export function NoteTitleEditor({ note, onUpdate }) {
               setEditing(false)
             }
           }}
-          placeholder="Sin titulo"
+          placeholder="Sin título"
           className="flex-1 min-w-0 bg-transparent border-b border-amber-400 text-xs text-foreground focus:outline-none py-0.5"
         />
       ) : (

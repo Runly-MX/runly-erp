@@ -1,7 +1,7 @@
 ---
 viewKey: /hr/connections
 title: Conexiones
-summary: Activa y configura los modulos que agregan campos o registros a la ficha de cada colaborador.
+summary: Activa y configura los módulos que agregan campos o registros a la ficha de cada colaborador.
 ---
 Algunos modulos propios de tu empresa pueden **conectarse** a Recursos humanos para agregar informacion a cada colaborador; por ejemplo, un modulo de Capacitaciones que lista los cursos de cada persona.
 

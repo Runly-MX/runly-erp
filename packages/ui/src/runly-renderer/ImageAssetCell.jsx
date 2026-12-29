@@ -99,13 +99,15 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
       setThumbLoading(false);
     };
     if (fileAssetId && variant === "cover") {
+      let sharp = false;
       setLowRes(true);
       resolveSignedUrl(fileAssetId, "thumb").then((low) => {
-        if (cancelled || !low) return;
+        if (cancelled || sharp || !low) return;
         done(low);
       });
       resolveSignedUrl(fileAssetId, "preview").then((url) => {
         if (cancelled) return;
+        sharp = true;
         setLowRes(false);
         done(url);
       });

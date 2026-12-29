@@ -226,7 +226,7 @@ function ConversationPanel({ conversations, externalConversations, isLoading, ed
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            title="Nueva conversacion"
+            title="Nueva conversación"
             className="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center bg-[var(--brand-primary)] text-[var(--brand-primary-foreground)] hover:opacity-90 transition-opacity touch-manipulation"
           >
             <Plus className="h-4 w-4" />
@@ -298,7 +298,7 @@ function ConversationPanel({ conversations, externalConversations, isLoading, ed
                           {renderMentionText(conv.last_message.body)}
                         </p>
                       ) : (
-                        <p className="text-[10px] text-violet-400">Conversacion activa</p>
+                        <p className="text-[10px] text-violet-400">Conversación activa</p>
                       )}
                     </div>
                   </button>

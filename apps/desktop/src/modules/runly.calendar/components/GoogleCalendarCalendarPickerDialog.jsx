@@ -263,7 +263,7 @@ function IntegrationInfoBar({
             ) : (
               <>
                 <CheckCircle2 className="mt-px h-3 w-3 shrink-0 text-emerald-500" />
-                <span>Conexion lista para administrar.</span>
+                <span>Conexión lista para administrar.</span>
               </>
             )}
           </div>
@@ -528,7 +528,7 @@ export default function GoogleCalendarCalendarPickerDialog({ open, onClose }) {
         window.location.assign(result.authUrl);
         return;
       }
-      toast.error("Google no devolvio una URL de conexion valida.");
+      toast.error("Google no devolvio una URL de conexión válida.");
     } catch (connectError) {
       toast.error(
         connectError?.message || "No se pudo iniciar la conexion con Google.",
@@ -636,7 +636,7 @@ export default function GoogleCalendarCalendarPickerDialog({ open, onClose }) {
             <EmptyState
               icon={CalendarDays}
               title="Conecta tu cuenta para administrar calendarios"
-              description="Al conectar Google podras elegir calendarios, importar eventos en segundo plano y administrar la vinculacion desde este mismo modal."
+              description="Al conectar Google podrás elegir calendarios, importar eventos en segundo plano y administrar la vinculacion desde este mismo modal."
               className="px-4 py-8"
             />
           ) : null}

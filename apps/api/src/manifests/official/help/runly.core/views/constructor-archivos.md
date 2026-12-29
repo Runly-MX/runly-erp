@@ -1,7 +1,7 @@
 ---
 viewKey: /module-builder/archivos
 title: Constructor - Archivos, fotos y documentos
-summary: Diferencia entre un campo de Archivo y la seccion de Documentos adjuntos, captura con camara, tipos y tamanos permitidos.
+summary: Diferencia entre un campo de Archivo y la sección de Documentos adjuntos, captura con camara, tipos y tamanos permitidos.
 ---
 Tu modulo puede guardar archivos de dos formas distintas. Elegir la correcta evita que el usuario se confunda.
 

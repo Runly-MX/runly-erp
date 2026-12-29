@@ -145,11 +145,11 @@ export const StepReview = forwardRef(function StepReview(
           onEdit={onGoToStep ? () => onGoToStep(1) : undefined}
           rows={[
             { label: "Nombre comercial", value: data.companyName },
-            { label: "Razon social", value: data.legalName },
+            { label: "Razón social", value: data.legalName },
             { label: "RFC", value: data.rfc },
             { label: "Forma legal", value: companyTypeLabel },
             { label: "Giro", value: companyIndustryLabel },
-            { label: "Tamano", value: COMPANY_SIZE_LABELS[data.companySize] },
+            { label: "Tamaño", value: COMPANY_SIZE_LABELS[data.companySize] },
             { label: "Domicilio", value: addressLine },
           ]}
         />

@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 import {
   useProjectMembers, useAddMember, useRemoveMember, useWorkspaceUsers,
 } from '../hooks/useProjectsData'
-import { AssigneeAvatar } from '../lib/AssigneeChip'
+import { personName, AssigneeAvatar } from '../lib/AssigneeChip'
 import { UserPickerDropdown } from '../lib/UserPickerDropdown'
 
 const ROLE_OPTIONS = [
@@ -24,7 +24,7 @@ const ROLE_BADGE = {
 
 function memberDisplayName(user) {
   if (!user) return 'Usuario desconocido'
-  return [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email || user.id
+  return personName(user) || user.id
 }
 
 export default function MembersPanel({ open, onOpenChange, projectId }) {
@@ -155,7 +155,7 @@ export default function MembersPanel({ open, onOpenChange, projectId }) {
         open={Boolean(removeTarget)}
         onOpenChange={(v) => { if (!v) setRemoveTarget(null) }}
         title="Eliminar miembro"
-        description={`Se eliminara a "${memberDisplayName(removeTarget?.user)}" del proyecto.`}
+        description={`Se eliminará a "${memberDisplayName(removeTarget?.user)}" del proyecto.`}
         confirmLabel="Eliminar"
         onConfirm={handleRemove}
       />

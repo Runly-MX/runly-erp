@@ -510,7 +510,7 @@ export default function NotesScreen() {
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Eliminar nota permanentemente"
-        description="Esta accion no se puede deshacer. La nota se eliminara para siempre."
+        description="Esta acción no se puede deshacer. La nota se eliminará para siempre."
         confirmLabel="Eliminar permanentemente"
         onConfirm={() => {
           setDeleteOpen(false)

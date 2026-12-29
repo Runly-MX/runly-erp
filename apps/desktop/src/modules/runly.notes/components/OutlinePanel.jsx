@@ -22,7 +22,7 @@ function useIsWide() {
 
 function OutlineList({ items, activeId, coarse, onPick }) {
   if (items.length === 0) {
-    return <EmptyState icon={ListTree} title="Sin titulos" description="Usa Titulo 1 a 3 para generar el contenido" className="py-8" />
+    return <EmptyState icon={ListTree} title="Sin títulos" description="Usa Título 1 a 3 para generar el contenido" className="py-8" />
   }
   return (
     <ul className="space-y-0.5">

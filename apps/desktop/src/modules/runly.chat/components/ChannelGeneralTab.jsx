@@ -90,7 +90,7 @@ export function ChannelGeneralTab({ conversationId, currentUserId }) {
       queryClient.invalidateQueries({ queryKey: ["chat-conversation", conversationId] });
       queryClient.invalidateQueries({ queryKey: ["chat-conversations"] });
     },
-    onError: () => toast.error("No se pudo actualizar la descripcion."),
+    onError: () => toast.error("No se pudo actualizar la descripción."),
   });
 
   const titleMutation = useMutation({
@@ -138,7 +138,7 @@ export function ChannelGeneralTab({ conversationId, currentUserId }) {
       <InlineEditableField
         label="Nombre"
         value={conversation?.title ?? ""}
-        placeholder="Nombre de la conversacion"
+        placeholder="Nombre de la conversación"
         emptyText="Sin nombre"
         required
         maxLength={200}
@@ -147,10 +147,10 @@ export function ChannelGeneralTab({ conversationId, currentUserId }) {
         onSave={(title) => titleMutation.mutateAsync(title)}
       />
       <InlineEditableField
-        label="Descripcion"
+        label="Descripción"
         value={conversation?.description ?? ""}
         placeholder="De que trata esta conversacion..."
-        emptyText="Sin descripcion."
+        emptyText="Sin descripción."
         multiline
         maxLength={2000}
         canEdit={canManage}

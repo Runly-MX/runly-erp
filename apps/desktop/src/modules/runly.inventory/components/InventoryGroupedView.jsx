@@ -38,7 +38,7 @@ const TREE_COLUMNS = [
   { key: 'assetTag',       label: 'Tag',         defaultVisible: true },
   { key: 'brandName',      label: 'Marca',        defaultVisible: true },
   { key: 'status',         label: 'Asignación', defaultVisible: true },
-  { key: 'locationName',   label: 'Ubicacion',    defaultVisible: false },
+  { key: 'locationName',   label: 'Ubicación',    defaultVisible: false },
   { key: 'assignedToName', label: 'Responsable',  defaultVisible: true },
 ]
 
@@ -52,7 +52,7 @@ const BULK_COLUMNS = [
   { field: 'categoryName',   label: 'Tipo' },
   { field: 'brandName',      label: 'Marca' },
   { field: 'status',         label: 'Asignación', type: 'select', options: ITEM_STATUSES.map(s => ({ value: s.value, label: s.label })) },
-  { field: 'locationName',   label: 'Ubicacion' },
+  { field: 'locationName',   label: 'Ubicación' },
   { field: 'assignedToName', label: 'Responsable' },
 ]
 
@@ -128,7 +128,7 @@ function TreeView({ groups, collapsedGroups, onToggleGroup, onItemClick, visible
                           <th className="px-4 py-2 text-left font-medium">Asignación</th>
                         )}
                         {visibleCols.has('locationName') && (
-                          <th className="px-4 py-2 text-left font-medium">Ubicacion</th>
+                          <th className="px-4 py-2 text-left font-medium">Ubicación</th>
                         )}
                         {visibleCols.has('assignedToName') && (
                           <th className="px-4 py-2 text-left font-medium">Responsable</th>
@@ -157,7 +157,7 @@ function TreeView({ groups, collapsedGroups, onToggleGroup, onItemClick, visible
                               <span className="flex items-center gap-2">
                                 {item.name}
                                 {warrantySoon && (
-                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" title="Garantia vence pronto" />
+                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" title="Garantía vence pronto" />
                                 )}
                               </span>
                             </td>
@@ -411,7 +411,7 @@ export function InventoryGroupedView({
               <SelectValue placeholder="Tipo" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>Todas las categorias</SelectItem>
+              <SelectItem value={ALL}>Todas las categorías</SelectItem>
               {categoryOptions.map(c => (
                 <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
               ))}

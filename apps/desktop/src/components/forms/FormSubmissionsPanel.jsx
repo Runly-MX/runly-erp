@@ -105,12 +105,12 @@ export default function FormSubmissionsPanel({ formId, basePath = '/website' }) 
       if (!res.ok) throw new Error("Error al eliminar");
     },
     onSuccess: () => {
-      toast.success("Envio eliminado");
+      toast.success("Envío eliminado");
       setConfirmId(null);
       queryClient.invalidateQueries({ queryKey: ["form-submissions", formId] });
     },
     onError: () => {
-      toast.error("Error al eliminar el envio");
+      toast.error("Error al eliminar el envío");
       setConfirmId(null);
     },
   });
@@ -172,8 +172,8 @@ export default function FormSubmissionsPanel({ formId, basePath = '/website' }) 
         onOpenChange={(open) => {
           if (!open) setConfirmId(null);
         }}
-        title="Eliminar envio"
-        description="Este envio sera eliminado permanentemente. Esta accion no se puede deshacer."
+        title="Eliminar envío"
+        description="Este envío será eliminado permanentemente. Esta acción no se puede deshacer."
         confirmLabel="Eliminar"
         loading={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate(confirmId)}

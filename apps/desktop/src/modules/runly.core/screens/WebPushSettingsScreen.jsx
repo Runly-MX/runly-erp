@@ -62,7 +62,7 @@ export default function WebPushSettingsScreen() {
       runly.settings.saveWebPush(payload, token),
     onSuccess: () => {
       dirtyRef.current = false;
-      toast.success("Configuracion Web Push guardada.");
+      toast.success("Configuración Web Push guardada.");
       configQuery.refetch();
     },
     onError: (err) => toast.error(err.message),
@@ -73,7 +73,7 @@ export default function WebPushSettingsScreen() {
       runly.settings.clearWebPush(token),
     onSuccess: () => {
       dirtyRef.current = false;
-      toast.success("Configuracion Web Push eliminada.");
+      toast.success("Configuración Web Push eliminada.");
       setForm(EMPTY);
       setPrivateKeyChanged(false);
       configQuery.refetch();
@@ -101,7 +101,7 @@ export default function WebPushSettingsScreen() {
       <div className="flex-1 p-4 md:p-6 space-y-6 max-w-3xl mx-auto w-full">
         <PageHeader
           eyebrow="Runly Core"
-          title="Configuracion"
+          title="Configuración"
           description="Configura las llaves VAPID para notificaciones push en PWA."
         />
         <CoreSettingsTabs />

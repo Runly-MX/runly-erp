@@ -1,6 +1,6 @@
 ---
 title: Archivos
-summary: Almacenamiento central de archivos usados por cualquier modulo del sistema.
+summary: Almacenamiento central de archivos usados por cualquier módulo del sistema.
 ---
 Runly Archivos guarda de forma segura los archivos que suben otros modulos (adjuntos de contactos, documentos de RRHH, imagenes de chat, plantillas de Documentos, etc.) y tambien puedes subir y organizar archivos aqui directamente. Es un modulo **core**: siempre esta instalado, porque casi todos los demas modulos lo usan por debajo para guardar sus adjuntos.
 

@@ -52,16 +52,16 @@ export default function MobileTransactionSheet({
               options={[{ value: '__none__', label: 'Sin tipo' }, ...types.map((t) => ({ value: t.id, label: t.code }))]}
             />
             <SelectField
-              label="Categoria"
+              label="Categoría"
               value={mobileSheet.draft.category_id ?? '__none__'}
               onValueChange={(val) => onFieldChange('category_id', val === '__none__' ? null : val)}
               options={[
-                { value: '__none__', label: 'Sin categoria' },
+                { value: '__none__', label: 'Sin categoría' },
                 ...categories.map((c) => ({ value: c.id, label: c.name })),
               ]}
             />
             <TextField
-              label="Numero"
+              label="Número"
               value={mobileSheet.draft.numero ?? ''}
               onChange={(e) => onFieldChange('numero', e.target.value)}
               maxLength={64}

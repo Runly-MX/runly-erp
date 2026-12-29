@@ -3,13 +3,14 @@
 // person's weekly capacity. Click a cell to see its tasks and reassign them (drag a task
 // onto another person, or use the selector). Spec
 // docs/superpowers/specs/2026-10-26-projects-depth-design.md, section 3.
+import { personName } from "../lib/AssigneeChip";
 import { useState } from "react";
 import { EmptyState, ErrorState, LoadingState, SelectField, Sheet, SheetContent, SheetHeader, SheetTitle } from "@runly/ui";
 import { CalendarOff, Users } from "lucide-react";
 import { useProjectMembers, useSetCapacity, useUpdateTask, useWorkload } from "../hooks/useProjectsData";
 import { formatDuration, parseDuration } from "../lib/timeFormat";
 
-const nameOf = (user) => [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Sin nombre";
+const nameOf = (user) => personName(user) || "Sin nombre";
 const weekLabel = (week) => new Date(`${week}T12:00:00Z`).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "UTC" });
 
 // Load against capacity: calm under 80%, amber to 100%, red above.

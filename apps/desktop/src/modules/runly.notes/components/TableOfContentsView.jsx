@@ -33,7 +33,7 @@ export function TableOfContentsView({ editor }) {
         Contenido
       </div>
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Agrega titulos para generar el contenido</p>
+        <p className="text-sm text-muted-foreground">Agrega títulos para generar el contenido</p>
       ) : (
         <ul className="space-y-0.5">
           {items.map((item) => (

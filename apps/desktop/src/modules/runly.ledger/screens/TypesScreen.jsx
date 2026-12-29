@@ -15,11 +15,11 @@ const TYPES_TABLE = {
     entity: 'transaction_type',
     component: 'RunlyTable',
     apiPath: '/ledger/types',
-    description: 'Codigos de operacion bancaria (DEP, CHQ, TRANSF, etc.). Identifican el instrumento de cada movimiento y permiten filtrar el registro por tipo.',
+    description: 'Códigos de operación bancaria (DEP, CHQ, TRANSF, etc.). Identifican el instrumento de cada movimiento y permiten filtrar el registro por tipo.',
     primaryField: 'code',
     searchable: false,
     columns: [
-      { field: 'code', label: 'Codigo', sortable: true, link: true },
+      { field: 'code', label: 'Código', sortable: true, link: true },
       { field: 'name', label: 'Nombre', sortable: true },
     ],
     actions: [{ label: 'Nuevo tipo', permission: 'ledger.types.manage', variant: 'primary' }],
@@ -40,7 +40,7 @@ const TYPES_FORM = {
     apiPath: '/ledger/types',
     sections: [{
       fields: [
-        { name: 'code', label: 'Codigo', type: 'text', required: true },
+        { name: 'code', label: 'Código', type: 'text', required: true },
         { name: 'name', label: 'Nombre', type: 'text', required: true },
       ],
     }],
@@ -54,9 +54,9 @@ const TYPES_DETAIL = {
     entity: 'transaction_type',
     apiPath: '/ledger/types',
     sections: [{
-      title: 'Informacion',
+      title: 'Información',
       fields: [
-        { name: 'code', label: 'Codigo', type: 'text' },
+        { name: 'code', label: 'Código', type: 'text' },
         { name: 'name', label: 'Nombre', type: 'text' },
       ],
     }],

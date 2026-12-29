@@ -219,8 +219,8 @@ export function QuickComposer({ onCreated, onCreateCanvas, disabled = false, isD
           autoFocus={mode === 'text'}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Titulo"
-          aria-label="Titulo de la nota"
+          placeholder="Título"
+          aria-label="Título de la nota"
           disabled={busy}
           spellCheck={false}
           autoCorrect="off"

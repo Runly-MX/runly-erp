@@ -10,7 +10,7 @@ export default function PosScreenShell({ title, description, children }) {
             <CardContent className="p-6">
               <EmptyState
                 title="Vista en preparacion"
-                description="La base del modulo POS ya esta registrada. La interfaz operativa tactil se construira en el siguiente plan."
+                description="La base del módulo POS ya está registrada. La interfaz operativa táctil se construirá en el siguiente plan."
               />
             </CardContent>
           </Card>

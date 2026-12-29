@@ -204,7 +204,7 @@ export function DistUploadPanel({
     { key: "react",  label: "React" },
     { key: "nextjs", label: "Next.js" },
     { key: "astro",  label: "Astro" },
-    { key: "erp",    label: "Sesion ERP" },
+    { key: "erp",    label: "Sesión ERP" },
     { key: "config", label: "Config" },
   ];
 
@@ -629,7 +629,7 @@ const sdk = createStorefrontClient({
         open={showDeleteActive}
         onOpenChange={setShowDeleteActive}
         title="Eliminar build activo"
-        description="Se eliminaran todos los archivos del build. El sitio volvera al constructor de paginas hasta que subas un nuevo build. Esta accion no se puede deshacer."
+        description="Se eliminarán todos los archivos del build. El sitio volverá al constructor de páginas hasta que subas un nuevo build. Esta acción no se puede deshacer."
         confirmLabel="Eliminar"
         onConfirm={() => {
           setShowDeleteActive(false);
@@ -644,7 +644,7 @@ const sdk = createStorefrontClient({
           if (!open) setDeletingBuild(null);
         }}
         title="Eliminar build del historial"
-        description={`Se eliminara ${deletingBuild?.displayName || deletingBuild?.name || "este build"} del historial de forma permanente.`}
+        description={`Se eliminará ${deletingBuild?.displayName || deletingBuild?.name || "este build"} del historial de forma permanente.`}
         confirmLabel="Eliminar"
         onConfirm={() =>
           deletingBuild && handleDeleteBuildFromHistory(deletingBuild)

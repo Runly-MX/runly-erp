@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AdvancedFileViewer, AvatarCropDialog, Button, Card, PageHeader, Skeleton } from "@runly/ui";
+import { AdvancedFileViewer, AvatarCropDialog, Button, Card, PageHeader, personInitials, Skeleton } from "@runly/ui";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../auth/AuthProvider";
@@ -93,7 +93,7 @@ export function ProfileScreen() {
   }
 
   const avatarFallback =
-    `${form.firstName?.[0] ?? ""}${form.lastName?.[0] ?? ""}`.trim().toUpperCase() || "U";
+    personInitials(`${form.firstName ?? ""} ${form.lastName ?? ""}`.trim() || profile?.displayName);
 
   return (
     <div className="flex min-h-full flex-col">

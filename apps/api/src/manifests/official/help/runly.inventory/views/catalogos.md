@@ -1,7 +1,7 @@
 ---
 viewKey: /inventory/catalogs
-title: Catalogos
-summary: Tipos, marcas, modelos, ubicaciones y campos personalizados, con importacion desde plantilla.
+title: Catálogos
+summary: Tipos, marcas, modelos, ubicaciones y campos personalizados, con importación desde plantilla.
 ---
 Administra los catalogos que despues eliges al registrar un activo. Elige el catalogo en la lista de la izquierda.
 

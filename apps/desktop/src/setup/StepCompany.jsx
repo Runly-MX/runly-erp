@@ -18,7 +18,7 @@ const COMPANY_SIZES = [
   { value: "small", label: "Pequena - 11 a 50 empleados" },
   { value: "medium", label: "Mediana - 51 a 200 empleados" },
   { value: "large", label: "Grande - 201 a 500 empleados" },
-  { value: "corporate", label: "Corporativo - mas de 500 empleados" },
+  { value: "corporate", label: "Corporativo - más de 500 empleados" },
 ];
 
 const INDUSTRY_OPTIONS = [
@@ -157,7 +157,7 @@ export const StepCompany = forwardRef(function StepCompany(
           />
           <TextField
             id="legalName"
-            label="Razon social"
+            label="Razón social"
             icon={FileText}
             value={data.legalName || ""}
             onChange={(e) => onChange({ legalName: e.target.value })}
@@ -177,7 +177,7 @@ export const StepCompany = forwardRef(function StepCompany(
             />
             <SelectField
               id="companySize"
-              label="Tamano"
+              label="Tamaño"
               options={COMPANY_SIZES}
               placeholder="Seleccionar..."
               value={data.companySize || ""}
@@ -245,7 +245,7 @@ export const StepCompany = forwardRef(function StepCompany(
           </div>
           <ComboboxField
             id="country"
-            label="Pais"
+            label="País"
             icon={MapPin}
             options={countryOptions}
             value={data.country || ""}
@@ -304,7 +304,7 @@ export const StepCompany = forwardRef(function StepCompany(
             </div>
             <TextField
               id="extNumber"
-              label="Numero ext."
+              label="Número ext."
               value={data.extNumber || ""}
               onChange={(e) => onChange({ extNumber: e.target.value })}
               placeholder="123"
@@ -313,14 +313,14 @@ export const StepCompany = forwardRef(function StepCompany(
           <div className="grid grid-cols-2 gap-3">
             <TextField
               id="intNumber"
-              label="Numero int."
+              label="Número int."
               value={data.intNumber || ""}
               onChange={(e) => onChange({ intNumber: e.target.value })}
               placeholder="Piso 4 (opcional)"
             />
             <TextField
               id="postalCode"
-              label="Codigo postal"
+              label="Código postal"
               value={data.postalCode || ""}
               onChange={(e) => onChange({ postalCode: e.target.value })}
               placeholder="06600"
@@ -346,7 +346,7 @@ export const StepCompany = forwardRef(function StepCompany(
           <div className="grid grid-cols-2 gap-3">
             <TextField
               id="phone"
-              label="Telefono"
+              label="Teléfono"
               type="tel"
               value={data.phone || ""}
               onChange={(e) => onChange({ phone: e.target.value })}

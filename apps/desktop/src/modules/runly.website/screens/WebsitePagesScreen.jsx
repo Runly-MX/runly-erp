@@ -58,7 +58,7 @@ export default function WebsitePagesScreen() {
   const publishMutation = useMutation({
     mutationFn: (pageId) => apiFetch(`/website/pages/${pageId}/publish`, token, { method: 'POST' }),
     onSuccess: () => {
-      toast.success('Pagina publicada')
+      toast.success('Página publicada')
       queryClient.invalidateQueries({ queryKey: ['website-pages', siteId] })
     },
     onError: (err) => toast.error(err.message || 'Error al publicar'),
@@ -70,7 +70,7 @@ export default function WebsitePagesScreen() {
       body: JSON.stringify({ status: 'draft' }),
     }),
     onSuccess: () => {
-      toast.success('Pagina marcada como borrador')
+      toast.success('Página marcada como borrador')
       queryClient.invalidateQueries({ queryKey: ['website-pages', siteId] })
     },
     onError: (err) => toast.error(err.message || 'Error al despublicar'),
@@ -79,7 +79,7 @@ export default function WebsitePagesScreen() {
   const deleteMutation = useMutation({
     mutationFn: (pageId) => apiFetch(`/website/pages/${pageId}`, token, { method: 'DELETE' }),
     onSuccess: () => {
-      toast.success('Pagina eliminada')
+      toast.success('Página eliminada')
       setConfirmDelete(null)
       queryClient.invalidateQueries({ queryKey: ['website-pages', siteId] })
     },
@@ -140,8 +140,8 @@ export default function WebsitePagesScreen() {
       <div className="p-4 md:p-6 space-y-6">
         <PageHeader
           eyebrow="Sitio web"
-          title="Paginas"
-          description="Gestiona las paginas del sitio publico."
+          title="Páginas"
+          description="Gestiona las páginas del sitio público."
           actions={
             siteId && (
               <div className="flex flex-wrap items-center gap-2">
@@ -172,8 +172,8 @@ export default function WebsitePagesScreen() {
         ) : pages.length === 0 ? (
           <EmptyState
             icon={FileText}
-            title="Sin paginas"
-            description="Crea tu primera pagina desde una plantilla o desde cero."
+            title="Sin páginas"
+            description="Crea tu primera página desde una plantilla o desde cero."
             actions={
               <div className="flex flex-wrap items-center gap-3 justify-center">
                 <Button onClick={() => setTemplateOpen(true)}>
@@ -252,8 +252,8 @@ export default function WebsitePagesScreen() {
       <ConfirmDialog
         open={Boolean(confirmDelete)}
         onOpenChange={(open) => { if (!open) setConfirmDelete(null) }}
-        title="Eliminar pagina"
-        description={`Se eliminara permanentemente la pagina "${confirmDelete?.title}". Esta accion no se puede deshacer.`}
+        title="Eliminar página"
+        description={`Se eliminará permanentemente la página "${confirmDelete?.title}". Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar"
         loading={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate(confirmDelete?.id)}

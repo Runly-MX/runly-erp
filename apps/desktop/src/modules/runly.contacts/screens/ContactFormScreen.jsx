@@ -189,7 +189,7 @@ export default function ContactFormScreen() {
       queryClient.invalidateQueries({ queryKey: ["contact-profile", id] });
       queryClient.invalidateQueries({ queryKey: ["contacts"] });
       queryClient.invalidateQueries({ queryKey: ["connections"] });
-      if (queued) toast.success("Guardado en este dispositivo. Se enviara al servidor cuando vuelva la conexion.");
+      if (queued) toast.success("Guardado en este dispositivo. Se enviara al servidor cuando vuelva la conexión.");
       else toast.success(isEdit ? "Contacto actualizado" : "Contacto creado");
       navigate(detailPath(id));
     },

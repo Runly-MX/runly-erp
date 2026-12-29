@@ -120,7 +120,7 @@ export function ConversationInfoTab({ conversationId, otherUserId, otherDisplayN
               rows={3}
             />
             <CheckboxField
-              label="Tambien bloquear a este usuario"
+              label="También bloquear a este usuario"
               checked={alsoBlock}
               onChange={(e) => setAlsoBlock(e.target.checked)}
             />

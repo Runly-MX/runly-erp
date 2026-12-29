@@ -1,6 +1,7 @@
 // Full list for one day of the "Semana" view (or for the pending tasks): tap a row to
 // open the task, tap the circle to complete it, move it a day back/forward, or add a task
 // on that day. Bottom sheet on phones, side panel on desktop.
+import { personName } from "../../lib/AssigneeChip";
 import { CalendarPlus, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, EmptyState, Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@runly/ui";
 import { taskSpan } from "../../lib/ganttLayout";
@@ -9,7 +10,7 @@ const cx = (...parts) => parts.filter(Boolean).join(" ");
 
 function assigneeName(task) {
   const user = task.assignee;
-  return user ? [user.firstName, user.lastName].filter(Boolean).join(" ") : "";
+  return personName(user);
 }
 
 function TaskRow({ task, day, today, onOpen, onToggleDone, onMove }) {

@@ -1,6 +1,6 @@
 ---
 title: Documentos
-summary: Sube tus propios formatos de Word, Excel, PowerPoint o PDF y llenalos con datos de los modulos.
+summary: Sube tus propios formatos de Word, Excel, PowerPoint o PDF y llenalos con datos de los módulos.
 ---
 Runly Documentos guarda las plantillas de documento de toda la empresa y las llena automaticamente con los datos reales de cada modulo (resguardos de inventario, certificados de cursos, empleados, contactos, vehiculos, ordenes de compra, leads de Growth, etc.). Tambien acepta documentos generales que no dependen de un modulo.
 

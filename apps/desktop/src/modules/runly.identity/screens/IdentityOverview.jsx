@@ -152,7 +152,7 @@ export default function IdentityOverview() {
           <QuickLink
             icon={Shield}
             title="Roles y permisos"
-            description="Define roles y asigna permisos granulares por modulo"
+            description="Define roles y asigna permisos granulares por módulo"
             href="/app/m/runly.identity/identity/roles"
             color={violet}
           />

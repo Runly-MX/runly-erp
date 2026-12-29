@@ -47,7 +47,7 @@ export default function ImportIcsDialog({ open, onOpenChange }) {
       if (result.errors) parts.push(`${result.errors} con error`);
       toast.success(`${parts.join(" · ")}.`);
       if (result.truncated) {
-        toast.message("El archivo traia mas eventos de los que se pudieron importar de una vez.");
+        toast.message("El archivo traia más eventos de los que se pudieron importar de una vez.");
       }
       await queryClient.invalidateQueries({ queryKey: ["calendar", "calendars"] });
       await queryClient.invalidateQueries({ queryKey: ["calendar", "events"] });

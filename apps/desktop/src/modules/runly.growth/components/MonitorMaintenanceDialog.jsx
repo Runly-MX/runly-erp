@@ -24,7 +24,7 @@ export function MonitorMaintenanceDialog({ open, onOpenChange, monitor, saving, 
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
             Durante el mantenimiento no revisamos este monitor ni enviamos alertas. Util al desplegar o migrar el sitio.
           </p>
-          <SelectField label="Duracion" value={value} options={OPTIONS} onValueChange={setValue} />
+          <SelectField label="Duración" value={value} options={OPTIONS} onValueChange={setValue} />
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

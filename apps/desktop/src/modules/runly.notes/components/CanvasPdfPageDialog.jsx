@@ -35,7 +35,7 @@ export function CanvasPdfPageDialog({ open, onOpenChange, file, pageCount, onSel
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>Elegi una pagina</DialogTitle>
+          <DialogTitle>Elige una página</DialogTitle>
         </DialogHeader>
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-[60vh] overflow-y-auto pr-1">
           {Array.from({ length: pageCount }, (_, i) => i + 1).map((page) => (

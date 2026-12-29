@@ -588,8 +588,8 @@ export default function ModuleCatalog() {
         {!canReadModules ? (
           <EmptyState
             icon={Lock}
-            title="Sin acceso al catalogo"
-            description="Necesitas core.modules.read para consultar el catalogo administrativo."
+            title="Sin acceso al catálogo"
+            description="Necesitas core.modules.read para consultar el catálogo administrativo."
           />
         ) : isLoading ? (
           viewMode === "grid" ? (

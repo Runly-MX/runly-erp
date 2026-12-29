@@ -370,7 +370,7 @@ export default function GrowthMonitorsScreen() {
           isLoading={incidentsQuery.isLoading}
           emptyIcon={Activity}
           emptyTitle="Sin incidentes"
-          emptyDescription="Cuando un sitio deje de responder aparecera aqui con su duracion."
+          emptyDescription="Cuando un sitio deje de responder aparecerá aquí con su duración."
           searchPlaceholder="Buscar..."
           mobileCards
           renderCard={(i) => (
@@ -398,7 +398,7 @@ export default function GrowthMonitorsScreen() {
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-base font-semibold">Errores reales de visitantes (ultimas 24 h)</h2>
+          <h2 className="text-base font-semibold">Errores reales de visitantes (últimas 24 h)</h2>
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
             Fallas del servidor que vieron personas navegando tu sitio. Se activan al copiar el codigo de Sitios conectados con la opcion de errores reales.
           </p>
@@ -421,7 +421,7 @@ export default function GrowthMonitorsScreen() {
           isLoading={realErrorsQuery.isLoading}
           emptyIcon={Activity}
           emptyTitle="Sin errores reportados"
-          emptyDescription="Cuando un visitante encuentre una falla del servidor, aparecera aqui agrupada por ruta."
+          emptyDescription="Cuando un visitante encuentre una falla del servidor, aparecerá aquí agrupada por ruta."
           searchPlaceholder="Buscar..."
           mobileCards
           renderCard={(e) => (

@@ -1,7 +1,7 @@
 ---
 viewKey: /module-builder/vistas
 title: Constructor - Vistas adicionales
-summary: Agrega pantallas extra a tu modulo - Dashboard, Kanban, Tarjetas, Calendario, Linea de tiempo y Reporte.
+summary: Agrega pantallas extra a tu módulo - Dashboard, Kanban, Tarjetas, Calendario, Línea de tiempo y Reporte.
 ---
 Ademas de la tabla, el formulario y el detalle que se generan para cada entidad, en la pestana **Vistas** puedes agregar otras formas de ver la informacion con **Nueva vista**:
 

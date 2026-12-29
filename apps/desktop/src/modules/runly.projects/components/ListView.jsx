@@ -21,7 +21,7 @@ import {
   useBulkDeleteTasks,
   useProjectMembers,
 } from "../hooks/useProjectsData";
-import { AssigneeChip, StackedAssignees } from "../lib/AssigneeChip.jsx";
+import { personName, AssigneeChip, StackedAssignees } from "../lib/AssigneeChip.jsx";
 
 const PRIORITY_OPTIONS = [
   { value: "__all__", label: "Todas" },
@@ -47,9 +47,10 @@ function parseDateSafe(d) {
   return new Date(`${part}T12:00:00`);
 }
 
-function isOverdue(dueDate) {
-  if (!dueDate) return false;
-  return parseDateSafe(dueDate) < new Date();
+// A finished task is never overdue, and one due today is overdue tomorrow.
+function isOverdue(dueDate, done) {
+  if (!dueDate || done) return false;
+  return parseDateSafe(dueDate) < new Date().setHours(0, 0, 0, 0);
 }
 
 function formatDate(d) {
@@ -258,7 +259,7 @@ export default function ListView({
                   const status = statusMap[task.statusId];
                   const priority =
                     PRIORITY_BADGE[task.priority] ?? PRIORITY_BADGE.NONE;
-                  const overdue = isOverdue(task.dueDate);
+                  const overdue = isOverdue(task.dueDate, status?.isDone);
                   return (
                     <tr
                       key={task.id}
@@ -401,8 +402,7 @@ export default function ListView({
                   return {
                     value: m.userId ?? u.id,
                     label:
-                      [u.firstName, u.lastName].filter(Boolean).join(" ") ||
-                      u.email ||
+                      personName(u) ||
                       u.id,
                   };
                 }),
@@ -441,7 +441,7 @@ export default function ListView({
         open={bulkDeleteOpen}
         onOpenChange={setBulkDeleteOpen}
         title={`Eliminar ${selectedIds.size} tarea${selectedIds.size !== 1 ? "s" : ""}`}
-        description="Esta accion eliminara las tareas seleccionadas y sus subtareas. No se puede deshacer."
+        description="Esta acción eliminará las tareas seleccionadas y sus subtareas. No se puede deshacer."
         confirmLabel="Eliminar"
         onConfirm={handleBulkDelete}
       />

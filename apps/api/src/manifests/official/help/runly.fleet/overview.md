@@ -1,6 +1,6 @@
 ---
 title: Flota
-summary: Vehiculos, choferes, seguros y reportes de mantenimiento de la flota de la empresa.
+summary: Vehículos, choferes, seguros y reportes de mantenimiento de la flota de la empresa.
 ---
 Runly Flota administra los vehiculos de tu compania: quien los maneja, sus seguros y su historial de mantenimiento/servicio, todo desde un solo lugar en vez de hojas de calculo sueltas.
 

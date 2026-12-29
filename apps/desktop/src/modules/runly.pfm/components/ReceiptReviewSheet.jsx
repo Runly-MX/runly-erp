@@ -172,7 +172,7 @@ export function ReceiptReviewSheet({ open, onOpenChange, receipt }) {
             )}
           />
           <CreatableComboboxField
-            label="Categoria"
+            label="Categoría"
             placeholder="Buscar o crear..."
             searchPlaceholder="Buscar o crear..."
             options={categoryOptions}

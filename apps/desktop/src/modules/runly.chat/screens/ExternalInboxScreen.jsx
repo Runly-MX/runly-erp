@@ -231,7 +231,7 @@ function VisitorInfoPanel({ conversation, onReassigned }) {
         {/* Tracking code */}
         {trackingCode && (
           <div>
-            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Numero de seguimiento</p>
+            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Número de seguimiento</p>
             <p className="text-sm font-mono font-semibold text-[var(--brand-primary)] tracking-wide select-all">
               {trackingCode}
             </p>
@@ -241,7 +241,7 @@ function VisitorInfoPanel({ conversation, onReassigned }) {
         {/* Source URL */}
         {pageUrl && (
           <div>
-            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Pagina de origen</p>
+            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Página de origen</p>
             <a
               href={pageUrl}
               target="_blank"
@@ -257,7 +257,7 @@ function VisitorInfoPanel({ conversation, onReassigned }) {
         {/* Session start */}
         {createdAt && (
           <div>
-            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Inicio de sesion</p>
+            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Inicio de sesión</p>
             <div className="flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]">
               <Clock className="h-3 w-3 shrink-0" />
               <span>{formatExact(createdAt)}</span>
@@ -268,7 +268,7 @@ function VisitorInfoPanel({ conversation, onReassigned }) {
         {/* Idle expiry countdown */}
         {countdown && (
           <div>
-            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Sesion expira en</p>
+            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Sesión expira en</p>
             <div className={[
               "flex items-center gap-1 text-xs font-mono tabular-nums",
               countdown === "Expirada" ? "text-red-400" : "text-amber-400",
@@ -483,7 +483,7 @@ export function ExternalInboxScreen() {
                 <div className="mx-auto h-14 w-14 rounded-2xl bg-[hsl(var(--muted))] flex items-center justify-center">
                   <MessageSquare className="h-7 w-7 text-[var(--brand-primary)]/40" />
                 </div>
-                <p className="text-sm">Selecciona una conversacion</p>
+                <p className="text-sm">Selecciona una conversación</p>
               </div>
             </div>
           )}

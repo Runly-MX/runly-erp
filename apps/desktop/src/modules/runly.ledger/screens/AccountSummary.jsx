@@ -344,7 +344,7 @@ export default function AccountSummary({ accountId, currency = 'MXN', dateFrom, 
 
       {barData.length > 0 && (
         <Section
-          title="Por categoria"
+          title="Por categoría"
           icon={BarChart3}
           aside={(
             <div className="flex items-center gap-3 text-xs text-[hsl(var(--muted-foreground))]">
@@ -387,7 +387,7 @@ export default function AccountSummary({ accountId, currency = 'MXN', dateFrom, 
 
       {topCategoryData.length > 0 && (
         <Section
-          title="Top categorias"
+          title="Top categorías"
           icon={Layers}
           aside={(
             <div className="flex items-center gap-3 text-xs text-[hsl(var(--muted-foreground))]">

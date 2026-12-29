@@ -38,7 +38,7 @@ export function CreditCyclePanel({ wallet, onEdit }) {
   return (
     <Card variant="solid" className="mb-4 p-4">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Tarjeta de credito</p>
+        <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Tarjeta de crédito</p>
         <Button size="sm" variant="ghost" onClick={onEdit}>
           <Settings2 className="mr-1.5 h-3.5 w-3.5" /> Ajustes
         </Button>

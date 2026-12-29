@@ -1,7 +1,7 @@
 ---
 viewKey: /module-builder/condiciones
 title: Constructor - Condiciones de visibilidad
-summary: Muestra una pestana, una seccion o un campo solo cuando otro campo tiene cierto valor, por ejemplo la seccion Fiscal solo si el Tipo es Empresa.
+summary: Muestra una pestana, una sección o un campo solo cuando otro campo tiene cierto valor, por ejemplo la sección Fiscal solo si el Tipo es Empresa.
 ---
 Las condiciones hacen que partes del formulario y del detalle aparezcan solo cuando aplican. Ejemplo: la seccion **Datos fiscales** se muestra solo si **Tipo = Empresa**; la pestana **Credito** solo si **Con credito = Si**.
 

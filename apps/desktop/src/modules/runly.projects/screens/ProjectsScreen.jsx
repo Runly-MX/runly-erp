@@ -410,7 +410,7 @@ export default function ProjectsScreen() {
                 {/* Mobile: actions hidden above on desktop collapse into this menu */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="sm:hidden" title="Mas acciones">
+                    <Button variant="ghost" size="icon" className="sm:hidden" title="Más acciones">
                       <MoreVertical size={15} />
                     </Button>
                   </DropdownMenuTrigger>

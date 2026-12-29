@@ -232,7 +232,7 @@ export default function WebsiteOverviewScreen() {
             onClick={() => navigate("/app/m/runly.website/forms")}
           >
             <StatCard
-              label="Envios de formulario"
+              label="Envíos de formulario"
               value={formsQuery.isPending ? "—" : submissionsTotal}
               icon={MessageSquare}
               loading={formsQuery.isPending}

@@ -1,7 +1,7 @@
 ---
 viewKey: /connections
 title: Conexiones
-summary: Activa y configura los modulos que agregan campos o registros a la ficha de cada proyecto.
+summary: Activa y configura los módulos que agregan campos o registros a la ficha de cada proyecto.
 ---
 Algunos modulos propios de tu empresa pueden **conectarse** a Proyectos para agregar informacion a cada proyecto; por ejemplo, un modulo de Presupuestos que agrega el monto autorizado.
 

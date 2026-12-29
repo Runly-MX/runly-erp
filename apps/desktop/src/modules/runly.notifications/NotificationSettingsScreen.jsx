@@ -217,7 +217,7 @@ export default function NotificationSettingsScreen() {
       <div className="p-4 md:p-6 space-y-6">
         <PageHeader
           eyebrow="Runly Notifications"
-          title="Configuracion de notificaciones"
+          title="Configuración de notificaciones"
           description="Define por que canales quieres recibir alertas."
         />
         <ErrorState message="No tienes permisos para configurar notificaciones." />
@@ -229,7 +229,7 @@ export default function NotificationSettingsScreen() {
     <div className="p-4 md:p-6 space-y-6">
       <PageHeader
         eyebrow="Runly Notifications"
-        title="Configuracion"
+        title="Configuración"
         description="Controla que eventos reciben notificacion en plataforma, correo y push."
       />
 

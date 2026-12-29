@@ -1,6 +1,6 @@
 ---
 title: Canvas
-summary: Boards visuales para planos, mapas tecnicos, diagramas y distribuciones, con hotspots conectados a los registros de Runly.
+summary: Boards visuales para planos, mapas técnicos, diagramas y distribuciones, con hotspots conectados a los registros de Runly.
 ---
 Runly Canvas es un lienzo infinito para dibujar y anotar sobre planos, mapas, diagramas o documentos PDF, y conectar cada punto con la informacion real de tu empresa (contactos, empleados, vehiculos, inventario, proyectos, tareas, eventos, cuentas o archivos).
 

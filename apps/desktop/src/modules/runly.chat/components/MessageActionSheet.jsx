@@ -193,7 +193,7 @@ export function MessageActionSheet({
       ))}
       <button
         type="button"
-        aria-label="Mas emojis"
+        aria-label="Más emojis"
         onClick={() => { close(); onOpenFullPicker?.(); }}
         className={`${size} flex items-center justify-center rounded-full hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]`}
       >

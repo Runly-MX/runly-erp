@@ -20,9 +20,9 @@ import {
 
 const KIND_OPTIONS = [
   { value: "TEXT", label: "Texto" },
-  { value: "NUMBER", label: "Numero" },
+  { value: "NUMBER", label: "Número" },
   { value: "DATE", label: "Fecha" },
-  { value: "SELECT", label: "Seleccion" },
+  { value: "SELECT", label: "Selección" },
 ];
 
 export default function ProjectFieldsSheet({ projectId, open, onOpenChange }) {
@@ -221,7 +221,7 @@ export default function ProjectFieldsSheet({ projectId, open, onOpenChange }) {
                   <Input
                     value={newOptions}
                     onChange={(e) => setNewOptions(e.target.value)}
-                    placeholder="Opcion 1, Opcion 2, ..."
+                    placeholder="Opción 1, Opción 2, ..."
                     className="h-8 text-sm"
                   />
                 </div>
@@ -245,7 +245,7 @@ export default function ProjectFieldsSheet({ projectId, open, onOpenChange }) {
           if (!open) setDeleteId(null);
         }}
         title="Eliminar campo"
-        description="Se eliminaran todos los valores de este campo en todas las tareas. Esta accion no se puede deshacer."
+        description="Se eliminarán todos los valores de este campo en todas las tareas. Esta acción no se puede deshacer."
         confirmLabel="Eliminar"
         onConfirm={handleDelete}
       />

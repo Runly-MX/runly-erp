@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ChevronsUpDown, Inbox } from 'lucide-react'
 import { EmptyState } from '@runly/ui'
 import CategoryOptions from './CategoryOptions.jsx'
 import { DragHandle, RegisterDndContext, useSortableRow } from './SortableRegister.jsx'
+import { AmountInput } from './AmountInput.jsx'
 import { fmtDecimal, toDateValue } from '../lib/spreadsheet-helpers.js'
 
 const colClass = 'px-2 py-0 h-8 text-xs border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] rounded w-full'
@@ -54,13 +55,13 @@ export default function DesktopTransactionTable({
           <SortTh col="consecutive" label="#" className="w-10 text-center" sort={sort} onSort={onSort} />
           <SortTh col="fecha" label="Fecha" className="w-28" sort={sort} onSort={onSort} />
           <SortTh col="tipo" label="Tipo" className="w-32" sort={sort} onSort={onSort} />
-          <SortTh col="numero" label="Numero" className="w-24" sort={sort} onSort={onSort} />
+          <SortTh col="numero" label="Número" className="w-24" sort={sort} onSort={onSort} />
           <SortTh col="nombre" label="Nombre" className="min-w-40" sort={sort} onSort={onSort} />
           <SortTh col="referencia" label="Referencia" className="w-28" sort={sort} onSort={onSort} />
           <SortTh col="concepto" label="Concepto" className="min-w-32" sort={sort} onSort={onSort} />
           <SortTh col="deposito" label="Ingreso" className="w-28 text-right" sort={sort} onSort={onSort} />
           <SortTh col="retiro" label="Egreso" className="w-28 text-right" sort={sort} onSort={onSort} />
-          <SortTh col="categoria" label="Categoria" className="w-36" sort={sort} onSort={onSort} />
+          <SortTh col="categoria" label="Categoría" className="w-36" sort={sort} onSort={onSort} />
           {/* Saldo is the running balance of the register's natural order: never sortable. */}
           <th className={`${thClass} w-28 text-right`} title="Saldo acumulado según el orden del registro">Saldo</th>
           <th className={`${thClass} w-8`} />
@@ -134,7 +135,7 @@ export default function DesktopTransactionTable({
               <td className={tdClass}>
                 <input
                   type="text"
-                  aria-label={`Numero movimiento ${row.consecutive ?? rowIdx + 1}`}
+                  aria-label={`Número movimiento ${row.consecutive ?? rowIdx + 1}`}
                   className={colClass}
                   data-row={rowIdx}
                   data-col="numero"
@@ -188,42 +189,32 @@ export default function DesktopTransactionTable({
                 />
               </td>
               <td className={tdClass}>
-                <input
-                  type="number"
+                <AmountInput
                   aria-label={`Ingreso movimiento ${row.consecutive ?? rowIdx + 1}`}
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  enterKeyHint="next"
                   className={`${colClass} text-right tabular-nums ${Number(draft.deposito) > 0 ? 'text-success font-semibold' : ''}`}
                   data-row={rowIdx}
                   data-col="deposito"
                   disabled={!canEdit}
                   value={draft.deposito ?? ''}
-                  onChange={(event) => setDraft(row, rowIdx, 'deposito', event.target.value)}
+                  onChange={(value) => setDraft(row, rowIdx, 'deposito', value)}
                   onKeyDown={(event) => handleKeyDown(event, row, rowIdx, 'deposito')}
                 />
               </td>
               <td className={tdClass}>
-                <input
-                  type="number"
+                <AmountInput
                   aria-label={`Egreso movimiento ${row.consecutive ?? rowIdx + 1}`}
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  enterKeyHint="next"
                   className={`${colClass} text-right tabular-nums ${Number(draft.retiro) > 0 ? 'text-destructive font-semibold' : ''}`}
                   data-row={rowIdx}
                   data-col="retiro"
                   disabled={!canEdit}
                   value={draft.retiro ?? ''}
-                  onChange={(event) => setDraft(row, rowIdx, 'retiro', event.target.value)}
+                  onChange={(value) => setDraft(row, rowIdx, 'retiro', value)}
                   onKeyDown={(event) => handleKeyDown(event, row, rowIdx, 'retiro')}
                 />
               </td>
               <td className={tdClass}>
                 <select
-                  aria-label={`Categoria movimiento ${row.consecutive ?? rowIdx + 1}`}
+                  aria-label={`Categoría movimiento ${row.consecutive ?? rowIdx + 1}`}
                   className={colClass}
                   data-row={rowIdx}
                   data-col="category_id"
@@ -294,7 +285,7 @@ export default function DesktopTransactionTable({
             <td className={tdClass}>
               <input
                 type="text"
-                aria-label="Numero nuevo movimiento"
+                aria-label="Número nuevo movimiento"
                 className={colClass}
                 disabled={!canEdit}
                 enterKeyHint="next"
@@ -337,36 +328,26 @@ export default function DesktopTransactionTable({
               />
             </td>
             <td className={tdClass}>
-              <input
-                type="number"
+              <AmountInput
                 aria-label="Ingreso nuevo movimiento"
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                enterKeyHint="next"
                 className={`${colClass} text-right tabular-nums ${Number(newRow.deposito) > 0 ? 'text-success font-semibold' : ''}`}
                 disabled={!canEdit}
                 value={newRow.deposito}
-                onChange={(event) => setNewRow((row) => ({ ...row, deposito: event.target.value, _dirty: true }))}
+                onChange={(value) => setNewRow((row) => ({ ...row, deposito: value, _dirty: true }))}
               />
             </td>
             <td className={tdClass}>
-              <input
-                type="number"
+              <AmountInput
                 aria-label="Egreso nuevo movimiento"
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                enterKeyHint="next"
                 className={`${colClass} text-right tabular-nums ${Number(newRow.retiro) > 0 ? 'text-destructive font-semibold' : ''}`}
                 disabled={!canEdit}
                 value={newRow.retiro}
-                onChange={(event) => setNewRow((row) => ({ ...row, retiro: event.target.value, _dirty: true }))}
+                onChange={(value) => setNewRow((row) => ({ ...row, retiro: value, _dirty: true }))}
               />
             </td>
             <td className={tdClass}>
               <select
-                aria-label="Categoria nuevo movimiento"
+                aria-label="Categoría nuevo movimiento"
                 className={colClass}
                 disabled={!canEdit}
                 value={newRow.category_id ?? ''}

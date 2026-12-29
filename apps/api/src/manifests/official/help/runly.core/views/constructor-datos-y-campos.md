@@ -1,7 +1,7 @@
 ---
 viewKey: /module-builder/datos-y-campos
 title: Constructor - Datos y campos
-summary: Como crear entidades y campos en el Constructor de modulos - tipos de campo, requeridos, opciones de seleccion, relaciones y archivos.
+summary: Como crear entidades y campos en el Constructor de módulos - tipos de campo, requeridos, opciones de selección, relaciones y archivos.
 ---
 En la pestana **Datos** del editor defines que informacion guarda tu modulo.
 

@@ -24,6 +24,7 @@ import {
   AvatarFallback,
   AvatarImage,
   Button,
+  personInitials,
   requestBugReport,
 } from "@runly/ui";
 import { useAuth } from "../auth/AuthProvider";
@@ -54,13 +55,6 @@ function isStandaloneMode() {
     window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone === true
   );
-}
-
-function getInitials(firstName, lastName) {
-  const f = (firstName ?? "").charAt(0).toUpperCase();
-  const l = (lastName ?? "").charAt(0).toUpperCase();
-  const result = (f + l).trim();
-  return result || (firstName ?? "").charAt(0).toUpperCase() || "U";
 }
 
 export function UserMenu({
@@ -136,13 +130,11 @@ export function UserMenu({
     });
   }
 
-  const initials = getInitials(userProfile?.firstName, userProfile?.lastName);
-  const displayName =
-    (userProfile?.displayName ??
-      `${userProfile?.firstName ?? ""} ${userProfile?.lastName ?? ""}`.trim()) ||
-    "Usuario";
+  const fullName = `${userProfile?.firstName ?? ""} ${userProfile?.lastName ?? ""}`.trim();
+  const displayName = userProfile?.displayName || fullName || "Usuario";
+  const initials = personInitials(fullName || displayName);
   const email = userProfile?.email ?? "";
-  const firstName = userProfile?.firstName ?? "Usuario";
+  const firstName = userProfile?.firstName || displayName;
 
   // Module PWA installation and the Android APK are independent actions.
   const showMobileInstall = mobileInstallMode !== null && !native.isRemoteHost();

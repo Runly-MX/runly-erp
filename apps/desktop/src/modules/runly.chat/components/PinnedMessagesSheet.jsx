@@ -38,7 +38,7 @@ export function PinnedMessagesSheet({ open, onOpenChange, conversationId, curren
           )}
 
           {!isLoading && !messages.length && (
-            <EmptyState icon={Pin} title="Sin mensajes fijados" description="Los mensajes importantes fijados apareceran aqui." />
+            <EmptyState icon={Pin} title="Sin mensajes fijados" description="Los mensajes importantes fijados aparecerán aquí." />
           )}
 
           {messages.map((msg) => (

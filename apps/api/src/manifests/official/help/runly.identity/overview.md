@@ -1,6 +1,6 @@
 ---
 title: Identidad
-summary: Usuarios del sistema, roles y permisos, y reportes de moderacion del chat.
+summary: Usuarios del sistema, roles y permisos, y reportes de moderación del chat.
 ---
 Runly Identidad administra quien puede entrar al sistema y que puede hacer una vez adentro. Es un modulo **core**: siempre esta instalado, porque es la base del control de acceso de toda la instancia.
 

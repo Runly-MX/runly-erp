@@ -71,7 +71,7 @@ const VEHICLE_TABLE = {
       },
       {
         field: "full_economic_number",
-        label: "No. Economico",
+        label: "No. Económico",
         sortable: false,
         defaultVisible: false,
       },
@@ -92,7 +92,7 @@ const VEHICLE_TABLE = {
     ],
     actions: [
       {
-        label: "Crear vehiculo",
+        label: "Crear vehículo",
         permission: "fleet.vehicles.create",
         variant: "primary",
       },
@@ -121,7 +121,7 @@ const VEHICLE_FORM = {
     sections: [
       {
         id: "identification",
-        label: "Identificacion del vehiculo",
+        label: "Identificación del vehículo",
         icon: "Truck",
         collapsible: true,
         fields: [
@@ -134,10 +134,10 @@ const VEHICLE_FORM = {
           },
           {
             field: "vehicle_model_id",
-            label: "Modelo de vehiculo",
+            label: "Modelo de vehículo",
             type: "relation",
             required: true,
-            hint: "Selecciona la marca, modelo y año del vehiculo",
+            hint: "Selecciona la marca, modelo y año del vehículo",
             relation: {
               apiPath: "/fleet/catalogs/vehicle-models",
               labelField: ["brand_name", "name", "year"],
@@ -153,10 +153,10 @@ const VEHICLE_FORM = {
               },
               create: {
                 enabled: true,
-                label: "Crear modelo de vehiculo",
+                label: "Crear modelo de vehículo",
                 mode: "modal",
                 prefillFromSearch: true,
-                title: "Crear modelo de vehiculo",
+                title: "Crear modelo de vehículo",
                 apiPath: "/fleet/catalogs/vehicle-models",
                 viewKey: FLEET_VEHICLE_MODEL_FORM_BLUEPRINT.key,
                 selectCreated: true,
@@ -167,29 +167,29 @@ const VEHICLE_FORM = {
           },
           {
             field: "color",
-            label: "Color del vehiculo",
+            label: "Color del vehículo",
             type: "color",
-            hint: "Color exterior principal del vehiculo",
+            hint: "Color exterior principal del vehículo",
           },
           {
             field: "status",
             label: "Estado operativo",
             type: "select",
             required: true,
-            hint: "Estado actual del vehiculo dentro de la flota",
+            hint: "Estado actual del vehículo dentro de la flota",
             options: VEHICLE_STATUS_OPTIONS,
           },
           {
             field: "economic_individual_number",
-            label: "No. Economico individual",
+            label: "No. Económico individual",
             type: "text",
-            hint: "Numero de unidad asignado internamente (ej. 042)",
+            hint: "Número de unidad asignado internamente (ej. 042)",
           },
         ],
       },
       {
         id: "driver",
-        label: "Asignacion de conductor",
+        label: "Asignación de conductor",
         icon: "UserCheck",
         collapsible: true,
         fields: [
@@ -229,10 +229,10 @@ const VEHICLE_FORM = {
         fields: [
           {
             field: "is_financed",
-            label: "Vehiculo financiado",
+            label: "Vehículo financiado",
             type: "boolean",
             fullWidth: true,
-            hint: "Activa esta opcion si la unidad se adquirio mediante financiamiento",
+            hint: "Activa esta opción si la unidad se adquirio mediante financiamiento",
           },
           {
             field: "financing_institution",
@@ -283,14 +283,14 @@ const VEHICLE_FORM = {
             field: "notes",
             label: "Observaciones adicionales",
             type: "markdown",
-            hint: "Informacion relevante sobre el vehiculo: condiciones especiales, historial, etc.",
+            hint: "Información relevante sobre el vehículo: condiciones especiales, historial, etc.",
           },
         ],
       },
       {
         id: "attachments",
         type: "attachments",
-        label: "Documentos del vehiculo",
+        label: "Documentos del vehículo",
         placement: "aside",
         mobileAfter: "identification",
         collapsible: true,
@@ -361,13 +361,13 @@ const VEHICLE_DETAIL = {
       fallbackIcon: "Truck",
       metaChips: [
         { field: "vehicle_type_name", label: "Tipo", icon: "Layers" },
-        { field: "full_economic_number", label: "No. Economico", icon: "Hash" },
+        { field: "full_economic_number", label: "No. Económico", icon: "Hash" },
         { field: "color", label: "Color", type: "color" },
       ],
     },
     kpis: [
       { label: "Matricula", field: "plate", icon: "Hash" },
-      { label: "No. Economico", field: "full_economic_number", icon: "Hash" },
+      { label: "No. Económico", field: "full_economic_number", icon: "Hash" },
       { label: "Tipo", field: "vehicle_type_name", icon: "Layers" },
       { label: "Financiado", field: "is_financed", type: "boolean", icon: "Landmark" },
       {
@@ -377,7 +377,7 @@ const VEHICLE_DETAIL = {
         hrefTemplate: "/app/m/runly.fleet/drivers/:driver_id",
       },
       {
-        label: "Poliza",
+        label: "Póliza",
         field: "active_insurance_policy.expiry_date",
         type: "date",
         icon: "ShieldCheck",
@@ -385,14 +385,14 @@ const VEHICLE_DETAIL = {
     ],
     sections: [
       {
-        label: "Identificacion del vehiculo",
+        label: "Identificación del vehículo",
         column: "main",
         columns: 2,
         fields: [
           { field: "plate", label: "Matricula", icon: "Hash" },
           {
             field: "full_economic_number",
-            label: "Numero economico",
+            label: "Número económico",
             icon: "Hash",
           },
           { field: "vehicle_brand_name", label: "Marca", icon: "Tag" },
@@ -400,7 +400,7 @@ const VEHICLE_DETAIL = {
           { field: "vehicle_model_year", label: "Año", icon: "CalendarDays" },
           {
             field: "vehicle_type_name",
-            label: "Tipo de vehiculo",
+            label: "Tipo de vehículo",
             icon: "Layers",
           },
         ],
@@ -413,7 +413,7 @@ const VEHICLE_DETAIL = {
           { field: "status", label: "Estado operativo", icon: "Activity" },
           {
             field: "color",
-            label: "Color del vehiculo",
+            label: "Color del vehículo",
             type: "color",
             icon: "Palette",
           },
@@ -426,7 +426,7 @@ const VEHICLE_DETAIL = {
         fields: [
           {
             field: "is_financed",
-            label: "Vehiculo financiado",
+            label: "Vehículo financiado",
             type: "boolean",
             icon: "Landmark",
           },
@@ -493,7 +493,7 @@ const VEHICLE_DETAIL = {
       {
         id: "active_insurance",
         type: "relation-card",
-        label: "Poliza de seguro activa",
+        label: "Póliza de seguro activa",
         column: "aside",
         relationCard: {
           idField: "active_insurance_policy.id",
@@ -544,7 +544,7 @@ const VEHICLE_DETAIL = {
       {
         id: "documents",
         type: "documents",
-        label: "Documentos del vehiculo",
+        label: "Documentos del vehículo",
         column: "aside",
         documents: {
           listPath: "/fleet/vehicles/:id/documents",
@@ -664,7 +664,7 @@ export default function VehiclesScreen() {
       {initialMode === "list" && (
         <PageHeader
           eyebrow="Runly Fleet"
-          title="Vehiculos"
+          title="Vehículos"
           description="Registro y control de unidades de la flota."
           actions={
             canCreate && (

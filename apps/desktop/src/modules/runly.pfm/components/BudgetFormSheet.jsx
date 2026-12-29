@@ -78,7 +78,7 @@ export function BudgetFormSheet({ open, onOpenChange, budget }) {
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <ComboboxField
-            label="Categoria"
+            label="Categoría"
             placeholder="Buscar..."
             options={categoryOptions}
             value={categoryId}
@@ -96,7 +96,7 @@ export function BudgetFormSheet({ open, onOpenChange, budget }) {
             rules={{ required: "Ingresa un monto" }}
             render={({ field }) => (
               <CurrencyField
-                label="Limite mensual"
+                label="Límite mensual"
                 error={errors.amount?.message}
                 value={field.value}
                 onChange={field.onChange}

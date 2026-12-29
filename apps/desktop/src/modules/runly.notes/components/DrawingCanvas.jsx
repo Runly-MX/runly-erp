@@ -256,7 +256,7 @@ export function DrawingCanvas({ node, updateAttributes, editor, deleteNode, getP
         open={confirmClose}
         onOpenChange={setConfirmClose}
         title="Eliminar lienzo de dibujo"
-        description="Se eliminara este lienzo y todo lo dibujado en el de la nota. Esta accion se puede deshacer con Ctrl+Z."
+        description="Se eliminará este lienzo y todo lo dibujado en el de la nota. Esta acción se puede deshacer con Ctrl+Z."
         confirmLabel="Eliminar"
         onConfirm={() => { setConfirmClose(false); deleteNode?.() }}
       />

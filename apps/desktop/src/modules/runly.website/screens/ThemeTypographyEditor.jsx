@@ -39,13 +39,13 @@ export default function ThemeTypographyEditor({ typography = {}, onChange, token
         <SiteFontSelect label="Fuente del cuerpo" value={merged.bodyFont} onChange={(v) => handleChange('bodyFont', v)} />
         <SiteFontSelect label="Fuente de títulos" value={merged.headingFont} onChange={(v) => handleChange('headingFont', v)} />
         <SelectField
-          label="Tamano base"
+          label="Tamaño base"
           value={merged.baseFontSize}
           onChange={(v) => handleChange('baseFontSize', v)}
           options={SIZE_OPTIONS}
         />
         <SelectField
-          label="Peso de titulos"
+          label="Peso de títulos"
           value={merged.headingWeight}
           onChange={(v) => handleChange('headingWeight', v)}
           options={WEIGHT_OPTIONS}

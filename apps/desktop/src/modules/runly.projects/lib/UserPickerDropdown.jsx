@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { Popover, PopoverTrigger, PopoverContent } from '@runly/ui'
-import { AssigneeAvatar } from './AssigneeChip'
+import { personName, AssigneeAvatar } from './AssigneeChip'
 
 function getDisplayName(u) {
-  return [u?.firstName, u?.lastName].filter(Boolean).join(' ') || u?.email || '—'
+  return personName(u) || '—'
 }
 
 /**

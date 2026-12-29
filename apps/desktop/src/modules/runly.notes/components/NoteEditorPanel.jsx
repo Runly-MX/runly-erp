@@ -49,7 +49,7 @@ export function NoteEditorPanel({
   const depthBlocked = !canCreateSubpageAtDepth(ancestors.length)
   // One entry point for the strip, toolbar and slash command.
   function handleCreateSubpage() {
-    if (depthBlocked) { toast.error(`No se pueden anidar mas de 3 niveles. (${MAX_DEPTH_HINT})`); return }
+    if (depthBlocked) { toast.error(`No se pueden anidar más de 3 niveles. (${MAX_DEPTH_HINT})`); return }
     if (!creatingSubpage) onCreateSubpage?.()
   }
 
@@ -147,8 +147,8 @@ export function NoteEditorPanel({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  aria-label="Mas opciones"
-                  title="Mas opciones"
+                  aria-label="Más opciones"
+                  title="Más opciones"
                   className="flex items-center gap-1.5 px-2 py-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground rounded-lg transition-colors"
                 >
                   <MoreVertical size={14} className="sm:hidden" />

@@ -49,7 +49,7 @@ const HR_EMPLOYEES_BLUEPRINT = {
         avatarLabelField: "full_name",
       },
       { field: "full_name", label: "Nombre", sortable: true, link: true },
-      { field: "employee_code", label: "Codigo", sortable: false },
+      { field: "employee_code", label: "Código", sortable: false },
       { field: "job_title", label: "Puesto", sortable: false },
       { field: "department", label: "Departamento", sortable: false },
       {
@@ -68,8 +68,8 @@ const HR_EMPLOYEES_BLUEPRINT = {
       },
       { field: "hire_date", label: "Ingreso", sortable: true, type: "date" },
       { field: "work_email", label: "Email trabajo", sortable: false, defaultVisible: false },
-      { field: "phone", label: "Telefono", sortable: false, defaultVisible: false },
-      { field: "work_location", label: "Ubicacion", sortable: false, defaultVisible: false },
+      { field: "phone", label: "Teléfono", sortable: false, defaultVisible: false },
+      { field: "work_location", label: "Ubicación", sortable: false, defaultVisible: false },
       { field: "manager_name", label: "Manager", sortable: false, defaultVisible: false },
       { field: "termination_date", label: "Fecha baja", sortable: false, type: "date", defaultVisible: false },
       { field: "personal_email", label: "Email personal", sortable: false, defaultVisible: false },
@@ -187,7 +187,7 @@ export default function HrScreen() {
         />
         <LoadingState
           title="Cargando colaboradores"
-          description="Preparando permisos y datos del modulo."
+          description="Preparando permisos y datos del módulo."
         />
       </div>
     );

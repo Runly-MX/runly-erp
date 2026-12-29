@@ -174,7 +174,7 @@ export function NoteToolbar({ noteId, token, bar = false }) {
           key={l}
           onClick={() => editor.chain().focus().toggleHeading({ level: l }).run()}
           active={editor.isActive('heading', { level: l })}
-          title={`Titulo ${l}`}
+          title={`Título ${l}`}
         >
           <span className="font-bold text-xs">H{l}</span>
         </ToolbarButton>
@@ -214,7 +214,7 @@ export function NoteToolbar({ noteId, token, bar = false }) {
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleCode().run()}
         active={editor.isActive('code')}
-        title="Codigo inline"
+        title="Código inline"
       >
         <Code className="w-3.5 h-3.5" />
       </ToolbarButton>
@@ -289,7 +289,7 @@ export function NoteToolbar({ noteId, token, bar = false }) {
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleCodeBlock().run()}
         active={editor.isActive('codeBlock')}
-        title="Bloque de codigo"
+        title="Bloque de código"
       >
         <Code2 className="w-3.5 h-3.5" />
       </ToolbarButton>
@@ -359,7 +359,7 @@ export function NoteToolbar({ noteId, token, bar = false }) {
       </ToolbarButton>
       <ToolbarButton
         onClick={() => editor.chain().focus().setPageBreak().run()}
-        title="Salto de pagina (Ctrl+Enter)"
+        title="Salto de página (Ctrl+Enter)"
       >
         <SeparatorHorizontal className="w-3.5 h-3.5" />
       </ToolbarButton>

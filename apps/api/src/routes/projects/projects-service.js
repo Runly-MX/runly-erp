@@ -53,7 +53,7 @@ export function createProjectsService({ prisma }) {
       include: {
         members: {
           include: {
-            user: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } },
+            user: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } },
           },
         },
         _count: { select: { tasks: { where: { parentTaskId: null } } } },
@@ -68,7 +68,7 @@ export function createProjectsService({ prisma }) {
       include: {
         members: {
           include: {
-            user: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } },
+            user: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } },
           },
         },
         statuses: { orderBy: { position: 'asc' } },

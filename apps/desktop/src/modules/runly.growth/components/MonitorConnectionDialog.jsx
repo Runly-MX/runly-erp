@@ -53,7 +53,7 @@ export function MonitorConnectionDialog({ open, onOpenChange, monitor, pingToken
               <p className="text-sm text-[hsl(var(--muted-foreground))]">
                 Haz que tu proceso llame a esta direccion cuando termine bien. Si deja de llegar la senal, te avisaremos. Guarda la direccion ahora: por seguridad no se vuelve a mostrar.
               </p>
-              <CopyBlock label="Direccion de la senal" text={url} />
+              <CopyBlock label="Dirección de la señal" text={url} />
               <CopyBlock label="Desde la terminal o un cron (cada 5 minutos)" text={`*/5 * * * * curl -fsS -m 10 "${url}" > /dev/null`} />
               <CopyBlock label="Desde Node.js" text={`await fetch(process.env.RUNLY_PING_URL, { signal: AbortSignal.timeout(10000) })`} />
               <CopyBlock label="Prompt para tu asistente de IA" text={buildPrompt(url, monitor?.name ?? "mi proceso")} />

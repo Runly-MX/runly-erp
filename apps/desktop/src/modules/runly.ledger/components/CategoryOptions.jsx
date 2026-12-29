@@ -8,14 +8,14 @@ export default function CategoryOptions({ categories }) {
   const personal = categories.filter((c) => c.is_system !== true)
   return (
     <>
-      <option value="">Sin categoria</option>
+      <option value="">Sin categoría</option>
       {system.length > 0 && (
         <optgroup label="Sistema">
           {system.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </optgroup>
       )}
       {personal.length > 0 && (
-        <optgroup label="Mis categorias">
+        <optgroup label="Mis categorías">
           {personal.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </optgroup>
       )}

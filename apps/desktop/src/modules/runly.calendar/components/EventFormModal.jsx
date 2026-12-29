@@ -240,7 +240,7 @@ export default function EventFormModal({
   async function handleSubmit(e) {
     e.preventDefault();
     if (!form.title.trim()) {
-      toast.error("El titulo es requerido");
+      toast.error("El título es requerido");
       return;
     }
     if (!form.calendarId) {
@@ -370,7 +370,7 @@ export default function EventFormModal({
           )}
 
           <TextField
-            label="Titulo"
+            label="Título"
             required
             placeholder="Nombre del evento"
             value={form.title}
@@ -379,8 +379,8 @@ export default function EventFormModal({
           />
 
           <SwitchField
-            label="Todo el dia"
-            description="El evento dura todo el dia sin hora especifica"
+            label="Todo el día"
+            description="El evento dura todo el día sin hora específica"
             checked={form.allDay}
             onChange={(v) => {
               setForm((f) => {
@@ -462,14 +462,14 @@ export default function EventFormModal({
           />
 
           <MarkdownField
-            label="Descripcion"
+            label="Descripción"
             rows={4}
             value={form.description}
             onChange={(e) => set("description", e.target.value)}
           />
 
           <TextField
-            label="Ubicacion"
+            label="Ubicación"
             icon={MapPin}
             placeholder="Lugar del evento"
             value={form.location}

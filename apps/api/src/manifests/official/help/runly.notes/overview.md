@@ -1,6 +1,6 @@
 ---
 title: Notas
-summary: Notas con texto enriquecido, carpetas, etiquetas y colaboracion en tiempo real.
+summary: Notas con texto enriquecido, carpetas, etiquetas y colaboración en tiempo real.
 ---
 Runly Notas es un espacio para escribir y organizar notas: minutas de junta, procedimientos, ideas, lo que necesites documentar.
 

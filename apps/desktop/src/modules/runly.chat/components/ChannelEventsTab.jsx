@@ -71,7 +71,7 @@ export function ChannelEventsTab({ conversationId }) {
       <EmptyState
         icon={CalendarDays}
         title="Sin eventos"
-        description="Las reuniones agendadas desde este canal apareceran aqui."
+        description="Las reuniones agendadas desde este canal aparecerán aquí."
       />
     );
   }

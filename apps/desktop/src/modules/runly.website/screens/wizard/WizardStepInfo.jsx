@@ -44,7 +44,7 @@ export function WizardStepInfo({ defaultValues, onNext, onBack }) {
       <TextField
         label="Dominio"
         placeholder="misitioweb.com"
-        hint="Puedes configurarlo despues si aun no lo tienes."
+        hint="Puedes configurarlo después si aun no lo tienes."
         {...register('domain')}
       />
       <Controller
@@ -63,8 +63,8 @@ export function WizardStepInfo({ defaultValues, onNext, onBack }) {
         )}
       />
       <TextareaField
-        label="Descripcion corta"
-        placeholder="Breve descripcion de tu negocio o sitio."
+        label="Descripción corta"
+        placeholder="Breve descripción de tu negocio o sitio."
         {...register('description')}
       />
       <div className="flex gap-3 pt-2">

@@ -68,9 +68,9 @@ function ConnectHelpDialog() {
               <p className="font-semibold text-[hsl(var(--foreground))]">Como conectar un sitio externo</p>
               <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[hsl(var(--muted-foreground))]">
                 <li>"Conectar sitio externo" → dale un nombre y su dominio.</li>
-                <li>Copia el snippet generado (botón "Ver codigo" si necesitas verlo de nuevo despues).</li>
+                <li>Copia el snippet generado (botón "Ver código" si necesitas verlo de nuevo después).</li>
                 <li>Pegalo antes de <code className="font-mono">{"</body>"}</code> en el sitio externo y publicalo.</li>
-                <li>Vuelve aqui y dale click a "Verificar" — solo pasa a Activo cuando llega el primer evento real.</li>
+                <li>Vuelve aquí y dale click a "Verificar" — solo pasa a Activo cuando llega el primer evento real.</li>
               </ol>
             </div>
             <div className="border-t border-[hsl(var(--border))] pt-3">
@@ -78,7 +78,7 @@ function ConnectHelpDialog() {
               <ul className="mt-1.5 space-y-1.5 text-[hsl(var(--muted-foreground))]">
                 <li><Badge variant="warning">Verificacion pendiente</Badge> — creado, pero aun no llega ningun evento.</li>
                 <li><Badge variant="success">Activo</Badge> — ya recibimos al menos un evento real de ese sitio.</li>
-                <li><Badge variant="destructive">Sin actividad reciente</Badge> — estaba activo, pero no ha mandado datos en mas de 48h. Se revisa cada hora y vuelve a Activo solo cuando lleguen eventos de nuevo.</li>
+                <li><Badge variant="destructive">Sin actividad reciente</Badge> — estaba activo, pero no ha mandado datos en más de 48h. Se revisa cada hora y vuelve a Activo solo cuando lleguen eventos de nuevo.</li>
               </ul>
             </div>
             <p className="border-t border-[hsl(var(--border))] pt-3 text-xs text-[hsl(var(--muted-foreground))]">
@@ -177,7 +177,7 @@ export default function GrowthPropertiesScreen() {
         <Trash2 className="mr-1.5 h-3.5 w-3.5" />Eliminar
       </Button>
     ) : p.websiteSiteId ? (
-      <Button key="open" type="button" variant="outline" size="sm" title="Este sitio se administra y elimina en el modulo Web" onClick={() => navigate(`/app/m/runly.website/sites/${p.websiteSiteId}`)}>
+      <Button key="open" type="button" variant="outline" size="sm" title="Este sitio se administra y elimina en el módulo Web" onClick={() => navigate(`/app/m/runly.website/sites/${p.websiteSiteId}`)}>
         <ExternalLink className="mr-1.5 h-3.5 w-3.5" />Abrir en Web
       </Button>
     ) : null,
@@ -230,7 +230,7 @@ export default function GrowthPropertiesScreen() {
       <PageHeader
         eyebrow="Runly Growth"
         title="Sitios conectados"
-        description="Sitios rastreados por Growth, ya sea publicados con el modulo Web o conectados externamente via SDK."
+        description="Sitios rastreados por Growth, ya sea publicados con el módulo Web o conectados externamente via SDK."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ConnectHelpDialog />
@@ -253,7 +253,7 @@ export default function GrowthPropertiesScreen() {
           isLoading={isLoading}
           emptyIcon={Globe}
           emptyTitle="Sin sitios conectados"
-          emptyDescription="Conecta un sitio externo o instala el modulo Web para empezar a rastrear."
+          emptyDescription="Conecta un sitio externo o instala el módulo Web para empezar a rastrear."
           searchPlaceholder="Buscar sitio..."
           mobileCards
           renderCard={(p) => (
@@ -288,7 +288,7 @@ export default function GrowthPropertiesScreen() {
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
         title="Eliminar sitio"
-        description={`Dejaremos de rastrear "${deleteTarget?.name ?? ""}" y se quitaran sus monitores. El historial se conserva. Si pegaste el codigo en el sitio, quitalo tambien.`}
+        description={`Dejaremos de rastrear "${deleteTarget?.name ?? ""}" y se quitarán sus monitores. El historial se conserva. Si pegaste el código en el sitio, quitalo también.`}
         confirmLabel="Eliminar"
         loading={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate(deleteTarget.id)}

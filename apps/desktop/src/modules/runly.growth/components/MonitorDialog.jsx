@@ -14,9 +14,9 @@ import {
 const TYPE_OPTIONS = [
   { value: "http", label: "Disponibilidad (HTTP)" },
   { value: "ssl", label: "Certificado SSL" },
-  { value: "keyword", label: "Texto en la pagina" },
+  { value: "keyword", label: "Texto en la página" },
   { value: "api", label: "API o login" },
-  { value: "heartbeat", label: "Senal de un proceso (cron o worker)" },
+  { value: "heartbeat", label: "Señal de un proceso (cron o worker)" },
   { value: "domain", label: "Vencimiento del dominio" },
   { value: "tcp", label: "Puerto o servicio (TCP)" },
   { value: "dns", label: "Registros DNS" },
@@ -27,7 +27,7 @@ const INTERVAL_OPTIONS = [
   { value: "900", label: "Cada 15 minutos" },
   { value: "3600", label: "Cada hora" },
   { value: "21600", label: "Cada 6 horas" },
-  { value: "86400", label: "Cada dia" },
+  { value: "86400", label: "Cada día" },
 ];
 const EMPTY = {
   propertyId: "", type: "http", name: "", url: "", host: "", intervalSeconds: "300",
@@ -175,14 +175,14 @@ export function MonitorDialog({ open, onOpenChange, monitor, properties, onSave,
           {form.type === "api" ? (
             <>
               <SelectField
-                label="Metodo"
+                label="Método"
                 value={form.method}
                 options={[{ value: "GET", label: "GET" }, { value: "HEAD", label: "HEAD" }]}
                 onValueChange={(value) => set("method", value)}
               />
               <TextField label="Validar campo de la respuesta JSON (opcional)" value={form.assertPath} onChange={(e) => set("assertPath", e.target.value)} placeholder="data.ok" />
               {form.assertPath.trim() ? (
-                <TextField label="Valor esperado (vacio = que exista)" value={form.assertEquals} onChange={(e) => set("assertEquals", e.target.value)} placeholder="true" />
+                <TextField label="Valor esperado (vacío = que exista)" value={form.assertEquals} onChange={(e) => set("assertEquals", e.target.value)} placeholder="true" />
               ) : null}
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField label="Encabezado (opcional)" value={form.headerName} onChange={(e) => set("headerName", e.target.value)} placeholder="Authorization" />

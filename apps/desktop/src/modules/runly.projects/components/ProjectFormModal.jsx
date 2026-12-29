@@ -140,10 +140,10 @@ export default function ProjectFormModal({ open, onOpenChange, project, onCreate
           <IconPickerField label="Icono" value={icon} onChange={setIcon} placeholder="Elegir icono" />
 
           <MarkdownField
-            label="Descripcion"
+            label="Descripción"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Descripcion opcional..."
+            placeholder="Descripción opcional..."
           />
 
           {!isEdit && (
@@ -213,7 +213,7 @@ export default function ProjectFormModal({ open, onOpenChange, project, onCreate
       open={archiveOpen}
       onOpenChange={setArchiveOpen}
       title="Archivar proyecto"
-      description={`El proyecto "${project?.name ?? ''}" se marcara como archivado. Podras restaurarlo desde la configuracion.`}
+      description={`El proyecto "${project?.name ?? ''}" se marcará como archivado. Podrás restaurarlo desde la configuración.`}
       confirmLabel="Archivar"
       onConfirm={handleArchive}
     />

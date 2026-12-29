@@ -445,7 +445,7 @@ export default function CompanyBranding() {
       setBranding({ ...currentBranding, primaryColor: form.primaryColor });
       toast.success("Marca visual actualizada");
     },
-    onError: () => toast.error("No se pudo guardar la configuracion de marca"),
+    onError: () => toast.error("No se pudo guardar la configuración de marca"),
   });
 
   function handleLogoRemove() {

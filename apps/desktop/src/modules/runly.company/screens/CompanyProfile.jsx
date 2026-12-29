@@ -46,7 +46,7 @@ const COMPANY_SIZES = [
   { value: "small", label: "Pequena - 11 a 50 empleados" },
   { value: "medium", label: "Mediana - 51 a 200 empleados" },
   { value: "large", label: "Grande - 201 a 500 empleados" },
-  { value: "corporate", label: "Corporativo - mas de 500 empleados" },
+  { value: "corporate", label: "Corporativo - más de 500 empleados" },
 ];
 
 const INDUSTRY_OPTIONS = [
@@ -245,7 +245,7 @@ export default function CompanyProfile() {
           <PageHeader
             eyebrow="Empresa"
             title="Perfil de empresa"
-            description="Informacion legal y de contacto de la organizacion."
+            description="Información legal y de contacto de la organización."
           />
 
           {!canManage && (
@@ -316,7 +316,7 @@ export default function CompanyProfile() {
                       </div>
                     </div>
                     <TextField
-                      label="Razon social"
+                      label="Razón social"
                       value={form.legalName}
                       onChange={(e) =>
                         handleChange("legalName", e.target.value)
@@ -376,12 +376,12 @@ export default function CompanyProfile() {
                       />
                     )}
                     <SelectField
-                      label="Tamano de empresa"
+                      label="Tamaño de empresa"
                       value={form.companySize}
                       onValueChange={(v) => handleChange("companySize", v)}
                       options={COMPANY_SIZES}
                       disabled={disabled}
-                      placeholder="Selecciona un tamano"
+                      placeholder="Selecciona un tamaño"
                       icon={Users}
                     />
                   </div>
@@ -419,7 +419,7 @@ export default function CompanyProfile() {
                       icon={Mail}
                     />
                     <TextField
-                      label="Telefono"
+                      label="Teléfono"
                       type="tel"
                       value={form.phone}
                       onChange={(e) => handleChange("phone", e.target.value)}
@@ -508,7 +508,7 @@ export default function CompanyProfile() {
                     },
                     {
                       icon: Users,
-                      label: "Tamano",
+                      label: "Tamaño",
                       value: COMPANY_SIZES.find(
                         (s) => s.value === form.companySize,
                       )?.label?.split(" - ")[0],

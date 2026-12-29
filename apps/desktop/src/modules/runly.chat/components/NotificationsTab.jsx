@@ -12,7 +12,7 @@ export function NotificationsTab({ conversationId, isMuted }) {
     muteMutate(
       { conversationId, muted: e.target.checked },
       {
-        onError: () => toast.error("No se pudo actualizar la configuracion de notificaciones."),
+        onError: () => toast.error("No se pudo actualizar la configuración de notificaciones."),
       },
     );
   }
@@ -20,7 +20,7 @@ export function NotificationsTab({ conversationId, isMuted }) {
   return (
     <div className="p-4 space-y-2">
       <CheckboxField
-        label="Silenciar conversacion"
+        label="Silenciar conversación"
         checked={Boolean(isMuted)}
         onChange={handleToggle}
         disabled={isPending}

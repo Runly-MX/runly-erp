@@ -1,7 +1,7 @@
 ---
 viewKey: /app/m/runly.pos/pos/cocina
 title: Cocina
-summary: Las comandas de cada estacion, en tiempo real.
+summary: Las comandas de cada estación, en tiempo real.
 ---
 Cocina es la pantalla de preparacion. Elige la sucursal y la estacion (Cocina, Barra, Postres...) para ver solo sus tickets.
 

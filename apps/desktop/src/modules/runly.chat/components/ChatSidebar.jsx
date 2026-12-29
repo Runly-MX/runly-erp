@@ -144,14 +144,14 @@ export function ChatSidebar({ conversations, isLoading, activeId, onSelect, onCr
             size="icon"
             variant="ghost"
             className="h-9 w-9 md:h-7 md:w-7"
-            title="Configuracion del chat"
+            title="Configuración del chat"
             onClick={() => setShowSettings(true)}
           >
             <Settings className="h-4 w-4" />
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" className="h-9 w-9 md:h-7 md:w-7" title="Nueva conversacion o canal">
+              <Button size="icon" variant="ghost" className="h-9 w-9 md:h-7 md:w-7" title="Nueva conversación o canal">
                 <Plus className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

@@ -75,9 +75,9 @@ export function createTasksService({ prisma }) {
     const tasks = await prisma.task.findMany({
       where,
       include: {
-        assignee: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } },
+        assignee: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } },
         assignees: {
-          include: { user: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } } },
+          include: { user: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } } },
           orderBy: { assignedAt: 'asc' },
         },
         status: true,
@@ -103,17 +103,17 @@ export function createTasksService({ prisma }) {
     const task = await prisma.task.findFirst({
       where: { id: taskId, projectId, project: { companyId } },
       include: {
-        assignee: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } },
+        assignee: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } },
         assignees: {
-          include: { user: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } } },
+          include: { user: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } } },
           orderBy: { assignedAt: 'asc' },
         },
         status: true,
         subtasks: {
           include: {
-            assignee: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } },
+            assignee: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } },
             assignees: {
-              include: { user: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } } },
+              include: { user: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } } },
             },
           },
           orderBy: { position: 'asc' },
@@ -287,7 +287,7 @@ export function createTasksService({ prisma }) {
     if (existing) throw new TaskServiceError('El usuario ya esta asignado a esta tarea.', 409)
     const row = await prisma.projectTaskAssignee.create({
       data: { taskId, userId },
-      include: { user: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } } },
+      include: { user: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } } },
     })
     if (!task.assigneeId) {
       await prisma.task.update({ where: { id: taskId }, data: { assigneeId: userId } })
@@ -313,7 +313,7 @@ export function createTasksService({ prisma }) {
   async function listAssignees(taskId) {
     return prisma.projectTaskAssignee.findMany({
       where: { taskId },
-      include: { user: { select: { id: true, firstName: true, lastName: true, avatarFileId: true } } },
+      include: { user: { select: { id: true, firstName: true, lastName: true, displayName: true, avatarFileId: true } } },
       orderBy: { assignedAt: 'asc' },
     })
   }

@@ -190,7 +190,7 @@ export default function RoleEditorScreen() {
                 {...register("name", { required: "El nombre es obligatorio" })}
               />
               <TextField
-                label="Descripcion"
+                label="Descripción"
                 placeholder="Describe las responsabilidades de este rol (opcional)"
                 {...register("description")}
               />

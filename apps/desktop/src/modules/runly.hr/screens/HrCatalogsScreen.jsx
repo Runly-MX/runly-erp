@@ -372,7 +372,7 @@ export default function HrCatalogsScreen() {
     <div className="p-4 md:p-6 space-y-6 min-h-dvh">
       <PageHeader
         eyebrow="Runly HR"
-        title="Catalogos"
+        title="Catálogos"
         description="Gestiona departamentos y puestos disponibles para los colaboradores."
       />
 

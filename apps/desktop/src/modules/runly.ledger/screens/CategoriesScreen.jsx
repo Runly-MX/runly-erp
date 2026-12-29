@@ -193,8 +193,8 @@ export default function CategoriesScreen() {
     <div className="p-4 md:p-6 min-h-dvh">
       <PageHeader
         eyebrow="Runly Ledger"
-        title="Categorias"
-        description="Agrupa movimientos por naturaleza. Las categorias de sistema son visibles para todos; las personales solo para ti."
+        title="Categorías"
+        description="Agrupa movimientos por naturaleza. Las categorías de sistema son visibles para todos; las personales solo para ti."
         actions={
           <span className="flex items-center gap-2">
             <Button variant="outline" onClick={() => setShowDisabled((v) => !v)}>
@@ -232,7 +232,7 @@ export default function CategoriesScreen() {
       {isError && (
         <ErrorState
           className="mt-4"
-          description="No se pudieron cargar las categorias."
+          description="No se pudieron cargar las categorías."
           onRetry={refetch}
         />
       )}
@@ -240,9 +240,9 @@ export default function CategoriesScreen() {
       {!isLoading && !isError && categories.length === 0 && (
         <EmptyState
           icon={Plus}
-          title="Sin categorias"
-          description="Crea tu primera categoria personal para clasificar tus movimientos."
-          action={canEdit ? { label: 'Nueva categoria', onClick: openCreate } : undefined}
+          title="Sin categorías"
+          description="Crea tu primera categoría personal para clasificar tus movimientos."
+          action={canEdit ? { label: 'Nueva categoría', onClick: openCreate } : undefined}
         />
       )}
 
@@ -308,8 +308,8 @@ export default function CategoriesScreen() {
         <EmptyState
           className="mt-4"
           icon={EyeOff}
-          title="Sin categorias desactivadas"
-          description="Las categorias personales que desactives aparecerán aquí."
+          title="Sin categorías desactivadas"
+          description="Las categorías personales que desactives aparecerán aquí."
         />
       )}
 
@@ -375,7 +375,7 @@ export default function CategoriesScreen() {
       <ConfirmDialog
         open={!!deactivateTarget}
         onOpenChange={(open) => !open && setDeactivateTarget(null)}
-        title="Desactivar categoria"
+        title="Desactivar categoría"
         description={`¿Desactivar "${deactivateTarget?.name}"? Dejara de aparecer en el registro de movimientos.`}
         confirmLabel="Desactivar"
         onConfirm={() => deactivateMutation.mutate(deactivateTarget.id)}

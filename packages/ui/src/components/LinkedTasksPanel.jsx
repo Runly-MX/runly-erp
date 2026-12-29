@@ -41,7 +41,7 @@ export function LinkedTasksPanel({
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Nueva tarea para este registro"
-            aria-label="Titulo de la nueva tarea"
+            aria-label="Título de la nueva tarea"
           />
           <Button type="submit" size="sm" disabled={!draft.trim() || creating}>
             <Plus className="mr-1 h-4 w-4" />

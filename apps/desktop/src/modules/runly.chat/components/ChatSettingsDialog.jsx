@@ -125,7 +125,7 @@ export function ChatSettingsDialog({ open, onOpenChange }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent scrollable size="lg">
         <DialogHeader icon={Palette}>
-          <DialogTitle>Configuracion del chat</DialogTitle>
+          <DialogTitle>Configuración del chat</DialogTitle>
           <DialogDescription>Personaliza como se ve el chat. Solo cambia tu vista.</DialogDescription>
         </DialogHeader>
 
@@ -136,7 +136,7 @@ export function ChatSettingsDialog({ open, onOpenChange }) {
 
           <Section
             title="Color de acento"
-            hint={'"Marca de la empresa" usa el color configurado para toda la organizacion. El acento tambien colorea botones, vistas previas y complementos dentro del chat.'}
+            hint={'"Marca de la empresa" usa el color configurado para toda la organización. El acento también colorea botones, vistas previas y complementos dentro del chat.'}
           >
             <div className="flex flex-wrap gap-2.5">
               {ACCENT_PRESETS.map((preset) => (
@@ -212,7 +212,7 @@ export function ChatSettingsDialog({ open, onOpenChange }) {
           />
 
           <RadioGroupField
-            label="Tamano del texto"
+            label="Tamaño del texto"
             name="chat-font-scale"
             value={FONT_SCALE_OPTIONS.find((o) => o.value === draft.fontScale)?.key ?? "md"}
             onChange={(key) => {

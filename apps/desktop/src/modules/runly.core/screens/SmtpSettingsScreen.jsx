@@ -43,7 +43,7 @@ export default function SmtpSettingsScreen() {
       runly.settings.saveSmtp(data, token),
     onSuccess: () => {
       dirtyRef.current = false;
-      toast.success("Configuracion SMTP guardada");
+      toast.success("Configuración SMTP guardada");
       setPassChanged(false);
       setForm((current) => ({ ...current, pass: "" }));
       configQuery.refetch();
@@ -86,7 +86,7 @@ export default function SmtpSettingsScreen() {
       <div className="flex-1 p-4 md:p-6 space-y-6 max-w-3xl mx-auto w-full">
         <PageHeader
           eyebrow="Runly Core"
-          title="Configuracion"
+          title="Configuración"
           description="Configura el correo de la empresa activa."
         />
         <CoreSettingsTabs />

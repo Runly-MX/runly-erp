@@ -73,8 +73,8 @@ export default function PermissionTreeSection({ data, token }) {
     return (
       <EmptyState
         icon={KeyRound}
-        title="Sin acceso al catalogo de permisos"
-        description="Necesitas el permiso identity.permissions.read para ver el catalogo."
+        title="Sin acceso al catálogo de permisos"
+        description="Necesitas el permiso identity.permissions.read para ver el catálogo."
       />
     );
   }

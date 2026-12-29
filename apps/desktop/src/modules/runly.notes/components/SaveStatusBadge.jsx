@@ -5,7 +5,7 @@ const STATUS = {
   saved: { Icon: Check, label: 'Guardado', className: 'text-muted-foreground' },
   saving: { Icon: Loader2, label: 'Guardando...', className: 'text-muted-foreground', spin: true },
   error: { Icon: AlertTriangle, label: 'Error al guardar', className: 'text-destructive' },
-  offline: { Icon: CloudOff, label: 'Sin conexion', className: 'text-muted-foreground' },
+  offline: { Icon: CloudOff, label: 'Sin conexión', className: 'text-muted-foreground' },
 }
 
 // Autosave indicator for the editor panel header. The editor publishes the

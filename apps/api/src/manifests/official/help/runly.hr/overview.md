@@ -1,6 +1,6 @@
 ---
 title: Recursos Humanos
-summary: Colaboradores, organigrama, catalogos de departamentos/puestos y expediente digital.
+summary: Colaboradores, organigrama, catálogos de departamentos/puestos y expediente digital.
 ---
 Runly RRHH administra la informacion de las personas que trabajan en tu compania: su expediente digital, la estructura de reporte y los catalogos que mantienen esa informacion consistente.
 

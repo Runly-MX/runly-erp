@@ -23,13 +23,13 @@ const INSURANCE_TABLE = {
     columns: [
       { field: 'vehicle_plate', label: 'Matricula', sortable: false },
       { field: 'insurer_name', label: 'Aseguradora', sortable: true },
-      { field: 'policy_number', label: 'No. Poliza', sortable: true, link: true },
+      { field: 'policy_number', label: 'No. Póliza', sortable: true, link: true },
       { field: 'coverage_type', label: 'Cobertura', sortable: false, component: 'runly.fleet:CoverageTypeBadge' },
       { field: 'start_date', label: 'Inicio vigencia', sortable: true, type: 'date', defaultVisible: false },
       { field: 'expiry_date', label: 'Fin vigencia', sortable: true, type: 'date' },
       { field: 'is_active', label: 'Estado', sortable: false, type: 'boolean' },
     ],
-    actions: [{ label: 'Nueva poliza', permission: 'fleet.insurance.create', variant: 'primary' }],
+    actions: [{ label: 'Nueva póliza', permission: 'fleet.insurance.create', variant: 'primary' }],
     rowActions: [
       { label: 'Ver detalle', permission: 'fleet.insurance.read' },
       { label: 'Editar', permission: 'fleet.insurance.update' },
@@ -53,13 +53,13 @@ const INSURANCE_FORM = {
     apiPath: '/fleet/insurance',
     sections: [
       {
-        label: 'Datos de la poliza',
+        label: 'Datos de la póliza',
         icon: 'ShieldCheck',
         collapsible: true,
         fields: [
           {
             field: 'vehicle_id',
-            label: 'Vehiculo',
+            label: 'Vehículo',
             type: 'relation',
             required: true,
             relation: {
@@ -72,7 +72,7 @@ const INSURANCE_FORM = {
             },
           },
           { field: 'insurer_name', label: 'Aseguradora', type: 'text', required: true, hint: 'Nombre de la compania aseguradora' },
-          { field: 'policy_number', label: 'Numero de poliza', type: 'text', required: true, hint: 'Identificador unico de la poliza' },
+          { field: 'policy_number', label: 'Número de póliza', type: 'text', required: true, hint: 'Identificador unico de la póliza' },
           {
             field: 'coverage_type',
             label: 'Tipo de cobertura',
@@ -89,7 +89,7 @@ const INSURANCE_FORM = {
           { field: 'start_date', label: 'Inicio de vigencia', type: 'date', required: true },
           { field: 'expiry_date', label: 'Fin de vigencia', type: 'date', required: true },
           { field: 'premium', label: 'Prima anual', type: 'currency' },
-          { field: 'currency', label: 'Moneda', type: 'text', hint: 'Codigo de 3 letras (ej. MXN, USD)' },
+          { field: 'currency', label: 'Moneda', type: 'text', hint: 'Código de 3 letras (ej. MXN, USD)' },
         ],
       },
       {
@@ -121,7 +121,7 @@ const INSURANCE_DETAIL = {
       statusMap: { active: 'Vigente', expired: 'Vencida', disabled: 'Inactiva' },
       fallbackIcon: 'ShieldCheck',
       metaChips: [
-        { field: 'vehicle_plate', label: 'Vehiculo', icon: 'Truck' },
+        { field: 'vehicle_plate', label: 'Vehículo', icon: 'Truck' },
         { field: 'coverage_type_label', label: 'Cobertura', icon: 'Shield' },
         { field: 'expiry_date', label: 'Vence', type: 'date', icon: 'CalendarDays' },
       ],
@@ -134,12 +134,12 @@ const INSURANCE_DETAIL = {
     ],
     sections: [
       {
-        label: 'Datos de la poliza',
+        label: 'Datos de la póliza',
         columns: 2,
         fields: [
-          { field: 'vehicle_plate', label: 'Vehiculo (matricula)', icon: 'Truck' },
+          { field: 'vehicle_plate', label: 'Vehículo (matricula)', icon: 'Truck' },
           { field: 'insurer_name', label: 'Aseguradora', icon: 'ShieldCheck' },
-          { field: 'policy_number', label: 'Numero de poliza', icon: 'Hash' },
+          { field: 'policy_number', label: 'Número de póliza', icon: 'Hash' },
           { field: 'coverage_type', label: 'Tipo de cobertura', icon: 'Shield' },
           { field: 'is_active', label: 'Estado', type: 'boolean', icon: 'Activity' },
         ],

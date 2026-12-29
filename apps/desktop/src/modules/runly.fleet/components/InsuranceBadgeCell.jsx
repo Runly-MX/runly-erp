@@ -4,9 +4,9 @@
 import { Badge } from "@runly/ui";
 
 const STATUS_CONFIG = {
-  active: { label: "Con poliza", variant: "success" },
+  active: { label: "Con póliza", variant: "success" },
   expired: { label: "Vencida", variant: "warning" },
-  none: { label: "Sin poliza", variant: "secondary" },
+  none: { label: "Sin póliza", variant: "secondary" },
   disabled: { label: "Desactivada", variant: "secondary" },
 };
 

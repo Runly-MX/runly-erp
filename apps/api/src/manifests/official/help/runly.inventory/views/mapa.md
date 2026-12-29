@@ -1,7 +1,7 @@
 ---
 viewKey: /inventory/map
 title: Mapa
-summary: Donde estan los activos que tienen geolocalizacion.
+summary: Donde estan los activos que tienen geolocalización.
 ---
 Mapa muestra en un mapa los activos que tienen geolocalizacion. Cada pin tiene el color y el icono del tipo del activo (los defines en **Catalogos > Tipos**); cuando hay muchos juntos se agrupan y se separan al acercarte.
 

@@ -408,7 +408,7 @@ export function CanvasEditor({ note }) {
     async ({ dataURL, mimeType, naturalWidth, naturalHeight }) => {
       const blob = dataURLtoBlob(dataURL)
       if (blob.size > MAX_IMAGE_BYTES) {
-        toast.error(`El archivo supera el limite de ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB`)
+        toast.error(`El archivo supera el límite de ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB`)
         return
       }
       const fileId = crypto.randomUUID()
@@ -440,7 +440,7 @@ export function CanvasEditor({ note }) {
       const isPdf = file.type === 'application/pdf'
       const isImage = file.type.startsWith('image/')
       if (!isPdf && !isImage) {
-        toast.error('Solo se pueden subir imagenes o archivos PDF')
+        toast.error('Solo se pueden subir imágenes o archivos PDF')
         return
       }
       try {
@@ -637,7 +637,7 @@ export function CanvasEditor({ note }) {
               <DropdownMenuItem onSelect={() => exportScoped('all', 'svg')}>SVG</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => exportScoped('all', 'pdf')}>PDF</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>Seleccion</DropdownMenuLabel>
+              <DropdownMenuLabel>Selección</DropdownMenuLabel>
               <DropdownMenuItem onSelect={() => exportScoped('selection', 'png')}>PNG</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => exportScoped('selection', 'svg')}>SVG</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => exportScoped('selection', 'pdf')}>PDF</DropdownMenuItem>

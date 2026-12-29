@@ -37,7 +37,7 @@ const LEADS_BLUEPRINT = {
     apiPath: "/growth/leads",
     primaryField: "name",
     searchable: true,
-    searchPlaceholder: "Buscar por nombre, correo, telefono o empresa...",
+    searchPlaceholder: "Buscar por nombre, correo, teléfono o empresa...",
     columns: [
       { field: "name", label: "Lead", sortable: true, link: true },
       {
@@ -58,7 +58,7 @@ const LEADS_BLUEPRINT = {
         defaultVisible: false,
       },
       { field: "email", label: "Correo", sortable: false, defaultVisible: false },
-      { field: "phone", label: "Telefono", sortable: false, defaultVisible: false },
+      { field: "phone", label: "Teléfono", sortable: false, defaultVisible: false },
       { field: "companyName", label: "Empresa", sortable: false, defaultVisible: false },
       { field: "source", label: "Fuente", sortable: false, defaultVisible: false },
       { field: "assignedToName", label: "Asignado a", sortable: false, defaultVisible: false },

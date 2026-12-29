@@ -22,15 +22,15 @@ import { toast } from 'sonner'
 const FIELD_TYPES = [
   { value: 'text',        label: 'Texto corto',         Icon: Type },
   { value: 'email',       label: 'Email',               Icon: Mail },
-  { value: 'phone',       label: 'Telefono',            Icon: Phone },
+  { value: 'phone',       label: 'Teléfono',            Icon: Phone },
   { value: 'textarea',    label: 'Texto largo',         Icon: AlignLeft },
   { value: 'select',      label: 'Lista desplegable',   Icon: List },
   { value: 'radio',       label: 'Opciones radio',      Icon: ToggleLeft },
   { value: 'checkbox',    label: 'Casilla',             Icon: CheckSquare },
-  { value: 'number',      label: 'Numero',              Icon: Hash },
+  { value: 'number',      label: 'Número',              Icon: Hash },
   { value: 'date',        label: 'Fecha',               Icon: Calendar },
   { value: 'chip_multi',  label: 'Chips multi-seleccion', Icon: Tags },
-  { value: 'card_select', label: 'Seleccion en tarjetas', Icon: LayoutGrid },
+  { value: 'card_select', label: 'Selección en tarjetas', Icon: LayoutGrid },
 ]
 
 const FIELD_TYPE_OPTIONS = FIELD_TYPES.map(({ value, label }) => ({ value, label }))
@@ -38,7 +38,7 @@ const SEMANTIC_OPTIONS = [
   { value: 'custom', label: 'Campo personalizado' },
   { value: 'name', label: 'Nombre del lead' },
   { value: 'email', label: 'Correo del lead' },
-  { value: 'phone', label: 'Telefono del lead' },
+  { value: 'phone', label: 'Teléfono del lead' },
   { value: 'company', label: 'Empresa del lead' },
   { value: 'message', label: 'Mensaje del lead' },
 ]
@@ -98,13 +98,13 @@ function CardOptionsEditor({ value, onChange }) {
           <div className="flex-1 space-y-1.5">
             <input
               className="w-full text-sm border border-[hsl(var(--border))] rounded-md px-2.5 py-1.5 bg-[hsl(var(--background))] text-[hsl(var(--foreground))] outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
-              placeholder="Titulo de la opcion"
+              placeholder="Título de la opción"
               value={opt.label}
               onChange={e => update(i, 'label', e.target.value)}
             />
             <input
               className="w-full text-xs border border-[hsl(var(--border))] rounded-md px-2.5 py-1.5 bg-[hsl(var(--background))] text-[hsl(var(--muted-foreground))] outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
-              placeholder="Descripcion (opcional)"
+              placeholder="Descripción (opcional)"
               value={opt.description}
               onChange={e => update(i, 'description', e.target.value)}
             />
@@ -238,7 +238,7 @@ function FieldForm({ formId, field, isEdit, onOpenChange, onSaved, wizardMode, m
         value={form.name}
         onChange={(e) => { setNameTouched(true); setForm((f) => ({ ...f, name: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })) }}
         placeholder="nombre_campo"
-        hint="Solo minusculas, numeros y guion bajo. Ej: apellidos, segundo_nombre"
+        hint="Solo minúsculas, números y guion bajo. Ej: apellidos, segundo_nombre"
         required
       />
       <div className="grid grid-cols-2 gap-3">
@@ -267,7 +267,7 @@ function FieldForm({ formId, field, isEdit, onOpenChange, onSaved, wizardMode, m
           label={form.fieldType === 'chip_multi' ? 'Opciones (separadas por coma)' : 'Opciones (separadas por coma)'}
           value={form.options}
           onChange={(e) => setForm((f) => ({ ...f, options: e.target.value }))}
-          placeholder="Opcion 1, Opcion 2, Opcion 3"
+          placeholder="Opción 1, Opción 2, Opción 3"
         />
       )}
 
@@ -292,7 +292,7 @@ function FieldForm({ formId, field, isEdit, onOpenChange, onSaved, wizardMode, m
               }))}
             />
             <TextField
-              label="Titulo del paso (opcional)"
+              label="Título del paso (opcional)"
               value={form.stepTitle}
               onChange={(e) => setForm((f) => ({ ...f, stepTitle: e.target.value }))}
               placeholder="ej. Tu proyecto"
@@ -550,7 +550,7 @@ export default function FormFieldBuilder({ formId, fields = [], onRefresh, wizar
         open={Boolean(confirmField)}
         onOpenChange={(open) => { if (!open) setConfirmField(null) }}
         title="Eliminar campo"
-        description={`Se eliminara permanentemente el campo "${confirmField?.label}". Esta accion no se puede deshacer.`}
+        description={`Se eliminará permanentemente el campo "${confirmField?.label}". Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar"
         loading={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate(confirmField?.id)}

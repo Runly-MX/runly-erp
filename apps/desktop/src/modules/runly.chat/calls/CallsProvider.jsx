@@ -181,7 +181,7 @@ export function CallsProvider({ children }) {
         onBlocked: () => {
           if (disposed) return;
           armGestureRetry();
-          toast.warning("El telefono bloqueo el sonido de la llamada", {
+          toast.warning("El teléfono bloqueo el sonido de la llamada", {
             id: soundToastId,
             description: "Toca el boton para escuchar el tono.",
             duration: Infinity,

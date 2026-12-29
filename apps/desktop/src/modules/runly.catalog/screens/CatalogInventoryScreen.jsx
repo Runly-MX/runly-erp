@@ -9,6 +9,7 @@ import { StockAdjustDialog, StockAllocateDialog } from '../components/product/St
 import { useCatalogAccess, useCatalogCategories, useCatalogOutlets } from '../lib/catalogData.js'
 import { classifyCommerceError } from '../lib/commerceCommand.js'
 import { STOCK_STATE_META } from '../lib/catalogRules.js'
+import { getStockStatus } from '../lib/stockStatus.js'
 
 const PAGE_SIZE = 25
 const OUTLET_KEY = 'runly.catalog.stockOutlet'
@@ -139,7 +140,8 @@ export default function CatalogInventoryScreen() {
 }
 
 function StockCells({ item, onAction, label }) {
-  const meta = STOCK_STATE_META[item.stockState] ?? STOCK_STATE_META.UNTRACKED
+  const low = item.stockState === 'AVAILABLE' && getStockStatus(item) === 'low'
+  const meta = low ? STOCK_STATE_META.LOW : STOCK_STATE_META[item.stockState] ?? STOCK_STATE_META.UNTRACKED
   const target = { productId: item.productId, variantId: item.variantId, label, unallocatedStock: item.unallocatedStock }
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">

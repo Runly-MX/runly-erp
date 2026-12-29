@@ -130,7 +130,7 @@ export default function WebsiteSettingsScreen({ siteId: siteIdProp = null }) {
       runly.settings.saveWebsiteSmtp(data, token),
     onSuccess: () => {
       smtpDirtyRef.current = false
-      toast.success('Configuracion SMTP del website guardada')
+      toast.success('Configuración SMTP del website guardada')
       setPassChanged(false)
       setSmtpForm((current) => ({ ...current, pass: '' }))
       configQuery.refetch()
@@ -167,7 +167,7 @@ export default function WebsiteSettingsScreen({ siteId: siteIdProp = null }) {
         body: JSON.stringify(data),
       }),
     onSuccess: () => {
-      toast.success('Configuracion de analitica guardada')
+      toast.success('Configuración de analitica guardada')
       setTurnstileSecretChanged(false)
       queryClient.invalidateQueries({ queryKey: ['website-site'] })
       siteQuery.refetch()
@@ -198,7 +198,7 @@ export default function WebsiteSettingsScreen({ siteId: siteIdProp = null }) {
       apiFetchForm(`/website/sites/${siteId}/dist`, token, { method: 'DELETE' }),
     onMutate: () => ({ toastId: toast.loading('Eliminando build...') }),
     onSuccess: (_res, _vars, ctx) => {
-      toast.success('Build eliminado. El sitio volvera al constructor de paginas.', { id: ctx.toastId })
+      toast.success('Build eliminado. El sitio volverá al constructor de páginas.', { id: ctx.toastId })
       sourceQuery.refetch()
     },
     onError: (err, _vars, ctx) => toast.error(err.message ?? 'Error al eliminar el build', { id: ctx.toastId }),

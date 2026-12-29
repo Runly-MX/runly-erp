@@ -402,7 +402,7 @@ export function ImageAnnotationOverlay({ node, updateAttributes, editor, getPos,
         open={confirmDeleteOpen}
         onOpenChange={setConfirmDeleteOpen}
         title="Eliminar imagen"
-        description="Se eliminara esta imagen y sus anotaciones de la nota. Esta accion se puede deshacer con Ctrl+Z."
+        description="Se eliminará esta imagen y sus anotaciones de la nota. Esta acción se puede deshacer con Ctrl+Z."
         confirmLabel="Eliminar"
         onConfirm={() => { setConfirmDeleteOpen(false); deleteNode?.() }}
       />

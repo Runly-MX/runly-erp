@@ -826,7 +826,7 @@ export function PublicWebsiteEntry() {
       queryClient.invalidateQueries({ queryKey: ['public-website-resolve', location.pathname] })
       queryClient.invalidateQueries({ queryKey: ['website-pages-bar', siteId] })
       queryClient.invalidateQueries({ queryKey: ['website-page-by-path', siteId, location.pathname] })
-      toast.success('Pagina publicada')
+      toast.success('Página publicada')
     },
     onError: (err) => toast.error(err.message),
   })
@@ -840,7 +840,7 @@ export function PublicWebsiteEntry() {
       queryClient.invalidateQueries({ queryKey: ['public-website-resolve', location.pathname] })
       queryClient.invalidateQueries({ queryKey: ['website-pages-bar', siteId] })
       queryClient.invalidateQueries({ queryKey: ['website-page-by-path', siteId, location.pathname] })
-      toast.success('Pagina marcada como borrador')
+      toast.success('Página marcada como borrador')
     },
     onError: (err) => toast.error(err.message),
   })
@@ -857,7 +857,7 @@ export function PublicWebsiteEntry() {
       const created = data?.data ?? data
       queryClient.invalidateQueries({ queryKey: ['website-pages-bar', siteId] })
       queryClient.invalidateQueries({ queryKey: ['website-page-by-path', siteId, location.pathname] })
-      toast.success('Pagina creada. Puedes editarla y publicarla desde el editor.')
+      toast.success('Página creada. Puedes editarla y publicarla desde el editor.')
       if (created?.routePath) navigate(`${created.routePath}?edit=1`)
     },
     onError: (err) => toast.error(err.message),
@@ -873,7 +873,7 @@ export function PublicWebsiteEntry() {
       })
       queryClient.invalidateQueries({ queryKey: ['website-pages-bar', siteId] })
       navigate(routePath + '?edit=1')
-      toast.success(`Pagina "${title}" creada`)
+      toast.success(`Página "${title}" creada`)
     } catch (err) {
       toast.error(err.message)
     }

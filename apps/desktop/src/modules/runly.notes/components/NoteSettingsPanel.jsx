@@ -161,10 +161,10 @@ export function NoteSettingsPanel({ open, onOpenChange, note, onUpdate, onPublis
             </Popover>
             <div className="flex-1 min-w-0">
               <TextField
-                label="Titulo"
+                label="Título"
                 value={note.title ?? ''}
                 onChange={e => onUpdate({ title: e.target.value })}
-                placeholder="Titulo de la nota"
+                placeholder="Título de la nota"
               />
             </div>
           </div>
@@ -313,17 +313,17 @@ export function NoteSettingsPanel({ open, onOpenChange, note, onUpdate, onPublis
           {/* ── Vista por paginas e impresion (por visor, sin API) ── */}
           {!isCanvas && (
             <div className="space-y-4 pt-1 border-t border-border">
-              <Section label="Vista por paginas">
+              <Section label="Vista por páginas">
                 <SwitchField
                   id="note-paged-view"
-                  label="Mostrar como paginas"
-                  description="Solo se separan las paginas donde hay un salto de pagina."
+                  label="Mostrar como páginas"
+                  description="Solo se separan las páginas donde hay un salto de página."
                   checked={paged.enabled}
                   onChange={enabled => setPaged({ enabled })}
                 />
                 {paged.enabled && (
                   <SelectField
-                    label="Tamano de pagina"
+                    label="Tamaño de página"
                     options={[{ value: 'a4', label: 'A4' }, { value: 'letter', label: 'Carta' }]}
                     value={paged.size}
                     onChange={size => setPaged({ size })}

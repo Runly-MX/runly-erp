@@ -58,7 +58,7 @@ export function SortableColumn({ status, count, projectId, children }) {
   }
 
   return (
-    <div ref={setNodeRef} style={style} className="shrink-0 w-72 flex flex-col">
+    <div ref={setNodeRef} style={style} className="w-72 min-w-64 flex flex-col">
       <div className="flex items-center gap-1 mb-2 px-1">
         <button
           type="button"
@@ -166,7 +166,7 @@ export function AddColumn({ projectId }) {
   }
 
   return (
-    <div className="shrink-0 w-72">
+    <div className="w-72 min-w-64">
       {open ? (
         <form onSubmit={submit} className="bg-muted/50 rounded-lg p-2 space-y-2">
           <Input

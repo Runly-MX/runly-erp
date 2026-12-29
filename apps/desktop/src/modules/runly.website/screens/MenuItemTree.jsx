@@ -233,7 +233,7 @@ export default function MenuItemTree({ menuId, items = [], onReorder, onRefresh 
         open={Boolean(confirmItem)}
         onOpenChange={(open) => { if (!open) setConfirmItem(null) }}
         title="Eliminar elemento"
-        description={`Se eliminara permanentemente el elemento "${confirmItem?.label}". Esta accion no se puede deshacer.`}
+        description={`Se eliminará permanentemente el elemento "${confirmItem?.label}". Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar"
         loading={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate(confirmItem?.id)}

@@ -87,7 +87,7 @@ export function MonitorDetectDialog({ open, onOpenChange, properties, onDetect, 
             options={properties.map((p) => ({ value: p.id, label: p.name }))}
             onValueChange={pickProperty}
           />
-          <TextField label="Direccion del sitio" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="mitienda.mx" />
+          <TextField label="Dirección del sitio" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="mitienda.mx" />
           <Button type="button" variant="outline" disabled={busy || !url.trim() || !propertyId} onClick={detect}>
             {busy && !result ? "Revisando el sitio..." : "Detectar"}
           </Button>
@@ -110,8 +110,8 @@ export function MonitorDetectDialog({ open, onOpenChange, properties, onDetect, 
               <CheckboxField
                 checked={heartbeat}
                 onChange={(e) => setHeartbeat(e.target.checked)}
-                label="Tambien vigilar un proceso interno (cron o worker)"
-                hint="Crea una senal que tu proceso debe enviar; te damos el codigo para conectarla."
+                label="También vigilar un proceso interno (cron o worker)"
+                hint="Crea una señal que tu proceso debe enviar; te damos el código para conectarla."
               />
             </div>
           ) : null}

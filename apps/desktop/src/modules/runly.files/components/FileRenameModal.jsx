@@ -112,9 +112,9 @@ export function FileRenameModal({
             {/* Details */}
             <div className="px-5 py-3 border-b border-[hsl(var(--border))]">
               <MetaRow label="Nombre actual" value={file.originalName} />
-              <MetaRow label="Tamano" value={formatBytes(file.sizeBytes)} />
+              <MetaRow label="Tamaño" value={formatBytes(file.sizeBytes)} />
               <MetaRow label="Subido" value={formatDate(file.createdAt)} />
-              <MetaRow label="Modulo" value={file.moduleKey} />
+              <MetaRow label="Módulo" value={file.moduleKey} />
               <MetaRow
                 label="Entidad"
                 value={

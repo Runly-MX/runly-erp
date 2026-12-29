@@ -122,7 +122,7 @@ export function CreateChannelModal({ open, onClose, onCreated, defaultLinkedProj
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="channel-description">Descripcion (opcional)</Label>
+            <Label htmlFor="channel-description">Descripción (opcional)</Label>
             <Textarea
               id="channel-description"
               value={description}

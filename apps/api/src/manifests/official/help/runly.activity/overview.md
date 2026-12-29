@@ -1,6 +1,6 @@
 ---
 title: Actividad
-summary: Feed de lo que ha pasado recientemente en el sistema, entre todos los modulos.
+summary: Feed de lo que ha pasado recientemente en el sistema, entre todos los módulos.
 ---
 Runly Actividad muestra un historial legible de eventos importantes de toda la empresa: quien hizo que y cuando, en cualquier modulo, en un solo feed cronologico.
 

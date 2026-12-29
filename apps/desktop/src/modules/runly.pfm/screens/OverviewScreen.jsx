@@ -90,7 +90,7 @@ export default function OverviewScreen() {
           </div>
 
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
-            <SectionCard title="Gasto por categoria">
+            <SectionCard title="Gasto por categoría">
               <CategoryDonut
                 data={summary.byCategory}
                 currency="MXN"

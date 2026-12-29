@@ -64,7 +64,7 @@ function TemplateFormDialog({ open, onClose, initial }) {
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           <TextField
-            label="Titulo"
+            label="Título"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Ej: Saludo inicial"
@@ -264,7 +264,7 @@ export function ChatTemplatesScreen() {
         open={Boolean(deleteTarget)}
         onOpenChange={(v) => { if (!v) setDeleteTarget(null); }}
         title="Eliminar plantilla"
-        description={`Eliminar la plantilla "${deleteTarget?.title}"? Esta accion no se puede deshacer.`}
+        description={`Eliminar la plantilla "${deleteTarget?.title}"? Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={() => deleteTemplate(deleteTarget.id)}

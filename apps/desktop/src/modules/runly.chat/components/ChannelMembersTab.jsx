@@ -115,7 +115,7 @@ export function ChannelMembersTab({ conversationId, currentUserId, onOpenConvers
       const result = await createConversation({ type: "direct", memberUserIds: [member.userId] });
       if (result?.data) onOpenConversation?.(result.data);
     } catch {
-      toast.error("No se pudo abrir la conversacion.");
+      toast.error("No se pudo abrir la conversación.");
     }
   }
 

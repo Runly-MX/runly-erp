@@ -283,7 +283,7 @@ export function ConversationProfilePanel({
       <>
         {hasContactInfo && (
           <div data-section="contact-info">
-            <SectionHeader icon={Info} label="Informacion" />
+            <SectionHeader icon={Info} label="Información" />
             <div className="space-y-1 px-4 pb-1">
               {otherMember.bio && <p className="pb-1 text-sm text-[hsl(var(--muted-foreground))]">{otherMember.bio}</p>}
               {otherMember.email && (
@@ -323,7 +323,7 @@ export function ConversationProfilePanel({
       <Tabs defaultValue={initialTab === "members" ? "members" : "info"}>
         <div className={cn("sticky top-16 z-10 border-b bg-[hsl(var(--background))]/92 px-4 py-2 backdrop-blur-md transition-colors", collapsed ? "border-[hsl(var(--border))]" : "border-transparent")}>
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="info">Informacion</TabsTrigger>
+            <TabsTrigger value="info">Información</TabsTrigger>
             <TabsTrigger value="members">Miembros y roles</TabsTrigger>
           </TabsList>
         </div>

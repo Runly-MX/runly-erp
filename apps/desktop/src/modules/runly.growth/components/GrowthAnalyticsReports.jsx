@@ -256,7 +256,7 @@ function OverviewReport({ data }) {
 
       <ReportCard
         title="Actividad diaria"
-        description="Sesiones y vistas de pagina recibidas por dia."
+        description="Sesiones y vistas de página recibidas por día."
       >
         {data.series?.length ? (
           <ResponsiveContainer width="100%" height={320}>
@@ -320,7 +320,7 @@ function AcquisitionReport({ data }) {
         data={data.funnel ?? []}
         searchPlaceholder="Buscar paso del embudo..."
         emptyTitle="Sin actividad en el embudo"
-        emptyDescription="Los pasos apareceran cuando existan interacciones."
+        emptyDescription="Los pasos aparecerán cuando existan interacciones."
         emptyIcon={Target}
         pageSize={10}
       />
@@ -330,7 +330,7 @@ function AcquisitionReport({ data }) {
         data={data.rows ?? []}
         searchPlaceholder="Buscar fuente, medio o campana..."
         emptyTitle="Sin fuentes registradas"
-        emptyDescription="La atribucion aparecera cuando existan sesiones."
+        emptyDescription="La atribucion aparecerá cuando existan sesiones."
         emptyIcon={Route}
         pageSize={15}
       />
@@ -338,8 +338,8 @@ function AcquisitionReport({ data }) {
         mobileCards
         columns={landingColumns}
         data={data.landingPages ?? []}
-        searchPlaceholder="Buscar pagina de entrada..."
-        emptyTitle="Sin paginas de entrada"
+        searchPlaceholder="Buscar página de entrada..."
+        emptyTitle="Sin páginas de entrada"
         emptyDescription="No hay sesiones de entrada para este periodo."
         emptyIcon={Route}
         pageSize={15}
@@ -352,7 +352,7 @@ function ContentReport({ data }) {
   const isMobile = useIsMobile();
   return (
     <div className="space-y-6">
-      <ReportCard title="Contenido mas visto">
+      <ReportCard title="Contenido más visto">
         {data.rows?.length ? (
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={data.rows.slice(0, 10)} layout="vertical">
@@ -373,7 +373,7 @@ function ContentReport({ data }) {
         data={data.rows ?? []}
         searchPlaceholder="Buscar ruta..."
         emptyTitle="Sin contenido medido"
-        emptyDescription="Las vistas de pagina apareceran aqui."
+        emptyDescription="Las vistas de página aparecerán aquí."
         emptyIcon={Eye}
         pageSize={15}
       />
@@ -383,7 +383,7 @@ function ContentReport({ data }) {
         data={data.ctas ?? []}
         searchPlaceholder="Buscar CTA..."
         emptyTitle="Sin CTA medidos"
-        emptyDescription="Usa data-runly-event en los elementos que quieras seguir (data-atlas-event tambien sigue funcionando)."
+        emptyDescription="Usa data-runly-event en los elementos que quieras seguir (data-atlas-event también sigue funcionando)."
         emptyIcon={MousePointerClick}
         pageSize={15}
       />
@@ -419,7 +419,7 @@ function ConversionsReport({ data }) {
         data={data.rows ?? []}
         searchPlaceholder="Buscar formulario..."
         emptyTitle="Sin formularios medidos"
-        emptyDescription="Las vistas, inicios y envios apareceran aqui."
+        emptyDescription="Las vistas, inicios y envíos aparecerán aquí."
         emptyIcon={UserRoundCheck}
         pageSize={15}
       />
@@ -429,7 +429,7 @@ function ConversionsReport({ data }) {
         data={data.campaigns ?? []}
         searchPlaceholder="Buscar campana o fuente..."
         emptyTitle="Sin conversiones por campana"
-        emptyDescription="Las campanas con conversiones apareceran aqui."
+        emptyDescription="Las campañas con conversiones aparecerán aquí."
         emptyIcon={Target}
         pageSize={15}
       />
@@ -470,7 +470,7 @@ function RetentionReport({ data }) {
       </ReportCard>
       <ReportCard
         title="Retencion por cohorte"
-        description="Porcentaje de visitantes que vuelve despues de 1, 7 y 30 dias."
+        description="Porcentaje de visitantes que vuelve después de 1, 7 y 30 días."
       >
         {data.cohortSeries?.length ? (
           <ResponsiveContainer width="100%" height={320}>

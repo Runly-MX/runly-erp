@@ -1,6 +1,6 @@
 ---
 title: Runly Core
-summary: "El nucleo del sistema: administra los modulos instalados, la configuracion general de la instancia y la bitacora de auditoria."
+summary: "El nucleo del sistema: administra los módulos instalados, la configuración general de la instancia y la bitacora de auditoria."
 ---
 Runly Core es el modulo base de todo el ERP: no vende, no factura ni administra empleados, pero es lo que hace que los demas modulos se puedan instalar, conectar entre si y funcionar de forma ordenada. Siempre esta instalado y no se puede desinstalar ni deshabilitar.
 

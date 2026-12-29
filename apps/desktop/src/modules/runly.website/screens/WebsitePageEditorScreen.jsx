@@ -181,7 +181,7 @@ export default function WebsitePageEditorScreen({
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["website-page", pageId] });
-      toast.success("Pagina publicada");
+      toast.success("Página publicada");
     },
     onError: (err) => toast.error(err.message),
   });
@@ -244,7 +244,7 @@ export default function WebsitePageEditorScreen({
   if (pageQuery.isError) {
     return (
       <div className="flex flex-col items-center justify-center h-screen gap-3 text-sm">
-        <p className="text-red-400">No se pudo cargar la pagina.</p>
+        <p className="text-red-400">No se pudo cargar la página.</p>
         <button type="button"
           className="text-[var(--brand-primary)] hover:underline"
           onClick={() => window.location.reload()}

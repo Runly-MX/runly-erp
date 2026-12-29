@@ -416,7 +416,7 @@ export function ModuleSidebar({
             )}
             onClick={onInstall}
             title="Instalar como app"
-            aria-label="Instalar modulo como app"
+            aria-label="Instalar módulo como app"
           >
             <Download size={13} />
           </button>
@@ -429,7 +429,7 @@ export function ModuleSidebar({
             !canInstall && "ml-auto",
           )}
           onClick={onMobileClose}
-          aria-label="Cerrar menu"
+          aria-label="Cerrar menú"
         >
           <X size={15} />
         </button>
@@ -439,7 +439,7 @@ export function ModuleSidebar({
             className="lg:hidden flex h-7 w-7 items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition-colors shrink-0 cursor-pointer"
             onClick={onInstall}
             title="Instalar como app"
-            aria-label="Instalar modulo como app"
+            aria-label="Instalar módulo como app"
           >
             <Download size={13} />
           </button>

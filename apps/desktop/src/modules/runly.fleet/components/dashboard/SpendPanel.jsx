@@ -20,7 +20,7 @@ export function SpendPanel({ reports, topCostVehicles, onOpenVehicle }) {
         <EmptyState icon={Banknote} title="Sin reportes todavía" description="Cuando registres mantenimientos, servicios o reparaciones verás aquí el gasto mensual." />
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div className="h-64 min-w-0" role="img" aria-label="Gasto mensual y numero de reportes">
+          <div className="h-64 min-w-0" role="img" aria-label="Gasto mensual y número de reportes">
             <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 1, height: 1 }}>
               <ComposedChart data={rows} margin={{ top: 8, right: 4, bottom: 0, left: -12 }}>
                 <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" vertical={false} />

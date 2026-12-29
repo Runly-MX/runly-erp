@@ -3,7 +3,7 @@ import { Check, Globe, LayoutTemplate, Package2 } from 'lucide-react'
 const SOURCE_OPTIONS = [
   {
     value: 'none',
-    label: 'Sin sitio publico',
+    label: 'Sin sitio público',
     description: 'La ruta raiz devuelve 404. Solo /app/ existe para el panel de administracion.',
     Icon: Globe,
     tags: ['Modo privado', 'Solo /app/'],
@@ -15,8 +15,8 @@ const SOURCE_OPTIONS = [
   },
   {
     value: 'builder',
-    label: 'Constructor de paginas',
-    description: 'Sirve las paginas creadas con el editor visual del ERP.',
+    label: 'Constructor de páginas',
+    description: 'Sirve las páginas creadas con el editor visual del ERP.',
     Icon: LayoutTemplate,
     tags: ['Editor visual', 'Sin codigo'],
     accentBorder: 'border-violet-400/70 dark:border-violet-500',

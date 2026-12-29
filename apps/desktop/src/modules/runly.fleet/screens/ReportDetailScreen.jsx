@@ -61,8 +61,8 @@ const workshopFields = [
   { field: 'is_inhouse_workshop', label: 'Taller propio', type: 'boolean', icon: 'Building2' },
   { field: 'workshop_name', label: 'Taller', icon: 'Library' },
   { field: 'invoice_number', label: 'Factura / ticket', icon: 'FileText' },
-  { field: 'workshop_phone', label: 'Telefono', icon: 'Phone' },
-  { field: 'workshop_address', label: 'Direccion', icon: 'MapPin' },
+  { field: 'workshop_phone', label: 'Teléfono', icon: 'Phone' },
+  { field: 'workshop_address', label: 'Dirección', icon: 'MapPin' },
 ]
 
 const documentsSection = {
@@ -91,7 +91,7 @@ const documentsSection = {
 const vehicleSection = {
   id: 'related_vehicle',
   type: 'relation-card',
-  label: 'Vehiculo',
+  label: 'Vehículo',
   column: 'aside',
   relationCard: {
     idField: 'vehicle_id',
@@ -172,12 +172,12 @@ const TYPE_CONFIG = {
     ],
     extraSections: [
       {
-        label: 'Garantia',
+        label: 'Garantía',
         column: 'main',
         columns: 2,
         fields: [
-          { field: 'warranty_days', label: 'Dias de garantia', type: 'number', icon: 'ShieldCheck' },
-          { field: 'warranty_notes', label: 'Notas de garantia', icon: 'FileText' },
+          { field: 'warranty_days', label: 'Días de garantía', type: 'number', icon: 'ShieldCheck' },
+          { field: 'warranty_notes', label: 'Notas de garantía', icon: 'FileText' },
         ],
       },
     ],
@@ -185,8 +185,8 @@ const TYPE_CONFIG = {
   },
   other: {
     kpiExtra: { label: 'Kilometraje', field: 'odometer_km', type: 'number', icon: 'Gauge' },
-    chips: [{ field: 'other_category_label', label: 'Categoria', icon: 'Layers' }],
-    general: [{ field: 'other_category_label', label: 'Categoria', icon: 'Layers' }],
+    chips: [{ field: 'other_category_label', label: 'Categoría', icon: 'Layers' }],
+    general: [{ field: 'other_category_label', label: 'Categoría', icon: 'Layers' }],
     extraSections: [],
     costs: { label: 'Taller y costos', fields: [...workshopFields, ...costFields] },
   },
@@ -218,7 +218,7 @@ function buildDetail(reportType) {
       ],
       sections: [
         {
-          label: 'Informacion general',
+          label: 'Información general',
           column: 'main',
           columns: 2,
           fields: [

@@ -6,7 +6,7 @@ const SHORTCUTS = [
   { keys: 'Ctrl+B', label: 'Negrita' },
   { keys: 'Ctrl+I', label: 'Cursiva' },
   { keys: 'Ctrl+U', label: 'Subrayado' },
-  { keys: '/', label: 'Abrir menu de comandos (al inicio de una linea vacia)' },
+  { keys: '/', label: 'Abrir menú de comandos (al inicio de una linea vacia)' },
 ]
 
 export function KeyboardShortcutsDialog({ open, onOpenChange }) {

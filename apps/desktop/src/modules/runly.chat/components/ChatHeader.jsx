@@ -157,7 +157,7 @@ export function ChatHeader({
           onClick={onNextMatch}
           disabled={!hasMatches}
           className={[headerBtnCls, !hasMatches ? "opacity-30 cursor-not-allowed" : ""].join(" ")}
-          title="Coincidencia mas arriba"
+          title="Coincidencia más arriba"
         >
           <ChevronUp className="h-4 w-4" />
         </button>
@@ -166,7 +166,7 @@ export function ChatHeader({
           onClick={onPrevMatch}
           disabled={!hasMatches}
           className={[headerBtnCls, !hasMatches ? "opacity-30 cursor-not-allowed" : ""].join(" ")}
-          title="Coincidencia mas abajo"
+          title="Coincidencia más abajo"
         >
           <ChevronDown className="h-4 w-4" />
         </button>
@@ -296,7 +296,7 @@ export function ChatHeader({
             <div className="flex items-center gap-2">
               <MemberAvatarStack members={detailMembers ?? members} onClick={() => onOpenProfile("members")} />
               {onlineCount > 0 && (
-                <span className="text-xs text-[hsl(var(--muted-foreground))] shrink-0">{`${onlineCount} en linea`}</span>
+                <span className="text-xs text-[hsl(var(--muted-foreground))] shrink-0">{`${onlineCount} en línea`}</span>
               )}
             </div>
           ) : null}
@@ -454,8 +454,8 @@ export function ChatHeader({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Eliminar conversacion"
-        description="Se eliminaran todos los mensajes y archivos de esta conversacion solo para ti. La otra persona seguira teniendo su copia. Esta accion no se puede deshacer."
+        title="Eliminar conversación"
+        description="Se eliminarán todos los mensajes y archivos de esta conversación solo para ti. La otra persona seguira teniendo su copia. Esta acción no se puede deshacer."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={() => { onDeleteConversation(); setConfirmDelete(false); }}

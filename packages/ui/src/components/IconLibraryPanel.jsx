@@ -73,7 +73,7 @@ function CategoryFilter({ selected, showAll, total, onToggle, onShowAll, onClear
             <span className="text-xs tabular-nums text-[hsl(var(--muted-foreground))]">{total}</span>
           </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
-          <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--muted-foreground))]">Recomendados por categoria</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--muted-foreground))]">Recomendados por categoría</DropdownMenuLabel>
           {ICON_CATEGORIES.map((category) => (
             <DropdownMenuCheckboxItem
               key={category.label}
@@ -96,7 +96,7 @@ function CategoryFilter({ selected, showAll, total, onToggle, onShowAll, onClear
         </DropdownMenuContent>
       </DropdownMenu>
       {active ? (
-        <Button type="button" size="icon" variant="ghost" aria-label="Quitar filtro de categorias" onClick={onClear} className="h-11 w-11 shrink-0 sm:h-9 sm:w-9"><X /></Button>
+        <Button type="button" size="icon" variant="ghost" aria-label="Quitar filtro de categorías" onClick={onClear} className="h-11 w-11 shrink-0 sm:h-9 sm:w-9"><X /></Button>
       ) : null}
     </div>
   );

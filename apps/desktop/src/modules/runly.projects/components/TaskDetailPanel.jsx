@@ -53,7 +53,7 @@ import {
   useTaskComments,
 } from "../hooks/useProjectsData";
 import { SubtaskRow } from "./SubtaskRow.jsx";
-import { AssigneeAvatar } from "../lib/AssigneeChip.jsx";
+import { personName, AssigneeAvatar } from "../lib/AssigneeChip.jsx";
 import { UserPickerDropdown } from "../lib/UserPickerDropdown.jsx";
 import MentionTextarea, { renderMentionText } from "./MentionTextarea.jsx";
 
@@ -67,7 +67,7 @@ function groupReactions(reactions = [], currentUserId = null) {
     const entry = map.get(r.emoji);
     entry.count++;
     const name = r.user
-      ? [r.user.firstName, r.user.lastName].filter(Boolean).join(" ") || "?"
+      ? personName(r.user) || "?"
       : "?";
     entry.users.push(name);
     if (currentUserId && r.userId === currentUserId) entry.isMine = true;
@@ -129,7 +129,7 @@ const PRIORITY_OPTIONS = [
 
 const RRULE_OPTIONS = [
   { value: "NONE", label: "No repetir" },
-  { value: "FREQ=DAILY", label: "Cada dia" },
+  { value: "FREQ=DAILY", label: "Cada día" },
   { value: "FREQ=WEEKLY", label: "Cada semana" },
   { value: "FREQ=WEEKLY;INTERVAL=2", label: "Cada dos semanas" },
   { value: "FREQ=MONTHLY", label: "Cada mes" },
@@ -296,9 +296,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
         const u = m.user ?? m;
         const id = m.userId ?? u.id;
         const displayName =
-          [u.firstName, u.lastName].filter(Boolean).join(" ").trim() ||
-          u.email ||
-          "";
+          personName(u);
         return { id, displayName };
       }),
     [members],
@@ -531,12 +529,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
                     {(task.assignees ?? []).map((row) => {
                       const u = row.user;
                       const name =
-                        [u?.firstName, u?.lastName]
-                          .filter(Boolean)
-                          .join(" ")
-                          .trim() ||
-                        u?.email ||
-                        "";
+                        personName(u);
                       return (
                         <span
                           key={row.userId ?? u?.id}
@@ -733,7 +726,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
                 </div>
 
                 <MarkdownField
-                  label="Descripcion"
+                  label="Descripción"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   onBlur={handleDescriptionBlur}
@@ -907,13 +900,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
 
                       const comment = item.data;
                       const authorName =
-                        [
-                          comment.author?.firstName,
-                          comment.author?.lastName,
-                        ]
-                          .filter(Boolean)
-                          .join(" ") ||
-                        comment.author?.email ||
+                        personName(comment.author) ||
                         "Usuario";
                       const isAuthor = comment.authorId === userId;
                       const isEditing = editingCommentId === comment.id;
@@ -1065,7 +1052,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Eliminar tarea"
-        description="Se eliminara la tarea y todas sus subtareas. Esta accion no se puede deshacer."
+        description="Se eliminará la tarea y todas sus subtareas. Esta acción no se puede deshacer."
         confirmLabel="Eliminar"
         onConfirm={handleDelete}
       />
@@ -1075,7 +1062,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
           if (!open) setDeleteCommentId(null);
         }}
         title="Eliminar comentario"
-        description="Esta accion no se puede deshacer."
+        description="Esta acción no se puede deshacer."
         confirmLabel="Eliminar"
         onConfirm={handleDeleteComment}
       />

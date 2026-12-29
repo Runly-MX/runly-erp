@@ -1,7 +1,7 @@
 ---
 viewKey: /module-builder/publicar
 title: Constructor - Validar, publicar y actualizar
-summary: Como validar un borrador, publicarlo en la instancia y actualizar un modulo ya publicado sin perder datos.
+summary: Como validar un borrador, publicarlo en la instancia y actualizar un módulo ya publicado sin perder datos.
 ---
 ### Validar
 

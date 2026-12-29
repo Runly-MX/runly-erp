@@ -159,7 +159,7 @@ export function ConnectExternalSiteDialog({
                 value={domain}
                 onChange={(event) => setDomain(event.target.value)}
                 placeholder="runly.mx"
-                hint="El dominio exacto desde el que carga tu sitio. Con dominio, Runly tambien crea los monitores de disponibilidad y certificado SSL."
+                hint="El dominio exacto desde el que carga tu sitio. Con dominio, Runly también crea los monitores de disponibilidad y certificado SSL."
               />
             </>
           ) : (
@@ -170,7 +170,7 @@ export function ConnectExternalSiteDialog({
                   checked={captureErrors}
                   onChange={(event) => setCaptureErrors(event.target.checked)}
                   label="Avisar de errores reales de los visitantes (opcional)"
-                  hint="Si el servidor de tu sitio falla al atender a un visitante, lo veras en Monitores. Solo se guarda la direccion sin datos personales, el estado y la hora. Tambien inicia la analitica del sitio, que respeta su configuracion de consentimiento y No rastrear."
+                  hint="Si el servidor de tu sitio falla al atender a un visitante, lo verás en Monitores. Solo se guarda la dirección sin datos personales, el estado y la hora. También inicia la analitica del sitio, que respeta su configuración de consentimiento y No rastrear."
                 />
               </section>
 

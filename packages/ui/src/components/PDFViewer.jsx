@@ -224,7 +224,7 @@ function CustomPdfViewer({ url, renderOverlay, requestedPage }) {
           <ToolbarBtn
             onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
             disabled={pageNumber <= 1}
-            title="Pagina anterior"
+            title="Página anterior"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </ToolbarBtn>
@@ -234,7 +234,7 @@ function CustomPdfViewer({ url, renderOverlay, requestedPage }) {
           <ToolbarBtn
             onClick={() => setPageNumber((p) => Math.min(numPages ?? p, p + 1))}
             disabled={!numPages || pageNumber >= numPages}
-            title="Pagina siguiente"
+            title="Página siguiente"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </ToolbarBtn>

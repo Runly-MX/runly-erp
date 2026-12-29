@@ -104,7 +104,7 @@ export default function WalletDetailScreen() {
     return { value: key, label: formatMonthLabel(key) };
   });
   const categoryOptions = [
-    { value: ALL_CATEGORIES, label: "Todas las categorias" },
+    { value: ALL_CATEGORIES, label: "Todas las categorías" },
     ...categories.map((c) => ({ value: c.id, label: c.name })),
   ];
 
@@ -148,7 +148,7 @@ export default function WalletDetailScreen() {
       <div className="mb-4 flex flex-wrap items-end gap-2">
         <SelectField label="Mes" options={monthOptions} value={month} onChange={setMonth} />
         <SelectField
-          label="Categoria"
+          label="Categoría"
           options={categoryOptions}
           value={categoryId}
           onChange={setCategoryId}
@@ -168,7 +168,7 @@ export default function WalletDetailScreen() {
           </div>
         )}
         {!movLoading && movements.length === 0 && (
-          <EmptyState title="Sin movimientos" description="Aun no hay movimientos para este filtro." />
+          <EmptyState title="Sin movimientos" description="Aún no hay movimientos para este filtro." />
         )}
         {groupMovements(movements).map((entry) =>
           entry.type === "yield-group" ? (
@@ -235,7 +235,7 @@ export default function WalletDetailScreen() {
         open={Boolean(deleteTarget)}
         onOpenChange={(v) => !v && setDeleteTarget(null)}
         title="Eliminar movimiento"
-        description={`Se eliminara "${deleteTarget?.merchant || deleteTarget?.note || "este movimiento"}" y dejara de contarse en el saldo.`}
+        description={`Se eliminará "${deleteTarget?.merchant || deleteTarget?.note || "este movimiento"}" y dejara de contarse en el saldo.`}
         confirmLabel="Eliminar"
         onConfirm={async () => {
           await setEnabledMut.mutateAsync({

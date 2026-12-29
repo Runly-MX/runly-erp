@@ -5,7 +5,7 @@ import { FileCard } from "./FileCard.jsx";
 import { cn } from "../lib/utils.js";
 
 const FORMAT_CATALOG = [
-  { tokens: ["image/*"], label: "Imagenes", exts: ["jpg", "jpeg", "png", "webp", "gif", "svg", "avif"] },
+  { tokens: ["image/*"], label: "Imágenes", exts: ["jpg", "jpeg", "png", "webp", "gif", "svg", "avif"] },
   { tokens: ["application/pdf", ".pdf"], label: "PDF", exts: ["pdf"] },
   { tokens: ["text/*", ".txt"], label: "Texto plano", exts: ["txt", "tsv", "log"] },
   { tokens: [".csv"], label: "CSV", exts: ["csv"] },

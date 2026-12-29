@@ -306,7 +306,7 @@ export default function CompanyOverview() {
             icon={Building2}
             color={primaryColor}
             title="Perfil"
-            description="Datos legales e identificacion"
+            description="Datos legales e identificación"
             cta="Editar perfil"
             onClick={() => navigate("/app/m/runly.company/company")}
             empty={!profile?.name && !isLoading}
@@ -320,7 +320,7 @@ export default function CompanyOverview() {
               <>
                 <InfoRow
                   icon={FileText}
-                  label="Razon social"
+                  label="Razón social"
                   value={profile?.legalName}
                 />
                 <InfoRow
@@ -333,7 +333,7 @@ export default function CompanyOverview() {
                   label="Correo"
                   value={profile?.contactEmail}
                 />
-                <InfoRow icon={Phone} label="Telefono" value={profile?.phone} />
+                <InfoRow icon={Phone} label="Teléfono" value={profile?.phone} />
                 <InfoRow
                   icon={Globe}
                   label="Sitio web"
@@ -347,8 +347,8 @@ export default function CompanyOverview() {
           <SectionCard
             icon={MapPin}
             color={primaryColor}
-            title="Direccion"
-            description="Domicilio fiscal y ubicacion"
+            title="Dirección"
+            description="Domicilio fiscal y ubicación"
             cta="Editar direccion"
             onClick={() => navigate("/app/m/runly.company/company/address")}
             empty={!addressLine && !isLoading}
@@ -362,7 +362,7 @@ export default function CompanyOverview() {
               <>
                 <InfoRow
                   icon={MapPin}
-                  label="Ubicacion"
+                  label="Ubicación"
                   value={addressLine || null}
                 />
                 <InfoRow
@@ -378,7 +378,7 @@ export default function CompanyOverview() {
                 {(address?.extNumber || address?.intNumber) && (
                   <InfoRow
                     icon={Hash}
-                    label="Numero"
+                    label="Número"
                     value={[address?.extNumber, address?.intNumber]
                       .filter(Boolean)
                       .join(" / ")}
@@ -386,7 +386,7 @@ export default function CompanyOverview() {
                 )}
                 <InfoRow
                   icon={Hash}
-                  label="Codigo postal"
+                  label="Código postal"
                   value={address?.postalCode}
                 />
               </>
@@ -486,7 +486,7 @@ export default function CompanyOverview() {
                 },
                 {
                   ok: Boolean(address?.country && address?.city),
-                  label: "Direccion",
+                  label: "Dirección",
                   path: "/app/m/runly.company/company/address",
                 },
                 {

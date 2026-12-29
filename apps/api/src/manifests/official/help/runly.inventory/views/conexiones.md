@@ -1,7 +1,7 @@
 ---
 viewKey: /inventory/connections
 title: Conexiones
-summary: Activa y configura los modulos que agregan campos o registros a la ficha de cada articulo.
+summary: Activa y configura los módulos que agregan campos o registros a la ficha de cada artículo.
 ---
 Algunos modulos propios de tu empresa pueden **conectarse** a Inventario para agregar informacion a cada articulo; por ejemplo, un modulo de Calibraciones que agrega el certificado y la fecha de calibracion.
 

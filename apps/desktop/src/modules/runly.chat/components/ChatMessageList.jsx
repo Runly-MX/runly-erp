@@ -755,7 +755,7 @@ export function ChatMessageList({
             <button
               type="button"
               onClick={handleScrollToBottom}
-              title="Ir al ultimo mensaje"
+              title="Ir al último mensaje"
               className="h-9 w-9 flex items-center justify-center rounded-full bg-[hsl(var(--card))] border border-[hsl(var(--border))] shadow-lg hover:bg-[hsl(var(--muted))] active:scale-[0.97] transition"
             >
               <ChevronDown className="h-4 w-4" />

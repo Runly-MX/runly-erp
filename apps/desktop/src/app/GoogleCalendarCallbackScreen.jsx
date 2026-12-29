@@ -33,29 +33,29 @@ export function GoogleCalendarCallbackScreen() {
   const callbackError = useMemo(() => {
     if (googleError) {
       return {
-        title: 'Google no autorizo la conexion',
+        title: 'Google no autorizo la conexión',
         description: buildGoogleErrorMessage(googleError),
       }
     }
 
     if (!token) {
       return {
-        title: 'Tu sesion ya no es valida',
-        description: 'Inicia sesion de nuevo y vuelve a conectar Google Calendar.',
+        title: 'Tu sesión ya no es válida',
+        description: 'Inicia sesión de nuevo y vuelve a conectar Google Calendar.',
       }
     }
 
     if (!code) {
       return {
         title: 'La respuesta de Google esta incompleta',
-        description: 'No recibimos el codigo de autorizacion necesario para completar la conexion.',
+        description: 'No recibimos el código de autorización necesario para completar la conexión.',
       }
     }
 
     if (!state) {
       return {
         title: 'La respuesta de Google esta incompleta',
-        description: 'No recibimos el estado OAuth necesario para validar la conexion.',
+        description: 'No recibimos el estado OAuth necesario para validar la conexión.',
       }
     }
 
@@ -153,7 +153,7 @@ export function GoogleCalendarCallbackScreen() {
         <Card className="w-full max-w-xl border-[hsl(var(--border))] bg-[hsl(var(--surface-1))] shadow-none">
           <CardContent className="space-y-4 p-4 sm:p-6">
             <ErrorState
-              title="No se pudo completar la conexion con Google"
+              title="No se pudo completar la conexión con Google"
               description={
                 finishConnect.error?.message ||
                 'Reintenta la conexion desde Runly o valida la configuracion OAuth.'

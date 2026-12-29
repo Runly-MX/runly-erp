@@ -42,7 +42,7 @@ export function HelpCenterScreen() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <PageHeader title="Ayuda" description="Documentacion de los modulos instalados en esta instancia." />
+      <PageHeader title="Ayuda" description="Documentación de los módulos instalados en esta instancia." />
 
       <Input
         value={query}
@@ -83,7 +83,7 @@ export function HelpCenterScreen() {
         <div className="grid gap-3 sm:grid-cols-2">
           {modulesQuery.isLoading && <p className="text-sm text-[hsl(var(--muted-foreground))]">Cargando...</p>}
           {modulesQuery.data?.length === 0 && (
-            <EmptyState title="Aun no hay ayuda disponible" description="Vuelve mas tarde." />
+            <EmptyState title="Aún no hay ayuda disponible" description="Vuelve más tarde." />
           )}
           {modulesQuery.data?.map((m) => (
             <button
@@ -127,7 +127,7 @@ export function HelpCenterScreen() {
             </div>
           )}
           {!moduleQuery.isLoading && !moduleQuery.data?.overview && (
-            <EmptyState title="Aun no hay ayuda para este modulo" />
+            <EmptyState title="Aún no hay ayuda para este módulo" />
           )}
         </div>
       )}

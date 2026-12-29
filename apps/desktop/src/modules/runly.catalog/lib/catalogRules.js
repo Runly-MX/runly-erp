@@ -77,6 +77,7 @@ export function detectFieldConflicts(base, fresh, next, fields) {
 export const STOCK_STATE_META = {
   UNTRACKED: { label: 'Sin control', tone: 'neutral' },
   AVAILABLE: { label: 'Disponible', tone: 'success' },
+  LOW: { label: 'Bajo', tone: 'warning' },
   UNALLOCATED: { label: 'Sin asignar', tone: 'warning' },
   OUT_OF_STOCK: { label: 'Agotado', tone: 'danger' },
 }

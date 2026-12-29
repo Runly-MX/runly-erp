@@ -61,7 +61,7 @@ export default function ThemeColorEditor({ tokens = {}, onChange }) {
   return (
     <div className="space-y-3">
       <p className="text-xs text-[hsl(var(--muted-foreground))]">
-        Define los colores del sitio publico.
+        Define los colores del sitio público.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {keys.map(({ key, label }) => (

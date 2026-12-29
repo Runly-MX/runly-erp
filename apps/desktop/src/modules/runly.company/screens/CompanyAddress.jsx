@@ -116,7 +116,7 @@ export default function CompanyAddress() {
     onSuccess: () => {
       dirtyRef.current = false;
       queryClient.invalidateQueries({ queryKey: ["company-address"] });
-      toast.success("Direccion de empresa actualizada.");
+      toast.success("Dirección de empresa actualizada.");
     },
     onError: (err) => {
       toast.error(err?.message ?? "No se pudo guardar la direccion.");
@@ -141,8 +141,8 @@ export default function CompanyAddress() {
         <div className="space-y-6">
           <PageHeader
             eyebrow="Empresa"
-            title="Direccion"
-            description="Ubicacion fiscal y domicilio de la empresa."
+            title="Dirección"
+            description="Ubicación fiscal y domicilio de la empresa."
           />
 
           {!canManage && (
@@ -175,12 +175,12 @@ export default function CompanyAddress() {
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <ComboboxField
-                      label="Pais"
+                      label="País"
                       value={form.country}
                       onChange={handleCountryChange}
                       options={countryOptions}
                       disabled={disabled}
-                      placeholder="Selecciona un pais"
+                      placeholder="Selecciona un país"
                       icon={Globe}
                     />
                     <ComboboxField
@@ -252,7 +252,7 @@ export default function CompanyAddress() {
                       />
                     </div>
                     <TextField
-                      label="Numero exterior"
+                      label="Número exterior"
                       value={form.extNumber}
                       onChange={(e) => handleChange("extNumber", e.target.value)}
                       disabled={disabled}
@@ -260,7 +260,7 @@ export default function CompanyAddress() {
                       icon={Hash}
                     />
                     <TextField
-                      label="Numero interior"
+                      label="Número interior"
                       value={form.intNumber}
                       onChange={(e) => handleChange("intNumber", e.target.value)}
                       disabled={disabled}
@@ -268,7 +268,7 @@ export default function CompanyAddress() {
                       icon={Hash}
                     />
                     <TextField
-                      label="Codigo postal"
+                      label="Código postal"
                       value={form.postalCode}
                       onChange={(e) => handleChange("postalCode", e.target.value)}
                       disabled={disabled}

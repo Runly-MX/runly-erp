@@ -81,7 +81,7 @@ export default function TaskFormModal({ open, onOpenChange, projectId, defaultSt
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <TextField
-            label="Titulo"
+            label="Título"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Nombre de la tarea"

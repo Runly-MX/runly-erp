@@ -13,7 +13,7 @@ export function UpcomingChargesCard() {
   const [confirmTarget, setConfirmTarget] = useState(null);
 
   return (
-    <SectionCard title="Proximos cargos (14 dias)">
+    <SectionCard title="Próximos cargos (14 días)">
       {!isLoading && items.length === 0 && (
         <EmptyState variant="compact" title="Nada pendiente por ahora" />
       )}

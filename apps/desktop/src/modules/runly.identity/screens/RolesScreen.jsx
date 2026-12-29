@@ -126,7 +126,7 @@ export default function RolesScreen() {
                 {...registerCreate("name", { required: "El nombre es obligatorio" })}
               />
               <TextField
-                label="Descripcion"
+                label="Descripción"
                 placeholder="Gestiona equipo y operaciones comerciales (opcional)"
                 {...registerCreate("description")}
               />

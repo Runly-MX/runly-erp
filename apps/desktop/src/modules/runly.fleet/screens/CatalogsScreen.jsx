@@ -25,8 +25,8 @@ const CATALOG_BLUEPRINTS = {
         title: 'Tipos de vehículo',
         columns: [
           { field: 'name',                  label: 'Nombre' },
-          { field: 'economic_group_number', label: 'No. economico grupo' },
-          { field: 'description',           label: 'Descripcion' },
+          { field: 'economic_group_number', label: 'No. económico grupo' },
+          { field: 'description',           label: 'Descripción' },
         ],
         actions: [{ label: 'Agregar tipo' }],
         emptyState: { icon: 'Layers', title: 'Aún no hay tipos de vehículo', message: 'Los tipos agrupan tus unidades (camioneta, sedán, camión) y definen su número económico.', actionLabel: 'Agregar tipo' },
@@ -39,11 +39,11 @@ const CATALOG_BLUEPRINTS = {
         entity: 'FleetVehicleType',
         apiPath: '/fleet/catalogs/vehicle-types',
         sections: [{
-          title: 'Tipo de vehiculo',
+          title: 'Tipo de vehículo',
           fields: [
             { name: 'name',                  label: 'Nombre',              type: 'text',     required: true },
-            { name: 'description',           label: 'Descripcion',         type: 'textarea' },
-            { name: 'economic_group_number', label: 'No. economico grupo', type: 'text' },
+            { name: 'description',           label: 'Descripción',         type: 'textarea' },
+            { name: 'economic_group_number', label: 'No. económico grupo', type: 'text' },
           ],
         }],
       },
@@ -108,9 +108,9 @@ const CATALOG_BLUEPRINTS = {
                 create: { enabled: true, label: 'Crear marca', mode: 'quick', nameField: 'name', apiPath: '/fleet/catalogs/vehicle-brands', selectCreated: true, refreshOptions: true, permissionKey: 'fleet.catalogs.create' } },
             },
             {
-              name: 'type_id', label: 'Tipo de vehiculo', type: 'relation', required: true,
+              name: 'type_id', label: 'Tipo de vehículo', type: 'relation', required: true,
               relation: { apiPath: '/fleet/catalogs/vehicle-types', labelField: 'name', preload: true, clearable: false, disabledField: 'enabled',
-                create: { enabled: true, label: 'Crear tipo de vehiculo', mode: 'quick', nameField: 'name', apiPath: '/fleet/catalogs/vehicle-types', selectCreated: true, refreshOptions: true, permissionKey: 'fleet.catalogs.create' } },
+                create: { enabled: true, label: 'Crear tipo de vehículo', mode: 'quick', nameField: 'name', apiPath: '/fleet/catalogs/vehicle-types', selectCreated: true, refreshOptions: true, permissionKey: 'fleet.catalogs.create' } },
             },
             { name: 'name', label: 'Nombre', type: 'text',   required: true },
             { name: 'year', label: 'Año',    type: 'number', required: true },
