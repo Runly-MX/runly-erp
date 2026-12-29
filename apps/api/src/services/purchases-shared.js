@@ -186,9 +186,13 @@ const MONEY_FIELDS = ['subtotal', 'tax', 'total', 'estimatedTotal', 'paidAmount'
   'taxAmount', 'taxRate', 'receivedQuantity', 'allocatedAmount', 'allocationPercentage']
 
 // Converts Prisma Decimal fields into plain numbers for JSON responses.
+// @db.Date columns: calendar days, not instants. Sent as YYYY-MM-DD so a browser west of UTC does not show the day before.
+const DAY_FIELDS = ['issueDate', 'expectedDate', 'dueDate', 'validUntil', 'neededBy', 'receivedAt', 'paidAt', 'reversedAt']
+
 export function plain(row) {
   if (!row) return row
   const out = { ...row }
+  for (const field of DAY_FIELDS) if (out[field] instanceof Date) out[field] = dateKey(out[field])
   for (const field of MONEY_FIELDS) if (field in out && out[field] != null) out[field] = num(out[field])
   return out
 }
