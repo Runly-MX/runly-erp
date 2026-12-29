@@ -37,3 +37,13 @@ rule is not installed for daily use on any PC.
 Installed over rc.10 on the owner's PC: link and PINs kept, nothing pending, the till close delivered (4 operations accepted, 0 to
 review), and the window closes its process.
 Not run on rc.11: refund, tender, receipt, relink, setup, scan, Edge and device labs, a real night of sleep, physical devices.
+
+## Public download (2026-12-29)
+
+The Windows installer is published as GitHub prerelease `pos-v0.11.0-rc.11` (same bytes, renamed without spaces; not "Latest").
+An anonymous download matched the SHA-256 above. The product page and start guide live in `runly-web` (`/runly-pos`,
+`/runly-pos/guia`, commit `171fe56`); the site deploy is the owner's. No Android build is offered. Physical printers, readers
+and scales are still untested, and the installer is unsigned.
+
+Defects seen while taking the page captures, open: no thousands separator on register amounts, "Público en general" cut in the
+sale header, no "Sin internet" text on the phone layout, mixed date formats, internal Id line in the receipt preview.
