@@ -28,13 +28,16 @@ Limites conocidos:
 - El candidato rc.6: producto `apps\local-runtime\dist\product-0.11.0-rc.6\Runly POS_0.11.0-rc.6_x64-setup.exe` y, para la medicion,
   el ejecutable de laboratorio `apps\local-runtime\dist\lab-0.11.0-rc.6\runly_local_runtime.exe` (solo laboratorio, no se instala).
 
-## Forma corta (un doble clic, alrededor de un minuto)
+## Forma corta (un doble clic, entre uno y dos minutos)
 Con la cuenta dedicada ya creada (paso 1), desde tu sesion normal abre `apps\local-runtime\scripts\Prueba de bloqueo.cmd`. Pide permiso de
 administrador y, una vez, la contrasena de `RunlyPOS`. Como esa cuenta, `b319-provoke.mjs` abre la caja de laboratorio con la contencion propia
-de WebView2 apagada y le hace pedir dos direcciones de internet: primero sin la regla y despues con ella. Retira la regla y escribe el resultado
-en `Documentos publicos\RunlyPOS-B319\<fecha>`: `PASO` (sin regla sale, con regla no), `NO PASO` o `SIN CONCLUSION` (no salio ni sin regla).
-Sustituye a los pasos 2 a 6: un intento provocado prueba la regla siempre; la fuga espontanea no aparece en todas las corridas (2026-12-28,
-cuenta `RunlyPOS`, rc.10 sin regla: ninguna conexion en 1200 muestras, unos 48 minutos; esa corrida no concluye nada). Los pasos 7 y 8 no estan incluidos.
+de WebView2 apagada y le hace pedir dos direcciones de internet: primero sin la regla y despues con ella. Con la regla todavia puesta,
+`b319-works.mjs` vincula una caja, vende con y sin red y envia las ventas a un servidor desechable (necesita Docker Desktop abierto; ese servidor
+esta en el mismo equipo, por eso tambien comprueba que el proceso de la caja llega a internet mientras WebView2 no). Retira la regla y escribe el
+resultado en `Documentos publicos\RunlyPOS-B319\<fecha>`: `PASO` (las tres partes), `PASO A MEDIAS` (bloquea, pero no se pudo probar la venta),
+`NO PASO` o `SIN CONCLUSION` (no salio ni sin regla). El 2026-12-29 las dos primeras partes dieron 2 de 2 y 0 de 2 con la cuenta `RunlyPOS`.
+Sustituye a los pasos 2 a 7, salvo la venta contra un Edge de la red local: un intento provocado prueba la regla siempre; la fuga espontanea no aparece en todas las corridas (2026-12-28,
+cuenta `RunlyPOS`, rc.10 sin regla: ninguna conexion en 1200 muestras, unos 48 minutos; esa corrida no concluye nada). La regla se retira sola (paso 8).
 El canario de `webview2-containment-proof.mjs` no cuenta como prueba de red: la politica de la pagina (CSP) lo rechaza antes de salir.
 
 ## Procedimiento
@@ -75,6 +78,6 @@ En los comandos, `<repo>` es la ruta del repositorio y `<node>` la ruta anotada 
    (su carpeta de perfil local se borra aparte desde Configuracion > Cuentas).
 
 ## Criterio para levantar el NO APTO
-`PASO` en la forma corta y paso 7 en verde, anotado en el informe del candidato que se certifique. Alternativa manual:
+`PASO` en la forma corta con sus tres partes (y, si se usa Edge, la venta contra el Edge del paso 7), anotado en el informe del candidato que se certifique. Alternativa manual:
 Paso 3 con la fuga visible (`external` mayor que 0), paso 6 con `external=0` en la misma maquina (la regla es lo que contiene), paso 7 en verde y el
 resultado anotado en `docs/RUNLY_POS_RC6_CERTIFICATION.md` (o el informe del candidato que se certifique). Una corrida con regla sin control previo no basta.
