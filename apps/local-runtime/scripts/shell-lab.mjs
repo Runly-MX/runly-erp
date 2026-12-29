@@ -27,8 +27,8 @@ const regHas = () => { try { execFileSync('reg', ['query', 'HKCU\\Software\\Micr
 const B = await startRealBackend({ products: 20 })
 let app, browser, page
 
-async function launch() {
-  app = spawn(EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, WEBVIEW2_USER_DATA_FOLDER: join(DATA, 'wv2'), RUNLY_LR_FAULT: '', RUNLY_LR_UPDATE_PUBKEY: UPDATE_KEYS.pub, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
+async function launch(extra = {}) {
+  app = spawn(EXE, [], { env: { ...process.env, ...extra, RUNLY_LR_DATA_DIR: DATA, WEBVIEW2_USER_DATA_FOLDER: join(DATA, 'wv2'), RUNLY_LR_FAULT: '', RUNLY_LR_UPDATE_PUBKEY: UPDATE_KEYS.pub, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
   browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${CDP}`), 30000, 300)
   page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
@@ -85,7 +85,11 @@ try {
   const off = await inv('shell_set_kiosk', { enabled: false })
   closeMainWindow(app.pid)
   step('K6. the supervisor leaves kiosk and the window closes normally', off.ok && off.v.kiosk === false && !!(await until(async () => exited(app.pid), 8000)))
-  await kill(); await launch(); await login(B.users.supervisor, PIN.supervisor)
+  // rc.9 on a real PC after a night of sleep: the window closed and the process stayed, holding the database.
+  await kill(); await launch({ RUNLY_LR_LAB_STUCK_EXIT: '1' })
+  closeMainWindow(app.pid); await sleep(1500); const stuck = !exited(app.pid)
+  step('K7. a close whose main thread never returns still ends the process', stuck && !!(await until(async () => exited(app.pid), 9000)), `stuck at first: ${stuck}`)
+  await kill(); await launch(); step('K8. the register opens again right after it', (await inv('identity_status')).ok); await login(B.users.supervisor, PIN.supervisor)
   const a1 = await inv('shell_set_autostart', { enabled: true }); const had = regHas()
   const a0 = await inv('shell_set_autostart', { enabled: false })
   step('A1. start with Windows is set for this user and removed again (lab-only registry value)', a1.ok && a1.v.autostart && had && a0.ok && !a0.v.autostart && !regHas(), `${had} ${regHas()}`)

@@ -8,6 +8,29 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::WebviewWindow;
 
 static KIOSK: AtomicBool = AtomicBool::new(false);
+/// Closing always ends the process. Seen on rc.9 after a night of sleep: the window was gone but the main thread never came back,
+/// and the leftover process kept the database lock, so the register would not open again. A normal close is over long before this
+/// fires. It waits for the runtime (an operation being written) for a bounded time; SQLite transactions survive the end anyway.
+pub fn exit_guard(app: &tauri::AppHandle) {
+    #[cfg(windows)] {
+        use std::time::Duration;
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(4));
+            let rt = tauri::Manager::try_state::<std::sync::Mutex<crate::runtime::Runtime>>(&app);
+            let mut held = None;
+            for _ in 0..30 {
+                held = rt.as_ref().and_then(|m| m.try_lock().ok());
+                if held.is_some() { break; }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            // Not process::exit: its DLL shutdown can wait on the same stuck thread.
+            unsafe { use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess}; TerminateProcess(GetCurrentProcess(), 0); }
+            drop(held);
+        });
+    }
+    #[cfg(not(windows))] let _ = app;
+}
 pub fn kiosk_on() -> bool { KIOSK.load(Ordering::Relaxed) }
 
 fn fullscreen(w: &tauri::WebviewWindow, on: bool) -> Result<(), String> {
@@ -199,7 +222,7 @@ pub fn shell_update_apply(window: WebviewWindow, app: tauri::AppHandle, rt: Rt, 
         // rc.4 A-2 handoff: the register leaves so the installer finds the executable released (its hook waits for that)
         // instead of having to shut a running register down. The pause only lets this answer reach the screen.
         let h = app.clone();
-        std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(400)); h.exit(0) });
+        std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(400)); exit_guard(&h); h.exit(0) });
     }
     #[cfg(not(windows))] { return Err("UPDATE_UNSUPPORTED_PLATFORM".into()); }
     #[allow(unreachable_code)] Ok(json!({ "ok": true, "version": m["version"], "launched": true }))

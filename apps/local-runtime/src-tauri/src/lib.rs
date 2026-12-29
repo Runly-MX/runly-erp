@@ -83,7 +83,10 @@ pub fn run() {
             // Kiosk: the window cannot be closed from the keyboard or the title bar; a supervisor leaves kiosk first.
             if let (true, tauri::WindowEvent::CloseRequested { api, .. }) = (w.label() == "main" && shell_cmd::kiosk_on(), e) { api.prevent_close(); return; }
             if w.label() == "main" && matches!(e, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
+                shell_cmd::exit_guard(w.app_handle());
                 if let Some(c) = w.app_handle().get_webview_window(display::LABEL) { let _ = c.destroy(); }
+                // Lab builds only: reproduces the main thread that never returns from the close.
+                if net::LAB_OVERRIDES && std::env::var("RUNLY_LR_LAB_STUCK_EXIT").as_deref() == Ok("1") { loop { std::thread::park(); } }
             }
         })
         .invoke_handler(tauri::generate_handler![

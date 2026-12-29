@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const TAURI_DIR = join(ROOT, 'src-tauri')
 const TAURI_CLI = resolve(ROOT, '../desktop/node_modules/.bin', process.platform === 'win32' ? 'tauri.CMD' : 'tauri')
-const LAB_STRINGS = ['RUNLY_LR_UPDATE_SILENT', 'RUNLY_LR_DATA_DIR', 'RUNLY_LR_LAB_CA_PEM', 'RUNLY_LR_FAULT', 'RUNLY_LR_CLOCK_OFFSET_MS', 'RUNLY_LR_PRINT_FAULT', 'RUNLY_LR_PRINT_OUTPUT_DIR', 'RUNLY_LR_EXPORT_DIR', '.runly-lab-owner']
+const LAB_STRINGS = ['RUNLY_LR_UPDATE_SILENT', 'RUNLY_LR_LAB_STUCK_EXIT', 'RUNLY_LR_DATA_DIR', 'RUNLY_LR_LAB_CA_PEM', 'RUNLY_LR_FAULT', 'RUNLY_LR_CLOCK_OFFSET_MS', 'RUNLY_LR_PRINT_FAULT', 'RUNLY_LR_PRINT_OUTPUT_DIR', 'RUNLY_LR_EXPORT_DIR', '.runly-lab-owner']
 
 const args = process.argv.slice(2)
 const variant = args[0]

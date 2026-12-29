@@ -10,7 +10,7 @@ import { runly } from '../../../lib/runly.js'
 import PosListPage, { POS_CARD, POS_ROW_BUTTON } from '../components/PosListPage.jsx'
 import OrderDetailDialog from './components/OrderDetailDialog.jsx'
 import { classifyPosReadError } from './lib/retailErrors.js'
-import { ORDER_STATUS_META, formatMoney } from './lib/retailRules.js'
+import { ORDER_STATUS_META, deviceSaleLabel, formatMoney } from './lib/retailRules.js'
 
 const PAGE_SIZE = 25
 const NO_FILTERS = { outletId: '', experience: '', status: '', from: '', to: '' }
@@ -110,7 +110,7 @@ function RetailOrdersView() {
                 o.folioText ? `folio ${o.folioText}` : o.receiptNumber ? `comprobante #${o.receiptNumber}` : null,
                 o.experience === 'RESTAURANT' ? o.waiterName : null,
                 outlets.length > 1 ? outlets.find((x) => x.id === o.outletId)?.name : null,
-                o.source === 'OFFLINE_DEVICE' ? `registrada sin conexión, recibida ${when(o.importedAt)}` : null,
+                deviceSaleLabel(o, when),
               ].filter(Boolean).join(' · ')
               return (
                 <li key={o.id}>

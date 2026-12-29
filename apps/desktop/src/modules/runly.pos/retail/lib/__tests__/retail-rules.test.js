@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activeLines, changePreview, grossPrice, itemCount, keypadAmount, orderKey, productInitials, quantitiesByProduct, selectionKey, tenderSuggestions, toMoneyString } from '../retailRules.js'
+import { activeLines, changePreview, deviceSaleLabel, grossPrice, itemCount, keypadAmount, orderKey, productInitials, quantitiesByProduct, selectionKey, tenderSuggestions, toMoneyString } from '../retailRules.js'
 import { classifyPosError } from '../retailErrors.js'
 
 test('cash preview: owed 100, received 200 → change 100 (applied stays 100)', () => {
@@ -76,4 +76,11 @@ test('tiles and lines show the price the customer pays', () => {
   assert.equal(grossPrice('20.00', '16.0000', true), '20.00')
   assert.equal(grossPrice('20.00', '0', false), '20.00')
   assert.equal(grossPrice(null, '16', false), null)
+})
+
+test('a sale of an installed register only shows its arrival when it came late', () => {
+  const sale = (importedAt, source = 'OFFLINE_DEVICE') => deviceSaleLabel({ source, openedAt: '2026-12-29T13:52:00Z', importedAt }, () => 'X')
+  assert.equal(sale('2026-12-29T13:52:30Z'), 'caja instalada')
+  assert.equal(sale('2026-12-29T15:00:00Z'), 'caja instalada, recibida X')
+  assert.equal(sale(null, 'WEB'), null)
 })

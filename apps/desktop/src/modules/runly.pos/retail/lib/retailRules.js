@@ -96,6 +96,13 @@ export function itemCount(order) {
   return activeLines(order).reduce((n, line) => n + Number(line.quantity || 0), 0)
 }
 
+// Every sale of an installed register arrives by sync, with internet or without it: only a late arrival is worth its date.
+export function deviceSaleLabel(order, when) {
+  if (order.source !== 'OFFLINE_DEVICE') return null
+  const late = new Date(order.importedAt) - new Date(order.openedAt) > 5 * 60_000
+  return late ? `caja instalada, recibida ${when(order.importedAt)}` : 'caja instalada'
+}
+
 export const ORDER_STATUS_META = {
   DRAFT: { label: 'Sin cobrar', tone: 'neutral' },
   OPEN: { label: 'Sin cobrar', tone: 'neutral' },

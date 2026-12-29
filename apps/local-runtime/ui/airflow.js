@@ -168,7 +168,7 @@
         h('span.tile-art', {}, pics.has(it.imageRef) ? h('img.pic.tile-pic', { src: pics.get(it.imageRef), alt: '', attrs: { loading: 'lazy', decoding: 'async' } }) : monogram(it.name, it.categoryName), q ? h('b.tile-qty', {}, q) : null, promo ? h('em', { title: promo.name ?? '' }, promo.label) : null),
         h('span.tile-name', {}, it.name), h('span.tile-size', {}, size), h('span.tile-price', {}, priceText(it)))
     }))
-    $('gridMore').replaceChildren(...(!items.length ? [window.RunlyPosUI.empty('package', 'Sin productos en esta caja', 'Cuando la tienda publique su catálogo y la caja se sincronice, los productos aparecen aquí.')]
+    $('gridMore').replaceChildren(...(!items.length ? [window.RunlyPosUI.empty('package', 'Ningún producto está a la venta en esta sucursal', 'En Runly abre Catálogo, entra a cada producto y activa «Disponible en punto de venta». Aparecerá aquí en uno o dos minutos.')]
       : next ? [h('p.sub', {}, `Mostrando ${items.length} productos. Busca por nombre o código para encontrar cualquier otro.`), btn('Mostrar más productos', () => loadCatalog(true), { icon: 'plus' })]
         : !list.length ? [window.RunlyPosUI.empty('search-x', 'Nada en esta categoría', 'Elige otra categoría o busca por nombre.')] : []))
   }
