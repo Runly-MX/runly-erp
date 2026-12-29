@@ -1,7 +1,7 @@
 # Runly POS 0.11.0-rc.11: candidate
 
 Date: 2026-12-29. Everything in `docs/RUNLY_POS_RC10_CANDIDATE.md` applies; this lists only what changes from rc.10. No migration.
-Production and pilot stay **NO APTO**: B3-19 step 7 and physical devices are open.
+Production and pilot stay **NO APTO**: physical devices are open. B3-19 is closed for a register without a local Edge.
 
 ## Changes
 - **Register, closing:** closing the window always ends the process, within about 7 s. On rc.9, after the PC slept for 7 hours, the
@@ -29,5 +29,11 @@ No Android build: the closing change is Windows only.
 | B3-19 short form, dedicated account, WebView2 of this PC | **PASO**: 2 of 2 out without the rule, 0 of 2 with it (`ERR_NETWORK_ACCESS_DENIED`) |
 | Till close of the first real session (rc.10) | expected 2.32, counted 2.32, difference 0 |
 
-B3-19 ran on a lab build of rc.10 that already had the closing change; the rule acts on WebView2, not on the register version.
+That run used a lab build of rc.10. The full form ran later the same day on the rc.11 lab build, as the dedicated account: **PASO** in its
+three parts. With the rule on, WebView2 could not leave, the register's own process reached the internet, and it linked, sold with and
+without network and delivered both sales. The rule removed itself. Still open there: a sale against a local Edge with the rule on, and the
+rule is not installed for daily use on any PC.
+
+Installed over rc.10 on the owner's PC: link and PINs kept, nothing pending, the till close delivered (4 operations accepted, 0 to
+review), and the window closes its process.
 Not run on rc.11: refund, tender, receipt, relink, setup, scan, Edge and device labs, a real night of sleep, physical devices.
