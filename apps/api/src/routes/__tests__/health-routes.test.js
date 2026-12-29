@@ -13,7 +13,7 @@ test('health preserves its payload and remains live without consulting readiness
   const response = await app.request('/health');
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
-  assert.deepEqual(await response.json(), { ok: true, name: 'Runly API', time: '2026-10-13T12:00:00.000Z', localTime: 'fixture-local', timeZone: 'UTC' });
+  assert.deepEqual(await response.json(), { ok: true, name: 'Runly API', build: process.env.RUNLY_BUILD_SHA || 'dev', time: '2026-10-13T12:00:00.000Z', localTime: 'fixture-local', timeZone: 'UTC' });
 });
 
 test('readiness HTTP reports healthy, failed DB, timeout and incomplete runtime without details', async () => {
