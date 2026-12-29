@@ -28,6 +28,12 @@ Limites conocidos:
 - El candidato rc.6: producto `apps\local-runtime\dist\product-0.11.0-rc.6\Runly POS_0.11.0-rc.6_x64-setup.exe` y, para la medicion,
   el ejecutable de laboratorio `apps\local-runtime\dist\lab-0.11.0-rc.6\runly_local_runtime.exe` (solo laboratorio, no se instala).
 
+## Forma corta (pasos 2 a 6 en un doble clic)
+Con la cuenta dedicada ya creada (paso 1), desde tu sesion normal abre `apps\local-runtime\scripts\Prueba de bloqueo.cmd`. Pide permiso de
+administrador y, una vez, la contrasena de `RunlyPOS`; mide 20 minutos sin regla y 20 con regla como esa cuenta, retira la regla y escribe
+el resultado (`PASO`, `NO PASO` o `SIN CONCLUSION`) en `Documentos publicos\RunlyPOS-B319\<fecha>`. Usa el laboratorio mas reciente de `dist`.
+Los pasos 7 y 8 no estan incluidos. Ensayado 2026-12-28 solo el tramo de medicion, con la cuenta normal; el cambio de cuenta y las reglas no.
+
 ## Procedimiento
 En los comandos, `<repo>` es la ruta del repositorio y `<node>` la ruta anotada de node.
 
