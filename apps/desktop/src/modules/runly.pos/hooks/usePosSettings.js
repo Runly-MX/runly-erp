@@ -30,18 +30,17 @@ export function useUpdatePosSettings() {
     mutationFn: (data) => runly.pos.updateSettings(data, token),
     onMutate: () => ({ toastId: toast.loading('Guardando configuración...') }),
     onSuccess: (result, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Configuración guardada')
+      toast.success('Configuración guardada', { id: ctx?.toastId })
       qc.setQueryData(['pos','settings',companyId,token],result)
       qc.invalidateQueries({ queryKey: ['pos', 'settings'] })
       // The business mode is applied to every outlet: sidebar and register follow it.
       qc.invalidateQueries({ queryKey: ['pos', 'outlets'] })
+      qc.invalidateQueries({ queryKey: ['pos', 'places'] })
       qc.invalidateQueries({ queryKey: ['pos-nav-modes'] })
       qc.invalidateQueries({ queryKey: ['pos-retail-context'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al guardar')
+      toast.error(err?.message ?? 'Error al guardar', { id: ctx?.toastId })
     },
   })
 }
@@ -64,15 +63,14 @@ export function useCreatePosOutlet() {
     mutationFn: (data) => runly.pos.createOutlet(data, token),
     onMutate: () => ({ toastId: toast.loading('Creando sucursal...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Sucursal creada')
+      toast.success('Sucursal creada', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'outlets'] })
+      qc.invalidateQueries({ queryKey: ['pos', 'places'] })
       qc.invalidateQueries({ queryKey: ['pos-nav-modes'] })
       qc.invalidateQueries({ queryKey: ['pos-retail-context'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al crear sucursal')
+      toast.error(err?.message ?? 'Error al crear sucursal', { id: ctx?.toastId })
     },
   })
 }
@@ -84,15 +82,14 @@ export function useUpdatePosOutlet() {
     mutationFn: ({ id, ...data }) => runly.pos.updateOutlet(id, data, token),
     onMutate: () => ({ toastId: toast.loading('Guardando sucursal...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Sucursal actualizada')
+      toast.success('Sucursal actualizada', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'outlets'] })
+      qc.invalidateQueries({ queryKey: ['pos', 'places'] })
       qc.invalidateQueries({ queryKey: ['pos-nav-modes'] })
       qc.invalidateQueries({ queryKey: ['pos-retail-context'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al guardar sucursal')
+      toast.error(err?.message ?? 'Error al guardar sucursal', { id: ctx?.toastId })
     },
   })
 }
@@ -113,15 +110,14 @@ export function useCreatePosTerminal() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data) => runly.pos.createTerminal(data, token),
-    onMutate: () => ({ toastId: toast.loading('Creando terminal...') }),
+    onMutate: () => ({ toastId: toast.loading('Creando caja...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Terminal creada')
+      toast.success('Caja creada', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'terminals'] })
+      qc.invalidateQueries({ queryKey: ['pos', 'places'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al crear terminal')
+      toast.error(err?.message ?? 'No se pudo crear la caja', { id: ctx?.toastId })
     },
   })
 }
@@ -131,15 +127,14 @@ export function useUpdatePosTerminal() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, ...data }) => runly.pos.updateTerminal(id, data, token),
-    onMutate: () => ({ toastId: toast.loading('Guardando terminal...') }),
+    onMutate: () => ({ toastId: toast.loading('Guardando caja...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Terminal actualizada')
+      toast.success('Caja actualizada', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'terminals'] })
+      qc.invalidateQueries({ queryKey: ['pos', 'places'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al guardar terminal')
+      toast.error(err?.message ?? 'No se pudo guardar la caja', { id: ctx?.toastId })
     },
   })
 }
@@ -160,15 +155,14 @@ export function useCreatePosPaymentMethod() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data) => runly.pos.createPaymentMethod(data, token),
-    onMutate: () => ({ toastId: toast.loading('Creando método de pago...') }),
+    onMutate: () => ({ toastId: toast.loading('Agregando forma de pago...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Método de pago creado')
+      toast.success('Forma de pago agregada', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'payment-methods'] })
+      qc.invalidateQueries({ queryKey: ['pos', 'places'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al crear método de pago')
+      toast.error(err?.message ?? 'No se pudo agregar', { id: ctx?.toastId })
     },
   })
 }
@@ -180,13 +174,12 @@ export function useUpdatePosPaymentMethod() {
     mutationFn: ({ id, ...data }) => runly.pos.updatePaymentMethod(id, data, token),
     onMutate: () => ({ toastId: toast.loading('Guardando...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Método de pago actualizado')
+      toast.success('Forma de pago actualizada', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'payment-methods'] })
+      qc.invalidateQueries({ queryKey: ['pos', 'places'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al actualizar')
+      toast.error(err?.message ?? 'No se pudo guardar', { id: ctx?.toastId })
     },
   })
 }
@@ -209,13 +202,11 @@ export function useCreatePosStation() {
     mutationFn: (data) => runly.pos.createStation(data, token),
     onMutate: () => ({ toastId: toast.loading('Creando estación...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Estación creada')
+      toast.success('Estación creada', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'stations'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al crear estación')
+      toast.error(err?.message ?? 'Error al crear estación', { id: ctx?.toastId })
     },
   })
 }
@@ -227,13 +218,11 @@ export function useUpdatePosStation() {
     mutationFn: ({ id, ...data }) => runly.pos.updateStation(id, data, token),
     onMutate: () => ({ toastId: toast.loading('Guardando estación...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Estación actualizada')
+      toast.success('Estación actualizada', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'stations'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al guardar estación')
+      toast.error(err?.message ?? 'Error al guardar estación', { id: ctx?.toastId })
     },
   })
 }

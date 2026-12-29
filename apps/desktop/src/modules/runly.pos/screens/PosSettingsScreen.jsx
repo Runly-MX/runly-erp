@@ -10,6 +10,7 @@ import PosDomainsTab from '../components/PosDomainsTab.jsx'
 import { useCan } from '../../../auth/useCan.js'
 import PosBookingsLinkPanel from '../components/PosBookingsLinkPanel.jsx'
 import PrintPolicyTab from '../components/PrintPolicyTab.jsx'
+import AppearanceTab from '../admin/AppearanceTab.jsx'
 import GeneralTab from '../admin/GeneralTab.jsx'
 import OutletsTab from '../admin/OutletsTab.jsx'
 import PaymentMethodsTab from '../admin/PaymentMethodsTab.jsx'
@@ -36,7 +37,7 @@ function PosSettingsView() {
     { id: 'impresion', icon: Printer, title: 'Impresión', text: 'Cuándo se imprime el ticket', body: <PrintPolicyTab /> },
     // Like Asistencia's kiosks: each register opens apart at /app/p/pos/<link>, outside the ERP.
     { id: 'enlaces', icon: Link2, title: 'Cajas por enlace', text: 'Cobrar desde una tableta con PIN', body: <PosDeviceAccess /> },
-    { id: 'apariencia', icon: Palette, title: 'Apariencia', text: 'El color de tu punto de venta', body: <GeneralTab part="look" /> },
+    { id: 'apariencia', icon: Palette, title: 'Apariencia', text: 'Tu logo y tu color', body: <AppearanceTab /> },
     canManage && { id: 'dominios', icon: Globe, title: 'Dominios', text: 'Tu propia dirección web', body: <PosDomainsTab /> },
     { id: 'impuestos', icon: Percent, title: 'Impuestos', text: 'La tasa que se aplica', body: <GeneralTab part="advanced" /> },
   ].filter(Boolean)

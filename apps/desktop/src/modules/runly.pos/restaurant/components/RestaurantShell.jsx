@@ -5,6 +5,7 @@ import { Lock, Repeat, Settings2, Store } from 'lucide-react'
 import { useAuth } from '../../../../auth/AuthProvider.jsx'
 import { useActiveCompany } from '../../../../company/ActiveCompanyProvider'
 import PosContextGate from '../../retail/components/PosContextGate.jsx'
+import PosBrandMark from '../../components/PosBrandMark.jsx'
 import { PosViewToggle } from '../../components/PosThemeScope.jsx'
 import ConnectionPill from '../../components/ConnectionPill.jsx'
 import { useOnline } from '../../hooks/useOnline.js'
@@ -21,7 +22,7 @@ const CAJA_PATH = '/app/m/runly.pos/pos/caja'
 export default function RestaurantShell({ title, requires, nav, children, actions }) {
   const { session: auth, userProfile } = useAuth()
   const token = auth?.access_token
-  const { activeCompanyId } = useActiveCompany()
+  const { activeCompanyId, activeCompany } = useActiveCompany()
   const online = useOnline()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -78,6 +79,7 @@ export default function RestaurantShell({ title, requires, nav, children, action
   return (
     <div className="flex h-full min-h-0 flex-col bg-[hsl(var(--background))]">
       <header className="flex min-h-14 flex-wrap items-center gap-x-3 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] pl-3 pr-2 sm:pl-4 sm:pr-3">
+        <PosBrandMark logoUrl={activeCompany?.logoUrl} className="max-sm:hidden" />
         <div className="min-w-0 py-2">
           <h1 className="truncate text-base font-bold text-[hsl(var(--foreground))]">{title}{outlet ? ` · ${outlet.name}` : ''}</h1>
           {userProfile?.displayName && <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{userProfile.displayName}</p>}

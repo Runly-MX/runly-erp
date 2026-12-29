@@ -7,7 +7,7 @@ const ZONE_OPTIONS = ZONES.map((z) => ({ value: z, label: z.replace(/_/g, ' ') }
 
 const NO_STATION = '__none__'
 
-export default function OutletFlagsFields({ value, onChange, stations = [] }) {
+export default function OutletFlagsFields({ value, onChange, stations = [], restaurant = true }) {
   const set = (patch) => onChange({ ...value, ...patch })
 
   return (
@@ -22,6 +22,8 @@ export default function OutletFlagsFields({ value, onChange, stations = [] }) {
         searchPlaceholder="Buscar zona, por ejemplo Mexico City"
         hint="Las reservas y citas de esta sucursal se muestran y calculan con esta zona."
       />
+      {/* A shop has no tables or kitchen: nothing below applies to it. */}
+      {restaurant && (<>
       <SwitchField touchTarget
         id="outlet-allow-table-charge"
         label="Permitir cobro en mesa"
@@ -55,6 +57,7 @@ export default function OutletFlagsFields({ value, onChange, stations = [] }) {
         checked={Boolean(value.kitchenPrintEnabled)}
         onChange={(checked) => set({ kitchenPrintEnabled: checked })}
       />
+      </>)}
     </div>
   )
 }

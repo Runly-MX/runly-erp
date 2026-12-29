@@ -60,6 +60,11 @@ export const setupSchema = z.object({
   terminalName: z.string().trim().min(1).max(160),
 }).strict();
 
+export const removePlaceSchema = z.object({
+  immediate: z.boolean().optional(),
+  confirmation: z.string().max(200).optional(),
+}).strict();
+
 export const createOutletSchema = z.object({
   name: z.string().min(1).max(160),
   code: optionalNullableText(40),
@@ -232,7 +237,7 @@ export const paymentMethodKindSchema = z.enum(["CASH", "CARD", "TRANSFER"]);
 
 export const createPaymentMethodSchema = z.object({
   name: z.string().min(1).max(100),
-  code: z.string().min(1).max(50),
+  code: z.string().min(1).max(50).optional(), // internal; generated when missing
   kind: paymentMethodKindSchema,
   requiresReference: z.boolean().optional(),
   enabled: z.boolean().optional(),

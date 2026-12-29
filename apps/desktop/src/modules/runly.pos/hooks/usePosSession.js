@@ -59,13 +59,11 @@ export function useOpenPosSession() {
     mutationFn: (data) => runly.pos.openSession(data, token),
     onMutate: () => ({ toastId: toast.loading('Abriendo caja...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Caja abierta')
+      toast.success('Caja abierta', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'sessions'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al abrir caja')
+      toast.error(err?.message ?? 'Error al abrir caja', { id: ctx?.toastId })
     },
   })
 }
@@ -77,14 +75,12 @@ export function useClosePosSession() {
     mutationFn: ({ id, ...data }) => runly.pos.closeSession(id, data, token),
     onMutate: () => ({ toastId: toast.loading('Cerrando caja...') }),
     onSuccess: (_, vars, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Caja cerrada')
+      toast.success('Caja cerrada', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'sessions'] })
       qc.invalidateQueries({ queryKey: ['pos', 'sessions', 'detail', vars.id] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al cerrar caja')
+      toast.error(err?.message ?? 'Error al cerrar caja', { id: ctx?.toastId })
     },
   })
 }
@@ -96,14 +92,12 @@ export function useAddCashMovement() {
     mutationFn: ({ sessionId, ...data }) => runly.pos.addCashMovement(sessionId, data, token),
     onMutate: () => ({ toastId: toast.loading('Registrando movimiento...') }),
     onSuccess: (_, vars, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Movimiento registrado')
+      toast.success('Movimiento registrado', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'sessions', vars.sessionId] })
       qc.invalidateQueries({ queryKey: ['pos', 'sessions'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al registrar movimiento')
+      toast.error(err?.message ?? 'Error al registrar movimiento', { id: ctx?.toastId })
     },
   })
 }

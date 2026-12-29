@@ -15,7 +15,7 @@ export const OPERATOR_PREFIX = "posop.";
 
 const fail = (message, status, code) => { throw Object.assign(new PosServiceError(message, status), { code }); };
 
-export function createPosDeviceService({ prisma, secret = process.env.POS_DEVICE_SECRET || process.env.JWT_SECRET || process.env.SUPABASE_JWT_SECRET, now = () => Date.now() }) {
+export function createPosDeviceService({ prisma, secret = process.env.POS_DEVICE_SECRET || process.env.JWT_SECRET || process.env.SUPABASE_JWT_SECRET, now = () => Date.now(), resolveLogoUrl = async () => null }) {
   const checks = new Map(); // linkId -> { at, pairedAt } (revocation checked at most every 30 s)
 
   const hmac = (value) => createHmac("sha256", secret).update(value).digest("base64url");
@@ -26,7 +26,7 @@ export function createPosDeviceService({ prisma, secret = process.env.POS_DEVICE
   async function list({ companyId }) {
     const scoped = requireCompanyId(companyId);
     const rows = await prisma.posDeviceLink.findMany({
-      where: { companyId: scoped, revokedAt: null },
+      where: { companyId: scoped, revokedAt: null, terminal: { deletesAt: null, outlet: { deletesAt: null } } },
       include: { terminal: { select: { name: true, outlet: { select: { name: true } } } } },
       orderBy: { createdAt: "asc" },
     });
@@ -122,19 +122,21 @@ export function createPosDeviceService({ prisma, secret = process.env.POS_DEVICE
 
   // ── Public (device) ──────────────────────────────────────────────────────
   async function byLink(linkToken) {
-    const row = linkToken ? await prisma.posDeviceLink.findUnique({ where: { linkToken: String(linkToken) } }) : null;
-    if (!row || row.revokedAt) fail("Este enlace de caja no existe o fue desactivado.", 404, "LINK_NOT_FOUND");
+    const row = linkToken ? await prisma.posDeviceLink.findUnique({ where: { linkToken: String(linkToken) }, include: { terminal: { select: { deletesAt: true, outlet: { select: { deletesAt: true } } } } } }) : null;
+    if (!row || row.revokedAt || row.terminal?.deletesAt || row.terminal?.outlet?.deletesAt) fail("Este enlace de caja no existe o fue desactivado.", 404, "LINK_NOT_FOUND");
     return row;
   }
 
   async function info(linkToken) {
     const row = await byLink(linkToken);
-    const [terminal, company, settings] = await Promise.all([
+    const [terminal, company, settings, branding] = await Promise.all([
       prisma.posTerminal.findFirst({ where: { id: row.terminalId }, select: { id: true, name: true, outletId: true, outlet: { select: { name: true } } } }),
       prisma.company.findUnique({ where: { id: row.companyId }, select: { name: true } }),
       prisma.posSettings.findUnique({ where: { companyId: row.companyId }, select: { accentColor: true } }),
+      prisma.brandingConfig.findUnique({ where: { companyId: row.companyId }, select: { logoFileId: true } }),
     ]);
-    return { name: row.name, companyName: company?.name ?? null, terminalName: terminal?.name ?? null, outletName: terminal?.outlet?.name ?? null, paired: Boolean(row.deviceTokenHash), accentColor: settings?.accentColor ?? null };
+    return { name: row.name, companyName: company?.name ?? null, terminalName: terminal?.name ?? null, outletName: terminal?.outlet?.name ?? null, paired: Boolean(row.deviceTokenHash), accentColor: settings?.accentColor ?? null,
+      logoUrl: branding?.logoFileId ? await resolveLogoUrl(branding.logoFileId) : null };
   }
 
   async function pair(linkToken, label) {

@@ -37,6 +37,7 @@ const exceptions = new Map([
   ['runly.lms/hooks/useLmsCertPdf.js', 'Signed certificate download'],
   ['runly.lms/lib/directUpload.js', 'Presigned storage upload URL'],
   ['runly.notes/lib/noteImageAccess.js', 'Note media: explicit active company header, or the public slug route without credentials'],
+  ['runly.pos/hooks/useConnection.js', 'Public health check, no credentials or company data'],
   ['runly.studio/components/DesignEditor.jsx', 'Signed asset URL download'],
   ['runly.studio/components/editor/image/useImageTools.js', 'Signed asset URL download'],
   ['runly.studio/lib/fabric-adapter.js', 'Signed asset URL download'],

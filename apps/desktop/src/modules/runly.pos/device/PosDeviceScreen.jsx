@@ -7,11 +7,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, EmptyState, Skeleton, cn } from '@runly/ui'
-import { Delete, Link2Off, LogIn, Store } from 'lucide-react'
+import { Delete, Link2Off, LogIn } from 'lucide-react'
 import { AuthContext } from '../../../auth/AuthProvider.jsx'
 import { ActiveCompanyContext } from '../../../company/ActiveCompanyProvider'
 import { runly, setActiveCompanyId } from '../../../lib/runly.js'
 import { RetailCajaView } from '../retail/RetailCajaScreen.jsx'
+import PosBrandMark from '../components/PosBrandMark.jsx'
 import PosThemeScope from '../components/PosThemeScope.jsx'
 import { selectionKey } from '../retail/lib/retailRules.js'
 
@@ -42,7 +43,7 @@ export default function PosDeviceScreen() {
   else if (!deviceToken) body = <PairingCard link={link} info={info.data.data} onPaired={async (token) => { write(localStorage, deviceKey, token); await info.refetch(); setDeviceToken(token) }} />
   else if (!operator) body = <PinPad link={link} info={info.data.data} deviceToken={deviceToken} onSignIn={signIn} onDeviceRejected={forgetDevice} />
   const accent = info.data?.data?.accentColor ?? null
-  if (operator && deviceToken && info.data) return <DeviceRegister operator={operator} onSignOut={signOut} accent={accent} />
+  if (operator && deviceToken && info.data) return <DeviceRegister operator={operator} onSignOut={signOut} accent={accent} logoUrl={info.data.data?.logoUrl ?? null} />
 
   return <PosThemeScope className="min-h-dvh px-4 py-8" accent={accent}>{body}</PosThemeScope>
 }
@@ -50,7 +51,7 @@ export default function PosDeviceScreen() {
 function Header({ info, subtitle }) {
   return (
     <div className="flex flex-col items-center gap-2 text-center">
-      <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-(--brand-primary) text-(--brand-primary-foreground)"><Store className="h-8 w-8" aria-hidden="true" /></span>
+      <PosBrandMark logoUrl={info.logoUrl} size="lg" />
       <p className="text-sm font-medium text-[hsl(var(--muted-foreground))]">{info.companyName}</p>
       <h1 className="text-2xl font-bold text-[hsl(var(--foreground))]">{info.outletName ? `${info.outletName} · ` : ''}{info.terminalName ?? info.name}</h1>
       {subtitle && <p className="max-w-xs text-sm text-[hsl(var(--muted-foreground))]">{subtitle}</p>}
@@ -174,7 +175,7 @@ function PinPad({ link, info, deviceToken, onSignIn, onDeviceRejected }) {
 }
 
 // The regular register with the cashier's session and company provided here.
-function DeviceRegister({ operator, onSignOut, accent }) {
+function DeviceRegister({ operator, onSignOut, accent, logoUrl }) {
   const queryClient = useQueryClient()
   const { companyId, profile, operatorToken } = operator
   // Before the first render: every request must carry this company.
@@ -196,7 +197,7 @@ function DeviceRegister({ operator, onSignOut, accent }) {
     userProfile: { ...profile, isAdmin: false, permissions: [] },
     loading: false,
   }), [operatorToken, profile])
-  const company = useMemo(() => ({ activeCompanyId: companyId, companies: [], setActiveCompany: () => {}, getActiveCompanyId: () => companyId }), [companyId])
+  const company = useMemo(() => ({ activeCompanyId: companyId, activeCompany: { id: companyId, logoUrl }, companies: [], setActiveCompany: () => {}, getActiveCompanyId: () => companyId }), [companyId, logoUrl])
 
   return (
     <AuthContext.Provider value={auth}>

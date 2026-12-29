@@ -78,14 +78,12 @@ export function useUpdatePosFloor() {
     mutationFn: ({ id, ...data }) => runly.pos.updateFloor(id, data, token),
     onMutate: () => ({ toastId: toast.loading('Guardando plano...') }),
     onSuccess: (_, vars, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Plano actualizado')
+      toast.success('Plano actualizado', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'floors'] })
       qc.invalidateQueries({ queryKey: ['pos', 'floors', 'detail', vars.id] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al actualizar plano')
+      toast.error(err?.message ?? 'Error al actualizar plano', { id: ctx?.toastId })
     },
   })
 }
@@ -97,13 +95,11 @@ export function useCreatePosFloor() {
     mutationFn: (data) => runly.pos.createFloor(data, token),
     onMutate: () => ({ toastId: toast.loading('Creando plano...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Plano creado')
+      toast.success('Plano creado', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'floors'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al crear plano')
+      toast.error(err?.message ?? 'Error al crear plano', { id: ctx?.toastId })
     },
   })
 }
@@ -115,14 +111,12 @@ export function useSaveFloorLayout() {
     mutationFn: ({ id, elements }) => runly.pos.saveFloorLayout(id, { elements }, token),
     onMutate: () => ({ toastId: toast.loading('Guardando plano...') }),
     onSuccess: (_, vars, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Plano guardado')
+      toast.success('Plano guardado', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'floors', 'detail', vars.id] })
       qc.invalidateQueries({ queryKey: ['pos', 'tables'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al guardar plano')
+      toast.error(err?.message ?? 'Error al guardar plano', { id: ctx?.toastId })
     },
   })
 }
@@ -134,14 +128,12 @@ export function usePublishFloor() {
     mutationFn: (id) => runly.pos.publishFloor(id, token),
     onMutate: () => ({ toastId: toast.loading('Publicando plano...') }),
     onSuccess: (_, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.success('Plano publicado como activo')
+      toast.success('Plano publicado como activo', { id: ctx?.toastId })
       qc.invalidateQueries({ queryKey: ['pos', 'floors'] })
       qc.invalidateQueries({ queryKey: ['pos', 'tables'] })
     },
     onError: (err, __, ctx) => {
-      toast.dismiss(ctx?.toastId)
-      toast.error(err?.message ?? 'Error al publicar plano')
+      toast.error(err?.message ?? 'Error al publicar plano', { id: ctx?.toastId })
     },
   })
 }

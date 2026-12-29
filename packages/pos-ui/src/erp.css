@@ -10,7 +10,7 @@ html[data-airflow], .pos-theme {
   font-family: "SN Pro", system-ui, sans-serif;
   --brand-primary: var(--pos-accent, #2563eb); --brand-primary-hover: var(--pos-accent-hover, #1d4fd0);
   --brand-primary-foreground: var(--pos-accent-foreground, #fff); --brand-primary-text: var(--pos-accent-text, #1d4fd0);
-  --brand-primary-on-dark: var(--pos-accent-on-dark, #79a5ff); --brand-soft: #e6eefe;
+  --brand-primary-on-dark: var(--pos-accent-on-dark, #79a5ff); --brand-soft: var(--pos-accent-soft, #e6eefe);
   --background: 210 20% 96%; --foreground: 207 40% 13%;
   --card: 0 0% 100%; --card-foreground: 207 40% 13%; --popover: 0 0% 100%; --popover-foreground: 207 40% 13%;
   --muted: 210 18% 94%; --muted-foreground: 207 15% 37%; --accent: 210 18% 94%; --accent-foreground: 207 40% 13%;
@@ -22,7 +22,7 @@ html[data-airflow], .pos-theme {
 html.dark[data-airflow], .dark .pos-theme, .pos-theme.dark {
   --brand-primary: var(--pos-accent, #79a5ff); --brand-primary-hover: var(--pos-accent-on-dark, #a9c5ff);
   --brand-primary-foreground: var(--pos-accent-foreground, #071a3d); --brand-primary-text: var(--pos-accent-on-dark, #a9c5ff);
-  --brand-primary-on-dark: var(--pos-accent-on-dark, #79a5ff); --brand-soft: #1f3256;
+  --brand-primary-on-dark: var(--pos-accent-on-dark, #79a5ff); --brand-soft: var(--pos-accent-soft-dark, #1f3256);
   --background: 215 27% 8%; --foreground: 207 45% 95%;
   --card: 212 27% 14%; --card-foreground: 207 45% 95%; --popover: 212 27% 15%; --popover-foreground: 207 45% 95%;
   --muted: 211 25% 18%; --muted-foreground: 208 18% 71%; --accent: 211 25% 18%; --accent-foreground: 207 45% 95%;

@@ -66,7 +66,7 @@ export function PosViewToggle() {
   )
 }
 
-// pos-theme.css reads these and falls back to the orange when they are unset.
+// pos-theme.css reads these and falls back to the blue when they are unset.
 export function accentVars(accent) {
   const vars = accent ? deriveBrandVars(accent, { strictContrast: true }) : null
   if (!vars) return null
@@ -77,5 +77,7 @@ export function accentVars(accent) {
     '--pos-accent-text': vars['--brand-primary-text'],
     '--pos-accent-on-dark': vars['--brand-primary-on-dark'],
     '--pos-accent-ring': vars['--ring'],
+    '--pos-accent-soft': `color-mix(in srgb, ${vars['--brand-primary']} 11%, white)`,
+    '--pos-accent-soft-dark': `color-mix(in srgb, ${vars['--brand-primary']} 30%, #1a242e)`,
   }
 }

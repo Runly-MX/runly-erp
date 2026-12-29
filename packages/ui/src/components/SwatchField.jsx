@@ -20,7 +20,7 @@ export const DEFAULT_SWATCHES = [
  * SwatchField — pick an accent color from a small preset palette.
  * Replaces a raw <input type="color"> where only a themeable accent is needed.
  *
- * Props: label, value (hex), onChange(hex), swatches?, required, error, hint, className
+ * Props: label, value (hex), onChange(hex), swatches? (hex, or { value: hex, name } so each color is read by its name), required, error, hint, className
  */
 export function SwatchField({
   label,
@@ -37,7 +37,8 @@ export function SwatchField({
   return (
     <FieldWrapper label={label} labelFor={id} required={required} error={error} hint={hint}>
       <div className={cn("flex flex-wrap gap-2", className)} role="radiogroup" aria-label={label}>
-        {swatches.map((hex) => {
+        {swatches.map((swatch) => {
+          const { value: hex, name } = typeof swatch === "string" ? { value: swatch, name: swatch } : swatch;
           const active = String(value ?? "").toLowerCase() === hex.toLowerCase();
           return (
             <button
@@ -45,7 +46,8 @@ export function SwatchField({
               type="button"
               role="radio"
               aria-checked={active}
-              aria-label={hex}
+              aria-label={name}
+              title={name}
               disabled={disabled}
               onClick={() => onChange(hex)}
               className={cn(

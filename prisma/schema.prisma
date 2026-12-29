@@ -3544,6 +3544,7 @@ model PosOutlet {
   timezone            String? // IANA zone of the outlet (reservations, appointments)
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
+  deletesAt DateTime? @map("deletes_at") @db.Timestamptz(6) // future: recoverable until then; past: gone, kept for history
 
   terminals    PosTerminal[]
   sessions     PosSession[]
@@ -3568,6 +3569,7 @@ model PosTerminal {
   enabled   Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+  deletesAt DateTime? @map("deletes_at") @db.Timestamptz(6) // future: recoverable until then; past: gone, kept for history
 
   outlet   PosOutlet  @relation(fields: [outletId], references: [id], onDelete: Restrict)
   sessions PosSession[]
@@ -3645,6 +3647,7 @@ model PosPaymentMethod {
   enabled           Boolean  @default(true)
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
+  deletesAt DateTime? @map("deletes_at") @db.Timestamptz(6) // future: recoverable until then; past: gone, kept for history
 
   payments PosPayment[]
 

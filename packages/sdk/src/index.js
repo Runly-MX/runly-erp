@@ -1804,6 +1804,16 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
           headers: withAuthHeaders(token),
           body: JSON.stringify(data),
         }),
+      // Administración: branches ("outlets"), registers ("terminals") and "payment-methods", with what is off or recoverable.
+      places: {
+        list: (token) => request("/pos/places", { headers: withAuthHeaders(token) }),
+        deletion: (kind, id, token) =>
+          request(`/pos/places/${kind}/${encodeURIComponent(id)}/deletion`, { headers: withAuthHeaders(token) }),
+        remove: (kind, id, data, token) =>
+          request(`/pos/places/${kind}/${encodeURIComponent(id)}`, { method: "DELETE", headers: withAuthHeaders(token), body: JSON.stringify(data) }),
+        restore: (kind, id, token) =>
+          request(`/pos/places/${kind}/${encodeURIComponent(id)}/restore`, { method: "POST", headers: withAuthHeaders(token) }),
+      },
       listOutlets: (token) =>
         request("/pos/outlets", { headers: withAuthHeaders(token) }),
       createOutlet: (data, token) =>

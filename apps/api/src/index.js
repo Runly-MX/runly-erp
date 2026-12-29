@@ -392,7 +392,7 @@ function mapSetupError(err) {
 }
 
 // One instance: link resets/revocations clear the same cache the middleware reads.
-const posDeviceService = createPosDeviceService({ prisma });
+const posDeviceService = createPosDeviceService({ prisma, resolveLogoUrl: (fileId) => getSignedUrlByFileId(fileId, "card", { prisma, supabaseAdmin }).catch(() => null) });
 
 const authMiddleware = createAuthMiddleware({
   supabaseAdmin,

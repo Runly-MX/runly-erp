@@ -1,12 +1,28 @@
 ---
 viewKey: /app/m/runly.pos/pos/admin
-title: Administracion
-summary: Tu negocio, sus sucursales, cajas y formas de pago; lo de restaurante solo si lo necesitas.
+title: Administración
+summary: Tu negocio, sus sucursales, cajas, formas de pago, logo y color; y cómo eliminar lo que ya no usas.
 ---
-La configuracion del punto de venta, organizada en pestañas:
+Elige una sección de la lista. En el celular, cada una se abre en su propia pantalla.
 
-- **General**: datos del negocio, moneda e impuestos, y las sucursales. Cada sucursal es tienda, restaurante o mixta; ahi defines su pantalla de cocina, impresion de comandas, estacion por defecto, cobro en mesa y propinas. Tambien activas **Citas**.
-- **Cajas y pagos**: una terminal (caja) por punto de venta, con su color, y los metodos de pago (efectivo, tarjeta, transferencia...). Las inactivas no aparecen al abrir caja ni al cobrar.
-- **Cajas por enlace**: crea un enlace para una caja y abrelo en el dispositivo del mostrador; ahi aparece un codigo para que lo autorices. Puedes desactivar el enlace o restablecer el dispositivo, y administrar el **PIN de cajeros** (de 4 a 6 digitos, distinto para cada persona).
-- **Restaurante** (solo si alguna sucursal sirve mesas): mesas, estaciones de preparacion, modificadores de productos y el **Editor de planos** opcional para dibujar el salon.
-- **Avanzado**: ajustes poco frecuentes del punto de venta.
+- **Tu negocio**: si vendes como tienda, restaurante o los dos, y si usas **Citas** o propinas.
+- **Sucursales** y **Cajas**: los lugares donde vendes y dónde cobras en cada uno. Una apagada no se puede usar, pero sigue en la lista.
+- **Formas de pago**: con qué te pueden pagar.
+- **Restaurante** (solo si alguna sucursal sirve mesas): estaciones de preparación, modificadores y el plano opcional.
+- **Cajas por enlace**: cobra desde una tableta con PIN, sin entrar al ERP.
+- **Apariencia**: sube el logo de tu empresa, que aparece arriba en la caja, y elige el color. Verás cómo queda antes de guardarlo.
+
+## Eliminar una sucursal, una caja o una forma de pago
+
+Pulsa el bote de basura de su renglón y elige:
+
+- **En 7 días**: deja de usarse hoy y pasa a **Eliminadas**. Mientras no llegue su fecha puedes pulsar **Recuperar**.
+- **Ahora mismo**: escribe su nombre para confirmar. No se puede deshacer.
+
+Tus ventas, cortes y tickets anteriores se conservan siempre. Las existencias de una sucursal eliminada pasan a «Sin asignar» en Catálogo; si la recuperas, vuelve a asignarlas.
+
+Si algo lo impide (una caja abierta, una cuenta sin cobrar, una computadora conectada), la ventana te dice qué resolver primero.
+
+## Eliminar la empresa completa
+
+Está al final de **Tu negocio** y solo lo ve quien administra la empresa. Queda en solo lectura y tienes 72 horas para arrepentirte; después se borran todos sus datos.

@@ -333,10 +333,11 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
     const content = plain({
       v: EDGE_BUNDLE_VERSION, companyId, outletId, edgeId: row.edgeId,
       company: await prisma.company.findUnique({ where: { id: companyId } }),
-      outlet: await prisma.posOutlet.findFirst({ where: { id: outletId, companyId } }),
-      terminals: await prisma.posTerminal.findMany({ where: { companyId, outletId }, orderBy: { id: 'asc' } }),
+      // deletesAt stays central: an Edge on an older version does not know the column.
+      outlet: await prisma.posOutlet.findFirst({ where: { id: outletId, companyId }, omit: { deletesAt: true } }),
+      terminals: await prisma.posTerminal.findMany({ where: { companyId, outletId, deletesAt: null }, orderBy: { id: 'asc' }, omit: { deletesAt: true } }),
       settings: await prisma.posSettings.findFirst({ where: { companyId } }),
-      paymentMethods: await prisma.posPaymentMethod.findMany({ where: { companyId }, orderBy: { id: 'asc' } }),
+      paymentMethods: await prisma.posPaymentMethod.findMany({ where: { companyId }, orderBy: { id: 'asc' }, omit: { deletesAt: true } }),
       receiptProfile: await prisma.posReceiptProfile.findFirst({ where: { companyId } }).then((p) => (p?.logoPng ? { ...p, logoPng: Buffer.from(p.logoPng).toString('base64') } : p)), // the logo travels as base64 (a raw Buffer would serialize as {type,data})
       // F05-B: published templates only (never drafts) with every version, and the assignments; the Edge serves them read-only.
       receiptTemplates: (await prisma.posReceiptTemplate.findMany({ where: { companyId, publishedVersion: { not: null } }, orderBy: { id: 'asc' } })).map((t) => ({ ...t, draftBody: {}, draftRevision: 0 })),

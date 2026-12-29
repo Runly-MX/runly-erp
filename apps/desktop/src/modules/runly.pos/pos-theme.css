@@ -110,13 +110,10 @@
   border-left-color: transparent !important;
 }
 
-/* Toasts: bottom-left, clear of the POS bar, the scan field and the total. */
-body.pos-theme [data-sonner-toaster] {
-  top: auto !important;
-  bottom: 16px !important;
-  left: 16px !important;
-  right: auto !important;
-  transform: none !important;
+/* Toasts: top center as in the rest of Runly, high enough to stay over the POS bar and off the scan field. Only the offset
+   changes: sonner stacks them from the edge it was told, so moving the list to another edge hides them. */
+@media (min-width: 601px) {
+  body.pos-theme [data-sonner-toaster][data-y-position="top"] { top: 8px !important; }
 }
 
 /* Tabs and segmented choices: the shared sliding pill; only the inner radius follows the wider AirFlow track. */

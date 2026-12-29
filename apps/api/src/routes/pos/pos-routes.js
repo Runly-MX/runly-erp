@@ -4,6 +4,7 @@ import { createPosCommercialRouter } from './pos-commercial-routes.js';
 import { createPosAnalyticsRouter } from './pos-analytics-routes.js';
 import { createPosCustomerRouter } from './pos-customer-routes.js';
 import { createPosSettingsService } from "./pos-settings-service.js";
+import { createPosRemovalService } from "./pos-removal-service.js";
 import { createPosSessionService } from "./pos-session-service.js";
 import { createPosKitchenService } from "./pos-kitchen-service.js";
 import { createPosWaiterShiftService } from "./pos-waiter-shift-service.js";
@@ -28,6 +29,7 @@ import {
   setupSchema,
   updateSettingsSchema,
   updateTerminalSchema,
+  removePlaceSchema,
 } from "./validators.js";
 
 function zodMessage(error) {
@@ -62,6 +64,7 @@ export function createPosRouter({ prisma, requirePermission, requireAnyPermissio
   if (requireAnyPermission) app.route('', createPosAnalyticsRouter({ prisma, requireAnyPermission }));
   if (requireAnyPermission) app.route('', createPosCustomerRouter({ prisma, requireAnyPermission }));
   const settingsSvc = createPosSettingsService({ prisma });
+  const removalSvc = createPosRemovalService({ prisma });
   const sessionSvc = createPosSessionService({ prisma });
   const waiterShiftSvc = createPosWaiterShiftService({ prisma });
   const modifierSvc = createPosModifierService({ prisma });
@@ -90,6 +93,36 @@ export function createPosRouter({ prisma, requirePermission, requireAnyPermissio
       return c.json({ data: await settingsSvc.setup({ ...context(c), data }) }, 201);
     } catch (err) {
       return handleError(c, err, "No se pudo configurar el punto de venta.");
+    }
+  });
+
+  // Administración: branches, registers and payment methods with what is off or can still be recovered; deleting them.
+  app.get("/pos/places", requirePermission("pos.admin.read"), async (c) => {
+    try {
+      return c.json({ data: await removalSvc.list(context(c)) });
+    } catch (err) {
+      return handleError(c, err, "No se pudo cargar la administración.");
+    }
+  });
+  app.get("/pos/places/:kind/:id/deletion", requirePermission("pos.settings.manage"), async (c) => {
+    try {
+      return c.json({ data: await removalSvc.preview({ ...context(c), ...c.req.param() }) });
+    } catch (err) {
+      return handleError(c, err, "No se pudo revisar si se puede eliminar.");
+    }
+  });
+  app.delete("/pos/places/:kind/:id", requirePermission("pos.settings.manage"), async (c) => {
+    try {
+      return c.json({ data: await removalSvc.remove({ ...(await parseBody(c, removePlaceSchema)), ...context(c), ...c.req.param() }) });
+    } catch (err) {
+      return handleError(c, err, "No se pudo eliminar.");
+    }
+  });
+  app.post("/pos/places/:kind/:id/restore", requirePermission("pos.settings.manage"), async (c) => {
+    try {
+      return c.json({ data: await removalSvc.restore({ ...context(c), ...c.req.param() }) });
+    } catch (err) {
+      return handleError(c, err, "No se pudo recuperar.");
     }
   });
 
