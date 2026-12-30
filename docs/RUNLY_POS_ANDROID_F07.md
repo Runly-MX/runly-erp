@@ -16,7 +16,8 @@ cupos, ventas sin conexion, cola de sincronizacion y comprobantes viven en Rust 
 | Venta sin conexion, folios, cupos, corte de caja | Igual que Windows | mismo codigo Rust |
 | Sincronizacion y recuperacion tras reinicio | Igual que Windows | verificado en emulador |
 | Lectura de codigos | Camara (BarcodeDetector del WebView) y lectores en modo teclado | la camara entra por el mismo motor de escaneo (origen CAMERA) |
-| Pantalla del cliente, cajon, impresion ESC/POS, basculas | No disponible: la API responde DISPLAY_UNSUPPORTED / no soportado | Bluetooth SPP queda para F08 |
+| Impresion ESC/POS | Por red (direccion de la impresora) y por Bluetooth clasico (SPP, ya emparejada en Android), desde 0.11.0-rc.14 | red verificada en emulador; Bluetooth sin probar con una impresora real; `bt_android.rs` |
+| Pantalla del cliente, basculas | No disponible: la API responde DISPLAY_UNSUPPORTED / no soportado | |
 | Modo kiosco | Pantalla completa del sistema; el fijado de pantalla es un ajuste de Android | el bloqueo de operador y la salida con supervisor son los de la interfaz |
 
 ## Construir
@@ -32,6 +33,8 @@ de otro AVD, creado y eliminado por quien ejecuta; nunca los AVD del desarrollad
 desechable por `adb reverse` (loopback). Resultado 2026-12-17: 12/12 (Keystore, asistente, vinculacion, descarga, reinicio con
 la identidad intacta, 2 ventas sin conexion, reinicio con ventas pendientes, consolidacion al volver la red, camara con vista
 previa, lectura CAMERA que agrega el producto, sin desborde horizontal en 412 px).
+
+Resultado 2026-12-30 (0.11.0-rc.14): 20/20; agrega impresora de red desde Equipos, ticket automatico y diseno en horizontal.
 
 ## Limites y comprobaciones fisicas (F08)
 
