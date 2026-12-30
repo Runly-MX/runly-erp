@@ -98,7 +98,7 @@ impl Store {
                     crate::transport::port_allowed(u16::try_from(port).map_err(|_| "DEST_PORT_NOT_ALLOWED")?).map_err(String::from)?;
                     (pinned.ok_or("DEST_UNRESOLVED")?, Some(clean_name(a, "host", 253)?), Some(port))
                 }
-                _ => { let t = clean_name(a, "target", 16)?; if !com_ok { return Err("BT_PORT_NOT_AVAILABLE".into()); } (t, None, None) }
+                _ => { let t = clean_name(a, "target", 17)?; if !com_ok { return Err("BT_PORT_NOT_AVAILABLE".into()); } (t, None, None) }
             };
             let (cm, wm) = (a["connectTimeoutMs"].as_i64().unwrap_or(3000), a["writeTimeoutMs"].as_i64().unwrap_or(5000));
             if !(300..=15000).contains(&cm) || !(300..=30000).contains(&wm) { return Err("INVALID_ARG:timeout".into()); }

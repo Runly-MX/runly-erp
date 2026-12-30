@@ -121,7 +121,7 @@ pub fn probe_tcp(n: &Net) -> Result<(), String> {
 
 /// A serial port Windows exposes. `bluetooth` = created by a paired Bluetooth device (`\Device\BthModem*`).
 #[derive(Debug, Clone, PartialEq)]
-pub struct ComPort { pub name: String, pub bluetooth: bool, pub simulated: bool }
+pub struct ComPort { pub name: String, pub label: String, pub bluetooth: bool, pub simulated: bool }
 
 /// Lab only: simulated Bluetooth ports are files in RUNLY_LR_BT_SIM_DIR (`<port>.bin` receives the bytes, `<port>.fault` holds
 /// absent|partial|after). This is SOFTWARE evidence of the recovery logic, never of a real Bluetooth link.
@@ -129,7 +129,7 @@ fn bt_sim_dir() -> Option<std::path::PathBuf> { if !lab() { return None; } std::
 
 pub fn com_ports() -> Vec<ComPort> {
     let mut out = real_ports();
-    if let Some(d) = bt_sim_dir() { for n in ["LABBT1", "LABBT2"] { out.push(ComPort { name: n.into(), bluetooth: true, simulated: true }); } let _ = d; }
+    if let Some(d) = bt_sim_dir() { for n in ["LABBT1", "LABBT2"] { out.push(ComPort { name: n.into(), label: n.into(), bluetooth: true, simulated: true }); } let _ = d; }
     out
 }
 
@@ -152,9 +152,13 @@ pub fn send_com(port: &str, bytes: &[u8], write_ms: u64) -> Result<(), String> {
     real_com_write(port, bytes, write_ms)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "android")]
+fn real_ports() -> Vec<ComPort> { crate::bt_android::paired() }
+#[cfg(target_os = "android")]
+fn real_com_write(p: &str, b: &[u8], _w: u64) -> Result<(), String> { crate::bt_android::send(p, b) }
+#[cfg(not(any(windows, target_os = "android")))]
 fn real_ports() -> Vec<ComPort> { vec![] }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "android")))]
 fn real_com_write(_p: &str, _b: &[u8], _w: u64) -> Result<(), String> { Err("UNSUPPORTED_PLATFORM".into()) }
 
 #[cfg(windows)]
@@ -173,7 +177,7 @@ fn real_ports() -> Vec<ComPort> {
             if ty != REG_SZ { continue; }
             let n = String::from_utf16_lossy(&name[..nl as usize]);
             let d = String::from_utf16_lossy(&data[..(dl as usize / 2).saturating_sub(1)]);
-            if d.len() >= 4 && d.len() <= 8 && d.starts_with("COM") && d[3..].bytes().all(|b| b.is_ascii_digit()) { out.push(ComPort { name: d, bluetooth: n.contains("BthModem"), simulated: false }); }
+            if d.len() >= 4 && d.len() <= 8 && d.starts_with("COM") && d[3..].bytes().all(|b| b.is_ascii_digit()) { out.push(ComPort { label: d.clone(), name: d, bluetooth: n.contains("BthModem"), simulated: false }); }
         }
         RegCloseKey(h);
     }

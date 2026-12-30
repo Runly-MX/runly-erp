@@ -26,6 +26,59 @@
   const LEVEL = { NONE: 'Sin prueba en esta impresora', SENT: 'Prueba enviada a Windows; falta confirmar el papel', OPERATOR_CONFIRMED: 'Prueba confirmada por una persona en esta impresora', FAILED_OR_UNKNOWN: 'La última prueba falló o quedó sin resultado', PENDING: 'Prueba en curso' }
   const STATE = { CONFIGURED: 'Configurada', UNCONFIGURED: 'Sin configurar' }
 
+  const MODES = [['AUTO', 'Siempre, al terminar la venta'], ['ASK', 'Preguntar en cada venta'], ['MANUAL', 'Solo cuando lo pida'], ['OFF', 'Nunca']]
+
+  /** Phones and tablets have no system printers: the ticket printer is reached by its network address or by Bluetooth, and the
+   *  same printer serves sales, refunds and closings. */
+  async function directCard(hub, cfg, open) {
+    const [reg, found] = await Promise.all([call(() => doc('deviceRegistry')), call(() => printCmd('ports'))])
+    const now = reg?.devices.find((d) => d.deviceId === reg.roles.find((r) => r.purpose === 'SALE')?.deviceId)
+    let ports = (found?.ports ?? []).filter((p) => p.bluetooth), by = now?.transport === 'BLUETOOTH_COM' ? 'BLUETOOTH_COM' : 'TCP'
+    const host = el('input', { value: now?.host ?? '', placeholder: '192.168.1.50', maxLength: 253, inputMode: 'url', autocapitalize: 'none', spellcheck: false })
+    const port = el('input', { type: 'number', value: now?.port ?? 9100, min: 9100, max: 9109 })
+    const bt = el('select'), note = el('p', { className: 'sub' })
+    note.setAttribute('role', 'status')
+    const fill = () => {
+      bt.replaceChildren(el('option', { value: '', textContent: ports.length ? 'Elige tu impresora' : 'Todavía no hay ninguna' }), ...ports.map((p) => el('option', { value: p.name, textContent: p.label ?? p.name, selected: p.name === now?.target })))
+      if (now?.transport === 'BLUETOOTH_COM' && !ports.some((p) => p.name === now.target)) bt.append(el('option', { value: now.target, textContent: `${now.name} (no disponible ahora)`, selected: true }))
+    }
+    fill()
+    // Android shows its own permission question on top: the list is asked again while the person answers it.
+    const look = btn('Buscar impresoras', async () => {
+      look.disabled = true; note.textContent = 'Buscando. Si aparece un permiso, acéptalo.'
+      for (let i = 0; i < 12 && note.isConnected; i++) { const r = await call(() => printCmd('ports', { ask: i === 0 })); if (!r) break; ports = r.ports.filter((p) => p.bluetooth); if (ports.length) break; await new Promise((s) => setTimeout(s, 1000)) }
+      look.disabled = false; fill(); note.textContent = ports.length ? '' : 'No encontramos ninguna. Vincula primero la impresora en los ajustes de Bluetooth de este equipo y vuelve a buscar.'
+    }, true)
+    const profile = el('select'); for (const p of hub.profiles) profile.append(el('option', { value: p.id, textContent: p.label, selected: p.id === (now?.profile ?? 'generic-80') }))
+    const mode = el('select'); for (const [v, t] of MODES) mode.append(el('option', { value: v, textContent: t, selected: cfg.mode === v }))
+    const net = el('div', { className: 'row' }, field('Dirección de la impresora', host, { hint: 'Son números como 192.168.1.50. Salen en la hoja de prueba de la impresora.' }))
+    const blue = el('div', { className: 'row' }, field('Impresora vinculada', bt), look)
+    const show = () => { net.hidden = by !== 'TCP'; blue.hidden = by === 'TCP'; adv.hidden = by !== 'TCP'; note.textContent = '' }
+    const adv = F.more('Opciones avanzadas', el('div', { className: 'row' }, field('Puerto', port, { hint: 'Casi siempre es 9100.' })))
+    const how = F.choice('Cómo se conecta', [['TCP', 'Wi-Fi o cable de red'], ['BLUETOOTH_COM', 'Bluetooth']], by, (v) => { by = v; show() })
+    const out = el('div', { className: 'stack' })
+    const save = btn('Guardar', async () => {
+      const tcp = by === 'TCP', label = ports.find((p) => p.name === bt.value)?.label
+      const saved = await call(() => printCmd('deviceSave', { kind: 'PRINTER', name: now?.name ?? (label || 'Impresora de tickets').slice(0, 60), transport: by, profile: profile.value, deviceId: now?.deviceId, version: now?.version,
+        host: tcp ? host.value.trim() : undefined, port: tcp ? Number(port.value) : undefined, target: tcp ? undefined : bt.value }))
+      if (!saved) return
+      for (const purpose of ['SALE', 'REFUND', 'CASH_CLOSE']) if (!now) if (!await call(() => doc('roleSet', { purpose, deviceId: saved.device.deviceId, alternateDeviceId: null }))) return open()
+      await call(() => doc('printerSet', { printer: null, adapter: cfg.adapter, profile: cfg.profile, paper: cfg.paper, columns: cfg.columns, marginMm: cfg.marginMm, mode: mode.value, version: cfg.version }), 'Impresora guardada')
+      open()
+    })
+    const test = btn('Imprimir prueba', async () => {
+      const q = await call(() => doc('enqueue', { kind: 'TEST', origin: 'TEST', deviceId: now.deviceId })); if (!q) return
+      const st = el('span'); out.replaceChildren(st)
+      const r = await window.runlyDocs.dispatch(q.jobId, st); if (!r || r.error) return
+      const answer = (outcome, msg) => async () => { if (await call(() => doc('resolve', { jobId: q.jobId, outcome }), msg)) open() }
+      out.append(h('p', {}, h('b', {}, '¿Salió el papel y se lee bien?')), el('div', { className: 'acts' }, btn('Sí, salió', answer('PRINTED', 'Prueba confirmada')), btn('No salió', answer('NOT_PRINTED'), true)))
+    }, true)
+    const card = F.card('Impresora de tickets', now ? 'Con esta se imprimen las ventas, las devoluciones y los cortes.' : 'Conecta la impresora a la misma red que este equipo, o vincúlala por Bluetooth.',
+      how, net, blue, note, el('div', { className: 'row' }, field('Tipo de impresora', profile, { hint: 'Elige el ancho de tu rollo.' }), field('Cuándo imprimir', mode)), adv, el('div', { className: 'acts' }, ...(now ? [test] : []), save), out)
+    card.querySelector('.panel-head').append(h('div.row', {}, now ? h('span.pill.ok', {}, 'Configurada') : h('span.pill.warn', {}, 'Sin configurar')))
+    show(); return card
+  }
+
   /** The register's own ticket printer: what most people need on top, the technical part folded. */
   async function panel() {
     const [hub, lst] = await Promise.all([call(() => doc('devices')), call(() => printCmd('printers'))])
@@ -48,7 +101,7 @@
     const cols = el('input', { type: 'number', min: 24, max: 64, value: cfg.columns })
     const margin = el('input', { type: 'number', min: 0, max: 10, value: cfg.marginMm })
     const mode = el('select')
-    for (const [v, t] of [['AUTO', 'Siempre, al terminar la venta'], ['ASK', 'Preguntar en cada venta'], ['MANUAL', 'Solo cuando lo pida'], ['OFF', 'Nunca']]) mode.append(el('option', { value: v, textContent: t, selected: cfg.mode === v }))
+    for (const [v, t] of MODES) mode.append(el('option', { value: v, textContent: t, selected: cfg.mode === v }))
     const profileRow = field('Modelo o tipo de impresora', profile, { name: 'Perfil' }), paperRow = field('Ancho del papel', paper, { name: 'Papel' })
     const sync = () => {
       const raw = adapter.value === 'ESCPOS_RAW'
@@ -81,13 +134,13 @@
     const states = Object.entries(d.jobsByState).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'sin impresiones'
     const errors = d.topErrors.map((e) => `${P.explain(e.code)} (${e.count})`).join(' · ')
     const st = cfg.printer ? h('span.pill.ok', {}, STATE[dev.state]) : h('span.pill.warn', {}, STATE[dev.state])
-    const main = F.card('Impresora de tickets', lst?.supported === false ? 'Este equipo no permite imprimir desde la caja.' : 'Con esta se imprimen las ventas, las devoluciones y los cortes.',
+    const main = F.card('Impresora de tickets', 'Con esta se imprimen las ventas, las devoluciones y los cortes.',
       el('div', { className: 'row' }, field('Impresora', sel), paperRow, profileRow, field('Cuándo imprimir', mode, { name: 'Modo' })),
       F.more('Opciones avanzadas', el('div', { className: 'row' }, field('Nombre corto', alias, { hint: 'Opcional. Así la verás en esta caja.' }), field('Forma de imprimir', adapter, { name: 'Método', hint: 'Cámbiala solo si los tickets salen mal.' }), field('Letras por renglón', cols, { name: 'Columnas' }), field('Margen en milímetros', margin, { name: 'Margen mm' })),
         h('div', {}, h('p.sub', {}, 'Lo que puede hacer con esta configuración:'), caps), h('p.sub', {}, `Trabajos: ${states}${errors ? ` · errores frecuentes: ${errors}` : ''}`)),
       el('div', { className: 'acts' }, btn('Ver impresiones (F11)', () => $('tillJobs').click(), true), test, save), confirm)
     main.querySelector('.panel-head').append(h('div.row', {}, st, h('span.sub', {}, LEVEL[dev.testLevel])))
-    f.append(main)
+    f.append(lst?.supported === false ? await directCard(hub, cfg, open) : main)
     // R08: mandatory printing policy in force on this register. A central policy (signed in the grant) is read-only here.
     const pol = (await call(() => doc('printPolicy')))?.policy
     if (pol) {
@@ -104,7 +157,7 @@
       savePol.disabled = locked
       f.append(F.card('Impresión obligatoria', locked ? 'Lo decide tu empresa desde Runly; aquí solo se consulta.' : 'Marca los comprobantes que siempre deben salir en papel. Cuenta desde que lo activas.',
         el('div', { className: 'row checks' }, wSale, wCancel, wRefund),
-        F.more('Copias e impresora de respaldo', el('div', { className: 'row' }, field('Ejemplares', copies), field('Impresora principal', primary), field('Impresora alternativa', fallback, { hint: 'Se usa solo cuando la principal falla.' }))),
+        F.more('Copias e impresora de respaldo', el('div', { className: 'row' }, field('Ejemplares', copies), ...(lst?.supported === false ? [] : [field('Impresora principal', primary), field('Impresora alternativa', fallback, { hint: 'Se usa solo cuando la principal falla.' })]))),
         ...(locked ? [] : [el('div', { className: 'acts' }, savePol)])))
     }
     return f

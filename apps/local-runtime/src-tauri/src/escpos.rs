@@ -32,10 +32,10 @@ pub struct Profile {
 }
 
 pub const PROFILES: &[Profile] = &[
-    Profile { id: "generic-58", label: "Generica 58 mm (sin cortador)", paper_mm: 58, columns: 32, dots: 384, cut: false, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
-    Profile { id: "generic-58-cutter", label: "Generica 58 mm (con cortador)", paper_mm: 58, columns: 32, dots: 384, cut: true, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
-    Profile { id: "generic-80", label: "Generica 80 mm (con cortador)", paper_mm: 80, columns: 48, dots: 576, cut: true, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
-    Profile { id: "generic-80-nocut", label: "Generica 80 mm (sin cortador)", paper_mm: 80, columns: 48, dots: 576, cut: false, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
+    Profile { id: "generic-58", label: "Genérica 58 mm (sin cortador)", paper_mm: 58, columns: 32, dots: 384, cut: false, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
+    Profile { id: "generic-58-cutter", label: "Genérica 58 mm (con cortador)", paper_mm: 58, columns: 32, dots: 384, cut: true, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
+    Profile { id: "generic-80", label: "Genérica 80 mm (con cortador)", paper_mm: 80, columns: 48, dots: 576, cut: true, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
+    Profile { id: "generic-80-nocut", label: "Genérica 80 mm (sin cortador)", paper_mm: 80, columns: 48, dots: 576, cut: false, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
     // Text-only firmware: no graphics, QR or barcode commands are ever sent.
     Profile { id: "text-80", label: "Solo texto 80 mm", paper_mm: 80, columns: 48, dots: 576, cut: false, drawer: false, qr: false, barcode: false, raster: false, codepage: 19 },
 ];

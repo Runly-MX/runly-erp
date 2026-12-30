@@ -19,7 +19,7 @@ fn java_vm() -> Result<JavaVM, String> {
         JavaVM::from_raw(vm).map_err(err)
     }
 }
-fn with_env<T>(f: impl FnOnce(&mut JNIEnv) -> Result<T, String>) -> Result<T, String> {
+pub(crate) fn with_env<T>(f: impl FnOnce(&mut JNIEnv) -> Result<T, String>) -> Result<T, String> {
     let vm = java_vm()?;
     let mut guard: AttachGuard = vm.attach_current_thread().map_err(err)?;
     let r = f(&mut guard);

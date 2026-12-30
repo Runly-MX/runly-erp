@@ -78,7 +78,9 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
         "ports" => {
             let auth = lock(&rt)?.pos_doc("manageCheck", &Value::Null, now())?;
             if auth["ok"] == json!(false) { return Ok(auth); }
-            blocking(Box::new(|| Ok(json!({ "ok": true, "ports": crate::transport::com_ports().iter().map(|p| json!({ "name": p.name, "bluetooth": p.bluetooth, "simulated": p.simulated })).collect::<Vec<_>>(),
+            #[cfg(target_os = "android")]
+            if a["ask"] == json!(true) { let _ = window.with_webview(|w| w.jni_handle().exec(|e, activity, _| { let _ = crate::bt_android::ask(e, activity); let _ = e.exception_clear(); })); }
+            blocking(Box::new(|| Ok(json!({ "ok": true, "ports": crate::transport::com_ports().iter().map(|p| json!({ "name": p.name, "label": p.label, "bluetooth": p.bluetooth, "simulated": p.simulated })).collect::<Vec<_>>(),
                 "note": "Bluetooth Classic por puerto COM virtual de Windows; BLE no se trata como serie." })))).await
         }
         // F04-D: scales, label printers and the customer display (peripheral_device_cmd.rs).

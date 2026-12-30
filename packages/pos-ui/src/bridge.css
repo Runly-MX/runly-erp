@@ -227,6 +227,8 @@
   .app:is([data-screen=sale], [data-screen=sync]) { grid-template: minmax(0, 1fr) / 76px minmax(0, 1fr); }
   .app .nav { grid-row: auto; flex-direction: column; justify-content: flex-start; gap: 2px; width: auto; margin: 0; padding: calc(6px + var(--sat)) 4px calc(6px + var(--sab)); border-radius: 0; background: none; box-shadow: none; overflow-y: auto; }
   .app .nav button { flex: 0 0 auto; font-size: 11px; } .nav button i { width: 48px; height: 28px; } .app .nav button:last-child { margin: auto 0 0; }
+  /* The search field needs room to type: the mode is icon only (its name stays for screen readers) and the decorative lens goes. */
+  .app .topbar .mode button span { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .app .topbar .search > [data-icon=search] { display: none; }
   .side { margin: 8px 12px 8px 0; } .cart-head { padding: 6px 8px 2px; } .app .customer { min-height: 40px; }
   .sum { gap: 2px; padding: 8px 14px 10px; } .sum-row { font-size: 13px; } .sum-total strong { font-size: 28px; } .app .sum .btn { min-height: 48px; margin-top: 4px; font-size: 18px !important; } .nopay { font-size: 11px; line-height: 1.25; }
 }

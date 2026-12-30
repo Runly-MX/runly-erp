@@ -20,9 +20,9 @@
     let formats = FORMATS
     try { const have = await BarcodeDetector.getSupportedFormats(); formats = FORMATS.filter((f) => have.includes(f)); if (!formats.length) throw new Error('none') } catch { stop(); return say('Este equipo no puede leer códigos con la cámara.') }
     const det = new BarcodeDetector({ formats })
-    const video = el('video', { autoplay: true, muted: true, playsInline: true, srcObject: stream, style: 'width:100%;max-height:60vh;background:#000' })
-    overlay = el('div', { role: 'dialog', 'aria-label': 'Escanear con la cámara', style: 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);display:flex;flex-direction:column;gap:8px;padding:12px' },
-      video, el('div', { className: 'sub', textContent: 'Apunta al código de barras. Se agrega solo.', style: 'color:#fff' }), el('button', { type: 'button', textContent: 'Cerrar cámara', onclick: stop }))
+    const video = el('video', { autoplay: true, muted: true, playsInline: true, srcObject: stream, style: 'flex:1;min-height:0;width:100%;object-fit:cover;border-radius:20px;background:#000' })
+    overlay = el('div', { role: 'dialog', 'aria-label': 'Escanear con la cámara', style: 'position:fixed;inset:0;z-index:50;background:#0b1220;display:flex;flex-direction:column;gap:12px;padding:16px' },
+      video, el('div', { className: 'sub', textContent: 'Apunta al código de barras. Se agrega solo.', style: 'color:#fff;text-align:center;font-size:16px' }), el('button', { type: 'button', textContent: 'Cerrar cámara', onclick: stop, style: 'min-height:52px;border:0;border-radius:16px;background:#fff;color:#0f172a;font:650 17px/1 inherit;font-family:inherit' }))
     document.body.append(overlay)
     let last = '', lastAt = 0, busy = false
     timer = setInterval(async () => {

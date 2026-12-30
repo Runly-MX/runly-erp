@@ -85,6 +85,24 @@ fn tcp_delivers_every_byte_refuses_closed_ports_and_serializes_one_target() {
 }
 
 #[test]
+fn automatic_printing_works_with_only_a_network_printer() {
+    let d = dir("autolan");
+    let mut s = setup(&d);
+    let w = who("u1");
+    let auto = json!({ "printer": null, "paper": 80, "mode": "AUTO", "version": 0 });
+    assert_eq!(s.printer_set(&w, &auto, 9).unwrap_err(), "PRINTER_REQUIRED");
+    let p = tcp(&mut s, "Mostrador", 9103, 10);
+    s.role_set(&w, "SALE", Some(&p), None, 11).unwrap();
+    s.printer_set(&w, &auto, 12).unwrap();
+    let sale = sell(&mut s, 1, 20)["saleId"].as_str().unwrap().to_string();
+    let (job, origin): (String, String) = s.conn.query_row("SELECT job_id,origin FROM print_job WHERE doc_id=?1", [&sale], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    let t = s.print_claim(&w, &job, 22).unwrap();
+    assert_eq!((origin.as_str(), t.adapter.as_str(), t.port), ("AUTO", "ESCPOS_TCP", 9103));
+    // A purpose without a printer creates no automatic job: nothing would ever print it.
+    assert_eq!(s.auto_printer(&s.conn, &w, "REFUND").unwrap(), None);
+}
+
+#[test]
 fn purposes_use_their_printer_and_the_alternate_is_manual_and_never_for_an_uncertain_job() {
     let d = dir("roles");
     let mut s = setup(&d);

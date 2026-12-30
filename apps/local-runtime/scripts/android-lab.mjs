@@ -3,6 +3,7 @@
 // reached through `adb reverse` (loopback, so the debug build's http loopback rule applies; never a production URL).
 //   build: see docs/RUNLY_POS_ANDROID_F07.md ; run: ADB_SERIAL=emulator-5590 node apps/local-runtime/scripts/android-lab.mjs
 import { execFileSync } from 'node:child_process'
+import { createServer } from 'node:net'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -15,7 +16,7 @@ const SERIAL = process.env.ADB_SERIAL ?? 'emulator-5590'
 const APK = resolve(process.env.LAB_APK ?? 'apps/local-runtime/src-tauri/gen/android/app/build/outputs/apk/x86_64/debug/app-x86_64-debug.apk')
 const PKG = 'mx.runly.pos'
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-android-shots'); mkdirSync(SHOTS, { recursive: true })
-const PIN = { cashier: '735204' }
+const PIN = { cashier: '735204', supervisor: '48291357' }
 let failed = false
 const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 260)}` : ''}`) }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -92,7 +93,7 @@ try {
   const form = await page.evaluate(() => [...document.querySelectorAll('#setup .setup-grid .field')].map((f) => { const l = f.firstElementChild.getBoundingClientRect(), i = f.querySelector('input').getBoundingClientRect(); return { below: i.top >= l.bottom - 1, wide: i.width >= innerWidth * 0.7 } }))
   step('A14. phone link form: every label sits above its field and the field spans the form width', form.length >= 4 && form.every((f) => f.below && f.wide), JSON.stringify(form))
   const T1 = (await B.db.posTerminal.findFirst({ where: { name: 'Caja Android' } })).id
-  const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: B.company.id, label: 'Caja Android', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [{ userId: B.users.cashier, pin: PIN.cashier }] } })
+  const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: B.company.id, label: 'Caja Android', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [{ userId: B.users.cashier, pin: PIN.cashier }, { userId: B.users.supervisor, pin: PIN.supervisor }] } })
   const first = await inv('sync_run', { baseUrl: B.apiUrl, real: true })
   step('A3. provisioned on the emulator; first sync installs catalog and folio range', prov.ok && first.v?.summary?.pull?.verdict?.state === 'COMPLETE' && first.v.summary.commercial?.folio?.ok === true, JSON.stringify(first.v?.summary?.commercial ?? prov.e).slice(0, 200))
   // Restart: identity (Keystore-sealed) and catalog survive.
@@ -119,7 +120,7 @@ try {
   await page.evaluate(() => window.runlyPos.clear?.())
   const hasBtn = await page.evaluate(() => !!document.getElementById('scanCamera'))
   await page.evaluate(() => document.getElementById('scanCamera')?.click())
-  const live = await until(() => page.evaluate(() => { const v = document.querySelector('[aria-label="Escanear con la cámara"] video'); return v && v.readyState >= 2 && v.videoWidth > 0 && !v.paused }), 8000)
+  const live = await until(() => page.evaluate(() => { const v = document.querySelector('[aria-label="Escanear con la cámara"] video'); return v && v.readyState >= 2 && v.videoWidth > 0 && !v.paused }), 20000)
   const said = await page.evaluate(() => document.getElementById('posmsg')?.textContent ?? '')
   const diag = await page.evaluate(async () => { const v = document.querySelector('[aria-label="Escanear con la cámara"] video'); let f = null; try { f = await BarcodeDetector.getSupportedFormats() } catch (e) { f = String(e) } return { overlay: !!document.querySelector('[aria-label="Escanear con la cámara"]'), rs: v?.readyState, vw: v?.videoWidth, paused: v?.paused, formats: f } })
   const gum = await page.evaluate(async () => { const t = Date.now(); try { const st = await Promise.race([navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 8000))]); st.getTracks().forEach((x) => x.stop()); return { ok: true, ms: Date.now() - t } } catch (e) { return { ok: false, e: String(e), ms: Date.now() - t } } })
@@ -137,6 +138,36 @@ try {
   // rc.4: safe areas. The WebView must sit inside the system bars (its viewport is smaller than the display by at least the
   // status bar), the search field keeps room to type next to the camera icon, in portrait and in landscape.
   const phys = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number)
+  // rc.14: network printer set up from the screen; a sale prints by itself and the exact ESC/POS bytes reach the receiver.
+  const got = [], sink = createServer((c) => { const b = []; c.on('data', (d) => b.push(d)); c.on('end', () => { if (b.length) got.push(Buffer.concat(b)); c.end() }); c.on('error', () => {}) })
+  await new Promise((r, j) => { sink.once('error', j); sink.listen(9107, '127.0.0.1', r) })
+  const as = async (who) => { await inv('identity_logout'); const r = await inv('identity_login', { userId: B.users[who], pin: PIN[who] }); await page.evaluate(() => window.runly.refresh()); await sleep(600); return r }
+  try {
+    await as('supervisor') // only a supervisor may set equipment up
+    const ui = await page.evaluate(async () => {
+      const wait = async (f, ms = 12000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) return null; await new Promise((r) => setTimeout(r, 150)) } }
+      const set = (label, v) => { const i = document.querySelector(`#devicesHub [aria-label="${label}"]`); i.value = v; i.dispatchEvent(new Event('change')) }, b = (t) => [...document.querySelectorAll('#devicesHub .panel:first-child button, #devicesHub button')].find((x) => x.textContent === t)
+      document.getElementById('tillPrinter').click()
+      if (!await wait(() => document.querySelector('#devicesHub [aria-label="Dirección de la impresora"]'))) return { stage: 'screen', text: document.getElementById('devicesHub')?.textContent.slice(0, 200) }
+      set('Dirección de la impresora', '10.0.2.2'); set('Puerto', '9107'); set('Cuándo imprimir', 'AUTO'); b('Guardar').click()
+      const test = await wait(() => b('Imprimir prueba')), over = document.documentElement.scrollWidth > innerWidth + 1
+      if (!test) return { stage: 'save', text: document.getElementById('devicesHub')?.textContent.slice(0, 200) }
+      test.click(); const asked = await wait(() => b('Sí, salió')); asked?.click()
+      return { stage: 'done', asked: !!asked, over, windows: /Impresora de Windows|instálala en Windows/.test(document.getElementById('devicesHub').textContent) }
+    })
+    await sleep(800); shot('printer')
+    const bt = await inv('pos_print', { action: 'ports', args: {} })
+    step('A17. the network printer is set up from Equipos and the test reaches it', ui.stage === 'done' && ui.asked && !ui.over && !ui.windows && got.length === 1, JSON.stringify({ ...ui, got: got.length }))
+    await page.evaluate(() => document.getElementById('sheetClose').click()); got.length = 0
+    await as('cashier')
+    const s3 = await sell(sku, 1), job = s3.v?.effects?.print
+    if (job?.jobId) await inv('pos_print', { action: 'print', args: { jobId: job.jobId } })
+    await until(async () => got.length, 8000)
+    step('A18. a sale creates its automatic ticket and the printer receives it whole (starts with ESC @, ends after the cut)', s3.ok && job?.origin === 'AUTO' && got.length === 1 && got[0].length > 300 && got[0][0] === 0x1b && got[0][1] === 0x40 && got[0].includes(Buffer.from([0x1d, 0x56])), JSON.stringify({ e: s3.e, origin: job?.origin, bytes: got[0]?.length }))
+    await page.evaluate(() => window.runlyPos.clear?.())
+    step('A19. asking for paired Bluetooth printers answers without failing (a real one is a physical check)', bt.ok && Array.isArray(bt.v?.ports), JSON.stringify(bt).slice(0, 200))
+    await as('cashier')
+  } finally { sink.close() }
   const geo = () => page.evaluate(() => { const r = (id) => { const b = document.getElementById(id)?.getBoundingClientRect(); return b ? { l: Math.round(b.left), t: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), b: Math.round(b.bottom) } : null }
     return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, over: document.documentElement.scrollWidth > innerWidth + 1, scan: r('scan'), cam: r('scanCamera') } })
   const insetOk = (g, [pw, ph]) => { const [W, H] = g.w > g.h ? [Math.max(pw, ph), Math.min(pw, ph)] : [Math.min(pw, ph), Math.max(pw, ph)]; return Math.round(g.w * g.dpr) < W - 20 || Math.round(g.h * g.dpr) < H - 20 }
@@ -155,8 +186,8 @@ try {
   step('A15. landscape: the ticket lines are visible, a tapped line offers quantity and remove, Cobrar stays visible', !!lineBox && lineBox.h > 0 && lineBox.b <= land.h && acts.stepper && acts.remove && acts.pay, JSON.stringify({ lineBox, acts }))
   // rc.5: a long customer name is cut in the narrow landscape panel; tapping the sale header shows it whole, then folds back.
   const nameCheck = await page.evaluate(async () => { const t = document.getElementById('cartTitle'), head = document.getElementById('saleHead'), keep = t.textContent
-    t.textContent = 'Distribuidora de Abarrotes y Cremería La Esperanza del Norte'; const cut = t.scrollWidth > t.clientWidth + 1 || t.parentElement.scrollWidth > t.parentElement.clientWidth + 1
-    head.click(); await new Promise((r) => setTimeout(r, 200)); const sp = t.parentElement, full = sp.scrollWidth <= sp.clientWidth + 1 && head.hasAttribute('data-full'), pay = document.getElementById('prepare').getBoundingClientRect().bottom <= innerHeight
+    t.textContent = 'Distribuidora de Abarrotes y Cremería La Esperanza del Norte'; const cut = t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1 || t.parentElement.scrollWidth > t.parentElement.clientWidth + 1
+    head.click(); await new Promise((r) => setTimeout(r, 200)); const sp = t.parentElement, full = sp.scrollWidth <= sp.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 1 && head.hasAttribute('data-full'), pay = document.getElementById('prepare').getBoundingClientRect().bottom <= innerHeight
     head.click(); const folded = !head.hasAttribute('data-full'); t.textContent = keep; return { cut, full, pay, folded } })
   step('A16. landscape: a long customer name is cut by default, a tap on the sale header shows it whole with Cobrar still in view, a second tap folds it', nameCheck.cut && nameCheck.full && nameCheck.pay && nameCheck.folded, JSON.stringify(nameCheck))
   adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')

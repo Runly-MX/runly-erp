@@ -180,7 +180,7 @@ impl Store {
         if !(0..=10).contains(&margin) { return Err("INVALID_ARG:marginMm".into()); }
         let mode = c["mode"].as_str().filter(|m| ["AUTO", "ASK", "MANUAL", "OFF"].contains(m)).ok_or("INVALID_ARG:mode")?;
         let printer = c["printer"].as_str().map(str::trim).filter(|p| !p.is_empty() && p.len() <= 256 && !p.chars().any(char::is_control));
-        if mode == "AUTO" && printer.is_none() { return Err("PRINTER_REQUIRED".into()); }
+        if mode == "AUTO" && printer.is_none() && self.role_device(&self.conn, who, "SALE")?.is_none() { return Err("PRINTER_REQUIRED".into()); }
         let tx = self.begin()?;
         let current = self.printer_get(&tx, who)?["version"].as_i64().unwrap_or(0);
         if c["version"].as_i64() != Some(current) { return Err("VERSION_CONFLICT".into()); }
@@ -192,10 +192,13 @@ impl Store {
         Ok(out)
     }
 
-    /// The printer an AUTO job goes to, if this terminal prints automatically.
-    pub fn auto_printer(&self, conn: &Connection, who: &Who) -> Result<Option<String>, String> {
+    /// The printer an AUTO job goes to, if this terminal prints automatically: the one assigned to its purpose (a LAN or
+    /// Bluetooth printer needs no Windows one), else the terminal printer.
+    pub fn auto_printer(&self, conn: &Connection, who: &Who, policy_kind: &str) -> Result<Option<String>, String> {
         let c = self.printer_get(conn, who)?;
-        Ok(if c["mode"] == "AUTO" { c["printer"].as_str().map(String::from) } else { None })
+        if c["mode"] != "AUTO" { return Ok(None); }
+        let device = self.role_device(conn, who, if policy_kind == "SALE" { "SALE" } else { "REFUND" })?;
+        match device { Some(id) => Ok(self.device_row(conn, who, &id)?.map(|d| d.name)), None => Ok(c["printer"].as_str().map(String::from)) }
     }
 
     // ---- R08: mandatory printing policy of this terminal (offline copy) -----------------------------------------------
@@ -242,7 +245,7 @@ impl Store {
             let printer = p["primaryPrinter"].as_str().map(String::from).or_else(|| self.printer_get(conn, who).ok().and_then(|c| c["printer"].as_str().map(String::from)));
             return Ok(Some((printer, p["copies"].as_i64().unwrap_or(1))));
         }
-        Ok(self.auto_printer(conn, who)?.map(|pr| (Some(pr), 1)))
+        Ok(self.auto_printer(conn, who, policy_kind)?.map(|pr| (Some(pr), 1)))
     }
 
     /// Creates the AUTO jobs a document owes (policy kind SALE | REFUND | CANCELLATION).

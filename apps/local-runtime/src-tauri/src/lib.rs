@@ -33,6 +33,8 @@ pub mod transport;
 pub mod update_sig;
 pub mod vault;
 #[cfg(target_os = "android")]
+pub mod bt_android;
+#[cfg(target_os = "android")]
 pub mod vault_android;
 
 use tauri::Manager;

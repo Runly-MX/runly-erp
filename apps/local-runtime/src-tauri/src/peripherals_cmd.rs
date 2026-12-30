@@ -32,7 +32,7 @@ impl Runtime {
                         ("TCP".into(), Some(pinned.ok_or("DEST_UNRESOLVED")?), Some(host), Some(port), options)
                     }
                     "WINDOWS_RAW" => { let t = target(a, 256)?; if !port_ok { return Err("PRINTER_NOT_ALLOWED".into()); } ("WINDOWS_RAW".into(), Some(t), None, None, options) }
-                    "BLUETOOTH_COM" => { let t = target(a, 16)?; if !port_ok { return Err("BT_PORT_NOT_AVAILABLE".into()); } ("BLUETOOTH_COM".into(), Some(t), None, None, options) }
+                    "BLUETOOTH_COM" => { let t = target(a, 17)?; if !port_ok { return Err("BT_PORT_NOT_AVAILABLE".into()); } ("BLUETOOTH_COM".into(), Some(t), None, None, options) }
                     _ => return Err("INVALID_ARG:transport".into()),
                 }
             }

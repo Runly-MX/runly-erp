@@ -65,7 +65,7 @@
   // ---- data -----------------------------------------------------------------------------------------------------
   async function load() {
     const [reg, jobs, win, ports] = await Promise.all([call(() => doc('deviceRegistry')), call(() => doc('jobs', { limit: 40 })), call(() => printCmd('printers')), call(() => printCmd('ports'))])
-    return reg ? { reg, jobs: jobs?.jobs ?? [], win: win?.printers ?? [], ports: ports?.ports ?? [] } : null
+    return reg ? { reg, jobs: jobs?.jobs ?? [], win: win?.printers ?? [], ports: ports?.ports ?? [], direct: win?.supported === false } : null
   }
   const testLevel = (d, jobs) => {
     const j = jobs.find((x) => x.docKind === 'TEST' && x.deviceId === d.deviceId)
@@ -87,7 +87,7 @@
 
   function wizard(data, edit) {
     const box = el('div', { className: 'panel' })
-    const method = el('select'); for (const [v, t] of [['WINDOWS', 'Impresora instalada en Windows'], ['TCP', 'Red local: Ethernet o Wi-Fi (dirección IP)'], ['BLUETOOTH_COM', 'Bluetooth Classic (emparejada en Windows)']]) method.append(el('option', { value: v, textContent: t, selected: edit && (edit.transport.startsWith('WINDOWS') ? 'WINDOWS' : edit.transport) === v }))
+    const method = el('select'); for (const [v, t] of [['WINDOWS', 'Impresora instalada en Windows'], ['TCP', 'Red local: Ethernet o Wi-Fi (dirección IP)'], ['BLUETOOTH_COM', data.direct ? 'Bluetooth (ya vinculada en este equipo)' : 'Bluetooth Classic (emparejada en Windows)']].filter(([v]) => !data.direct || v !== 'WINDOWS')) method.append(el('option', { value: v, textContent: t, selected: edit && (edit.transport.startsWith('WINDOWS') ? 'WINDOWS' : edit.transport) === v }))
     const name = el('input', { value: edit?.name ?? '', maxLength: 60, placeholder: 'Nombre (ej. Cocina)' })
     const profile = el('select'); for (const p of window.__profiles ?? []) profile.append(el('option', { value: p.id, textContent: p.label, selected: edit?.profile === p.id }))
     // Nothing is preselected: without this option the browser would pick the first enabled printer (often a virtual one).
@@ -96,12 +96,12 @@
     const winMode = el('select'); for (const [v, t] of [['WINDOWS_GDI', 'Controlador de Windows'], ['WINDOWS_RAW', 'ESC/POS directo']]) winMode.append(el('option', { value: v, textContent: t, selected: edit?.transport === v }))
     const paper = el('select'); for (const v of [58, 80]) paper.append(el('option', { value: v, textContent: `${v} mm`, selected: (edit?.paper ?? 80) === v }))
     const host = el('input', { value: edit?.host ?? '', placeholder: 'IP privada de la impresora', maxLength: 253 }), port = el('input', { type: 'number', value: edit?.port ?? 9100, min: 9100, max: 9109 })
-    const com = el('select'); for (const p of data.ports.filter((x) => x.bluetooth)) com.append(el('option', { value: p.name, textContent: `${p.name}${p.simulated ? ' (simulado de laboratorio)' : ''}`, selected: edit?.target === p.name }))
+    const com = el('select'); for (const p of data.ports.filter((x) => x.bluetooth)) com.append(el('option', { value: p.name, textContent: `${p.label ?? p.name}${p.simulated ? ' (simulado de laboratorio)' : ''}`, selected: edit?.target === p.name }))
     const probeOut = el('div', { className: 'sub' })
     const rows = { WINDOWS: el('div', { className: 'row' }, field('Impresora de Windows', win), field('Método', winMode)), TCP: el('div', { className: 'row' }, field('Dirección o nombre', host), field('Puerto', port),
       btn('Comprobar acceso', async () => { const r = await call(() => printCmd('probe', { host: host.value.trim(), port: Number(port.value) })); if (!r) return; last.probe[host.value.trim()] = new Date(); probeOut.textContent = r.reachable ? 'Alcanzable: la conexión abrió. Esto no prueba que imprima: envía la prueba y confirma el papel.' : `No alcanzable: ${P.explain(r.code)}` }), probeOut),
-    BLUETOOTH_COM: el('div', {}, data.ports.some((x) => x.bluetooth) ? el('div', { className: 'row' }, field('Puerto COM Bluetooth', com)) : el('div', { className: 'sub', textContent: 'No hay puertos COM Bluetooth en este equipo.' }),
-      el('div', { className: 'sub', textContent: 'La impresora debe estar emparejada en Windows y tener un puerto COM (Bluetooth Classic). Bluetooth de bajo consumo (BLE) no está disponible.' })) }
+    BLUETOOTH_COM: el('div', {}, data.ports.some((x) => x.bluetooth) ? el('div', { className: 'row' }, field(data.direct ? 'Impresora vinculada' : 'Puerto COM Bluetooth', com)) : el('div', { className: 'sub', textContent: data.direct ? 'No hay impresoras Bluetooth vinculadas en este equipo.' : 'No hay puertos COM Bluetooth en este equipo.' }),
+      el('div', { className: 'sub', textContent: data.direct ? 'Vincúlala primero en los ajustes de Bluetooth. Las de Bluetooth de bajo consumo (BLE) no funcionan.' : 'La impresora debe estar emparejada en Windows y tener un puerto COM (Bluetooth Classic). Bluetooth de bajo consumo (BLE) no está disponible.' })) }
     const profileRow = field('Perfil ESC/POS', profile)
     const sync = () => { for (const [k, r] of Object.entries(rows)) r.hidden = k !== method.value; profileRow.hidden = method.value === 'WINDOWS' && winMode.value === 'WINDOWS_GDI'; paper.parentElement.hidden = !profileRow.hidden }
     method.onchange = sync; winMode.onchange = sync
