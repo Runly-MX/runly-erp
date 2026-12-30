@@ -37,4 +37,7 @@ export const latest = (...values) => values.filter(Boolean).map((v) => new Date(
 
 const CODE = /^[A-Z0-9]{1,8}(-[A-Z0-9]{1,8}){0,2}$/
 export const isSeriesCode = (code) => CODE.test(code)
-export const suggestSeriesCode = (t) => (t?.code || t?.name || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').split('-').filter(Boolean).slice(0, 3).map((p) => p.slice(0, 8)).join('-')
+export const suggestSeriesCode = (t) => (t?.code || t?.name || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').split('-').filter(Boolean).slice(0, 3).map((p) => (p.length > 8 ? p.slice(0, 4) : p)).join('-')
+
+/** What a person types in the register: it tries `/api` by itself, so a plain instance shows only its host. */
+export const registerAddress = (url) => { const u = new URL(url); return u.protocol === 'https:' && /^\/(api\/?)?$/.test(u.pathname) ? u.host : u.href.replace(/\/$/, '') }

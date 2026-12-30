@@ -5,7 +5,7 @@ import { Copy, ExternalLink, Plug } from 'lucide-react'
 import { toast } from 'sonner'
 import { getApiUrl } from '../../../../lib/runtimeConfig'
 import { useSession } from './useDevices.js'
-import { activeSeriesOf } from './deviceState.js'
+import { activeSeriesOf, registerAddress } from './deviceState.js'
 import SeriesForm from './SeriesForm.jsx'
 import { POS_DOWNLOAD_URL, POS_TUTORIAL_URL } from './posLinks.js'
 
@@ -22,7 +22,7 @@ export default function ConnectRegisterDialog({ open, onClose, outlets, terminal
   const outlet = terminal?.outletId || outletId || (outlets.length === 1 ? outlets[0].id : '')
   const active = terminal ? activeSeriesOf(series, terminal.id) : null
   const connected = devices.find((d) => d.terminalId === terminalId && d.status === 'ACTIVE' && d.appId === 'runly.pos')
-  const address = new URL(getApiUrl() || '/', window.location.origin).href.replace(/\/$/, '')
+  const address = registerAddress(new URL(getApiUrl() || '/', window.location.origin).href)
   const copy = () => navigator.clipboard?.writeText(address).then(() => toast.success('Dirección copiada'), () => toast.error('No se pudo copiar'))
   const ready = active?.issuer === 'DEVICE'
   const creating = step === 1 && terminal && !active && can('pos.admin.update')

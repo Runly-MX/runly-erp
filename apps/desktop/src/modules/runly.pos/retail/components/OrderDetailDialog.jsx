@@ -81,7 +81,7 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
                 {unfinished && register.isSuccess && !canResume && <p className="rounded-md border border-[hsl(var(--border))] px-3 py-2 text-sm text-[hsl(var(--muted-foreground))]">Esta venta quedó sin cobrar y su turno de caja ya no está abierto. {canCancel ? 'Cancélala y captúrala de nuevo si hace falta.' : 'Pide a un encargado que la cancele.'}</p>}
                 {deviceAuthority && netPaid > 0 && (
                   <p className="rounded-md border border-[hsl(var(--border))] px-3 py-2 text-sm text-[hsl(var(--muted-foreground))]">
-                    Esta venta se hizo sin conexión. Sólo la caja que la cobró puede devolverla hasta que la libere; así nunca se devuelve dos veces. Si la caja se perdió o fue retirada, un administrador puede transferir la autoridad.
+                    Se cobró en una caja instalada. Si hay que devolverla, hazlo en esa misma caja: así nunca se devuelve dos veces. Si la caja ya no existe, un administrador puede permitir la devolución desde aquí.
                   </p>
                 )}
                 <section aria-label="Artículos">
@@ -152,7 +152,7 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
             <Button variant="outline" size="lg" onClick={onClose}>Cerrar</Button>
             {canResume && <Button size="lg" className="sm:order-last" onClick={resume}><ShoppingBag className="h-4 w-4" aria-hidden="true" />Continuar venta</Button>}
             {canCancel && <Button variant="outline" size="lg" className="text-red-800 dark:text-red-300" onClick={() => setSub({ kind: 'cancel' })}><Ban className="h-4 w-4" aria-hidden="true" />Cancelar venta</Button>}
-            {deviceAuthority && can('identity.devices.revoke') && <Button variant="outline" size="lg" onClick={() => setSub({ kind: 'authority' })}><KeyRound className="h-4 w-4" aria-hidden="true" />Transferir autoridad</Button>}
+            {deviceAuthority && can('identity.devices.revoke') && <Button variant="outline" size="lg" onClick={() => setSub({ kind: 'authority' })}><KeyRound className="h-4 w-4" aria-hidden="true" />Permitir devolución aquí</Button>}
             {canCancelSale && <Button variant="outline" size="lg" className="text-red-800 dark:text-red-300" onClick={() => setSub({ kind: 'cancelSale' })}><Ban className="h-4 w-4" aria-hidden="true" />Cancelar venta</Button>}
             {canRefund && !order.cancellation && <Button size="lg" onClick={() => setSub({ kind: 'refund' })}><Undo2 className="h-4 w-4" aria-hidden="true" />Devolver</Button>}
           </div>
@@ -223,24 +223,24 @@ function AuthorityDialog({ order, token, onClose, onDone }) {
   const submit = async () => {
     setBusy(true); setError('')
     try { await runly.posCommercial.transferRefundAuthority(order.id, { note, acceptUnrecovered: accept }, token); onDone() }
-    catch (e) { setError(e?.message ?? 'No se pudo transferir la autoridad') }
+    catch (e) { setError(e?.message ?? 'No se pudo permitir la devolución') }
     finally { setBusy(false) }
   }
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent size="md">
         <DialogHeader icon={KeyRound}>
-          <DialogTitle>Transferir autoridad de devolución</DialogTitle>
-          <DialogDescription>Venta #{order.orderNumber}. Sólo procede si la caja fue revocada y no tiene operaciones pendientes. Normalmente se requiere importar antes su recuperación.</DialogDescription>
+          <DialogTitle>Permitir la devolución desde Runly</DialogTitle>
+          <DialogDescription>Venta #{order.orderNumber}. Solo se puede si la caja ya se desconectó y no le quedan ventas por enviar. Si le quedaban, recupéralas antes.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <TextareaField label="Motivo" required rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-          <CheckboxField label="La caja se perdió o su clave está comprometida: acepto que devoluciones hechas en ella lleguen después como conflicto" checked={accept} onChange={(e) => setAccept(Boolean(e?.target ? e.target.checked : e))} />
+          <CheckboxField label="La caja se perdió. Entiendo que, si ya devolvió esta venta, después aparecerá para revisar" checked={accept} onChange={(e) => setAccept(Boolean(e?.target ? e.target.checked : e))} />
           {error && <p className="text-sm text-red-800 dark:text-red-300" role="alert">{error}</p>}
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button type="button" disabled={note.trim().length < 10 || busy} onClick={submit}>Transferir</Button>
+          <Button type="button" disabled={note.trim().length < 10 || busy} onClick={submit}>Permitir</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -27,7 +27,7 @@ export function createPosRefundQuoteService({prisma}) {
       if(order.version!==input.expectedVersion)fail('ORDER_VERSION_CONFLICT','La orden cambió en otro dispositivo.');
       if(!order.currency)fail('CURRENCY_MISMATCH','La moneda histórica requiere conciliación.');
       if(['CANCELLED','REFUNDED'].includes(order.status))fail('INVALID_TRANSITION','La orden no admite devolución.');
-      if(order.refundAuthority==='DEVICE')fail('REFUND_AUTHORITY_DEVICE','Esta venta se hizo sin conexión: solo su caja puede devolverla hasta que la libere.');
+      if(order.refundAuthority==='DEVICE')fail('REFUND_AUTHORITY_DEVICE','Esta venta se cobró en una caja instalada: solo esa caja puede devolverla hasta que la libere.');
       if(order.refundAuthority==='EDGE')fail('REFUND_AUTHORITY_EDGE','Esta venta pertenece a un Edge de sucursal: solo sus cajas pueden devolverla mientras conserve la autoridad.');
       if((order.status==='PAID')!==(input.lines.length>0))fail('VALIDATION_ERROR','La venta cerrada requiere líneas; el anticipo no admite líneas.',400);
       const documents=await lines(tx,order,input.lines);
