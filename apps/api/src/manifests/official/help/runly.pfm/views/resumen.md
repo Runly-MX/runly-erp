@@ -1,10 +1,10 @@
 ---
 viewKey: /app/m/runly.pfm/overview
 title: Resumen
-summary: Vistazo general de tus carteras, gastos del mes y proximos cargos.
+summary: Vistazo general de tus carteras, gastos del mes y próximos cargos.
 ---
-Un resumen rapido de tu situacion financiera personal: cuanto tienes en total, cuanto has gastado este mes y que cargos tienes proximos.
+Un resumen rápido de tu situación financiera personal: cuánto tienes en total, cuánto has gastado este mes y que cargos tienes próximos.
 
-- Suma el saldo de todas tus carteras para darte tu situacion total de un vistazo, sin tener que revisarlas una por una.
-- Muestra tus gastos del mes agrupados por categoria, para ver rapido en que se te fue mas el dinero.
-- Lista tus proximas recurrencias (renta, suscripciones) para que sepas que cargos vienen antes de que lleguen.
+- Suma el saldo de todas tus carteras para darte tu situación total de un vistazo, sin tener que revisarlas una por una.
+- Muestra tus gastos del mes agrupados por categoría, para ver rápido en que se te fue más el dinero.
+- Lista tus próximas recurrencias (renta, suscripciones) para que sepas que cargos vienen antes de que lleguen.

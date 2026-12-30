@@ -52,7 +52,7 @@ MirAI propone y tú confirmas. Las automatizaciones que crea MirAI **quedan en p
 
 ### Quién puede qué
 
-- Las automatizaciones son **de la empresa**, no personales: todas las personas con permiso para verlas ven las mismas, y quien puede administrarlas las crea, edita y borra.
+- Las automatizaciones son **de la empresa**, no personales: todas las personas con permiso para verlas ven las mismas, y quién puede administrarlas las crea, edita y borra.
 - Las ejecuciones corren en segundo plano a nombre de la empresa, sin una persona conectada; por eso solo ofrecen las acciones que pueden correr así.
 - Guardar una automatización autoriza los servicios que usa; si cambias de opinión, quitar el bloque quita la autorización.
 

@@ -67,7 +67,7 @@ En una lección de tipo **Tarea** escribes las instrucciones y eliges si se entr
 
 Al calificar, la hoja muestra los archivos entregados con vista previa, para descargarlos o abrirlos en Office (si la instancia tiene Collabora). Revisión también guarda el historial de lo ya calificado. Todos los archivos del curso (lecciones, entregas, recursos) se abren en el visor de archivos de Runly.
 
-**Revisión** muestra, de la más antigua a la más reciente, las entregas de tareas y los exámenes con respuestas abiertas que esperan calificación; puedes filtrar por curso. Al calificar, el alumno recibe una notificación, y quien creó el curso recibe otra cada vez que llega algo por revisar.
+**Revisión** muestra, de la más antigua a la más reciente, las entregas de tareas y los exámenes con respuestas abiertas que esperan calificación; puedes filtrar por curso. Al calificar, el alumno recibe una notificación, y quién creó el curso recibe otra cada vez que llega algo por revisar.
 
 ### Preguntas
 
@@ -92,7 +92,7 @@ En **Certificados** creas plantillas con un título, un texto, quién firma (nom
 - En la pestaña **Configuración** del curso eliges la plantilla en **Certificado**. Sin plantilla, el curso no entrega certificado.
 - Cuando un alumno completa el curso, el certificado se emite solo, con un folio por año (por ejemplo 2026-000123). El nombre del alumno, el título del curso y las horas quedan fijos al emitirse; editarlos después no cambia los certificados ya emitidos.
 - Las horas salen de la duración estimada del curso o, si no tiene, de la suma de la duración de sus lecciones, redondeadas a media hora.
-- En la pestaña **Alumnos** ves el folio de cada certificado, lo descargas, lo **revocas** con un motivo o lo **emites** cuando falta (por ejemplo, si la plantilla se eligió después de que el alumno terminara). Volver a emitir crea un folio nuevo.
+- En la pestaña **Alumnos** ves el folio de cada certificado, lo descargas, lo **revocas** con un motivo o lo **emites** cuando falta (por ejemplo, si la plantilla se eligió después de que el alumno terminará). Volver a emitir crea un folio nuevo.
 - Cada alumno descarga sus certificados desde **Mis cursos** y al terminar el curso en el reproductor.
 - El PDF incluye un código QR que abre una página pública de verificación, sin iniciar sesión, con el folio, el nombre, el curso, la fecha y si el certificado es válido o fue revocado. Un certificado revocado sigue apareciendo, marcado como **Revocado**.
 - Una plantilla que algún curso usa no se puede desactivar; primero quítala de esos cursos.

@@ -14,11 +14,11 @@ La configuración define el proceso de compras de tu empresa.
 
 ### Control documental
 
-Si tu empresa solo necesita llevar el registro de que documentos respaldan cada compra (sin importes ni pagos), usa **Usar Control documental**:
+Si tu empresa solo necesita llevar el registro de qué documentos respaldan cada compra (sin importes ni pagos), usa **Usar Control documental**:
 
-- Las nuevas ordenes y facturas se registran solo con su referencia (por ejemplo el folio de la factura), su fecha, los documentos relacionados y los activos. No piden importes, pagos ni recepciones.
+- Las nuevas órdenes y facturas se registran solo con su referencia (por ejemplo el folio de la factura), su fecha, los documentos relacionados y los activos. No piden importes, pagos ni recepciones.
 - Solicitudes, cotizaciones, aprobaciones, recepciones y pagos dejan de ofrecerse. Lo ya registrado no cambia.
-- **Inicio** muestra cuantas referencias hay y cuales faltan por completar. Completar una referencia queda auditado, igual que cualquier correccion.
+- **Inicio** muestra cuántas referencias hay y cuáles faltan por completar. Completar una referencia queda auditado, igual que cualquier corrección.
 - Desde el formulario de un activo de Inventario puedes registrar una referencia nueva; Runly sugiere primero las parecidas para evitar duplicados.
-- La importacion financiera (MirAI o ChatGPT/Claude) no esta disponible en este modo.
-- **Volver al modo financiero** reactiva importes y pagos con la plantilla Basico (puedes cambiarla despues). Las referencias documentales ya registradas siguen siendo documentales.
+- La importación financiera (MirAI o ChatGPT/Claude) no está disponible en este modo.
+- **Volver al modo financiero** reactiva importes y pagos con la plantilla Básico (puedes cambiarla después). Las referencias documentales ya registradas siguen siendo documentales.

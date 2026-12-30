@@ -1,32 +1,32 @@
 ---
 viewKey: /module-builder/enlaces
-title: Constructor - Enlaces y páginas publicas
+title: Constructor - Enlaces y páginas públicas
 summary: Compartir una ficha o un formulario por enlace con personas sin cuenta, que campos se exponen, vigencia, límite de usos y revocación.
 ---
-Una **pagina publica** permite que alguien sin cuenta en Runly abra un enlace para ver un registro o llenar un formulario. Por ejemplo: un cliente consulta el estado de su pedido o un empleado responde una encuesta.
+Una **página pública** permite que alguien sin cuenta en Runly abra un enlace para ver un registro o llenar un formulario. Por ejemplo: un cliente consulta el estado de su pedido o un empleado responde una encuesta.
 
-### Crear una pagina publica
+### Crear una página pública
 
-En el Constructor, pestana **Enlaces**, usa **Nueva pagina publica** y elige:
+En el Constructor, pestaña **Enlaces**, usa **Nueva página pública** y elige:
 
-- **Ficha publica (solo lectura)**: muestra los campos que marques de un registro.
-- **Formulario publico**: cada envio crea un registro nuevo. Opcionalmente queda **ligado** al registro compartido; por ejemplo, cada Respuesta queda ligada a su Encuesta. Para ligarlos, la entidad del formulario necesita una relacion hacia la entidad compartida.
+- **Ficha pública (solo lectura)**: muestra los campos que marques de un registro.
+- **Formulario público**: cada envío crea un registro nuevo. Opcionalmente queda **ligado** al registro compartido; por ejemplo, cada Respuesta queda ligada a su Encuesta. Para ligarlos, la entidad del formulario necesita una relación hacia la entidad compartida.
 
 ### Que se expone
 
 Solo los campos que marques. Nunca se muestra "todo" por defecto.
 
-- No se pueden mostrar campos de **Archivo** ni de datos tecnicos.
+- No se pueden mostrar campos de **Archivo** ni de datos técnicos.
 - Las relaciones se muestran solo con su nombre.
-- En el formulario se pueden llenar textos, numeros, fechas, opciones, correo y telefono. Todos los campos obligatorios de la entidad del formulario deben estar marcados.
+- En el formulario se pueden llenar textos, números, fechas, opciones, correo y teléfono. Todos los campos obligatorios de la entidad del formulario deben estar marcados.
 
 ### Compartir el enlace
 
-Despues de **Publicar**, abre el detalle de un registro y usa **Compartir**. Ahi puedes:
+Después de **Publicar**, abre el detalle de un registro y usa **Compartir**. Ahí puedes:
 
-- Crear un enlace con **vigencia** y **maximo de usos** (ambos opcionales).
-- Copiarlo o mostrar su **codigo QR**.
-- Ver cuantas veces se ha usado.
+- Crear un enlace con **vigencia** y **máximo de usos** (ambos opcionales).
+- Copiarlo o mostrar su **código QR**.
+- Ver cuántas veces se ha usado.
 - **Revocarlo**: el enlace deja de funcionar de inmediato.
 
 Para compartir se necesita el permiso de editar la entidad compartida.
@@ -34,12 +34,12 @@ Para compartir se necesita el permiso de editar la entidad compartida.
 ### Seguridad
 
 - Cada enlace es una clave larga imposible de adivinar.
-- Runly limita cuantas solicitudes puede hacer una misma persona y descarta envios automaticos (bots).
-- La pagina muestra el nombre y logo de tu empresa.
-- Si desinstalas el modulo, todos sus enlaces se revocan.
+- Runly limita cuántas solicitudes puede hacer una misma persona y descarta envíos automáticos (bots).
+- La página muestra el nombre y logo de tu empresa.
+- Si desinstalas el módulo, todos sus enlaces se revocan.
 
 ### Problemas frecuentes
 
-- **"Enlace no disponible"**: el enlace vencio, fue revocado, ya no tiene usos o el modulo esta desactivado.
-- **No aparece el boton Compartir**: publica el modulo despues de agregar la pagina publica y revisa que tengas permiso de editar la entidad.
-- **Quitar una pagina publica** hace que los enlaces que ya compartiste dejen de funcionar al publicar.
+- **"Enlace no disponible"**: el enlace venció, fue revocado, ya no tiene usos o el módulo está desactivado.
+- **No aparece el botón Compartir**: publica el módulo después de agregar la página pública y revisa que tengas permiso de editar la entidad.
+- **Quitar una página pública** hace que los enlaces que ya compartiste dejen de funcionar al publicar.

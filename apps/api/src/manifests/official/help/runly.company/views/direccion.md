@@ -1,9 +1,9 @@
 ---
 viewKey: /company/address
 title: Dirección
-summary: La dirección fisica registrada de la compania.
+summary: La dirección física registrada de la compañía.
 ---
-Registra la direccion fisica de la compania: calle, numero, colonia, ciudad, estado, codigo postal y pais.
+Registra la dirección física de la compañía: calle, número, colonia, ciudad, estado, código postal y país.
 
-- Se usa como referencia en otras partes del sistema que necesiten mostrar la ubicacion de la empresa, como documentos generados o el resumen de la compania.
-- Si tu instancia maneja varias companias, cada una registra su propia direccion de forma independiente.
+- Se usa como referencia en otras partes del sistema que necesiten mostrar la ubicación de la empresa, como documentos generados o el resumen de la compañía.
+- Si tu instancia maneja varias compañías, cada una registra su propia dirección de forma independiente.

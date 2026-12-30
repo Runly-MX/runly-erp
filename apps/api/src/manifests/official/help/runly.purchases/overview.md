@@ -40,8 +40,8 @@ El botón **Nueva compra**, arriba del menú, ofrece solo lo que tu flujo permit
 Con la pestaña de MirAI abierta puedes pedirle, por ejemplo:
 
 - "Que tengo pendiente en compras"
-- "Busca las ordenes abiertas con el proveedor Acero del Norte"
+- "Busca las órdenes abiertas con el proveedor Acero del Norte"
 - "Cuanto le compramos a Acero del Norte este trimestre vs el anterior"
 - "Crea una solicitud de compra para laptops del equipo"
 
-Si tienes un documento de compras abierto, MirAI sabe cual es. Decidir una aprobacion o registrar una recepcion require el id exacto (te lo da si le pides antes la lista de aprobaciones pendientes o buscas la orden); como con cualquier accion, te muestra una tarjeta para confirmar antes de guardar algo.
+Si tienes un documento de compras abierto, MirAI sabe cuál es. Decidir una aprobación o registrar una recepción require el id exacto (te lo da si le pides antes la lista de aprobaciones pendientes o buscas la orden); como con cualquier acción, te muestra una tarjeta para confirmar antes de guardar algo.
