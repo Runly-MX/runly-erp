@@ -207,7 +207,6 @@ fn layout(m: &Model, columns: usize) -> Vec<Line> {
     }
     for msg in &m.messages { push(&mut out, centered(msg), 0); }
     if let Some(n) = nz(&m.notice) { push(&mut out, centered(n), 0); }
-    if let Some(d) = nz(&m.document_id) { push(&mut out, centered(&format!("Id {d}")), 0); }
     out
 }
 

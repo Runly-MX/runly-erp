@@ -7,7 +7,7 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e }
   let lastSeq = 0, timer = null, welcome = { title: 'Bienvenido', message: '' }
   const UNIT = { KG: 'kg', L: 'L', M: 'm' }
-  const money = (v, cur) => (v == null ? '' : `$${v}${cur ? ` ${cur}` : ''}`)
+  const money = (v, cur) => (v == null ? '' : `$${String(v).replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ',')}${cur ? ` ${cur}` : ''}`)
 
   function showWelcome() {
     const c = el('div', 'center')

@@ -37,7 +37,7 @@
         s.revoked ? window.RunlyPosUI.state('bad', 'Desconectada desde Runly') : window.RunlyPosUI.state(navigator.onLine ? 'ok' : 'warn', navigator.onLine ? 'Red disponible' : 'Sin internet: puedes vender en efectivo')))
     const ops = h('div.lg-ops', { attrs: { role: 'radiogroup', 'aria-label': 'Cajero' } }, users.map((u) => h('button', {
       type: 'button', onclick: () => { who = u.userId; pin = ''; render(s); focusPin() }, attrs: { role: 'radio', 'aria-checked': String(u.userId === who) },
-    }, avatar(u), h('span', {}, u.name ?? `Cajero ${u.userId.slice(-6)}`, h('small', {}, (u.capabilities ?? []).some((x) => /supervis|approve|refund/i.test(x)) ? 'Supervisión' : 'Caja')))))
+    }, avatar(u), h('span', {}, u.name ?? `Cajero ${u.userId.slice(-6)}`, h('small', {}, u.capabilities?.includes('device.recover') ? 'Supervisión' : 'Caja')))))
     const input = h('input.sr', { id: 'lockPin', type: 'password', inputMode: 'numeric', autocomplete: 'off', maxLength: MAX, attrs: { 'aria-label': 'PIN' } })
     input.oninput = () => typed(input.value.replace(/\D/g, ''))
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); login() } }

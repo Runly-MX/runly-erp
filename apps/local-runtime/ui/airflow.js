@@ -2,6 +2,7 @@
 // grid, till opening, connection status and the tools sheet. It only arranges what the engine glue (pos.js, till.js,
 // docs.js, devices*.js, refund.js) already shows and sends: no amount, stock or folio is decided here.
 (() => {
+  const { money: fmt } = window.RunlyPosUI
   const { h, icon, btn, keypad, applyKey, monogram, state } = window.RunlyPosUI
   const $ = (id) => document.getElementById(id)
   const app = $('app'), pos = $('pos')
@@ -155,7 +156,7 @@
     if (cat !== 'all' && !cats.includes(cat)) cat = 'all'
     $('cats').replaceChildren(...[['all', 'Todo'], ...cats.map((c) => [c, c])].map(([id, t]) => h('button', { type: 'button', attrs: { 'aria-pressed': String(cat === id) }, onclick: () => { cat = id; renderCats(); renderGrid() } }, t)))
   }
-  const priceText = (it) => `$${it.price ?? (it.priceMinor / 100).toFixed(2)}`
+  const priceText = (it) => `$${fmt(it.price ?? (it.priceMinor / 100).toFixed(2))}`
   function renderGrid(err) {
     const grid = $('grid')
     if (err && err.ok === false) { grid.replaceChildren(); $('gridMore').replaceChildren(window.RunlyPosUI.empty('cloud-off', 'El catálogo no está listo', window.runlyPos?.explain(err) ?? 'Sincroniza la caja con la tienda.')); return }
@@ -188,9 +189,9 @@
     prevLines = new Map((c?.lines ?? []).map((l) => [l.lineId, l.qtyText ?? String(l.qty)]))
     const ls = $('lastScan')
     if (!c?.lines?.length) { ls.setAttribute('data-idle', ''); ls.replaceChildren(icon('scan-barcode', 38), h('h3', {}, 'Listo para escanear'), h('p', {}, 'Pasa el código por el lector. El producto se agrega solo.')) }
-    else if (changed) { ls.removeAttribute('data-idle'); ls.replaceChildren(lineArt(changed), h('div', {}, h('p.scan-ok', {}, icon('check', 16), 'Agregado a la venta'), h('h3', {}, changed.name), h('p', {}, changed.variantLabel ?? changed.sku ?? '')), h('strong', {}, `$${changed.totalAmount}`, h('small', {}, `${changed.qtyText ?? changed.qty} en la venta`))) }
+    else if (changed) { ls.removeAttribute('data-idle'); ls.replaceChildren(lineArt(changed), h('div', {}, h('p.scan-ok', {}, icon('check', 16), 'Agregado a la venta'), h('h3', {}, changed.name), h('p', {}, changed.variantLabel ?? changed.sku ?? '')), h('strong', {}, `$${fmt(changed.totalAmount)}`, h('small', {}, `${changed.qtyText ?? changed.qty} en la venta`))) }
     const t = c?.totals
-    $('cartbar').replaceChildren(...(t?.lineCount ? [h('button.cartbar-open', { type: 'button', onclick: () => $('cart').toggleAttribute('data-open') }, h('span', {}, h('strong', {}, `$${t.totalAmount}`), h('small', {}, `${t.lineCount} ${t.lineCount === 1 ? 'partida' : 'partidas'}`)), h('em', {}, icon('chevron-down', 22))),
+    $('cartbar').replaceChildren(...(t?.lineCount ? [h('button.cartbar-open', { type: 'button', onclick: () => $('cart').toggleAttribute('data-open') }, h('span', {}, h('strong', {}, `$${fmt(t.totalAmount)}`), h('small', {}, `${t.lineCount} ${t.lineCount === 1 ? 'partida' : 'partidas'}`)), h('em', {}, icon('chevron-down', 22))),
       h('button.btn.btn-pay', { type: 'button', onclick: () => ($('charge').hidden ? $('prepare') : $('charge')).click() }, 'Cobrar')] : []))
   }
 

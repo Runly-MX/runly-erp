@@ -256,3 +256,12 @@
 .co-logo { display: block; width: 44px; height: 44px; padding: 4px; border-radius: 12px; background: #fff; border: 1px solid var(--line); object-fit: contain; flex: none; }
 .lg-brand .co-logo { width: 56px; height: 56px; border-radius: 16px; }
 .lg-brand > .lg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The whole customer name, on two lines when it does not fit beside the buttons. */
+.cart-head .customer strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; line-height: 1.15; font-size: 15.5px; }
+@media (max-width: 639px) {
+  .filters > :first-child { grid-column: 1 / -1; } .sheet-head .pill { white-space: normal; }
+  /* Without internet, or with sales to send, the phone says so in words on its own row. */
+  .topbar:has(.status[data-off]) { flex-wrap: wrap; } .app .topbar .status[data-off] { order: 3; flex: 1 0 100%; justify-content: center; min-height: 34px; padding: 0 12px; } .topbar .status[data-off] span { display: inline; }
+  .stage:has(.status[data-off]) .catalog { padding-top: 162px; } .stage:has(.status[data-off]) > .opening { padding-top: 110px; }
+}

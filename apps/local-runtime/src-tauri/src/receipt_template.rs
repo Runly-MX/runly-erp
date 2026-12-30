@@ -199,7 +199,6 @@ pub(crate) fn layout_blocks(m: &Model, body: &Value, columns: usize) -> Vec<Line
             }
             "notice" => {
                 if let Some(n) = nz(&m.notice) { push(&mut out, wrap(n, w).iter().map(|x| center(x, w)).collect(), 0); }
-                if let Some(d) = nz(&m.document_id) { push(&mut out, wrap(&format!("Id {d}"), w).iter().map(|x| center(x, w)).collect(), 0); }
             }
             _ => {}
         }

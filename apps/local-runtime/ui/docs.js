@@ -2,6 +2,7 @@
 // this file shows what it returned. Printing states are told as they are: "enviado a la impresora" (the Windows
 // spooler accepted it) is never presented as "impreso"; only the operator can confirm paper.
 (() => {
+  const { money: fmt, when: fmtWhen } = window.RunlyPosUI
   const P = window.runlyPos
   const $ = (id) => document.getElementById(id)
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
@@ -29,7 +30,7 @@
   const F = window.runlyForms, sheet = window.runlySheet, { h, icon } = window.RunlyPosUI
   const askSupervisor = (into) => F.supervisor('receipt.read', { into })
   const none = (ic, title, text) => h('li.none', {}, window.RunlyPosUI.empty(ic, title, text))
-  const when = (ms) => new Date(ms).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+  const when = (ms) => fmtWhen(ms)
   const pickRow = (onpick, ...kids) => h('li.pick', { tabIndex: 0, onclick: onpick, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); onpick() } } }, ...kids, icon('chevron-right', 18))
   /** R08: a MANDATORY print is only excused with an authorised exception and a written reason (audited, the document stays). */
   async function printException(jobId, into) {
@@ -110,7 +111,7 @@
   async function history(more) {
     if (!more) {
       const f = h('form.filters', { onsubmit: (e) => { e.preventDefault(); go() } }); f.dataset.scanFree = '1' // search filters, not a till action: a read may still go to the sale
-      const folio = el('input', { placeholder: 'Escanea o escribe', autocomplete: 'off', value: filters.folio ?? '' })
+      const folio = el('input', { placeholder: 'Escanéalo', autocomplete: 'off', value: filters.folio ?? '' })
       const day = el('input', { type: 'date', value: filters.day ?? '' })
       const min = el('input', { placeholder: '0.00', inputMode: 'decimal', value: filters.minTotal ?? '' })
       const ps = el('select')
@@ -129,7 +130,7 @@
     history.next = r.next
     const ul = $('tillout'); ul.querySelector('.more')?.remove()
     if (!r.sales.length && !more) { ul.append(Object.values(filters).some(Boolean) ? none('search-x', 'Nada con esos filtros', 'Cambia el folio, el día o el importe.') : none('receipt-text', 'Aún no hay ventas', 'Las ventas de esta caja aparecen aquí.')); return }
-    for (const x of r.sales) ul.append(pickRow(() => showSale(x.saleId), h('span.two', {}, h('b', {}, x.folio), h('small', {}, [x.localTime ?? when(x.at), x.operatorName].filter(Boolean).join(' · '))), pill(x.print), h('strong', {}, `$${x.total}`)))
+    for (const x of r.sales) ul.append(pickRow(() => showSale(x.saleId), h('span.two', {}, h('b', {}, x.folio), h('small', {}, [when(x.at), x.operatorName].filter(Boolean).join(' · '))), pill(x.print), h('strong', {}, `$${fmt(x.total)}`)))
     if (r.next) ul.append(el('li', { className: 'more' }, btn('Mostrar más', () => history(true), true)))
     if (r.scanCapped) ul.append(el('li', { className: 'sub', textContent: 'Busqueda acotada: afina los filtros para ver ventas más antiguas.' }))
   }
@@ -193,7 +194,7 @@
   async function closes() {
     const live = sheet.live(), r = await call(() => doc('closes', { limit: 30 })); if (!r || !live()) return
     const done = r.sessions.filter((x) => x.state === 'CLOSED')
-    list(done.length ? done.map((x) => { const diff = x.close?.difference ?? '0.00'; return pickRow(() => showClose(x.sessionId), h('span.two', {}, h('b', {}, when(x.closedAt)), h('small', {}, `Contado $${x.close?.counted ?? '-'}`)), diff === '0.00' ? h('span.pill.ok', {}, 'Sin diferencia') : h('span.pill.bad', {}, `${diff.startsWith('-') ? 'Faltó' : 'Sobró'} $${diff.replace('-', '')}`)) }) : [none('calendar-check', 'Sin cortes todavía', 'Cuando cierres la caja, el corte queda aquí.')])
+    list(done.length ? done.map((x) => { const diff = x.close?.difference ?? '0.00'; return pickRow(() => showClose(x.sessionId), h('span.two', {}, h('b', {}, when(x.closedAt)), h('small', {}, `Contado $${fmt(x.close?.counted ?? '-')}`)), diff === '0.00' ? h('span.pill.ok', {}, 'Sin diferencia') : h('span.pill.bad', {}, `${diff.startsWith('-') ? 'Faltó' : 'Sobró'} $${fmt(diff.replace('-', ''))}`)) }) : [none('calendar-check', 'Sin cortes todavía', 'Cuando cierres la caja, el corte queda aquí.')])
   }
 
   $('tillSales').onclick = () => history(false)

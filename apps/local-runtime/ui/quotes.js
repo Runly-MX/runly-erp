@@ -2,6 +2,7 @@
 // register only asks it (quote_online, signed, online only) and, to charge one, builds a cart whose quoted lines keep
 // the quoted price and cannot be edited. The import checks those lines against the quote and uses it once.
 (() => {
+  const { money: fmt, day: fmtDay } = window.RunlyPosUI
   const P = window.runlyPos
   const $ = (id) => document.getElementById(id)
   const { h, btn } = window.RunlyPosUI
@@ -32,19 +33,19 @@
   const act = (label, fn) => btn(label, fn, { size: 'sm' })
   function row(x) {
     const open = ['DRAFT', 'SENT'].includes(x.status)
-    return h('li', {}, h('span.two', {}, h('b', {}, `Cotización ${x.number}`), h('small', {}, `${STATUS[x.status] ?? x.status} · vence ${new Date(x.validUntilMs).toLocaleDateString('es-MX')}`)),
-      h('strong', {}, `$${x.totalAmount}`),
+    return h('li', {}, h('span.two', {}, h('b', {}, `Cotización ${x.number}`), h('small', {}, `${STATUS[x.status] ?? x.status} · vence ${fmtDay(x.validUntilMs)}`)),
+      h('strong', {}, `$${fmt(x.totalAmount)}`),
       h('span.row', {}, open ? act('Cobrar', () => charge(x)) : null,
-        open || x.status === 'EXPIRED' ? act('Actualizar precios', async () => { const r = await call('refresh', { quoteId: x.id }); if (r) { P.say(`Cotización ${x.number} actualizada: $${r.quote.totalAmount}`, 'ok'); show() } }) : null,
+        open || x.status === 'EXPIRED' ? act('Actualizar precios', async () => { const r = await call('refresh', { quoteId: x.id }); if (r) { P.say(`Cotización ${x.number} actualizada: $${fmt(r.quote.totalAmount)}`, 'ok'); show() } }) : null,
         open || x.status === 'EXPIRED' ? act('Cancelar', async () => { const r = await call('cancel', { quoteId: x.id }); if (r) { P.say(`Cotización ${x.number} cancelada`, 'ok'); show() } }) : null))
   }
   async function show(number = '') {
     const c = P.current, live = window.runlySheet.live(), F = window.runlyForms
     const field = h('input', { inputMode: 'numeric', autocomplete: 'off', placeholder: 'Déjalo vacío para ver las recientes', value: number })
     $('tillform').replaceChildren(h('form.finder', { dataset: { scanFree: '1' }, onsubmit: (e) => { e.preventDefault(); show(field.value.trim()) } }, F.labeled('Número de cotización', field), h('button.secondary', { type: 'submit' }, 'Buscar')),
-      ...(c?.state === 'DRAFT' && c.lines?.length && !c.lines.some((l) => l.quote) ? [h('div.note.calm', {}, h('span', {}, `La venta abierta suma $${c.totals?.totalAmount ?? ''}. Guárdala como cotización para cobrarla otro día.`), btn('Cotizar esta venta', async () => {
+      ...(c?.state === 'DRAFT' && c.lines?.length && !c.lines.some((l) => l.quote) ? [h('div.note.calm', {}, h('span', {}, `La venta abierta suma $${fmt(c.totals?.totalAmount ?? '')}. Guárdala como cotización para cobrarla otro día.`), btn('Cotizar esta venta', async () => {
         const r = await call('create', { cartId: c.cartId }); if (!r) return
-        P.say(`Cotización ${r.quote.number} creada por $${r.quote.totalAmount}`, 'ok'); show()
+        P.say(`Cotización ${r.quote.number} creada por $${fmt(r.quote.totalAmount)}`, 'ok'); show()
       }, { icon: 'file-text', kind: 'primary' }))] : []))
     out().replaceChildren(h('li.sub', {}, 'Buscando…'))
     const r = await q('list', number ? { number: Number(number) } : {}).catch((e) => ({ ok: false, reason: String(e) }))

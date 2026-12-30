@@ -1,10 +1,11 @@
+const { when: fmtWhen } = window.RunlyPosUI
 // Packaged local shell (reference terminal). All authority is in Rust: this file only shows state and sends
 // intents. The lab drives the same commands through window.runly.
 const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
 const $ = (id) => document.getElementById(id)
 let selected = null
 const pill = (id, text, cls = '') => { const e = $(id); e.textContent = text; e.className = `pill ${cls}` }
-const when = (t) => (t ? new Date(t).toLocaleString('es-MX') : 'nunca')
+const when = (t) => (t ? fmtWhen(t) : 'nunca')
 const newOpId = () => crypto.randomUUID()
 let isPos = false
 // Product builds ship without the development section (scripts/build-pos.mjs strips it): every dev element is optional.

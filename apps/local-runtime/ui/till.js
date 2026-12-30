@@ -2,6 +2,7 @@
 // what it returned. The only arithmetic here is the change PREVIEW while typing (integer cents); the amount that
 // counts is the one Rust returns after the commit.
 (() => {
+  const { money: fmt, when: fmtWhen } = window.RunlyPosUI
   const P = window.runlyPos
   const $ = (id) => document.getElementById(id)
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
@@ -61,7 +62,7 @@
     const st = $('tillstate')
     if (!c?.ok) { st.textContent = 'Caja: sin acceso'; st.className = 'pill bad' }
     else if (c.state === 'NONE') { st.textContent = 'Caja cerrada'; st.className = 'pill bad' }
-    else { st.textContent = `${c.state === 'CLOSING' ? 'En arqueo' : 'Caja abierta'} · fondo ${c.opening} · ${c.salesCount} ${Number(c.salesCount) === 1 ? 'venta' : 'ventas'}${c.summary ? ` · esperado ${c.summary.expected}` : ''}`; st.className = `pill ${c.state === 'OPEN' ? 'ok' : 'warn'}` }
+    else { st.textContent = `${c.state === 'CLOSING' ? 'En arqueo' : 'Caja abierta'} · fondo $${fmt(c.opening)} · ${c.salesCount} ${Number(c.salesCount) === 1 ? 'venta' : 'ventas'}${c.summary ? ` · esperado $${fmt(c.summary.expected)}` : ''}`; st.className = `pill ${c.state === 'OPEN' ? 'ok' : 'warn'}` }
     $('tillOpen').hidden = c?.state !== 'NONE'
     const alert = $('tillalert')
     if (alert.querySelector('input') || alert.dataset.busy) return // preserve a supervisor's pending PIN/note while background sync refreshes
@@ -71,8 +72,8 @@
     for (const a of pend?.attempts ?? []) {
       if (!a.interrupted || charging?.attemptId === a.attemptId) continue
       alert.hidden = false
-      const cards = (a.tenders ?? []).filter((x) => !HOLD.includes(x.method)).map((x) => x.method === 'CARD' ? `tarjeta ${x.last4 ? `****${x.last4} ` : ''}aut. ${x.authCode} por ${x.amount}` : `transferencia confirmada por ${x.amount}`).join(', ')
-      const holds = (a.tenders ?? []).filter((x) => HOLD.includes(x.method)).map((x) => `${x.method === 'CREDIT' ? 'credito' : 'puntos'} por ${x.amount}`).join(', ')
+      const cards = (a.tenders ?? []).filter((x) => !HOLD.includes(x.method)).map((x) => x.method === 'CARD' ? `tarjeta ${x.last4 ? `****${x.last4} ` : ''}aut. ${x.authCode} por $${fmt(x.amount)}` : `transferencia confirmada por $${fmt(x.amount)}`).join(', ')
+      const holds = (a.tenders ?? []).filter((x) => HOLD.includes(x.method)).map((x) => `${x.method === 'CREDIT' ? 'credito' : 'puntos'} por $${fmt(x.amount)}`).join(', ')
       alert.append(el('div', { className: 'row' }, `Cobro interrumpido (venta ${a.cartId.slice(-6)}): el resultado no se registro.${cards ? ` Ya se registro ${cards}.` : ''}${holds ? ` Autorizacion de ${holds}: si no se cobra, se libera en la siguiente sincronizacion.` : ''} Si recibiste el pago, regístralo; si no, indícalo.`,
         btn('Registrar cobro', async () => { const r = await P.run('get', { cartId: a.cartId }); if (r) { P.render(r); openCharge(r, a.attemptId) } }),
         btn('No se cobró', async () => {
@@ -107,7 +108,7 @@
     // Preview only (integer cents): the change of record is the one Rust returns after the commit.
     const preview = () => {
       const due = dueC(), got = cents(cash.value.trim())
-      change.replaceChildren(h('span', {}, got != null && got < due ? 'Faltan' : 'Cambio'), h('strong', {}, got == null ? '-' : `$${money(Math.abs(got - due))}`))
+      change.replaceChildren(h('span', {}, got != null && got < due ? 'Faltan' : 'Cambio'), h('strong', {}, got == null ? '-' : `$${fmt(money(Math.abs(got - due)))}`))
       change.className = `change${got != null && got < due ? ' bad' : ''}`; change.toggleAttribute('data-ok', got != null && got >= due)
     }
     cash.oninput = preview
@@ -169,13 +170,13 @@
     // Ledger: what is already paid (recorded cards, each removable by a supervisor) and what is still due.
     const paint = () => {
       const due = dueC()
-      dueEl.textContent = `$${money(due)}`
+      dueEl.textContent = `$${fmt(money(due))}`
       paidEl.parentElement?.toggleAttribute('data-paid', charging.tenders.length > 0)
       paidEl.replaceChildren(...charging.tenders.map((x) => { const label = LABEL[x.method]?.(x) ?? x.method
-        return h('li', {}, h('span.paid-ic', {}, icon(ICON[x.method] ?? 'credit-card', 18)), h('span', {}, label), h('b', {}, `$${x.amount}`),
+        return h('li', {}, h('span.paid-ic', {}, icon(ICON[x.method] ?? 'credit-card', 18)), h('span', {}, label), h('b', {}, `$${fmt(x.amount)}`),
           h('button.iconbtn', { type: 'button', attrs: { 'aria-label': `Quitar ${label}` }, onclick: () => (x.method === 'CREDIT' || x.method === 'POINTS' ? releaseOnline(x) : voidCard(x)) }, icon('x', 16))) }))
       const quick = [due, ...[20, 50, 100, 200, 500, 1000].map((d) => Math.ceil(due / (d * 100)) * d * 100)].filter((v, i, a) => v >= due && a.indexOf(v) === i).slice(0, 4)
-      cashForm.querySelector('.sugs').replaceChildren(...(due > 0 ? quick.map((v, i) => h('button.btn.btn-soft', { type: 'button', onclick: () => { cash.value = money(v); preview(); cash.focus() } }, i === 0 && v === due ? `Exacto ${money(v)}` : `$${money(v)}`)) : []))
+      cashForm.querySelector('.sugs').replaceChildren(...(due > 0 ? quick.map((v, i) => h('button.btn.btn-soft', { type: 'button', onclick: () => { cash.value = money(v); preview(); cash.focus() } }, i === 0 && v === due ? `Exacto $${fmt(money(v))}` : `$${fmt(money(v))}`)) : []))
       cashForm.hidden = mode !== 'cash' || due === 0
       ok.textContent = due === 0 ? 'Confirmar venta (Enter)' : 'Confirmar cobro (Enter)'
       for (const x of methodsEl.querySelectorAll('[data-m=card],[data-m=mixed]')) x.disabled = !charging.card || due === 0
@@ -209,7 +210,7 @@
       oWait.hidden = false
       if (x.state === 'REJECTED') { oWait.className = 'alert bad'; oWait.replaceChildren(h('strong', {}, 'Transferencia rechazada.'), ` ${x.note ?? ''} No se cobró: elige otro método.`); return }
       oWait.className = 'alert'
-      oWait.replaceChildren(h('strong', {}, 'Esperando transferencia.'), ` Referencia ${x.reference} por $${x.amount}. Una persona autorizada la confirma contra el banco en el ERP; la venta no se cierra antes.`,
+      oWait.replaceChildren(h('strong', {}, 'Esperando transferencia.'), ` Referencia ${x.reference} por $${fmt(x.amount)}. Una persona autorizada la confirma contra el banco en el ERP; la venta no se cierra antes.`,
         h('div.row', {}, h('button.btn.btn-soft', { type: 'button', id: 'transferCheck', onclick: () => online('transferStatus') }, 'Verificar transferencia')))
       oWait.querySelector('#transferCheck').focus()
     }
@@ -232,12 +233,12 @@
       h('header.ch-head', {}, h('h1', {}, 'Cobrar'), h('span.ch-who', {}, icon('user-round', 18), c.customer?.name ?? 'Público en general'), h('button.btn.btn-ghost', { type: 'button', onclick: cancel }, 'Cancelar (Esc)')),
       entry,
       h('div.ledger', {},
-        h('div.due', {}, h('span', {}, 'Total a cobrar'), h('strong', {}, `$${charging.total}`)),
+        h('div.due', {}, h('span', {}, 'Total a cobrar'), h('strong', {}, `$${fmt(charging.total)}`)),
         paidEl,
         h('div.due.rest', {}, h('span', {}, 'Por cobrar'), dueEl),
         h('dl.books', {},
           h('div', {}, h('dt', {}, 'Partidas'), h('dd', {}, String(tot.lineCount ?? c.lines?.length ?? 0))),
-          tot.taxAmount ? h('div', {}, h('dt', {}, 'Impuestos incluidos'), h('dd', {}, `$${tot.taxAmount}`)) : null,
+          tot.taxAmount ? h('div', {}, h('dt', {}, 'Impuestos incluidos'), h('dd', {}, `$${fmt(tot.taxAmount)}`)) : null,
           h('div', {}, h('dt', {}, 'Folio'), h('dd', {}, 'Se asigna al confirmar')))),
       h('div.ch-foot', {}, ok)))
     entry.append(methodsEl,
@@ -302,13 +303,13 @@
     box.append(h('div.done-page', { attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Venta confirmada' } },
       h('div.done-main', {}, tick,
         h('h1', {}, `${r.state === 'CONFIRMED_EDGE' ? 'Venta confirmada por el Edge' : 'Venta confirmada en esta terminal'} · Folio ${r.folio}`),
-        h('div.done-change', {}, h('span', {}, 'Cambio'), h('strong', {}, `$${r.change}`)),
+        h('div.done-change', {}, h('span', {}, 'Cambio'), h('strong', {}, `$${fmt(r.change)}`)),
         h('p.sr', { attrs: { role: 'status' } }, `Total ${r.total} · Recibido ${r.tendered} · Cambio ${r.change}`), // one spoken summary of the figures shown above
         h('dl.facts', {},
-          h('div', {}, h('dt', {}, 'Total'), h('dd', {}, `$${r.total}`)),
-          ...(r.payments ?? []).filter((x) => x.method === 'CARD').map((x) => h('div', {}, h('dt', {}, `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} · aut. ${x.reference?.authCode ?? ''}`), h('dd', {}, `$${x.applied}`))),
-          ...(r.payments ?? []).filter((x) => LABEL[x.method] && x.method !== 'CARD').map((x) => h('div', {}, h('dt', {}, LABEL[x.method](x)), h('dd', {}, `$${x.applied}`))),
-          (r.payments ?? [{ method: 'CASH' }]).some((x) => x.method === 'CASH') ? h('div', {}, h('dt', {}, 'Recibido en efectivo'), h('dd', {}, `$${r.tendered}`)) : null,
+          h('div', {}, h('dt', {}, 'Total'), h('dd', {}, `$${fmt(r.total)}`)),
+          ...(r.payments ?? []).filter((x) => x.method === 'CARD').map((x) => h('div', {}, h('dt', {}, `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} · aut. ${x.reference?.authCode ?? ''}`), h('dd', {}, `$${fmt(x.applied)}`))),
+          ...(r.payments ?? []).filter((x) => LABEL[x.method] && x.method !== 'CARD').map((x) => h('div', {}, h('dt', {}, LABEL[x.method](x)), h('dd', {}, `$${fmt(x.applied)}`))),
+          (r.payments ?? [{ method: 'CASH' }]).some((x) => x.method === 'CASH') ? h('div', {}, h('dt', {}, 'Recibido en efectivo'), h('dd', {}, `$${fmt(r.tendered)}`)) : null,
           h('div', {}, h('dt', {}, 'Estado'), h('dd', {}, `${SYNC[r.sync] ?? r.sync ?? 'guardada en esta caja'}${r.folioLow ? ` · quedan ${r.folioRemaining} folios` : ''}`))),
         prints, h('div.done-acts', {}, next)),
       paper))
@@ -322,15 +323,15 @@
     const s = await till('sale', { saleId }).catch(() => null); const rc = s?.receipt; if (!rc) return
     const cashPay = rc.payments?.find((x) => x.method === 'CASH')
     into.append(h('div.ticket', { attrs: { 'aria-label': `Comprobante ${rc.folio?.text ?? ''}` } },
-      h('div.rc-head', {}, h('small', {}, new Date(rc.issuedAt).toLocaleString('es-MX')), h('b', {}, `Folio ${rc.folio?.text ?? ''}`)),
-      h('ul', {}, rc.lines.map((l) => h('li', {}, h('span', {}, l.snapshot.name), h('span', {}, `$${l.totalAmount}`), h('em', {}, h('i', {}, `${l.quantity} x $${l.snapshot.unitPrice}`), l.discountAmount && l.discountAmount !== '0' && l.discountAmount !== '0.00' ? h('i', {}, `desc. $${l.discountAmount}`) : null)))),
+      h('div.rc-head', {}, h('small', {}, fmtWhen(rc.issuedAt)), h('b', {}, `Folio ${rc.folio?.text ?? ''}`)),
+      h('ul', {}, rc.lines.map((l) => h('li', {}, h('span', {}, l.snapshot.name), h('span', {}, `$${fmt(l.totalAmount)}`), h('em', {}, h('i', {}, `${l.quantity} x $${fmt(l.snapshot.unitPrice)}`), l.discountAmount && l.discountAmount !== '0' && l.discountAmount !== '0.00' ? h('i', {}, `desc. $${fmt(l.discountAmount)}`) : null)))),
       h('dl', {},
-        h('div', {}, h('dt', {}, 'Subtotal'), h('dd', {}, `$${rc.totals.netBase}`)),
-        h('div', {}, h('dt', {}, 'Impuestos'), h('dd', {}, `$${rc.totals.taxAmount}`)),
-        h('div.rc-total', {}, h('dt', {}, 'Total'), h('dd', {}, `$${rc.totals.totalAmount}`)),
-        ...(rc.payments ?? []).filter((x) => x.method === 'CARD').map((x) => h('div', {}, h('dt', {}, `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} · aut. ${x.reference?.authCode ?? ''}`), h('dd', {}, `$${x.applied}`))),
-        cashPay ? h('div', {}, h('dt', {}, 'Efectivo'), h('dd', {}, `$${cashPay.tendered}`)) : null,
-        cashPay ? h('div', {}, h('dt', {}, 'Cambio'), h('dd', {}, `$${cashPay.change}`)) : null),
+        h('div', {}, h('dt', {}, 'Subtotal'), h('dd', {}, `$${fmt(rc.totals.netBase)}`)),
+        h('div', {}, h('dt', {}, 'Impuestos'), h('dd', {}, `$${fmt(rc.totals.taxAmount)}`)),
+        h('div.rc-total', {}, h('dt', {}, 'Total'), h('dd', {}, `$${fmt(rc.totals.totalAmount)}`)),
+        ...(rc.payments ?? []).filter((x) => x.method === 'CARD').map((x) => h('div', {}, h('dt', {}, `Tarjeta${x.reference?.last4 ? ` ****${x.reference.last4}` : ''} · aut. ${x.reference?.authCode ?? ''}`), h('dd', {}, `$${fmt(x.applied)}`))),
+        cashPay ? h('div', {}, h('dt', {}, 'Efectivo'), h('dd', {}, `$${fmt(cashPay.tendered)}`)) : null,
+        cashPay ? h('div', {}, h('dt', {}, 'Cambio'), h('dd', {}, `$${fmt(cashPay.change)}`)) : null),
       rc.notice ? h('p', {}, h('small', {}, rc.notice)) : null,
       s.receiptIntact === false ? h('p', {}, h('small', {}, 'Integridad no verificada')) : null))
   }
@@ -391,7 +392,7 @@
     const live = sheet.live(), r = await t('movements'); if (!r || !live()) return
     const out = (m) => ['OUT', 'CORRECTION_OUT', 'REFUND_OUT'].includes(m.kind)
     const what = (m) => (m.kind === 'SALE' ? `Venta ${m.folio ?? ''}` : m.kind === 'REFUND_OUT' ? `Devolución ${m.folio ?? ''} de ${m.saleFolio ?? ''}` : MOVE[m.kind] ?? m.kind)
-    list([h('li.list-title', {}, 'Efectivo de este turno'), ...r.movements.map((m) => h('li', {}, h('span.two', {}, h('b', {}, what(m)), h('small', {}, [time(m.at), m.kind !== 'OPENING' ? m.reason : null, m.approvedBy ? 'autorizado' : null].filter(Boolean).join(' · '))), h('strong', {}, `${out(m) ? '-' : ''}$${m.amount}`)))])
+    list([h('li.list-title', {}, 'Efectivo de este turno'), ...r.movements.map((m) => h('li', {}, h('span.two', {}, h('b', {}, what(m)), h('small', {}, [time(m.at), m.kind !== 'OPENING' ? m.reason : null, m.approvedBy ? 'autorizado' : null].filter(Boolean).join(' · '))), h('strong', {}, `${out(m) ? '-' : ''}$${fmt(m.amount)}`)))])
   }
 
   /** Leaves an unfinished count and lets the register sell again. */
@@ -426,7 +427,7 @@
       if (!r) return
       done('close'); window.runly.refresh()
       if (live()) { $('tillform').replaceChildren(); window.runlyDocs.showClose(r.sessionId) }
-    } }, h('div.tallies', {}, tile('Debería haber', `$${k.summary.expected}`), tile('Contaste', `$${k.count.counted}`), tile(diff ? (short ? 'Falta' : 'Sobra') : 'Diferencia', `$${k.difference.replace('-', '')}`, diff ? '.bad' : '.ok')),
+    } }, h('div.tallies', {}, tile('Debería haber', `$${fmt(k.summary.expected)}`), tile('Contaste', `$${fmt(k.count.counted)}`), tile(diff ? (short ? 'Falta' : 'Sobra') : 'Diferencia', `$${fmt(k.difference.replace('-', ''))}`, diff ? '.bad' : '.ok')),
     diff ? F.labeled('Motivo de la diferencia', reason) : h('p.lead', {}, 'El efectivo coincide. Ya puedes cerrar la caja.'),
     sup ? h('div.panel', {}, h('div.panel-head', {}, h('h3', {}, 'La diferencia necesita autorización'), h('p.sub', {}, 'Otra persona con permiso escribe su PIN.')), sup.node) : null,
     h('div.acts', {}, act('Seguir vendiendo', 'ghost', resume), act('Volver a contar', 'soft', countForm), ok))
@@ -436,7 +437,7 @@
     REFUND_ATTEMPT_CONFLICT: 'Devolución repetida con datos distintos', REFUND_INTERRUPTED_ABANDONED: 'Devolución interrumpida que no se hizo', EDGE_REFUND_CASH_UNCERTAIN: 'Efectivo de una devolución sin confirmar', EDGE_REFUND_CASH_HANDOVER: 'Entrega de efectivo por revisar' }
   $('tillIncidents').onclick = async () => {
     const live = sheet.live(), r = await t('incidents'); if (!r || !live()) return
-    list(r.incidents.length ? r.incidents.map((x) => h('li', {}, h('span.two', {}, h('b', {}, INCIDENT[x.kind] ?? (/HANDOVER|DELIVER/.test(x.kind) ? 'Entrega de efectivo por revisar' : x.kind)), h('small', {}, [new Date(x.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }), x.detail.reason ?? x.detail.note].filter(Boolean).join(' · '))), x.detail.difference ?? x.detail.amount ? h('strong', {}, `$${x.detail.difference ?? x.detail.amount}`) : null)) : [none('circle-check', 'Sin incidencias', 'Aquí verás faltantes, sobrantes y cobros cancelados.')])
+    list(r.incidents.length ? r.incidents.map((x) => h('li', {}, h('span.two', {}, h('b', {}, INCIDENT[x.kind] ?? (/HANDOVER|DELIVER/.test(x.kind) ? 'Entrega de efectivo por revisar' : x.kind)), h('small', {}, [fmtWhen(x.at), x.detail.reason ?? x.detail.note].filter(Boolean).join(' · '))), x.detail.difference ?? x.detail.amount ? h('strong', {}, `$${fmt(x.detail.difference ?? x.detail.amount)}`) : null)) : [none('circle-check', 'Sin incidencias', 'Aquí verás faltantes, sobrantes y cobros cancelados.')])
   }
   const none = (ic, title, text) => h('li.none', {}, window.RunlyPosUI.empty(ic, title, text))
   $('switchOp').onclick = async () => { await invoke('identity_logout').catch(() => null); P.clear(); window.runly.refresh() }

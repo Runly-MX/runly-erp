@@ -210,7 +210,6 @@ export function layoutTemplate(model, body, columns) {
       }
       case 'notice':
         if (model.notice) push(wrap(model.notice, w).map((s) => center(s, w)))
-        if (model.documentId) push(wrap(`Id ${model.documentId}`, w).map((s) => center(s, w)))
         break
       default: break
     }

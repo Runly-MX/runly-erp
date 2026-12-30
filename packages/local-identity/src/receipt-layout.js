@@ -121,7 +121,6 @@ export function layoutReceipt(model, columns) {
   }
   for (const m of model.messages ?? []) push(wrap(m, w).map((x) => center(x, w)))
   if (model.notice) push(wrap(model.notice, w).map((x) => center(x, w)))
-  if (model.documentId) push(wrap(`Id ${model.documentId}`, w).map((x) => center(x, w)))
   return out
 }
 

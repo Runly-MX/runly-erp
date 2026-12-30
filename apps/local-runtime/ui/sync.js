@@ -2,11 +2,12 @@
 // needs a person in the ERP, and (when the device is revoked) the supervised recovery. All authority is in Rust: the
 // recovery token is verified there against the pinned trust; this file only moves text and files.
 (() => {
+  const { when: fmtWhen } = window.RunlyPosUI
   const { invoke } = window.runly
   const $ = (id) => document.getElementById(id)
   const KEY = 'runly.instanceUrl'
   const AUTO_MS = 60_000
-  const when = (t) => (t ? new Date(t).toLocaleString('es-MX') : 'nunca')
+  const when = (t) => (t ? fmtWhen(t) : 'nunca')
   const REASONS = { UNREACHABLE: 'sin conexión con Runly', SCHEMA_INCOMPATIBLE: 'tu Runly necesita actualizarse; las ventas quedan guardadas en esta caja', TLS_CERTIFICATE_REJECTED: 'no pudimos comprobar que ese servidor sea el tuyo; no se envió nada', TIMEOUT: 'Runly tardó en responder; se reintenta solo', REPLY_LOST: 'se cortó la respuesta; se reenvía sin duplicar', REVOKED: 'esta caja fue desconectada desde Runly',
     INSTANCE_URL_MISSING: 'falta escribir la dirección de tu Runly aquí arriba; las ventas siguen guardadas', INSTANCE_MISMATCH: 'esa dirección no es la guardada; no se envió nada. Si tu Runly cambió de dirección, un supervisor lo autoriza abajo',
     INSTANCE_URL_REFUSED: 'ahí no reconocen a esta caja; se conserva la dirección anterior', APPROVER_PIN: 'PIN de supervisor incorrecto o bloqueado', APPROVER_NOT_AUTHORIZED: 'ese usuario no puede autorizar el cambio', SUPERVISOR_MUST_DIFFER: 'autoriza otra persona, no quien opera la caja',

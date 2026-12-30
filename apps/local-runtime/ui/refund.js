@@ -2,6 +2,7 @@
 // commits; this file only shows what it returned. One attempt id per refund panel: a double Enter/click or a retry
 // after a lost reply reuses it, so the runtime can never pay out twice.
 (() => {
+  const { money: fmt, when: fmtWhen, day: fmtDay } = window.RunlyPosUI
   const P = window.runlyPos
   const $ = (id) => document.getElementById(id)
   const till = (action, args = {}) => { const p = window.__TAURI_INTERNALS__.invoke('pos_till', { action, args }); return window.runlyHub ? window.runlyHub.watch(p) : p }
@@ -62,9 +63,9 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
     if (!r || r.ok === false) return P.say(P.explain(r), 'bad')
     const b = box(); b.textContent = ''
     panel = { saleId: r.saleId, quoteHash: r.quoteHash, attemptId: panel?.saleId === r.saleId ? panel.attemptId : crypto.randomUUID(), busy: false }
-    const ends = r.policy.windowEndsAt ? new Date(r.policy.windowEndsAt).toLocaleDateString('es-MX') : '-'
-    b.append(h('div.panel-head', {}, h('h3', {}, `Devolución de la venta ${r.folio}`), h('p.sub', {}, `${r.localTime ?? new Date(r.at).toLocaleString('es-MX')} · total $${r.totals.totalAmount} · cajero ${r.cashier ?? '-'}`),
-      h('p.sub', {}, `Se puede devolver hasta el ${ends}${r.policy.maxAmount ? `, máximo $${r.policy.maxAmount} sin conexión` : ''}. Siempre lo autoriza un supervisor.`)))
+    const ends = r.policy.windowEndsAt ? fmtDay(r.policy.windowEndsAt) : '-'
+    b.append(h('div.panel-head', {}, h('h3', {}, `Devolución de la venta ${r.folio}`), h('p.sub', {}, `${fmtWhen(r.at)} · total $${fmt(r.totals.totalAmount)} · cajero ${r.cashier ?? '-'}`),
+      h('p.sub', {}, `Se puede devolver hasta el ${ends}${r.policy.maxAmount ? `, máximo $${fmt(r.policy.maxAmount)} sin conexión` : ''}. Siempre lo autoriza un supervisor.`)))
     if (r.refunds.length) b.append(el('div', { className: 'sub', textContent: `Devoluciones anteriores: ${r.refunds.map((x) => `${x.folio} (${x.total})`).join(', ')}` }))
     if (edge()) {
       b.append(el('div', { className: 'sub', textContent: `Autoridad: Edge · caja de origen ${r.originTerminalId} · caja de devolución ${r.refundTerminalId}` }))
@@ -80,7 +81,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
       const qty = el('input', { inputMode: l.measured ? 'decimal' : 'numeric', value: '0', disabled: !l.returnable }); qty.setAttribute('aria-label', l.measured ? `Cantidad a devolver de ${l.name} (${UNIT_LABEL[l.unit] ?? l.unit})` : `Piezas a devolver de ${l.name}`)
       const disp = select(`Destino de ${l.name}`, DISP, 'RESALABLE'); disp.disabled = !l.returnable
       const all = btn(`Todo (${l.availableQty}${unitOf(l)})`, () => { qty.value = String(l.availableQty); qty.dispatchEvent(new Event('input')); qty.focus() }, true); all.disabled = !l.returnable
-      const left = `Vendidas ${l.soldQty}${unitOf(l)}${Number(l.returnedQty) ? ` · ya devueltas ${l.returnedQty}${unitOf(l)}` : ''} · quedan ${l.availableQty}${unitOf(l)} por $${l.availableAmount}`
+      const left = `Vendidas ${l.soldQty}${unitOf(l)}${Number(l.returnedQty) ? ` · ya devueltas ${l.returnedQty}${unitOf(l)}` : ''} · quedan ${l.availableQty}${unitOf(l)} por $${fmt(l.availableAmount)}`
       ul.append(h('li', {}, h('span.two.line-name', {}, h('b', {}, `${l.name}${l.variantLabel ? ` ${l.variantLabel}` : ''}`), h('small', {}, l.reason === 'NON_RETURNABLE' ? 'Este producto no admite devolución' : `${l.sku ? `${l.sku} · ` : ''}${left}`)),
         l.returnable ? h('div.rf-pick', {}, h('label.fld', {}, h('span', {}, 'Cantidad'), qty), all, h('label.fld', {}, h('span', {}, 'Qué pasa con el producto'), disp)) : null))
       rows.push({ l, qty, disp })
@@ -103,7 +104,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
           if (seq !== previewSeq || panel?.saleId !== r.saleId) return
           if (result.ok === false) throw result
           if (result.quoteHash !== panel.quoteHash) throw 'REFUND_STALE'
-          selectedAmount.textContent = `Importe a reembolsar: ${result.selectedAmount} ${r.currency}`
+          selectedAmount.textContent = `Importe a reembolsar: $${fmt(result.selectedAmount)}`
           ok.disabled = false
         } catch (e) { if (seq === previewSeq) { selectedAmount.textContent = P.explain(e); P.say(P.explain(e), 'bad') } }
       }
@@ -116,7 +117,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
       const code = el('input', { maxLength: 12 })
       const last = el('input', { inputMode: 'numeric', maxLength: 4 })
       panel.card = { amt, code, last }
-      return F.card('Parte pagada con tarjeta', `Se pago con tarjeta ${cardPaid.map((x) => `$${x.applied} (aut. ${x.reference?.authCode ?? '-'})`).join(', ')}. Haz la reversa en la terminal bancaria y anota su autorización; el resto se devuelve en efectivo.`,
+      return F.card('Parte pagada con tarjeta', `Se pago con tarjeta ${cardPaid.map((x) => `$${fmt(x.applied)} (aut. ${x.reference?.authCode ?? '-'})`).join(', ')}. Haz la reversa en la terminal bancaria y anota su autorización; el resto se devuelve en efectivo.`,
         h('div.row', {}, F.labeled('Importe a devolver a la tarjeta', amt), F.labeled('Autorización de la reversa', code), F.labeled('Últimos 4 dígitos (opcional)', last)))
     })() : null
     b.append(ul, el('div', { className: 'row' }, F.labeled('Motivo', reason), F.labeled('Detalle del motivo', text)), ...(cardRow ? [cardRow] : []),
@@ -181,7 +182,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
   function refundText(r) {
     const pays = r.receipt?.payments ?? [{ method: 'CASH', amount: r.total }]
     const cash = pays.find((x) => x.method === 'CASH'), card = pays.find((x) => x.method === 'CARD')
-    return [cash ? `Entrega ${cash.amount} en efectivo al cliente` : null, card ? `${card.amount} devuelto a la tarjeta (aut. ${card.reference?.authCode ?? '-'})` : null].filter(Boolean).join(' · ')
+    return [cash ? `Entrega $${fmt(cash.amount)} en efectivo al cliente` : null, card ? `$${fmt(card.amount)} devuelto a la tarjeta (aut. ${card.reference?.authCode ?? '-'})` : null].filter(Boolean).join(' · ')
   }
   function done(r) {
     panel = null

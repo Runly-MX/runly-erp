@@ -1,6 +1,7 @@
 // F05-A: local analytics of THIS register (analytics-v1 computed by Rust over its own sealed documents). It shows what
 // Rust returns; the only logic here is choosing the period and writing the CSV. It is the register's data, never the company's.
 (() => {
+  const { money: fmt, when: fmtWhen, day: fmtDay } = window.RunlyPosUI
   const P = window.runlyPos
   const $ = (id) => document.getElementById(id)
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
@@ -38,26 +39,26 @@
     if (s.pendingSync > 0) sync.push(`${s.pendingSync} operaciones pendientes de sincronizar: las cifras pueden cambiar al consolidar`)
     if (s.attention > 0) sync.push(`${s.attention} requieren atención`)
     if (s.capped) sync.push('periodo demasiado grande: elige menos días, el resultado está incompleto')
-    sync.push(s.lastSyncAt ? `última sincronización ${new Date(s.lastSyncAt).toLocaleString('es-MX')}` : 'sin sincronización registrada')
+    sync.push(s.lastSyncAt ? `última sincronización ${fmtWhen(s.lastSyncAt)}` : 'sin sincronización registrada')
     out.append(el('li', { className: 'sub', textContent: sync.join(' · ') }))
     const grid = el('li', { className: 'stats' },
-      stat('Ventas netas', c.netTotal, `Brutas ${c.salesTotal}`), stat('Transacciones', String(c.transactions), `Ticket promedio ${c.avgTicket ?? '-'}`),
-      stat('Descuentos', c.discounts), stat('Devoluciones', c.returns.total, `${c.returns.documents} documentos`), stat('Cancelaciones', c.cancellations.total, `${c.cancellations.documents} documentos`), stat('Impuestos (netos)', c.netTax))
+      stat('Ventas netas', `$${fmt(c.netTotal)}`, `Brutas $${fmt(c.salesTotal)}`), stat('Transacciones', String(c.transactions), `Ticket promedio ${c.avgTicket == null ? '-' : `$${fmt(c.avgTicket)}`}`),
+      stat('Descuentos', `$${fmt(c.discounts)}`), stat('Devoluciones', `$${fmt(c.returns.total)}`, `${c.returns.documents} documentos`), stat('Cancelaciones', `$${fmt(c.cancellations.total)}`, `${c.cancellations.documents} documentos`), stat('Impuestos (netos)', `$${fmt(c.netTax)}`))
     out.append(grid, el('li', { className: 'sub', textContent: `Costo y utilidad: se consultan en Runly.` }))
-    out.append(...section('Ventas por día', a.series.map((d) => line(`${new Date(`${d.key}T12:00:00`).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.transactions} ${d.transactions === 1 ? 'venta' : 'ventas'}`, d.netTotal)), 'Sin ventas en el periodo'))
-    out.append(...section('Formas de pago', a.payments.map((p) => line(METHODS[p.method] ?? p.method, `cobrado ${p.collected} · devuelto ${p.refunded} · neto ${p.net}`)), 'Sin cobros'))
-    out.append(...section('Productos', a.topProducts.map((p) => line(p.label || p.key, `${Number(p.net)} ${UNITS[p.unit] ?? p.unit} · ${p.netTotal}`)), 'Sin productos vendidos'))
+    out.append(...section('Ventas por día', a.series.map((d) => line(`${new Date(`${d.key}T12:00:00`).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.transactions} ${d.transactions === 1 ? 'venta' : 'ventas'}`, `$${fmt(d.netTotal)}`)), 'Sin ventas en el periodo'))
+    out.append(...section('Formas de pago', a.payments.map((p) => line(METHODS[p.method] ?? p.method, `cobrado $${fmt(p.collected)} · devuelto $${fmt(p.refunded)} · neto $${fmt(p.net)}`)), 'Sin cobros'))
+    out.append(...section('Productos', a.topProducts.map((p) => line(p.label || p.key, `${Number(p.net)} ${UNITS[p.unit] ?? p.unit} · $${fmt(p.netTotal)}`)), 'Sin productos vendidos'))
     out.append(...section('Cantidades por unidad', a.quantities.map((q) => line(UNITS[q.unit] ?? q.unit, `vendidas ${Number(q.sold)} · devueltas ${Number(q.returned)} · neto ${Number(q.net)}`)), 'Sin cantidades'))
-    if (a.operators) out.append(...section('Operadores', a.operators.map((o) => line(o.key.slice(-6), `${o.transactions} trans. · ${o.netTotal}`)), 'Sin operadores'))
-    out.append(...section('Cortes de caja', a.sessions.map((x) => line(`${new Date(x.openedAt).toLocaleString('es-MX')} · ${x.state === 'CLOSED' ? 'cerrada' : 'abierta'}`,
-      `apertura ${x.opening} · cobros ${x.cashSales} · entradas ${x.cashIn} · retiros ${x.cashOut} · dev. ${x.refundOut} · esperado ${x.expected ?? 'oculto'} · contado ${x.counted ?? '-'} · dif. ${x.difference ?? '-'}`)), 'Sin cortes en el periodo'))
+    if (a.operators) out.append(...section('Operadores', a.operators.map((o) => line(o.key.slice(-6), `${o.transactions} trans. · $${fmt(o.netTotal)}`)), 'Sin operadores'))
+    out.append(...section('Cortes de caja', a.sessions.map((x) => line(`${fmtWhen(x.openedAt)} · ${x.state === 'CLOSED' ? 'cerrada' : 'abierta'}`,
+      `apertura $${fmt(x.opening)} · cobros $${fmt(x.cashSales)} · entradas $${fmt(x.cashIn)} · retiros $${fmt(x.cashOut)} · dev. $${fmt(x.refundOut)} · esperado ${x.expected == null ? 'oculto' : `$${fmt(x.expected)}`} · contado ${x.counted == null ? '-' : `$${fmt(x.counted)}`} · dif. ${x.difference == null ? '-' : `$${fmt(x.difference)}`}`)), 'Sin cortes en el periodo'))
     if (a.inventory) out.append(...section('Existencia autorizada a esta caja (parte de la sucursal, no adicional)', a.inventory.rows.map((r) => line(`${r.name ?? r.itemId} (${r.sku ?? '-'})`, `${Number(r.available)} ${UNITS[r.unit] ?? r.unit} disponibles de ${Number(r.assigned)}`)), 'Sin cuotas asignadas'))
   }
 
   function csv() {
     if (!last) return
     const a = last, c = a.current
-    const rows = [['Reporte', 'Analítica local de la caja'], ['Periodo', `${new Date(a.from).toLocaleDateString('es-MX')} a ${new Date(a.to - 1).toLocaleDateString('es-MX')}`], ['Alcance', `Local (terminal ${a.scope.terminalId})${a.scope.partial ? ' - parcial' : ''}${a.scope.pendingSync ? `, ${a.scope.pendingSync} operaciones pendientes de sincronizar` : ''}`], [],
+    const rows = [['Reporte', 'Analítica local de la caja'], ['Periodo', `${fmtDay(a.from)} a ${fmtDay(a.to - 1)}`], ['Alcance', `Local (terminal ${a.scope.terminalId})${a.scope.partial ? ' - parcial' : ''}${a.scope.pendingSync ? `, ${a.scope.pendingSync} operaciones pendientes de sincronizar` : ''}`], [],
       ['Día', 'Transacciones', 'Brutas', 'Descuentos', 'Impuestos', 'Devoluciones', 'Cancelaciones', 'Netas (c/imp.)'],
       ...a.series.map((d) => [d.key, d.transactions, d.grossSales, d.discounts, d.tax, d.returns.total, d.cancellations.total, d.netTotal]),
       ['Total', c.transactions, c.grossSales, c.discounts, c.tax, c.returns.total, c.cancellations.total, c.netTotal], [],

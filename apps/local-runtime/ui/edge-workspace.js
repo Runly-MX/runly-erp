@@ -1,5 +1,6 @@
 // Live reads stay in memory; the native intent/result store is the only local recovery source.
 (() => {
+  const { money: fmt, when: fmtWhen } = window.RunlyPosUI
   const $ = (id) => document.getElementById(id)
   const P = window.runlyPos
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props)) if (k.startsWith('aria-')) e.setAttribute(k, v); e.append(...kids); return e }
@@ -7,7 +8,7 @@
   const invoke = async (cmd, args) => { const r = await window.runly.invoke(cmd, args); if (r?.ok === false) throw r; return r }
   const watch = (p) => (window.runlyHub ? window.runlyHub.watch(p) : p)
   const read = async (kind, arg, query = {}) => (await invoke('edge_read', { kind, arg, query })).edge
-  const when = (at) => at ? new Date(at).toLocaleString('es-MX') : '—'
+  const when = (at) => at ? fmtWhen(at) : '—'
   const states = { CONFIRMED_EDGE: 'Confirmada por Edge', REJECTED_EDGE: 'Rechazada por Edge', PENDING_VERIFICATION: 'Resultado pendiente de verificar', IN_RECONCILIATION: 'Requiere revisión administrativa' }
   let identity = null, kind = null, after = null, next = null, busy = false, queued = false, last = null, lastUser = null
   const canReturn = () => identity?.grant?.users?.find((u) => u.userId === identity.operator)?.capabilities?.includes('pos.return.create')
@@ -19,8 +20,8 @@
       const body = $('edgeWorkspaceBody'); body.textContent = ''
       body.append(el('strong', { textContent: `Venta ${sale.folio} · caja de origen ${sale.terminalId}` }), el('p', { textContent: `${sale.total} ${sale.currency} · devuelto ${sale.refunded} · ${sale.status}` }))
       const ul = el('ul')
-      for (const l of sale.lines) ul.append(el('li', { textContent: `${l.name}${l.sku ? ` (${l.sku})` : ''} · vendidas ${l.quantity} · devueltas ${l.returnedQuantity} · importe histórico ${l.totalAmount} · descuento ${l.discountAmount} · impuesto ${l.taxAmount}` }))
-      for (const r of sale.refunds ?? []) ul.append(el('li', { textContent: `Devolución ${r.folio} · ${r.receipt?.totals?.totalAmount ?? ''} · caja ${r.receipt?.terminalId ?? ''} · motivo ${r.receipt?.reason?.label ?? ''}` }))
+      for (const l of sale.lines) ul.append(el('li', { textContent: `${l.name}${l.sku ? ` (${l.sku})` : ''} · vendidas ${l.quantity} · devueltas ${l.returnedQuantity} · importe histórico $${fmt(l.totalAmount)} · descuento $${fmt(l.discountAmount)} · impuesto $${fmt(l.taxAmount)}` }))
+      for (const r of sale.refunds ?? []) ul.append(el('li', { textContent: `Devolución ${r.folio} · $${fmt(r.receipt?.totals?.totalAmount)} · caja ${r.receipt?.terminalId ?? ''} · motivo ${r.receipt?.reason?.label ?? ''}` }))
       body.append(ul, button('Devolver esta venta', () => window.runlyRefund.start(sale.saleId)))
       message(`Consulta autorizada al Edge · ${when(Date.now())}`)
     } catch (e) { message(P.explain(e)) }
@@ -31,7 +32,7 @@
       const body = $('edgeWorkspaceBody'); body.textContent = ''
       body.append(el('strong', { textContent: `Sesión ${id} · caja ${r.terminalId} · ${r.status}` }))
       const ul = el('ul')
-      for (const m of r.movements) ul.append(el('li', { textContent: `${when(m.at)} · ${m.kind} · ${m.amount} · ${m.reason ?? ''} · operador ${m.operatorId}` }))
+      for (const m of r.movements) ul.append(el('li', { textContent: `${when(m.at)} · ${m.kind} · $${fmt(m.amount)} · ${m.reason ?? ''} · operador ${m.operatorId}` }))
       if (r.close) ul.append(el('li', { textContent: `Corte: esperado ${r.close.summary?.expected} · contado ${r.close.counted} · diferencia ${r.close.difference} · cerrado ${when(r.close.closedAt)}` }))
       body.append(ul)
       if (r.nextAfter) body.append(button('Más movimientos', () => session(id, r.nextAfter)))
@@ -65,7 +66,7 @@
         const row = el('li')
         if (kind === 'inventory') row.append(el('span', { className: 'line-name', textContent: `${item.name} ${item.variantLabel ?? ''} · SKU ${item.sku ?? '—'} · código ${item.barcode ?? '—'} · disponibles ${item.sellable} · ${item.available ? 'Disponible' : 'No vendible'} (${item.status})` }))
         else if (kind === 'history') row.append(el('span', { className: 'line-name', textContent: `${item.folio} · ${when(item.paidAt)} · caja ${item.terminalId} · operador ${item.operatorId} · ${item.total} ${item.currency} · ${item.status} · devuelto ${item.refunded}` }), button('Ver venta y devoluciones', () => detail(item.saleId)))
-        else if (kind === 'sessions') row.append(el('span', { className: 'line-name', textContent: `${when(item.openedAt)} · caja ${item.terminalId} · operador ${item.operatorId} · ${item.status} · fondo ${item.opening} · contado ${item.counted ?? '—'}` }), button('Ver movimientos y corte', () => session(item.sessionId)))
+        else if (kind === 'sessions') row.append(el('span', { className: 'line-name', textContent: `${when(item.openedAt)} · caja ${item.terminalId} · operador ${item.operatorId} · ${item.status} · fondo $${fmt(item.opening)} · contado ${item.counted == null ? '—' : `$${fmt(item.counted)}`}` }), button('Ver movimientos y corte', () => session(item.sessionId)))
         else {
           row.append(el('span', { className: 'line-name', textContent: `${item.kind === 'SALE' ? 'Venta' : 'Devolución'} · ${when(item.at)} · ${item.total} · caja ${item.terminalId} · intento ${item.attemptId} · ${states[item.state] ?? item.state}${item.folio ? ` · folio ${item.folio}` : ''}${item.error ? ` · ${item.error}` : ''}${item.cashIncident ? ' · INCIDENCIA: efectivo entregado con resultado incierto' : ''}` }))
           if (item.recoverable) row.append(button('Consultar resultado original', () => recover(item)))

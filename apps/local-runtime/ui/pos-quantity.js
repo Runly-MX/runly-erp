@@ -2,6 +2,7 @@
 // (pos_cart: add / addWeight / quoteLine); this file shows state, asks for an explicit quantity and sends intents. A scan or a scale
 // reading never adds a quantity or confirms a charge by itself: the operator presses "Agregar" (or applies a shown weight).
 (() => {
+  const { money: fmt } = window.RunlyPosUI
   const P = window.runlyPos
   const $ = (id) => document.getElementById(id)
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
@@ -35,7 +36,7 @@
     return new Promise((resolve) => {
       const row = el('div', { className: 'panel' }); row.dataset.scanSensitive = '1' // a reader never types into, nor answers, this row
       const input = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: `Cantidad en ${unit.short}` }); input.setAttribute('aria-label', `Cantidad de ${item.name} en ${unit.name}s`)
-      const info = el('div', { className: 'sub', textContent: `${item.name} · $${item.price ?? (item.priceMinor / 100).toFixed(2)} por ${unit.short} · mínimo ${item.quantityMin ?? '1'} ${unit.short} · incremento ${item.quantityStep ?? '1'} ${unit.short}` })
+      const info = el('div', { className: 'sub', textContent: `${item.name} · $${fmt(item.price ?? (item.priceMinor / 100).toFixed(2))} por ${unit.short} · mínimo ${item.quantityMin ?? '1'} ${unit.short} · incremento ${item.quantityStep ?? '1'} ${unit.short}` })
       const avail = el('div', { className: 'sub', textContent: quota ? `Disponible en esta caja: ${quota.availableText} ${unit.short}` : 'Disponible: sin cupo vigente' })
       const amount = el('div', { className: 'sub', textContent: 'Importe: --' })
       const msg = el('div', { className: 'sub' })
@@ -44,7 +45,7 @@
       const preview = () => { clearTimeout(timer); timer = setTimeout(async () => {
         const t = clean(input.value); if (!t) { amount.textContent = 'Importe: --'; return }
         const r = await P.cart('quoteLine', { itemId: item.id, qty: t }).catch((e) => ({ ok: false, reason: String(e?.reason ?? e).replace(/^Error: /, '') }))
-        if (r?.ok === false) { amount.textContent = 'Importe: --'; msg.textContent = P.explain(r); msg.className = 'sub bad' } else { amount.textContent = `Importe: $${r.total}`; msg.textContent = ''; msg.className = 'sub' }
+        if (r?.ok === false) { amount.textContent = 'Importe: --'; msg.textContent = P.explain(r); msg.className = 'sub bad' } else { amount.textContent = `Importe: $${fmt(r.total)}`; msg.textContent = ''; msg.className = 'sub' }
       }, 120) }
       input.oninput = preview
       const add = async () => {

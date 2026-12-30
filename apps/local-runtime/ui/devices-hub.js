@@ -3,6 +3,7 @@
 // physical result: "alcanzable" = a TCP connection opened, "enviado" = bytes handed to the transport, and only a person who
 // saw the paper (or the drawer open) confirms. BLE is not offered.
 (() => {
+  const { when: fmtWhen } = window.RunlyPosUI
   const P = window.runlyPos
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
   const doc = (action, args = {}) => invoke('pos_doc', { action, args })
@@ -214,7 +215,7 @@
       if (['SUBMITTED', 'UNKNOWN'].includes(j.state)) b.push(btn('Sí salió el papel', R('PRINTED', 'Confirmado')), btn('No salió', R('NOT_PRINTED', 'Cerrado sin imprimir: puedes reenviarlo como trabajo nuevo')))
       if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(j.state)) b.push(btn('Cancelar', R('CANCEL', 'Cancelado')))
       if (j.state === 'CANCELLED' && j.error === 'RESOLVED_NOT_PRINTED' && !j.replacedBy) b.push(btn('Reenviar', async () => { await window.runlyDocs.resendJob(j.jobId, el('span')); render() }))
-      ul.append(el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${{ SALE: 'Comprobante', REFUND: 'Devolución', CASH_CLOSE: 'Corte', TEST: 'Prueba', LABEL: 'Etiquetas' }[j.docKind] ?? j.docKind}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}${j.payloadBytes ? ` · ${j.payloadBytes} bytes` : ''}${j.replacedBy ? ' · Ya reenviado como trabajo nuevo' : ''}` }), pill(JOB[j.state] ?? j.state, tone(j.state)), el('span', { className: 'row' }, ...b)))
+      ul.append(el('li', {}, el('span', { textContent: `${fmtWhen(j.createdAt)} · ${{ SALE: 'Comprobante', REFUND: 'Devolución', CASH_CLOSE: 'Corte', TEST: 'Prueba', LABEL: 'Etiquetas' }[j.docKind] ?? j.docKind}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}${j.payloadBytes ? ` · ${j.payloadBytes} bytes` : ''}${j.replacedBy ? ' · Ya reenviado como trabajo nuevo' : ''}` }), pill(JOB[j.state] ?? j.state, tone(j.state)), el('span', { className: 'row' }, ...b)))
     }
     if (!ul.children.length) ul.append(el('li', { className: 'sub', textContent: 'Sin trabajos.' }))
     out.append(F.card('Impresiones', 'Si no sabemos si salió el papel, no se vuelve a imprimir solo: un supervisor lo confirma.', ul))
@@ -230,7 +231,7 @@
       }
       if (['DELIVERED', 'UNKNOWN'].includes(a.state)) b.push(btn('Se abrió', A('OPENED')), btn('No se abrió', A('NOT_OPENED')))
       if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(a.state)) b.push(btn('Cancelar', A('CANCEL')))
-      ul2.append(el('li', {}, el('span', { textContent: `${new Date(a.createdAt).toLocaleString('es-MX')} · ${a.origin === 'MANUAL' ? 'Manual' : `Automática (${{ SALE: 'cobro', REFUND: 'reembolso', IN: 'entrada', OUT: 'retiro' }[a.triggerKind] ?? a.triggerKind})`}${a.error ? ` · ${P.explain(a.error)}` : ''}` }), pill(ACTION[a.state] ?? a.state, tone(a.state)), el('span', { className: 'row' }, ...b)))
+      ul2.append(el('li', {}, el('span', { textContent: `${fmtWhen(a.createdAt)} · ${a.origin === 'MANUAL' ? 'Manual' : `Automática (${{ SALE: 'cobro', REFUND: 'reembolso', IN: 'entrada', OUT: 'retiro' }[a.triggerKind] ?? a.triggerKind})`}${a.error ? ` · ${P.explain(a.error)}` : ''}` }), pill(ACTION[a.state] ?? a.state, tone(a.state)), el('span', { className: 'row' }, ...b)))
     }
     if (!ul2.children.length) ul2.append(el('li', { className: 'sub', textContent: 'Sin aperturas.' }))
     out.append(F.card('Aperturas del cajón', 'Si hay duda de si se abrió, lo confirma un supervisor. Nunca se abre dos veces por su cuenta.', ul2)); return out

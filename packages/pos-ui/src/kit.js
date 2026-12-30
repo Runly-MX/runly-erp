@@ -47,5 +47,9 @@
     const ini = String(name || '?').split(/\s+/).filter((w) => /\p{L}|\d/u.test(w[0] ?? '')).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?'
     return h('span.pic.pic-mono', { attrs: { 'aria-hidden': 'true' }, style: `--h:${hue}` }, h('b', {}, ini))
   }
-  window.RunlyPosUI = { icon, h, btn, iconBtn, state, empty, keypad, applyKey, monogram, ICONS }
+  /** Display only: "12345.60" -> "12,345.60". Never read an amount of record back from the screen. */
+  const money = (v) => String(v ?? '').replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ',')
+  const when = (t) => new Date(t).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+  const day = (t) => new Date(t).toLocaleDateString('es-MX', { dateStyle: 'medium' })
+  window.RunlyPosUI = { money, when, day, icon, h, btn, iconBtn, state, empty, keypad, applyKey, monogram, ICONS }
 })()

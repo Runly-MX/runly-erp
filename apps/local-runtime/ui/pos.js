@@ -1,6 +1,7 @@
 // POS workspace (F02-B, charge hand-off F02-C). All authority is in Rust: this file shows state and sends intents (pos_cart).
 // Amounts are rendered from what Rust returned; nothing is computed here.
 (() => {
+  const { money: fmt, day: fmtDay } = window.RunlyPosUI
   const $ = (id) => document.getElementById(id)
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
   const cart = (action, args) => invoke('pos_cart', { action, args: { opId: crypto.randomUUID(), ...args } })
@@ -60,14 +61,14 @@
       const sel = editable && selLine === l.lineId
       // discount.amount is the whole line discount (promotion first, then the manual part): show each part once.
       const manual = (Math.round(Number(l.discount?.amount ?? 0) * 100) - Math.round(Number(l.ruleDiscount ?? 0) * 100)) / 100
-      const saved = [manual > 0 ? `Descuento${l.discount.type === 'PERCENT' && l.discount.value ? ` ${Number(l.discount.value)} %` : ''}, ahorra $${manual.toFixed(2)}` : null, l.pricing?.appliedRuleIds?.length && nonZero(l.ruleDiscount) ? `${window.runlyAirflow?.ruleName?.(l.pricing.appliedRuleIds) ?? 'Promoción'}, ahorra $${l.ruleDiscount}` : null].filter(Boolean).join(' · ')
+      const saved = [manual > 0 ? `Descuento${l.discount.type === 'PERCENT' && l.discount.value ? ` ${Number(l.discount.value)} %` : ''}, ahorra $${fmt(manual.toFixed(2))}` : null, l.pricing?.appliedRuleIds?.length && nonZero(l.ruleDiscount) ? `${window.runlyAirflow?.ruleName?.(l.pricing.appliedRuleIds) ?? 'Promoción'}, ahorra $${fmt(l.ruleDiscount)}` : null].filter(Boolean).join(' · ')
       const source = measured ? `${l.qtySource?.kind === 'SCALE' ? (l.qtySource.simulated ? ' (báscula simulada)' : ' (báscula)') : l.qtySource?.kind === 'MIXED' ? ' (mixto)' : ''}` : ''
       const qtyText = `${l.qtyText ?? l.qty}${measured ? ` ${unit.short}` : ''}${source}`
       const main = h('button.line-main', { type: 'button', attrs: { 'aria-expanded': String(sel) }, onclick: () => { selLine = sel ? null : l.lineId; render(current) } },
         window.runlyAirflow?.lineArt?.(l) ?? monogram(l.name, l.categoryName), h('span.line-name', {}, `${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ''}`, h('small', {}, l.sku ?? '')),
         // A discounted line shows what it would have cost, struck through (prototype).
-        h('span.line-qty', {}, qtyText), h('span.line-unit', {}, `${l.unitPrice}`), h('span.line-net', {}, `${l.totalAmount}`, nonZero(l.discount?.amount) ? h('s.line-was', {}, `$${((Math.round(Number(l.totalAmount) * 100) + Math.round(Number(l.discount.amount) * 100)) / 100).toFixed(2)}`) : null),
-        l.quote ? h('span.line-note', {}, icon('file-text', 15), `Cotización ${l.quote.number}: precio fijo${nonZero(l.quote.discountAmount) ? `, ahorra ${l.quote.discountAmount}` : ''}`) : saved ? h('span.line-note', {}, icon('badge-percent', 15), saved) : null)
+        h('span.line-qty', {}, qtyText), h('span.line-unit', {}, fmt(l.unitPrice)), h('span.line-net', {}, fmt(l.totalAmount), nonZero(l.discount?.amount) ? h('s.line-was', {}, `$${fmt(((Math.round(Number(l.totalAmount) * 100) + Math.round(Number(l.discount.amount) * 100)) / 100).toFixed(2))}`) : null),
+        l.quote ? h('span.line-note', {}, icon('file-text', 15), `Cotización ${l.quote.number}: precio fijo${nonZero(l.quote.discountAmount) ? `, ahorra $${fmt(l.quote.discountAmount)}` : ''}`) : saved ? h('span.line-note', {}, icon('badge-percent', 15), saved) : null)
       const li = h('li.line', { dataset: { line: l.lineId, ...(sel ? { sel: '' } : {}) } }, main)
       if (sel && l.quote) li.append(h('div.line-acts', {}, h('span.sub', {}, 'Línea de cotización: cantidad y precio no se modifican. Para cambiarla, cancela la venta y actualiza la cotización.')))
       else if (sel) {
@@ -85,9 +86,9 @@
       ul.append(li)
     }
     const t = c?.totals
-    $('sums').replaceChildren(...(t ? [h('span', {}, nonZero(t.taxAmount) ? 'Impuestos incluidos' : 'Subtotal'), h('span', {}, `$${nonZero(t.taxAmount) ? t.taxAmount : t.netBase}`)] : []))
+    $('sums').replaceChildren(...(t ? [h('span', {}, nonZero(t.taxAmount) ? 'Impuestos incluidos' : 'Subtotal'), h('span', {}, `$${fmt(nonZero(t.taxAmount) ? t.taxAmount : t.netBase)}`)] : []))
     $('countText').textContent = t?.lineCount ? `${t.lineCount} ${t.lineCount === 1 ? 'producto' : 'productos'}${c.currency ? ` · ${c.currency}` : ''}` : 'Sin productos'
-    $('total').textContent = t?.totalAmount ?? '0.00'
+    $('total').textContent = fmt(t?.totalAmount ?? '0.00'); $('total').dataset.amount = t?.totalAmount ?? '0.00'
     const rv = $('review'); const reasons = c?.review ?? []
     rv.hidden = !reasons.length; $('accept').hidden = !reasons.length
     rv.textContent = reasons.length ? `Cambios que requieren revisión: ${reasons.map((r) => r.reason).join(', ')}. Los importes no se han modificado hasta que los aceptes.` : ''
@@ -153,7 +154,7 @@
         monogram(it.name, it.categoryName),
         h('span.line-name', {}, `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`, h('small', {}, [it.sku, it.barcode].filter(Boolean).join(' · '))),
         h('small', {}, it.active === false ? 'Inactivo' : unit && it.quantityUnit !== 'PIECE' ? `Por ${unit.name}` : it.categoryName ?? ''),
-        h('strong', {}, `$${it.price ?? (it.priceMinor / 100).toFixed(2)}${it.active === false ? ' INACTIVO' : ''}`))
+        h('strong', {}, `$${fmt(it.price ?? (it.priceMinor / 100).toFixed(2))}${it.active === false ? ' INACTIVO' : ''}`))
       const pick = () => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan)
       li.onclick = pick; li.onkeydown = (e) => { if (e.key === 'Enter') pick(); if (e.key === 'ArrowDown') li.nextElementSibling?.focus(); if (e.key === 'ArrowUp') (li.previousElementSibling ?? $('scan')).focus() }
       ul.append(li)
@@ -241,7 +242,7 @@
     preparing = true
     const blocked0 = window.runlyScan?.engine?.stats?.().blocked ?? 0
     try {
-      const r = await run('prepare', { cartId: current.cartId, expectedTotal: $('total').textContent }, 'Venta lista para cobro')
+      const r = await run('prepare', { cartId: current.cartId, expectedTotal: $('total').dataset.amount }) // the charge screen says it
       if (r) { render(r); await window.runlyTill?.charge(r) } else await reload() // awaited: no gap between preparing and charging
     } finally { preparing = false }
     // A read refused while preparing must stay visible: the success message would hide the scanner's refusal.
@@ -261,7 +262,7 @@
     const pj = (await invoke('sync_status').catch(() => null))?.status?.projection
     const pill = $('catpill')
     if (!pj) { pill.textContent = 'Catálogo: pendiente de descarga'; pill.className = 'pill warn' }
-    else if (pj.state === 'COMPLETE') { pill.textContent = `Catálogo: ${new Date(pj.completedAt).toLocaleDateString('es-MX')}`; pill.className = 'pill ok' }
+    else if (pj.state === 'COMPLETE') { pill.textContent = `Catálogo: ${fmtDay(pj.completedAt)}`; pill.className = 'pill ok' }
     else { pill.textContent = pj.state === 'DOWNLOADING' ? 'Catálogo: en descarga' : 'Catálogo: invalidado'; pill.className = 'pill bad' }
     if (s.operator && !current) { const open = await cart('list', { states: ['DRAFT', 'READY_FOR_PAYMENT'] }).catch(() => null); const mine = open?.carts?.find((x) => x.operatorId === s.operator); if (mine) { const r = await run('get', { cartId: mine.cartId }); if (r) render(r) } renderHeld() }
     if (!s.operator) { current = null; render(null) }

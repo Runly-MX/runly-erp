@@ -46,6 +46,7 @@ try {
   await B.db.posTerminal.create({ data: { id: terminal, companyId: B.company.id, outletId: B.outletA, name: 'Caja 1' } })
   await fetch(`${B.apiUrl}/pos/commercial/series`, { method: 'POST', headers: { authorization: 'Bearer lab-token', 'content-type': 'application/json' }, body: JSON.stringify({ outletId: B.outletA, terminalId: terminal, code: 'LAB-P01', issuer: 'DEVICE' }) })
   const product = await B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[3] } })
+  const dear = await B.db.catalogProduct.update({ where: { id: B.ids.simple[4] }, data: { price: 1850 } })
   // the company's own logo and accent, as Administración > Apariencia saves them
   storage.set('brand/logo.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><circle cx="200" cy="200" r="190" fill="#9f1239"/><path d="M110 270 200 110 290 270Z" fill="#fde68a"/></svg>'))
   const logoFile = await B.db.fileAsset.create({ data: { bucket: 'brand', objectKey: 'logo.svg', originalName: 'logo.svg', mimeType: 'image/svg+xml', sizeBytes: 200 } })
@@ -151,6 +152,25 @@ try {
   await openTill(page); await page.click('#tillJobs'); await settle(); await page.keyboard.press('F9'); await page.waitForSelector('#chargebox input.cash')
   const left = await sheet(); await page.click('#chargebox button:has-text("Exacto")'); await page.keyboard.press('Enter'); await until(() => page.evaluate(() => !!document.getElementById('chargebox').dataset.done)); await page.keyboard.press('Enter'); await sleep(200)
   step('5b. charging with a tool open leaves it: after the sale the person is back at the sale screen', !left && !(await sheet()), String(left))
+
+  // ---- four figures: the comma is only for reading, the engine still gets the plain amount ----
+  await page.fill('#scan', dear.sku); await page.press('#scan', 'Enter'); await until(() => page.evaluate(() => window.runlyPos.current?.lines?.length === 1))
+  const shown = await page.textContent('#total'); await shot('miles')
+  await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }); dispatchEvent(new Event('offline')) }); await page.evaluate(() => window.runly.refresh()); await sleep(300)
+  const offline = await page.locator('#statusBtn span').isVisible() && /^Sin internet/.test(await page.textContent('#statusBtn')); await shot('sin-internet-telefono')
+  await page.evaluate(() => { delete navigator.onLine; dispatchEvent(new Event('online')) }); await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(() => window.runly.refresh())
+  await page.keyboard.press('F9'); await page.waitForSelector('#chargebox input.cash'); const due = await page.textContent('#chargebox .due strong'); await shot('miles-cobro')
+  const over = []
+  for (const w of [1366, 1100, 800, 390]) {
+    await page.setViewportSize({ width: w, height: w === 390 ? 844 : 768 }); await sleep(120)
+    if (await page.evaluate(() => { const f = document.querySelector('#chargebox .entry-form').getBoundingClientRect(); return [...document.querySelectorAll('#chargebox .sugs button')].some((b) => b.getBoundingClientRect().right > f.right + 1 || b.scrollWidth > b.clientWidth + 1) })) over.push(w)
+    await shot(`miles-cobro-${w}`)
+  }
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.click('#chargebox button:has-text("Exacto")'); await page.keyboard.press('Enter'); await until(() => page.evaluate(() => !!document.getElementById('chargebox').dataset.done)); await shot('miles-listo')
+  const ticket = await page.textContent('#chargebox .ticket').catch(() => ''); await page.keyboard.press('Enter'); await sleep(200)
+  const sold = (await inv('pos_doc', { action: 'history', args: { limit: 1 } })).v?.sales?.[0]?.total
+  step('5c. a sale of $1,850 reads with its comma, is charged and stored as 1850.00; without internet the phone says so', shown === '1,850.00' && due === '$1,850.00' && /\$1,850\.00/.test(ticket) && sold === '1850.00' && offline && !over.length, JSON.stringify({ shown, due, sold, offline, over }))
 
   // ---- cash in and out, and the cut, as forms ---------------------------------------------------------------------
   await page.setViewportSize({ width: 1366, height: 768 })
