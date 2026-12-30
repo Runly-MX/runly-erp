@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { ChevronRight, CreditCard, Globe, Link2, MonitorSmartphone, Palette, Percent, Printer, Store, UtensilsCrossed, CalendarClock, Warehouse } from 'lucide-react'
+import { ChevronRight, CreditCard, Globe, Link2, MonitorSmartphone, Nfc, Palette, Percent, Printer, Store, UtensilsCrossed, CalendarClock, Warehouse } from 'lucide-react'
 import { PageHeader, cn } from '@runly/ui'
 import { usePosSettings, usePosOutlets } from '../hooks/usePosSettings'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
@@ -14,6 +14,7 @@ import AppearanceTab from '../admin/AppearanceTab.jsx'
 import GeneralTab from '../admin/GeneralTab.jsx'
 import OutletsTab from '../admin/OutletsTab.jsx'
 import PaymentMethodsTab from '../admin/PaymentMethodsTab.jsx'
+import CardTerminalsTab from '../admin/CardTerminalsTab.jsx'
 import RestaurantAdmin from '../admin/RestaurantAdmin.jsx'
 
 // One section at a time. On a phone the list is the first screen and each section goes back to it; the section travels in
@@ -32,6 +33,7 @@ function PosSettingsView() {
     { id: 'sucursales', icon: Warehouse, title: 'Sucursales', text: 'Los lugares donde vendes', body: <OutletsTab section="outlets" /> },
     { id: 'cajas', icon: MonitorSmartphone, title: 'Cajas', text: 'Donde cobras y sus folios', body: <OutletsTab section="terminals" /> },
     { id: 'pagos', icon: CreditCard, title: 'Formas de pago', text: 'Efectivo, tarjeta, transferencia', body: <PaymentMethodsTab /> },
+    canManage && { id: 'terminales', icon: Nfc, title: 'Terminales de tarjeta', text: 'Cobra sin escribir el importe', body: <CardTerminalsTab /> },
     restaurant && { id: 'restaurante', icon: UtensilsCrossed, title: 'Restaurante', text: 'Mesas, cocina y modificadores', body: <RestaurantAdmin onEditOutlets={() => open('sucursales')} /> },
     (restaurant || appointments) && { id: 'reservas', icon: CalendarClock, title: 'Reservas y citas', text: 'Horarios y capacidad', body: <PosBookingsLinkPanel outlets={outlets} appointmentsEnabled={appointments} /> },
     { id: 'impresion', icon: Printer, title: 'Impresión', text: 'Cuándo se imprime el ticket', body: <PrintPolicyTab /> },

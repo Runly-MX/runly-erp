@@ -161,8 +161,8 @@ export function createPosCardTerminalService({ prisma, providerFor = (o) => crea
     return row;
   }
   const subject = ({ companyId, orderId, deviceId, attemptId }) => (deviceId ? { companyId, deviceId, attemptId } : { companyId, orderId });
-  /** The request of this sale that still matters: in progress, or approved and not applied. */
-  const unfinished = (who) => prisma.posCardCharge.findFirst({ where: { ...subject(who), kind: 'CHARGE', OR: [{ state: { in: OPEN } }, { state: 'APPROVED', paymentId: null }] }, orderBy: { createdAt: 'desc' }, include: full });
+  /** The request of this sale that still matters: in progress, or approved and neither applied nor returned. `used`: codes the register already has in this sale. */
+  const unfinished = (who) => prisma.posCardCharge.findFirst({ where: { ...subject(who), kind: 'CHARGE', OR: [{ state: { in: OPEN } }, { state: 'APPROVED', paymentId: null, refunds: { none: { state: { in: ['PENDING', 'APPROVED'] } } }, ...(who.used?.length ? { code: { notIn: who.used } } : {}) }] }, orderBy: { createdAt: 'desc' }, include: full });
 
   /** What the charge screen needs before offering the terminal. */
   async function context(who) {
@@ -170,13 +170,13 @@ export function createPosCardTerminalService({ prisma, providerFor = (o) => crea
     return { reader: reader && { id: reader.id, name: reader.externalId.split('__')[0].replaceAll('_', ' '), test: isTestReader(reader.externalId) }, charge: view(open) };
   }
 
-  async function start({ companyId, actorId, terminalId, orderId = null, deviceId = null, attemptId = null, amount: value, currency = 'MXN' }) {
+  async function start({ companyId, actorId, terminalId, orderId = null, deviceId = null, attemptId = null, used = [], amount: value, currency = 'MXN' }) {
     let v;
     try { v = decimal(value); } catch { v = null; }
     if (!v || !v.isFinite() || v.lte(0) || v.decimalPlaces() > 2 || v.gte(1e10)) throw bad('VALIDATION_ERROR', 'Importe inválido.', 400);
     if (currency !== 'MXN') throw bad('CARD_CURRENCY', 'La terminal solo cobra en pesos mexicanos.');
     const who = { companyId, orderId, deviceId, attemptId };
-    const again = await unfinished(who);
+    const again = await unfinished({ ...who, used });
     if (again) return view(await refresh(again)); // a second click, a reload or another tab: the same charge, never one more
     const reader = await readerOf(companyId, terminalId);
     if (!reader) throw bad('CARD_READER_NOT_ASSIGNED', 'Esta caja no tiene una terminal conectada.');

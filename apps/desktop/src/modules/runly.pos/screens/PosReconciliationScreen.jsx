@@ -5,16 +5,18 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorState, ChipTabs, Skeleton, StatusPill, TextField } from '@runly/ui'
-import { CreditCard, History, Landmark, ListChecks, Wallet } from 'lucide-react'
+import { CreditCard, History, Landmark, ListChecks, Nfc, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { runly } from '../../../lib/runly.js'
 import { fmtDate, fmtMoney } from '../analytics/analytics-format'
 import PosListPage, { POS_CARD } from '../components/PosListPage.jsx'
+import PosCardPending from '../components/PosCardPending.jsx'
 
 const TABS = [
   { value: 'transfers', label: 'Transferencias por verificar', icon: Landmark, query: { kind: 'TRANSFER', state: 'PENDING' } },
   { value: 'cards', label: 'Tarjetas por conciliar', icon: CreditCard, query: { kind: 'CARD', state: 'PENDING' } },
+  { value: 'terminal', label: 'Cobros sin venta', icon: Nfc },
   { value: 'holds', label: 'Autorizaciones sin venta', icon: Wallet, query: { kind: 'CREDIT,POINTS,TRANSFER', state: 'CONFIRMED', stale: 'true' } },
   { value: 'history', label: 'Historial', icon: History, query: {} },
 ]
@@ -32,7 +34,7 @@ export default function PosReconciliationScreen() {
   const [decide, setDecide] = useState(null) // { row, decision }
   const [text, setText] = useState('')
   const current = TABS.find((t) => t.value === tab)
-  const list = useQuery({ queryKey: ['pos-payment-reviews', token, tab], queryFn: () => runly.posCustomers.reviews({ pageSize: 200, ...current.query }, token), enabled: Boolean(token) })
+  const list = useQuery({ queryKey: ['pos-payment-reviews', token, tab], queryFn: () => runly.posCustomers.reviews({ pageSize: 200, ...current.query }, token), enabled: Boolean(token && current.query) })
   // The route wraps the page ({ data: { data, total } }). Holds tab: credit/points holds and confirmed transfers no sale used.
   const rows = list.data?.data?.data ?? []
   const done = (msg) => { toast.success(msg); setPicked([]); setDecide(null); setText(''); qc.invalidateQueries({ queryKey: ['pos-payment-reviews'] }) }
@@ -61,7 +63,7 @@ export default function PosReconciliationScreen() {
       )}
       {tab === 'holds' && <p className="max-w-prose text-sm text-[hsl(var(--muted-foreground))]">Crédito o puntos apartados hace más de 24 horas sin venta: al liberarlos regresan al cliente. Si es una transferencia, el dinero ya llegó: devuélvelo por el banco.</p>}
 
-      {list.isLoading ? <div className="space-y-2">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-20 rounded-lg" />)}</div> : list.error ? <ErrorState title="No se pudo cargar la conciliación" description={list.error?.message} onRetry={list.refetch} /> : rows.length === 0 ? (
+      {tab === 'terminal' ? <PosCardPending token={token} /> : list.isLoading ? <div className="space-y-2">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-20 rounded-lg" />)}</div> : list.error ? <ErrorState title="No se pudo cargar la conciliación" description={list.error?.message} onRetry={list.refetch} /> : rows.length === 0 ? (
         <EmptyState icon={ListChecks} title="Nada pendiente" description={tab === 'history' ? 'Aún no hay movimientos por verificar.' : 'No hay nada por revisar aquí.'} />
       ) : (
         <ul className="flex flex-col gap-2">

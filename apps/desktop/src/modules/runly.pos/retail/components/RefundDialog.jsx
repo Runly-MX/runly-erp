@@ -7,6 +7,7 @@ import { runly } from '../../../../lib/runly.js'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
 import FormDialog from '../../../runly.catalog/components/FormDialog.jsx'
 import { usePosCommand } from '../hooks/usePosCommand.js'
+import { useCardRefund } from '../hooks/useCardRefund.js'
 import { classifyPosError } from '../lib/retailErrors.js'
 import { formatMoney, formatQuantity, selectionKey, toMoneyString } from '../lib/retailRules.js'
 
@@ -49,6 +50,8 @@ export default function RefundDialog({ order, token, companyId, userId, methods,
 
   const chosen = lines.filter((l) => picks[l.id]?.quantity > 0).map((l) => ({ orderLineId: l.id, quantity: String(picks[l.id].quantity), restock: picks[l.id].restock }))
 
+  const cards = useCardRefund((preview?.payments ?? []).filter((p) => p.kind === 'CARD' && Number(p.amount) > 0).map((p) => p.paymentId), token)
+
   async function calculate() {
     setPreviewError(null)
     if (!advance && !chosen.length) { setErrors({ lines: 'Elige al menos un artículo y su cantidad.' }); return }
@@ -62,19 +65,22 @@ export default function RefundDialog({ order, token, companyId, userId, methods,
     }
   }
 
-  function confirm() {
+  async function confirm() {
     const pays = (preview.payments ?? []).filter((p) => Number(p.amount) > 0)
     const next = {}
     if (!reason.trim()) next.reason = 'Escribe el motivo de la devolución.'
-    pays.forEach((p) => { if (p.requiresReference && !references[p.paymentId]?.trim()) next[`ref-${p.paymentId}`] = 'Escribe la referencia de la devolución en la terminal o banco.' })
+    pays.forEach((p) => { if (p.requiresReference && !cards.automatic(p.paymentId) && !references[p.paymentId]?.trim()) next[`ref-${p.paymentId}`] = 'Escribe la referencia de la devolución en la terminal o banco.' })
     setErrors(next)
-    if (Object.keys(next).length) return
+    if (Object.keys(next).length || cards.pending) return
+    const back = await cards.run(pays.filter((p) => cards.automatic(p.paymentId)).map((p) => ({ id: p.paymentId, amount: p.amount })))
+    if (!back) return
+    const refs = { ...references, ...back }
     command.mutate({
       expectedVersion: preview.expectedVersion,
       reason: reason.trim(),
       sessionId: session.id,
       lines: advance ? [] : chosen,
-      payments: pays.map((p) => ({ paymentId: p.paymentId, amount: p.amount, ...(references[p.paymentId]?.trim() ? { reference: references[p.paymentId].trim() } : {}) })),
+      payments: pays.map((p) => ({ paymentId: p.paymentId, amount: p.amount, ...(refs[p.paymentId]?.trim() ? { reference: refs[p.paymentId].trim() } : {}) })),
     })
   }
 
@@ -94,7 +100,7 @@ export default function RefundDialog({ order, token, companyId, userId, methods,
           {step === 'confirm' && <Button type="button" variant="outline" size="lg" onClick={() => setStep('select')} disabled={command.isPending}>Cambiar artículos</Button>}
           {step !== 'done' && <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={command.isPending}>Cancelar</Button>}
           {step === 'done' && done?.receiptId && <Button type="button" variant="outline" size="lg" onClick={() => onReceipt(done.receiptId)}>Ver comprobante</Button>}
-          <Button type="submit" size="lg" loading={command.isPending} disabled={Boolean(blocked) && step !== 'done' || (command.failure?.kind === 'lost' && step!=='done') || (step === 'confirm' && !session)}>
+          <Button type="submit" size="lg" loading={command.isPending || cards.pending} disabled={(step === 'confirm' && cards.checking) || Boolean(blocked) && step !== 'done' || (command.failure?.kind === 'lost' && step!=='done') || (step === 'confirm' && !session)}>
             {step === 'select' ? 'Calcular devolución' : step === 'confirm' ? `Devolver ${money(preview?.totalAmount)}` : 'Terminar'}
           </Button>
         </>
@@ -156,10 +162,11 @@ export default function RefundDialog({ order, token, companyId, userId, methods,
               <div key={p.paymentId} className="space-y-2 rounded-xl border border-[hsl(var(--border))] p-3 text-sm">
                 <div className="flex justify-between"><span className="text-[hsl(var(--foreground))]">{methods.find((m) => m.id === p.paymentMethodId)?.name ?? p.kind}</span><span className="font-semibold tabular-nums text-[hsl(var(--foreground))]">{money(p.amount)}</span></div>
                 <p className="text-xs text-[hsl(var(--muted-foreground))]">Máximo devolvible en este pago: {money(p.maxRefundable)}{p.kind === 'CASH' ? '. Sale efectivo de la caja abierta.' : ''}</p>
-                {p.requiresReference && <TextField label="Referencia de la devolución" required value={references[p.paymentId] ?? ''} onChange={(e) => setReferences((r) => ({ ...r, [p.paymentId]: e.target.value }))} error={errors[`ref-${p.paymentId}`]} maxLength={120} icon={null} />}
+                {cards.automatic(p.paymentId) ? <p className="text-sm text-[hsl(var(--foreground))]">Regresa solo a la tarjeta con la que pagó. No necesitas la terminal.</p> : p.requiresReference && <TextField label="Referencia de la devolución" required value={references[p.paymentId] ?? ''} onChange={(e) => setReferences((r) => ({ ...r, [p.paymentId]: e.target.value }))} error={errors[`ref-${p.paymentId}`]} maxLength={120} icon={null} />}
               </div>
             ))}
           </div>
+          {cards.error && <p role="alert" className="text-sm font-semibold text-red-800 dark:text-red-300">{cards.error}</p>}
           <TextareaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} error={errors.reason} rows={2} maxLength={500} />
         </>
       )}

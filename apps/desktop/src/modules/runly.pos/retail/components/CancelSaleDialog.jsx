@@ -7,6 +7,7 @@ import { runly } from '../../../../lib/runly.js'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
 import FormDialog from '../../../runly.catalog/components/FormDialog.jsx'
 import { usePosCommand } from '../hooks/usePosCommand.js'
+import { useCardRefund } from '../hooks/useCardRefund.js'
 import { classifyPosError } from '../lib/retailErrors.js'
 import { formatMoney, formatQuantity, selectionKey } from '../lib/retailRules.js'
 
@@ -32,6 +33,8 @@ export default function CancelSaleDialog({ order, token, companyId, userId, meth
   const session = sessionQuery.data?.data ?? null
   const captured = (order.payments ?? []).filter((p) => p.status === 'CAPTURED')
   const kindOf = (p) => methods.find((m) => m.id === p.paymentMethodId)?.kind ?? 'UNKNOWN'
+  const cards = useCardRefund(captured.filter((p) => kindOf(p) === 'CARD').map((p) => p.id), token)
+  const byHand = captured.filter((p) => kindOf(p) !== 'CASH' && !cards.automatic(p.id))
   const lines = (order.lines ?? []).filter((l) => !l.voided)
   const command = usePosCommand({
     prefix: 'pos-cancel-sale', scope: order.id, terminalId: selection.terminalId,
@@ -40,15 +43,18 @@ export default function CancelSaleDialog({ order, token, companyId, userId, meth
   })
   const blocked = !sameOutlet ? 'Para cancelar, abre en Caja la caja de la sucursal donde se hizo la venta.' : sessionQuery.isSuccess && !session ? 'La caja seleccionada está cerrada. Ábrela antes de cancelar.' : null
 
-  function submit() {
+  async function submit() {
     if (done) { onClose(); return }
     const next = {}
     if (!reason.trim()) next.reason = 'Escribe el motivo de la cancelación.'
-    captured.filter((p) => kindOf(p) !== 'CASH').forEach((p) => { if (!references[p.id]?.trim()) next[p.id] = 'Escribe la referencia de la devolución hecha en la terminal o banco.' })
+    byHand.forEach((p) => { if (!references[p.id]?.trim()) next[p.id] = 'Escribe la referencia de la devolución hecha en la terminal o banco.' })
     setErrors(next)
-    if (Object.keys(next).length) return
+    if (Object.keys(next).length || cards.pending) return
+    const back = await cards.run(captured.filter((p) => cards.automatic(p.id)).map((p) => ({ id: p.id, amount: p.amount })))
+    if (!back) return
+    const refs = { ...references, ...back }
     command.mutate({ expectedVersion: order.version, reason: reason.trim(), sessionId: session.id,
-      references: captured.filter((p) => references[p.id]?.trim()).map((p) => ({ paymentId: p.id, reference: references[p.id].trim() })) })
+      references: captured.filter((p) => refs[p.id]?.trim()).map((p) => ({ paymentId: p.id, reference: refs[p.id].trim() })) })
   }
 
   return (
@@ -65,8 +71,8 @@ export default function CancelSaleDialog({ order, token, companyId, userId, meth
         <>
           {!done && <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={command.isPending}>Volver</Button>}
           {done?.receiptId && <Button type="button" variant="outline" size="lg" onClick={() => onReceipt(done.receiptId)}>Ver comprobante de cancelación</Button>}
-          <Button type="submit" variant={done ? 'default' : 'destructive'} size="lg" loading={command.isPending}
-            disabled={!done && (Boolean(blocked) || !session || command.failure?.kind === 'lost')}>
+          <Button type="submit" variant={done ? 'default' : 'destructive'} size="lg" loading={command.isPending || cards.pending}
+            disabled={!done && (cards.checking || Boolean(blocked) || !session || command.failure?.kind === 'lost')}>
             {done ? 'Terminar' : `Cancelar venta y devolver ${money(order.paidAmount)}`}
           </Button>
         </>
@@ -85,10 +91,12 @@ export default function CancelSaleDialog({ order, token, companyId, userId, meth
             ))}
             <li className="flex justify-between gap-2 border-t border-[hsl(var(--border))] pt-2 text-base font-bold text-[hsl(var(--foreground))]"><span>Total cobrado</span><span className="tabular-nums">{money(order.paidAmount)}</span></li>
           </ul>
-          {captured.filter((p) => kindOf(p) !== 'CASH').map((p) => (
+          {captured.some((p) => cards.automatic(p.id)) && <p className="text-sm text-[hsl(var(--foreground))]">El pago con tarjeta regresa solo a la tarjeta con la que pagó. No necesitas la terminal.</p>}
+          {cards.error && <p role="alert" className="text-sm font-semibold text-red-800 dark:text-red-300">{cards.error}</p>}
+          {byHand.map((p) => (
             <TextField key={p.id} label={`Referencia de la devolución (${methods.find((m) => m.id === p.paymentMethodId)?.name ?? 'pago externo'})`} required value={references[p.id] ?? ''}
               onChange={(e) => setReferences((r) => ({ ...r, [p.id]: e.target.value }))} error={errors[p.id]}
-              hint="Runly no devuelve dinero a la tarjeta o cuenta: registra la referencia de la devolución que hiciste en la terminal o el banco." />
+              hint="Registra la referencia de la devolución que hiciste en la terminal o el banco." />
           ))}
           <TextareaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} error={errors.reason} rows={2} maxLength={500} />
           {sameOutlet && sessionQuery.isPending && <Skeleton className="h-6" />}

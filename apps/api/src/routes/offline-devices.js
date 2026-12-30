@@ -241,10 +241,11 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
     if (!/^[0-9a-f-]{36}$/i.test(b.attemptId ?? '')) throw new OfflineDeviceError('Intento de cobro inválido.', 400, 'VALIDATION_ERROR')
     return { companyId: device.companyId, deviceId: device.id, attemptId: b.attemptId }
   }
-  signedRoute('/offline-devices/sync/card-context', async (device, b) => cards.context({ ...cardScope(device, b), terminalId: device.terminalId }))
+  const usedCodes = (b) => (Array.isArray(b.used) ? b.used.slice(0, 20).map(String) : [])
+  signedRoute('/offline-devices/sync/card-context', async (device, b) => cards.context({ ...cardScope(device, b), terminalId: device.terminalId, used: usedCodes(b) }))
   signedRoute('/offline-devices/sync/card-charge', async (device, b) => {
     await tenderGate(device, b.operatorId, 'CARD')
-    return { charge: await cards.start({ ...cardScope(device, b), terminalId: device.terminalId, actorId: b.operatorId, amount: b.amount }) }
+    return { charge: await cards.start({ ...cardScope(device, b), terminalId: device.terminalId, actorId: b.operatorId, used: usedCodes(b), amount: b.amount }) }
   })
   signedRoute('/offline-devices/sync/card-status', async (device, b) => ({ charge: await cards.status({ ...cardScope(device, b), id: String(b.chargeId ?? '') }) }))
   signedRoute('/offline-devices/sync/card-cancel', async (device, b) => ({ charge: await cards.cancel({ ...cardScope(device, b), id: String(b.chargeId ?? '') }) }))
