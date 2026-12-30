@@ -34,7 +34,7 @@
     const [reg, found] = await Promise.all([call(() => doc('deviceRegistry')), call(() => printCmd('ports'))])
     const now = reg?.devices.find((d) => d.deviceId === reg.roles.find((r) => r.purpose === 'SALE')?.deviceId)
     let ports = (found?.ports ?? []).filter((p) => p.bluetooth), by = now?.transport === 'BLUETOOTH_COM' ? 'BLUETOOTH_COM' : 'TCP'
-    const host = el('input', { value: now?.host ?? '', placeholder: '192.168.1.50', maxLength: 253, inputMode: 'url', autocapitalize: 'none', spellcheck: false })
+    const host = el('input', { value: now?.host ?? '', maxLength: 253, inputMode: 'url', autocapitalize: 'none', spellcheck: false })
     const port = el('input', { type: 'number', value: now?.port ?? 9100, min: 9100, max: 9109 })
     const bt = el('select'), note = el('p', { className: 'sub' })
     note.setAttribute('role', 'status')
@@ -51,7 +51,7 @@
     }, true)
     const profile = el('select'); for (const p of hub.profiles) profile.append(el('option', { value: p.id, textContent: p.label, selected: p.id === (now?.profile ?? 'generic-80') }))
     const mode = el('select'); for (const [v, t] of MODES) mode.append(el('option', { value: v, textContent: t, selected: cfg.mode === v }))
-    const net = el('div', { className: 'row' }, field('Dirección de la impresora', host, { hint: 'Son números como 192.168.1.50. Salen en la hoja de prueba de la impresora.' }))
+    const net = el('div', { className: 'row' }, field('Dirección de la impresora', host, { hint: 'Son cuatro números separados por puntos. Salen en la hoja de prueba de la impresora.' }))
     const blue = el('div', { className: 'row' }, field('Impresora vinculada', bt), look)
     const show = () => { net.hidden = by !== 'TCP'; blue.hidden = by === 'TCP'; adv.hidden = by !== 'TCP'; note.textContent = '' }
     const adv = F.more('Opciones avanzadas', el('div', { className: 'row' }, field('Puerto', port, { hint: 'Casi siempre es 9100.' })))

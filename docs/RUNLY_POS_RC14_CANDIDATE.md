@@ -15,12 +15,12 @@ Production and pilot stay **NO APTO**: physical devices are open.
 |---|---|
 | `product-0.11.0-rc.14/Runly POS_0.11.0-rc.14_x64-setup.exe` (unsigned) | `32f02c0237620fe3cb7730cad703d1d562cf5a60cf4a84b43c6ad5d4b5b34a22` |
 | `lab-0.11.0-rc.14/Runly POS LAB_0.11.0-rc.14_x64-setup.exe` (labs only) | `846f19e5deae8b1bb4ec6fa92734dae55790ff782be18f119856c611d27d7de4` |
-| `android-0.11.0-rc.14/Runly-POS-0.11.0-rc.14-pruebas-arm64.apk` | `6b5fcb8906fd3acabff74c37e4e7e55f51661c2d465e632b355d9524f095f523` |
+| `android-0.11.0-rc.14/Runly-POS-0.11.0-rc.14-pruebas-arm64.apk` | `524297b1f4322adadecb58a424d037aef4e635dc4c85891e69d832c89225e2ae` |
 
 The APK is a debug build signed with the debug key: for tests only. A release signed with the final key cannot be installed over it; it
 has to be uninstalled first, which erases the register's local data. Send every sale before doing that.
 
-Windows installers built from `9174cb3a2` (the record says `dirty`: files of another session that differ only in line endings).
+The APK was built again after its lab run to change one help text (the printer address). Windows installers built from `9174cb3a2` (the record says `dirty`: files of another session that differ only in line endings).
 
 ## Checks
 | Check | Result |
