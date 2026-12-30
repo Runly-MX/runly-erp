@@ -12,7 +12,7 @@ import { chromium } from 'playwright'
 import { freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
-import { closeMainWindow, exited } from './lab-window.mjs'
+import { closeMainWindow, exited, minimize } from './lab-window.mjs'
 
 const EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(EXE, { kind: 'debug' })
@@ -90,6 +90,13 @@ try {
   closeMainWindow(app.pid); await sleep(1500); const stuck = !exited(app.pid)
   step('K7. a close whose main thread never returns still ends the process', stuck && !!(await until(async () => exited(app.pid), 9000)), `stuck at first: ${stuck}`)
   await kill(); await launch(); step('K8. the register opens again right after it', (await inv('identity_status')).ok); await login(B.users.supervisor, PIN.supervisor)
+  await kill(); await launch({ RUNLY_LR_LAB_STUCK_EXIT: '2' })
+  closeMainWindow(app.pid); await sleep(1500); const unheard = !exited(app.pid)
+  step('K10. a close that never reaches the application still ends the process', unheard && !!(await until(async () => exited(app.pid), 9000)), `alive at first: ${unheard}`)
+  await kill(); await launch(); await login(B.users.supervisor, PIN.supervisor)
+  minimize(app.pid); await sleep(3000); closeMainWindow(app.pid)
+  step('K9. a minimized register closes too', !!(await until(async () => exited(app.pid), 9000)))
+  await kill(); await launch(); await login(B.users.supervisor, PIN.supervisor)
   const a1 = await inv('shell_set_autostart', { enabled: true }); const had = regHas()
   const a0 = await inv('shell_set_autostart', { enabled: false })
   step('A1. start with Windows is set for this user and removed again (lab-only registry value)', a1.ok && a1.v.autostart && had && a0.ok && !a0.v.autostart && !regHas(), `${had} ${regHas()}`)

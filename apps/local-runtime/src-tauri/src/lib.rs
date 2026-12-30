@@ -74,7 +74,7 @@ pub fn run() {
                 None => app.path().app_local_data_dir()?.join("local-identity"),
             };
             let rt = runtime::Runtime::new(dir)?;
-            if let Some(w) = app.get_webview_window("main") { shell_cmd::restore(&w, rt.dir()); show_main(&w); }
+            if let Some(w) = app.get_webview_window("main") { shell_cmd::restore(&w, rt.dir()); shell_cmd::watch_close(&w); show_main(&w); }
             app.manage(std::sync::Mutex::new(rt));
             Ok(())
         })
@@ -82,6 +82,8 @@ pub fn run() {
         .on_window_event(|w, e| {
             // Kiosk: the window cannot be closed from the keyboard or the title bar; a supervisor leaves kiosk first.
             if let (true, tauri::WindowEvent::CloseRequested { api, .. }) = (w.label() == "main" && shell_cmd::kiosk_on(), e) { api.prevent_close(); return; }
+            // Lab builds only: the close request is received by the window and never reaches the application (rc.12, see watch_close).
+            if let (true, tauri::WindowEvent::CloseRequested { api, .. }) = (net::LAB_OVERRIDES && w.label() == "main" && std::env::var("RUNLY_LR_LAB_STUCK_EXIT").as_deref() == Ok("2"), e) { api.prevent_close(); return; }
             if w.label() == "main" && matches!(e, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
                 shell_cmd::exit_guard(w.app_handle());
                 if let Some(c) = w.app_handle().get_webview_window(display::LABEL) { let _ = c.destroy(); }

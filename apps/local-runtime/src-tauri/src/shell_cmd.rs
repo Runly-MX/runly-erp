@@ -31,6 +31,22 @@ pub fn exit_guard(app: &tauri::AppHandle) {
     }
     #[cfg(not(windows))] let _ = app;
 }
+/// Arms `exit_guard` from the window procedure itself. Seen on rc.11 after a night of sleep with the window minimized: Windows
+/// delivered the close, the window kept answering, and the event never reached the application, so its guard never started.
+pub fn watch_close(w: &tauri::WebviewWindow) {
+    #[cfg(windows)] {
+        use std::sync::OnceLock;
+        use windows_sys::Win32::{Foundation::{HWND, LPARAM, LRESULT, WPARAM}, UI::{Shell::{DefSubclassProc, SetWindowSubclass}, WindowsAndMessaging::WM_CLOSE}};
+        static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+        unsafe extern "system" fn watch(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
+            if m == WM_CLOSE && !kiosk_on() { if let Some(a) = APP.get() { exit_guard(a); } }
+            unsafe { DefSubclassProc(h, m, wp, lp) }
+        }
+        let _ = APP.set(tauri::Manager::app_handle(w).clone());
+        if let Ok(h) = w.hwnd() { unsafe { SetWindowSubclass(h.0 as _, Some(watch), 1, 0) }; }
+    }
+    #[cfg(not(windows))] let _ = w;
+}
 pub fn kiosk_on() -> bool { KIOSK.load(Ordering::Relaxed) }
 
 fn fullscreen(w: &tauri::WebviewWindow, on: bool) -> Result<(), String> {

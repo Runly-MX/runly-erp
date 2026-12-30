@@ -25,6 +25,12 @@ export function windowsOf(pid) {
   try { return JSON.parse(execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', PS(pid, false)], { encoding: 'utf8', timeout: 20000 }).trim() || '[]') } catch { return [] }
 }
 
+/** Minimizes the visible windows of `pid`, as the title bar does. */
+export function minimize(pid) {
+  const ps = `Add-Type 'using System; using System.Runtime.InteropServices; public class RunlyLabMin { [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c); }'; foreach ($h in @(${windowsOf(pid).map((w) => Number(w.h)).join(',')})) { [void][RunlyLabMin]::ShowWindowAsync([IntPtr]$h, 6) }`
+  execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 20000 })
+}
+
 /** Posts WM_CLOSE to the POS main window of `pid` (the window that is not the customer display). Returns the windows seen. */
 export function closeMainWindow(pid) {
   try { return JSON.parse(execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', PS(pid, true)], { encoding: 'utf8', timeout: 20000 }).trim() || '[]') } catch { return [] }
