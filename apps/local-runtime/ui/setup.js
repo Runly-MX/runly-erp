@@ -116,7 +116,7 @@
       const pinInput = (placeholder, i) => h('input', { type: 'password', inputMode: 'numeric', autocomplete: 'off', placeholder, maxLength: 12, disabled: !kept, value: kept?.[i] ?? '', attrs: { 'aria-label': `${placeholder} de ${u.name ?? 'usuario'}` } })
       const on = h('input', { type: 'checkbox', checked: !!kept }), pin = pinInput('PIN', 0), pin2 = pinInput('Repite el PIN', 1), err = h('small.bad'), pins = h('span.row', { hidden: !kept }, pin, pin2)
       on.onchange = () => { pins.hidden = pin.disabled = pin2.disabled = !on.checked; err.textContent = ''; if (on.checked) pin.focus() }
-      const sup = u.capabilities.includes('pos.session.close') || u.capabilities.includes('pos.return.create') ? ' · puede autorizar' : ''
+      const sup = u.capabilities.includes('device.recover') ? ' · puede autorizar' : ''
       return { u, on, pin, pin2, err, node: h('li', {}, h('label.row', {}, on, h('span', {}, `${u.name ?? 'Usuario'}${sup}`)), pins, err) }
     })
     const keep = () => { draft.picked = new Map(rows.filter((r) => r.on.checked).map((r) => [r.u.userId, [r.pin.value, r.pin2.value]])) }
