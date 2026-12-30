@@ -15,7 +15,7 @@ import { freeLabPort } from './lab-release.mjs'
 import { claimLabRoot, releaseLabRoot } from './lab-owner.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
-import { tap } from './lab-ui.mjs'
+import { shown, tap } from './lab-ui.mjs'
 
 const EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(EXE, { kind: 'debug' })
@@ -142,7 +142,7 @@ try {
   const tendered = '5000.00'
   const sale = await T('charge', { attemptId: att, payments: [{ method: 'CASH', tendered }] })
   const v5 = await waitPhase(cp, 'CONFIRMED')
-  step('F5. confirmed sale: "Gracias por su compra", total, cash received and change exactly as Rust computed them', sale.ok && v5 && /Gracias por su compra/.test(v5.text) && v5.text.includes(sale.v.total) && v5.text.includes(sale.v.tendered) && v5.text.includes(sale.v.change), JSON.stringify([sale.v?.state, sale.v?.total, sale.v?.change, v5?.text?.slice(0, 160)]))
+  step('F5. confirmed sale: "Gracias por su compra", total, cash received and change exactly as Rust computed them', sale.ok && v5 && /Gracias por su compra/.test(v5.text) && v5.text.includes(shown(sale.v.total)) && v5.text.includes(shown(sale.v.tendered)) && v5.text.includes(shown(sale.v.change)), JSON.stringify([sale.v?.state, sale.v?.total, sale.v?.change, v5?.text?.slice(0, 160)]))
   await shot(cp, 'confirmed')
   const t5 = Date.now(); const v6 = await waitPhase(cp, 'WELCOME', 6000)
   step('F6. welcome policy: back to the welcome view about 3 s after the confirmed sale', v6 && Date.now() - t5 < 4500, `${Date.now() - t5} ms`)

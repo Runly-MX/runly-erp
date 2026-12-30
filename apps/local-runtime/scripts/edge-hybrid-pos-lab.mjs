@@ -22,7 +22,7 @@ import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-serv
 import { startCentral } from '../../api/scripts/verify-edge-central.mjs'
 import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
 import { createPosReceiptTemplateService } from '../../api/src/routes/pos/pos-receipt-template-service.js'
-import { tap } from './lab-ui.mjs'
+import { shown, tap } from './lab-ui.mjs'
 
 const RUN = `f03c-hybrid-pos-${process.pid}-${randomUUID().slice(0, 8)}`
 const ROOT = join(tmpdir(), `runly-${RUN}`)
@@ -206,7 +206,7 @@ try {
     `register=${JSON.stringify(htState?.active?.SALE ?? null).slice(0, 90)} sale=v${h3Sale?.receipt?.presentation?.template?.version} list=${edgeList.status} create=${edgeCreate.status}/${edgeCreate.body?.code} assign=${edgeAssign.status} versions=${edgeVersions}`)
   const hx1 = await T1.waitPhase('CONFIRMED')
   step('HX1. F04-E Edge sale on the customer display: the screen leaves "processing" only with the Edge verdict and shows success with the totals and change Rust confirmed (CONFIRMED_EDGE)',
-    dispSave.v?.ok !== false && dispOpen.v?.ok === true && !!hx1 && hx1.text.includes(h3.commit?.sale?.change ?? '-') && hx1.text.includes(h3.commit?.sale?.total ?? '-'), `save=${why(dispSave)} open=${why(dispOpen)} view=${JSON.stringify(hx1 || await T1.customer()).slice(0, 200)}`)
+    dispSave.v?.ok !== false && dispOpen.v?.ok === true && !!hx1 && hx1.text.includes(shown(h3.commit?.sale?.change ?? '-')) && hx1.text.includes(shown(h3.commit?.sale?.total ?? '-')), `save=${why(dispSave)} open=${why(dispOpen)} view=${JSON.stringify(hx1 || await T1.customer()).slice(0, 200)}`)
   const h4 = await sell(T2, [[BULK.sku, 29]])
   step('H4. register 2 tries 29 units: more than the Edge holds (28) although the central outlet has 50; the Edge refuses it (VOIDED INSUFFICIENT_STOCK), nothing moves',
     h4.commit?.state === 'VOIDED' && h4.commit?.code === 'INSUFFICIENT_STOCK' && (await local(BULK)) === 28, `${h4.commit?.state} ${h4.commit?.code} ${why(h4.commitRaw ?? h4.charge ?? {})}`)
@@ -528,7 +528,7 @@ try {
   await sync()
   const hx5 = await T1.waitPhase('CONFIRMED')
   step('HX5. display recovery after the Edge returned from contingency: the same single window follows the first Edge sale (CONFIRMED_EDGE with its change)',
-    postSale.commit?.state === 'CONFIRMED_EDGE' && !!hx5 && hx5.text.includes(postSale.commit?.sale?.change ?? '-') && (await T1.customers()) === 1, JSON.stringify(hx5 || await T1.customer()).slice(0, 200))
+    postSale.commit?.state === 'CONFIRMED_EDGE' && !!hx5 && hx5.text.includes(shown(postSale.commit?.sale?.change ?? '-')) && (await T1.customers()) === 1, JSON.stringify(hx5 || await T1.customer()).slice(0, 200))
   const kSaleA = await sell(T1, [[KILO.sku, '0.350']]); await sync() // AFTER the backup: a fractional Edge sale that reaches the central before the loss
   const centralOrdersAtLoss = await B.db.posOrder.count({ where: { companyId: A } }), consumedAtLoss = Number((await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed)
   step('HD1. encrypted backup of the hybrid Edge; a sale made after it reaches the central before the server is lost',

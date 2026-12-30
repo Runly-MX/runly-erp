@@ -77,6 +77,11 @@ En los comandos, `<repo>` es la ruta del repositorio y `<node>` la ruta anotada 
    (esperado: `left: 0`). Si diste lectura al repositorio: `icacls <repo> /remove RunlyPOS`. Si ya no se usa la cuenta: `net user RunlyPOS /delete`
    (su carpeta de perfil local se borra aparte desde Configuracion > Cuentas).
 
+## Dejar el bloqueo fijo en el equipo del negocio
+La caja debe usarse con la cuenta dedicada `RunlyPOS`. Desde una cuenta de administrador, copia juntos `Bloqueo fijo.cmd` y `b319-firewall.ps1`
+(carpeta `apps/local-runtime/scripts`), haz doble clic en el primero y acepta el permiso. Repite despues de cada actualizacion de WebView2.
+Para quitarlo: paso 8. La instalacion real con este acceso directo todavia no se ha probado.
+
 ## Criterio para levantar el NO APTO
 `PASO` en la forma corta con sus tres partes (y, si se usa Edge, la venta contra el Edge del paso 7), anotado en el informe del candidato que se certifique. Alternativa manual:
 Paso 3 con la fuga visible (`external` mayor que 0), paso 6 con `external=0` en la misma maquina (la regla es lo que contiene), paso 7 en verde y el

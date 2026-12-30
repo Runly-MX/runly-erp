@@ -45,3 +45,6 @@ export async function authorize(page, userId, pin, root = '.panel.ask') {
   await page.fill(`${root} input[aria-label="PIN del supervisor"]`, pin)
   await page.click(`${root} button[type="submit"]`)
 }
+
+/** A document amount as the screens print it: '4860.00' -> '$4,860.00'. */
+export const shown = (amount) => `$${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
