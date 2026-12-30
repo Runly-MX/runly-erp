@@ -36,7 +36,7 @@ not packed. No Android build.
 `shell` K9 and K10 cover closing minimized and a close request that never reaches the app.
 
 **Open:** `panel` failed twice, with other labs running, waiting for the charge panel right after opening the till (F9 after a read).
-The first time led to the F9 fix; the second happened with it. Twelve later runs passed, seven of them under load. No sale was lost or
+The first time led to the F9 fix; the second happened with it. Eight later runs passed, seven of them under load. No sale was lost or
 charged twice. The lab now prints the screen state if it happens again.
 
 Not run on rc.13: the other Edge and device-hub labs, card, two-registers, company-isolation, photo, label, scale, instance, f05c0,
