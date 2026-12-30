@@ -2,6 +2,7 @@ import { createPosRefundQuoteService } from './pos-refund-quote-service.js';
 import {createPosAllocationsService} from './pos-allocations-service.js';
 import { amount, decimal, fail, json, money, sum } from './pos-contracts.js';
 import { createPosCustomerService } from './pos-customer-service.js';
+import { createPosCardTerminalService } from './pos-card-terminal-service.js';
 
 export function createPosRefundService({ commands, store }) {
   const customers = createPosCustomerService({ prisma: null });
@@ -51,6 +52,7 @@ export function createPosRefundService({ commands, store }) {
       await tx.posOrderLine.update({ where: { id: line.id }, data: { returnedQuantity: { increment: fields.quantity } } });
     }
     await tx.posRefundPayment.createMany({ data: payments.map((p) => ({ ...p, refundId: created.id })) });
+    if (kinds.some((k) => k.kind === 'CARD')) await createPosCardTerminalService({ prisma: tx }).refundRecorded(tx, { companyId: ctx.companyId, refundId: created.id, payments });
     const attributionBefore=await tx.posPaymentAllocation.findMany({where:{companyId:ctx.companyId,orderId}});
     await createPosAllocationsService({commands,store}).reduceAfterRefund(tx,value);
     if (cashOut.gt(0)) await tx.posCashMovement.create({ data: { companyId: ctx.companyId, sessionId: session.id,

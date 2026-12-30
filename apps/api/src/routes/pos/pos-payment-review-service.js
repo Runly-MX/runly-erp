@@ -111,9 +111,9 @@ export function createPosPaymentReviewService({ prisma }) {
     return done.count === 1;
   }
 
-  /** A captured card payment starts "por conciliar" until it is matched with the bank batch. */
-  async function cardCaptured(tx, { companyId, paymentId, amount: value, reference, deviceId = null }) {
-    return tx.posPaymentReview.create({ data: { companyId, kind: 'CARD', paymentId, deviceId, amount: amount(decimal(value)), reference: text(reference, 80) } });
+  /** A captured card payment starts "por conciliar" until it is matched with the bank batch. `batch`: the provider already did. */
+  async function cardCaptured(tx, { companyId, paymentId, amount: value, reference, deviceId = null, batch = null }) {
+    return tx.posPaymentReview.create({ data: { companyId, kind: 'CARD', paymentId, deviceId, amount: amount(decimal(value)), reference: text(reference, 80), ...(batch ? { state: 'RECONCILED', bankReference: batch, decidedAt: new Date() } : {}) } });
   }
 
   /** ERP: match card payments with the terminal batch or bank settlement. Only "por conciliar" rows move. */

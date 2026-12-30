@@ -3,6 +3,7 @@ import { createPosV2Router } from './pos-v2-routes.js';
 import { createPosCommercialRouter } from './pos-commercial-routes.js';
 import { createPosAnalyticsRouter } from './pos-analytics-routes.js';
 import { createPosCustomerRouter } from './pos-customer-routes.js';
+import { createPosCardTerminalRouter } from './pos-card-terminal-routes.js';
 import { createPosSettingsService } from "./pos-settings-service.js";
 import { createPosRemovalService } from "./pos-removal-service.js";
 import { createPosSessionService } from "./pos-session-service.js";
@@ -63,6 +64,7 @@ export function createPosRouter({ prisma, requirePermission, requireAnyPermissio
   app.route('', createPosCommercialRouter({ prisma, requirePermission }));
   if (requireAnyPermission) app.route('', createPosAnalyticsRouter({ prisma, requireAnyPermission }));
   if (requireAnyPermission) app.route('', createPosCustomerRouter({ prisma, requireAnyPermission }));
+  if (requireAnyPermission) app.route('', createPosCardTerminalRouter({ prisma, requireAnyPermission }));
   const settingsSvc = createPosSettingsService({ prisma });
   const removalSvc = createPosRemovalService({ prisma });
   const sessionSvc = createPosSessionService({ prisma });

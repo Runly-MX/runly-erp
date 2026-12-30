@@ -3,12 +3,14 @@ import {createPosAllocationsService} from './pos-allocations-service.js';
 import { createPosCustomerService } from './pos-customer-service.js';
 import { createLayawayHold } from './pos-layaway-hold.js';
 import { createPosPaymentReviewService } from './pos-payment-review-service.js';
+import { createPosCardTerminalService } from './pos-card-terminal-service.js';
 
 export function createPosPaymentService({ commands, store }) {
   const allocations=createPosAllocationsService({commands,store});
   const customers=createPosCustomerService({prisma:null});
   const layawayHold=createLayawayHold({commands});
   const reviews=createPosPaymentReviewService({prisma:null});
+  const cards=createPosCardTerminalService({prisma:null});
   async function payment(tx, ctx, data, { orderId }) {
     const initial = await store.row(tx, 'posOrder', ctx.companyId, orderId);
     if(initial.experience==='RETAIL'&&!data.sessionId)fail('VALIDATION_ERROR','Tienda requiere una sesión de caja explícita; no utiliza un turno de mesero.',400);
@@ -27,10 +29,11 @@ export function createPosPaymentService({ commands, store }) {
     const onAccount = ['CREDIT', 'POINTS'].includes(method.kind);
     if (!['CASH','CARD','TRANSFER'].includes(method.kind) && !onAccount) fail('VALIDATION_ERROR', 'Método de pago no admitido.', 400);
     if (onAccount && !value.customerId) fail('CUSTOMER_REQUIRED', 'Asigna un cliente a la orden para pagar con crédito o puntos.', 409);
-    if (method.requiresReference && !onAccount && method.kind !== 'TRANSFER' && !data.reference) fail('VALIDATION_ERROR', 'El método requiere referencia.', 400);
+    if (method.requiresReference && !onAccount && method.kind !== 'TRANSFER' && !data.reference && !data.cardChargeId) fail('VALIDATION_ERROR', 'El método requiere referencia.', 400);
     // A transfer is never "received" because a reference was typed: it applies only with a request another person confirmed.
     if (method.kind === 'TRANSFER' && !data.transferReviewId) fail('TRANSFER_UNVERIFIED', 'Registra la transferencia y espera a que otra persona la confirme en Conciliación.', 409);
     if (method.kind !== 'TRANSFER' && data.transferReviewId) fail('VALIDATION_ERROR', 'Solo una transferencia lleva confirmación.', 400);
+    if (method.kind !== 'CARD' && data.cardChargeId) fail('VALIDATION_ERROR', 'Solo una tarjeta lleva cobro de terminal.', 400);
     const applied = money(data.amount);
     const remaining = decimal(value.totalAmount).minus(value.paidAmount).plus(value.refundedAmount);
     if (applied.gt(remaining)) fail('VALIDATION_ERROR', 'El pago excede el saldo pendiente.', 400);
@@ -55,7 +58,13 @@ export function createPosPaymentService({ commands, store }) {
     if (method.kind === 'CREDIT') await customers.charge(tx, ctx, { contactId: value.customerId, orderId, amount: applied, key: `charge:${created.id}` });
     if (method.kind === 'POINTS') await customers.redeem(tx, ctx, { contactId: value.customerId, orderId, amount: applied, paymentKey: `redeem:${created.id}` });
     // AirFlow closure: a card starts por conciliar; a transfer consumes its confirmed request exactly once.
-    if (method.kind === 'CARD') await reviews.cardCaptured(tx, { companyId: ctx.companyId, paymentId: created.id, amount: applied, reference: data.reference });
+    // One the terminal approved arrives reconciled by the provider, with its own reference.
+    if (method.kind === 'CARD') {
+      const charge = data.cardChargeId ? await cards.consume(tx, { companyId: ctx.companyId, chargeId: data.cardChargeId, orderId, amount: applied, paymentId: created.id }) : null;
+      if (data.cardChargeId && !charge) fail('CARD_CHARGE_INVALID', 'Ese cobro de la terminal no está aprobado, ya se aplicó o es de otro importe.', 409);
+      if (charge) Object.assign(created, await tx.posPayment.update({ where: { id: created.id }, data: { reference: charge.reference } }));
+      await reviews.cardCaptured(tx, { companyId: ctx.companyId, paymentId: created.id, amount: applied, reference: charge?.reference ?? data.reference, batch: charge?.batch });
+    }
     if (method.kind === 'TRANSFER' && !await reviews.consumeTransfer(tx, { companyId: ctx.companyId, deviceId: null, reviewId: data.transferReviewId, amount: applied, paymentId: created.id, orderId }))
       fail('TRANSFER_UNVERIFIED', 'La transferencia no está confirmada, ya se aplicó o es de otro importe u orden.', 409);
     if(data.allocations.length)await allocations.save(tx,value,created.id,data.allocations);

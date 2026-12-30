@@ -2,6 +2,7 @@
 // refund authority. Runs inside the inbox transaction of pos-commerce-import-service.js (any Outcome rolls back every
 // effect). Amounts are recomputed with the shared allocation (refundLineAmounts) and must match the device exactly;
 // the instance never re-prices, renumbers or touches the original sale, its payment or its receipt.
+import { createPosCardTerminalService } from './pos-card-terminal-service.js';
 import { createHash } from 'node:crypto';
 import { canonicalJson, refundLineAmounts } from '@runly/local-identity';
 import { CommerceError, amount, decimal, sum } from './pos-contracts.js';
@@ -195,6 +196,7 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
       await tx.posOrderLine.update({ where: { id: line.id }, data: { returnedQuantity: { increment: l.quantity } } });
     }
     await tx.posRefundPayment.createMany({ data: payments.map((x) => ({ ...x, refundId: p.refundId })) });
+    if (p.payments?.some((x) => x.method === 'CARD')) await createPosCardTerminalService({ prisma: tx }).refundRecorded(tx, { companyId, refundId: p.refundId, payments });
     // Cash leaves the drawer of the session where the refund was made (not the sale's); a card reversal never touches it.
     if (cashOut.gt(0)) await tx.posCashMovement.create({ data: { companyId, sessionId: session.id, kind: 'REFUND_OUT', amount: amount(cashOut), reason: `Devolución ${p.folio.text} de ${p.saleFolio ?? order.id}`.slice(0, 500),
       createdById: p.operatorId, createdAt: at, sourceOpId: op.opId } });

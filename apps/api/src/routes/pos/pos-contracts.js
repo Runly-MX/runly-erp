@@ -69,6 +69,7 @@ export const commandSchemas = {
   payment: z.object({ expectedVersion: version, paymentMethodId: id, amount: positiveCash,
     tenderedAmount: cash.optional(), sessionId: id.optional(), reference: z.string().trim().max(120).nullable().optional(),
     transferReviewId: id.optional(), // a TRANSFER applies only with a request confirmed by another person
+    cardChargeId: id.optional(), // a CARD the terminal approved: applied once, already reconciled
     allocations: z.array(z.object({ orderLineId: id, amount: positiveCash }).strict()).max(100).default([]) }).strict(),
   orderCustomer: z.object({ expectedVersion: version, contactId: id.nullable() }).strict(),
   cancel: z.object({ expectedVersion: version, reason }).strict(),

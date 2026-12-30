@@ -16,6 +16,7 @@ import { createCatalogSellablesService } from '../catalog/catalog-sellables-serv
 import { checkRefundIntegrity, createRefundAppliers } from './pos-commerce-refund-import.js';
 import { createPosCustomerService } from './pos-customer-service.js';
 import { createPosPaymentReviewService } from './pos-payment-review-service.js';
+import { createPosCardTerminalService } from './pos-card-terminal-service.js';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -148,6 +149,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
   const folios = createPosFolioService({ prisma });
   const customers = createPosCustomerService({ prisma });
   const reviews = createPosPaymentReviewService({ prisma });
+  const terminals = createPosCardTerminalService({ prisma });
   const stock = createCatalogCommerceStock({ prisma });
   const sellables = sharedStock ? createCatalogSellablesService({ prisma, supabaseAdmin: null }) : null;
   const may = (device, userId, capability) => (device.users ?? []).find((u) => u.userId === userId)?.capabilities?.includes(capability) === true;
@@ -442,7 +444,11 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     for (const pay of p.payments) {
       const row = await tx.posPayment.create({ data: { companyId, orderId: order.id, paymentMethodId: methodOf.get(pay.method).id, amount: pay.applied, tenderedAmount: pay.tendered ?? null, changeAmount: pay.change ?? null,
         reference: cardReference(pay) ?? pay.reference?.centralId ?? null, status: 'CAPTURED', paidAt: at, createdById: UUID.test(pay.processedBy ?? '') ? pay.processedBy : p.operatorId, sessionId: session.id } });
-      if (pay.method === 'CARD') await reviews.cardCaptured(tx, { companyId, paymentId: row.id, amount: pay.applied, reference: cardReference(pay), deviceId: device.id });
+      if (pay.method === 'CARD') {
+        // Charged on a connected terminal: the code matches the request this same device made. Any other card is reconciled by a person.
+        const charge = await terminals.consume(tx, { companyId, deviceId: device.id, code: pay.reference.authCode, amount: pay.applied, paymentId: row.id });
+        await reviews.cardCaptured(tx, { companyId, paymentId: row.id, amount: pay.applied, reference: cardReference(pay), deviceId: device.id, batch: charge?.batch });
+      }
       else if (pay.method === 'TRANSFER') { if (!await reviews.consumeTransfer(tx, { companyId, deviceId: device.id, reviewId: pay.reference.centralId, amount: pay.applied, paymentId: row.id })) reconcile('TRANSFER_UNCONFIRMED', 'La transferencia no está confirmada por una persona o no corresponde a esta venta.', 'GRAVE'); }
       else if (ONLINE_TENDERS.includes(pay.method) && !await customers.consumeHold(tx, ctxOf, { deviceId: device.id, holdId: pay.reference.centralId, method: pay.method, contactId: p.customer.id, amount: pay.applied, orderId: order.id, paymentId: row.id })) reconcile('HOLD_INVALID', 'La autorización de crédito o puntos no corresponde a esta venta o ya se usó.', 'GRAVE');
     }

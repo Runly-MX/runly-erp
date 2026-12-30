@@ -11,6 +11,7 @@ import { createPosCommerceImportService } from './pos/pos-commerce-import-servic
 import { createPosCommerceRecoveryService } from './pos/pos-commerce-recovery-service.js'
 import { createPosCustomerService } from './pos/pos-customer-service.js'
 import { createPosPaymentReviewService } from './pos/pos-payment-review-service.js'
+import { createPosCardTerminalService } from './pos/pos-card-terminal-service.js'
 import { createPosQuoteService } from './pos/pos-quote-service.js'
 import { resolveCompanyPermissions, hasCompanyPermission } from '../lib/company-scoped-permissions.js'
 
@@ -233,6 +234,26 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
   signedRoute('/offline-devices/sync/transfer-request', async (device, b) => {
     await tenderGate(device, b.operatorId, 'TRANSFER')
     return { transfer: await reviews.requestTransfer({ companyId: device.companyId, deviceId: device.id, operatorId: b.operatorId, attemptId: b.attemptId, amount: b.amount, reference: b.reference, bank: b.bank }) }
+  })
+  // Charges on the terminal connected to this register. The sale keeps the code of the approved charge, and its import matches both.
+  const cards = createPosCardTerminalService({ prisma })
+  const cardScope = (device, b) => {
+    if (!/^[0-9a-f-]{36}$/i.test(b.attemptId ?? '')) throw new OfflineDeviceError('Intento de cobro inválido.', 400, 'VALIDATION_ERROR')
+    return { companyId: device.companyId, deviceId: device.id, attemptId: b.attemptId }
+  }
+  signedRoute('/offline-devices/sync/card-context', async (device, b) => cards.context({ ...cardScope(device, b), terminalId: device.terminalId }))
+  signedRoute('/offline-devices/sync/card-charge', async (device, b) => {
+    await tenderGate(device, b.operatorId, 'CARD')
+    return { charge: await cards.start({ ...cardScope(device, b), terminalId: device.terminalId, actorId: b.operatorId, amount: b.amount }) }
+  })
+  signedRoute('/offline-devices/sync/card-status', async (device, b) => ({ charge: await cards.status({ ...cardScope(device, b), id: String(b.chargeId ?? '') }) }))
+  signedRoute('/offline-devices/sync/card-cancel', async (device, b) => ({ charge: await cards.cancel({ ...cardScope(device, b), id: String(b.chargeId ?? '') }) }))
+  signedRoute('/offline-devices/sync/card-simulate', async (device, b) => ({ charge: await cards.simulate({ ...cardScope(device, b), id: String(b.chargeId ?? '') }, b.approved === true) }))
+  // Returns the money to the card; the register then records its refund with the code this gives back.
+  signedRoute('/offline-devices/sync/card-refund', async (device, b) => {
+    if (!/^[0-9a-f-]{36}$/i.test(b.operatorId ?? '') || !/^[A-Z0-9]{4,12}$/.test(b.authCode ?? '') || !/^\d{1,10}(\.\d{1,2})?$/.test(b.amount ?? '')) throw new OfflineDeviceError('Devolución inválida.', 400, 'VALIDATION_ERROR')
+    if (!hasCompanyPermission(await resolveCompanyPermissions({ prisma, profileId: b.operatorId, companyId: device.companyId }), 'pos.refunds.create')) throw new OfflineDeviceError('El operador no puede devolver.', 403, 'CAPABILITY_DENIED')
+    return { refund: await cards.refund({ companyId: device.companyId, actorId: b.operatorId, where: { deviceId: device.id, code: b.authCode }, amount: b.amount }) }
   })
   // AirFlow closure D: quotes from the register. The central prices them (historic snapshot) and keeps them; the register
   // lists, refreshes and charges them online. Charging pins the quoted lines; the import verifies them against the quote.

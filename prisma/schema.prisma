@@ -8903,6 +8903,84 @@ model PosPaymentReview {
   @@map("pos_payment_review")
 }
 
+/// Card terminals: the company's account with a provider. The token is encrypted and never leaves the API.
+model PosCardAccount {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId      String    @db.Uuid @map("company_id")
+  provider       String
+  encryptedToken String?   @map("encrypted_token")
+  enabled        Boolean   @default(true)
+  checkedAt      DateTime? @map("checked_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  readers PosCardReader[]
+
+  @@unique([companyId, provider])
+  @@map("pos_card_account")
+}
+
+/// A physical terminal of that account and the register that charges on it (at most one each).
+model PosCardReader {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId  String   @db.Uuid @map("company_id")
+  accountId  String   @db.Uuid @map("account_id")
+  externalId String   @map("external_id")
+  mode       String?
+  terminalId String?  @unique @db.Uuid @map("terminal_id")
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account PosCardAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  charges PosCardCharge[]
+
+  @@unique([accountId, externalId])
+  @@index([companyId])
+  @@map("pos_card_reader")
+}
+
+/// One charge or refund sent to the provider. The migration adds partial unique indexes: one open charge per terminal and
+/// one refund in flight per charge.
+model PosCardCharge {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId         String    @db.Uuid @map("company_id")
+  readerId          String    @db.Uuid @map("reader_id")
+  kind              String    @default("CHARGE")
+  state             String    @default("PENDING")
+  parentId          String?   @db.Uuid @map("parent_id")
+  terminalId        String?   @db.Uuid @map("terminal_id")
+  orderId           String?   @db.Uuid @map("order_id")
+  deviceId          String?   @db.Uuid @map("device_id")
+  attemptId         String?   @map("attempt_id")
+  amount            Decimal   @db.Decimal(12, 2)
+  currency          String    @default("MXN")
+  externalId        String?   @map("external_id")
+  externalPaymentId String?   @map("external_payment_id")
+  code              String?
+  last4             String?
+  brand             String?
+  failureCode       String?   @map("failure_code")
+  note              String?
+  paymentId         String?   @unique @db.Uuid @map("payment_id")
+  refundId          String?   @db.Uuid @map("refund_id")
+  requestedById     String?   @db.Uuid @map("requested_by_id")
+  decidedById       String?   @db.Uuid @map("decided_by_id")
+  approvedAt        DateTime? @map("approved_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  reader  PosCardReader   @relation(fields: [readerId], references: [id], onDelete: Restrict)
+  parent  PosCardCharge?  @relation("PosCardRefunds", fields: [parentId], references: [id], onDelete: Restrict)
+  refunds PosCardCharge[] @relation("PosCardRefunds")
+
+  @@index([companyId, state, createdAt])
+  @@index([orderId])
+  @@index([deviceId, attemptId])
+  @@index([parentId])
+  @@map("pos_card_charge")
+}
+
 model PosLayaway {
   orderId     String   @id @db.Uuid @map("order_id")
   companyId   String   @db.Uuid @map("company_id")
