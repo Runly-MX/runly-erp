@@ -447,7 +447,7 @@
     // Focus can leave the charge sheet (a removed payment takes its button with it): Esc still cancels the attempt.
     if (charging && e.key === 'Escape' && !e.defaultPrevented && !$('chargebox').contains(e.target)) { e.preventDefault(); cancel(); return }
     if (charging || window.runlyRefund?.busy) return // the charge/refund panels handle Enter/Esc themselves; nothing else fires while open
-    const keys = { F9: () => (P.current?.state === 'READY_FOR_PAYMENT' ? openCharge(P.current) : !$('prepare').disabled && $('prepare').click()), F6: () => $('tillMove').click(), F7: () => $('tillClose').click(), F10: () => $('tillSales').click(), F3: () => $('switchOp').click() }
+    const keys = { F9: () => (P.current?.state === 'READY_FOR_PAYMENT' ? openCharge(P.current) : P.pay()), F6: () => $('tillMove').click(), F7: () => $('tillClose').click(), F10: () => $('tillSales').click(), F3: () => $('switchOp').click() }
     if (keys[e.key]) { e.preventDefault(); keys[e.key]() }
   })
   window.runlyRefreshed.push(refreshTill)

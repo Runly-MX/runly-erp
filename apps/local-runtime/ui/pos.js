@@ -134,7 +134,7 @@
   }
   /** Every read submitted before this moment (even one still queued in the Scan Engine) and every add has reached the cart. */
   const settled = async () => { await window.runlyScan?.engine?.idle?.(); await adding }
-  /** F8: waits for the reads and adds before it, then prepares; never fails silently. */
+  /** F8 and F9: waits for the reads and adds before it, then prepares; never fails silently. */
   async function prepareKey() {
     await settled()
     if (!$('prepare').disabled) return $('prepare').click()
@@ -268,5 +268,5 @@
     if (!s.operator) { current = null; render(null) }
   })
   render(null)
-  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, ensureCart, pick: (it) => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan), get current() { return current }, get preparing() { return preparing }, clear() { current = null; render(null) } }
+  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, ensureCart, pay: prepareKey, pick: (it) => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan), get current() { return current }, get preparing() { return preparing }, clear() { current = null; render(null) } }
 })()

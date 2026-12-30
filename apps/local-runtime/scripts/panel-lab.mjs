@@ -95,8 +95,8 @@ try {
 
   // ---- open the till and sell one, so the lists have something ----------------------------------------------------
   await page.fill('#openFund', '500.00'); await page.press('#openFund', 'Enter'); await until(async () => (await T('current')).v?.state === 'OPEN')
-  await page.fill('#scan', product.sku); await page.press('#scan', 'Enter'); await until(() => page.evaluate(() => window.runlyPos.current?.lines?.length === 1))
-  await page.keyboard.press('F9'); await page.waitForSelector('#chargebox input.cash'); await page.click('#chargebox button:has-text("Exacto")'); await page.keyboard.press('Enter')
+  await page.fill('#scan', product.sku); await page.evaluate(() => { document.getElementById('scan').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', cancelable: true })) }) // F9 in the same instant as the read: it waits for the product instead of being ignored
+  await page.waitForSelector('#chargebox input.cash'); await page.click('#chargebox button:has-text("Exacto")'); await page.keyboard.press('Enter')
   await until(() => page.evaluate(() => !!document.getElementById('chargebox').dataset.done)); await page.keyboard.press('Enter')
 
   // ---- every tool: opens, fits, closes ----------------------------------------------------------------------------
