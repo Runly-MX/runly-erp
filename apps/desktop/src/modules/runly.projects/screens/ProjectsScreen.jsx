@@ -261,6 +261,7 @@ export default function ProjectsScreen() {
               return (
                 <button type="button"
                   key={p.id}
+                  aria-current={isActive ? "true" : undefined}
                   onClick={() => {
                     setSelectedId(p.id);
                     closeSidebar();
@@ -268,7 +269,7 @@ export default function ProjectsScreen() {
                   className={[
                     "w-full text-left px-2 py-1.5 rounded text-sm flex items-center gap-2 transition-colors",
                     isActive
-                      ? "bg-accent text-accent-foreground font-medium"
+                      ? "bg-primary/15 text-foreground font-semibold"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   ].join(" ")}
                 >
