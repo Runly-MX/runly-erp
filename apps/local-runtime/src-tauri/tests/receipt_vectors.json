@@ -6557,18 +6557,6 @@
     "b": 0
    },
    {
-    "t": "Sesion",
-    "b": 0
-   },
-   {
-    "t": "01a24bea-0000-7000-8000-00000000",
-    "b": 0
-   },
-   {
-    "t": "                            0123",
-    "b": 0
-   },
-   {
     "t": "Apertura        2026-12-06 08:00",
     "b": 0
    },
@@ -6577,11 +6565,11 @@
     "b": 0
    },
    {
-    "t": "Abrio                  Ana Lopez",
+    "t": "Abrió                  Ana Lopez",
     "b": 0
    },
    {
-    "t": "Cerro                  Ana Lopez",
+    "t": "Cerró                  Ana Lopez",
     "b": 0
    },
    {
@@ -6625,7 +6613,7 @@
     "b": 0
    },
    {
-    "t": "Autorizo        Sara Supervisora",
+    "t": "Autorizó        Sara Supervisora",
     "b": 0
    },
    {
@@ -6742,10 +6730,6 @@
     "b": 0
    },
    {
-    "t": "Sesion      01a24bea-0000-7000-8000-000000000123",
-    "b": 0
-   },
-   {
     "t": "Apertura                        2026-12-06 08:00",
     "b": 0
    },
@@ -6754,11 +6738,11 @@
     "b": 0
    },
    {
-    "t": "Abrio                                  Ana Lopez",
+    "t": "Abrió                                  Ana Lopez",
     "b": 0
    },
    {
-    "t": "Cerro                                  Ana Lopez",
+    "t": "Cerró                                  Ana Lopez",
     "b": 0
    },
    {
@@ -6802,7 +6786,7 @@
     "b": 0
    },
    {
-    "t": "Autorizo                        Sara Supervisora",
+    "t": "Autorizó                        Sara Supervisora",
     "b": 0
    },
    {
@@ -6872,19 +6856,7 @@
     "b": 0
    },
    {
-    "t": "Sesion",
-    "b": 0
-   },
-   {
-    "t": "01a24bea-0000-7000-8000-00000000",
-    "b": 0
-   },
-   {
-    "t": "                            0123",
-    "b": 0
-   },
-   {
-    "t": "Cerro                         u1",
+    "t": "Cerró                         u1",
     "b": 0
    },
    {
@@ -6986,11 +6958,7 @@
     "b": 0
    },
    {
-    "t": "Sesion      01a24bea-0000-7000-8000-000000000123",
-    "b": 0
-   },
-   {
-    "t": "Cerro                                         u1",
+    "t": "Cerró                                         u1",
     "b": 0
    },
    {
@@ -7137,19 +7105,7 @@
     "b": 0
    },
    {
-    "t": "Sesion",
-    "b": 0
-   },
-   {
-    "t": "01a24bea-0000-7000-8000-00000000",
-    "b": 0
-   },
-   {
-    "t": "                            0123",
-    "b": 0
-   },
-   {
-    "t": "Cerro                  Ana Lopez",
+    "t": "Cerró                  Ana Lopez",
     "b": 0
    },
    {
@@ -7292,11 +7248,7 @@
     "b": 0
    },
    {
-    "t": "Sesion      01a24bea-0000-7000-8000-000000000123",
-    "b": 0
-   },
-   {
-    "t": "Cerro                                  Ana Lopez",
+    "t": "Cerró                                  Ana Lopez",
     "b": 0
    },
    {
@@ -7478,7 +7430,7 @@
     "b": 0
    },
    {
-    "t": "Autorizo        Sara Supervisora",
+    "t": "Autorizó        Sara Supervisora",
     "b": 0
    },
    {
@@ -7684,7 +7636,7 @@
     "b": 0
    },
    {
-    "t": "Autorizo        Sara Supervisora",
+    "t": "Autorizó        Sara Supervisora",
     "b": 0
    },
    {
@@ -7878,7 +7830,7 @@
     "b": 0
    },
    {
-    "t": "Autorizo                        Sara Supervisora",
+    "t": "Autorizó                        Sara Supervisora",
     "b": 0
    },
    {
@@ -8076,7 +8028,7 @@
     "b": 0
    },
    {
-    "t": "Autorizo                        Sara Supervisora",
+    "t": "Autorizó                        Sara Supervisora",
     "b": 0
    },
    {

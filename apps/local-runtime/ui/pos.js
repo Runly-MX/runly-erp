@@ -52,7 +52,7 @@
     $('cartTitle').textContent = c ? (c.customer?.name ?? 'Público en general') : 'Sin venta' // the customer leads, never the internal cart id
     $('saleHead').title = $('cartTitle').textContent // full name on hover; a tap shows it whole when a narrow panel cuts it
     window.runlyCustomer?.update(c)
-    const st = $('cartState'); st.textContent = c ? ({ DRAFT: 'En captura', SUSPENDED: 'Suspendida', READY_FOR_PAYMENT: 'Lista para cobro', CANCELLED: 'Cancelada', PAID: 'Cobrada' }[c.state] ?? c.state) : 'Escanea o elige un producto'; st.className = c?.state === 'READY_FOR_PAYMENT' ? 'ok' : ''
+    const st = $('cartState'); st.textContent = c ? ({ DRAFT: 'En captura', SUSPENDED: 'Suspendida', READY_FOR_PAYMENT: 'Lista para cobro', CANCELLED: 'Cancelada', PAID: 'Cobrada' }[c.state] ?? c.state) : 'Sin productos'; st.className = c?.state === 'READY_FOR_PAYMENT' ? 'ok' : ''
     const ul = $('lines'); ul.textContent = ''
     const editable = c?.state === 'DRAFT' && !(c.review?.length)
     if (!c?.lines?.some((l) => l.lineId === selLine)) selLine = null
@@ -148,10 +148,12 @@
     if (my !== seq) return // a newer keystroke superseded this answer
     const ul = $('found'); ul.textContent = ''
     if (res?.ok === false) return say(explain(res), 'bad')
+    const found = (it) => ({ itemId: it.id, name: it.name, categoryName: it.categoryName })
+    window.runlyAirflow?.seen?.(res.items ?? [], () => { if (my === seq) [...ul.children].forEach((li, i) => li.firstElementChild.replaceWith(window.runlyAirflow.lineArt(found(res.items[i])))) })
     for (const it of res.items ?? []) {
       const unit = window.runlyPosQty?.UNIT[it.quantityUnit]
       const li = h('li.pick', { tabIndex: 0, attrs: { role: 'option' }, dataset: it.active === false ? { out: '' } : {} },
-        monogram(it.name, it.categoryName),
+        window.runlyAirflow?.lineArt?.(found(it)) ?? monogram(it.name, it.categoryName),
         h('span.line-name', {}, `${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''}`, h('small', {}, [it.sku, it.barcode].filter(Boolean).join(' · '))),
         h('small', {}, it.active === false ? 'Inactivo' : unit && it.quantityUnit !== 'PIECE' ? `Por ${unit.name}` : it.categoryName ?? ''),
         h('strong', {}, `$${fmt(it.price ?? (it.priceMinor / 100).toFixed(2))}${it.active === false ? ' INACTIVO' : ''}`))

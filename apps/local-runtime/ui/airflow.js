@@ -136,6 +136,8 @@
     const ref = refByItem.get(l.itemId)
     return ref && pics.has(ref) ? h('span.pic', {}, h('img', { src: pics.get(ref), alt: '', attrs: { decoding: 'async' } })) : monogram(l.name, l.categoryName)
   }
+  /** Search results: remember their photos and load the ones still missing. */
+  function seen(list, done) { for (const it of list) refByItem.set(it.id, it.imageRef ?? null); loadPhotos(list, done) }
   // A line whose item the grid has not loaded (read by code, found by search): look its photo up once.
   async function lookupLines(lines) {
     const missing = lines.filter((l) => !refByItem.has(l.itemId)); if (!missing.length) return
@@ -266,6 +268,6 @@
     applyPrefs(); if (kept.mode && kept.mode !== pos.dataset.mode) setMode(kept.mode, false)
   }).catch(() => {})
   cartChanged(null)
-  window.runlyAirflow = { cartChanged, go, openSheet: window.runlySheet.home, closeSheet, showOpening, setMode, lineArt, ruleName, themeButton }
+  window.runlyAirflow = { cartChanged, go, openSheet: window.runlySheet.home, closeSheet, showOpening, setMode, lineArt, seen, ruleName, themeButton }
   window.runly.refresh() // the first refresh (app.js) ran before the later modules registered: run one with all of them
 })()

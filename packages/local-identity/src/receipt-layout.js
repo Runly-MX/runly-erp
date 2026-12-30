@@ -145,7 +145,7 @@ export function modelFromDeviceSnapshot(r, { copy = false, copyNote = null, loca
 export function modelFromDeviceRefund(r, { copy = false, copyNote = null, localTime = null } = {}) {
   const h = r.header ?? {}, p = r.presentation ?? {}
   const refs = [['Venta original', r.saleFolio ?? ''], ['Motivo', r.reason?.label ?? r.reason?.code ?? '']]
-  if (r.approver?.name || r.approver?.id) refs.push(['Autorizo', r.approver.name ?? String(r.approver.id).slice(0, 8)])
+  if (r.approver?.name || r.approver?.id) refs.push(['Autorizó', r.approver.name ?? String(r.approver.id).slice(0, 8)])
   return {
     kind: 'REFUND', copy, copyNote, folio: { text: r.folio?.text ?? '', legacyRef: null }, refs: refs.filter(([, v]) => v), localTime: r.localTime ?? localTime,
     header: { businessName: h.businessName ?? null, address: h.address ?? null, phone: h.phone ?? null, taxId: h.taxId ?? null, outletName: h.outletName ?? null, terminalName: h.terminalName ?? null, cashierName: r.cashier?.name ?? null, logo: h.logoSha256 ?? null },
@@ -220,7 +220,7 @@ export function receiptEscPos(lines) {
 export function modelFromCashClose(c, { copy = false, copyNote = null, syncLabel = null } = {}) {
   const s = c.summary ?? {}, names = c.names ?? {}, h = c.header ?? {}
   const who = (id) => (id ? names[id] ?? String(id).slice(0, 8) : null)
-  const rows = [['Sesion', c.sessionId], ['Apertura', c.openedLocal ?? null], ['Cierre', c.closedLocal ?? null], ['Abrio', who(c.openedBy)], ['Cerro', who(c.closedBy)],
+  const rows = [['Apertura', c.openedLocal ?? null], ['Cierre', c.closedLocal ?? null], ['Abrió', who(c.openedBy)], ['Cerró', who(c.closedBy)],
     ['Fondo inicial', groupAmount(s.opening)], [`Ventas efectivo (${s.salesCount ?? 0})`, groupAmount(s.cashSales)], ['Entradas', groupAmount(s.cashIn)], ['Retiros', groupAmount(s.cashOut)]]
   // F02-E2: refunds paid from this drawer (closes before refunds never carry the field).
   if (s.refundsOut && s.refundsOut !== '0.00') rows.push([`Devoluciones (${s.refundsCount ?? 0})`, groupAmount(s.refundsOut)])
@@ -228,7 +228,7 @@ export function modelFromCashClose(c, { copy = false, copyNote = null, syncLabel
   if (s.correctionsOut && s.correctionsOut !== '0.00') rows.push(['Correcciones -', groupAmount(s.correctionsOut)])
   rows.push(['Efectivo esperado', groupAmount(s.expected)], ['Efectivo contado', groupAmount(c.counted)], ['Diferencia', groupAmount(c.difference)])
   if (c.reason) rows.push(['Motivo', c.reason])
-  if (c.approvedBy) rows.push(['Autorizo', who(c.approvedBy)])
+  if (c.approvedBy) rows.push(['Autorizó', who(c.approvedBy)])
   rows.push(['Movimientos', String(s.movements ?? 0)])
   if (syncLabel) rows.push(['Estado', syncLabel])
   return {

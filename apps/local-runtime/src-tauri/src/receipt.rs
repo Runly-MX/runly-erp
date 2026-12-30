@@ -259,7 +259,7 @@ pub(crate) fn model_refund(r: &Value, o: &DocOpts) -> Model {
     let reason = opt(&r["reason"]["label"]).or_else(|| opt(&r["reason"]["code"]));
     let approver = opt(&r["approver"]["name"]).or_else(|| opt(&r["approver"]["id"]).map(|x| x.chars().take(8).collect()));
     let cancelled = r["cancellation"] == Value::Bool(true);
-    let refs = [("Estado", cancelled.then(|| "CANCELADO".to_string())), ("Ref. interna", cancelled.then(|| s(&r["folio"]["text"]))), ("Venta original", opt(&r["saleFolio"])), ("Caja origen", opt(&r["originTerminalId"])), ("Caja devolucion", opt(&r["terminalId"])), ("Motivo", reason), ("Autorizo", approver)].into_iter()
+    let refs = [("Estado", cancelled.then(|| "CANCELADO".to_string())), ("Ref. interna", cancelled.then(|| s(&r["folio"]["text"]))), ("Venta original", opt(&r["saleFolio"])), ("Caja origen", opt(&r["originTerminalId"])), ("Caja devolucion", opt(&r["terminalId"])), ("Motivo", reason), ("Autorizó", approver)].into_iter()
         .filter_map(|(l, v)| v.filter(|x| !x.is_empty()).map(|v| (l.to_string(), v))).collect();
     let m = Model {
         close: false, title: if cancelled { "VENTA CANCELADA" } else { "DEVOLUCION" }, refs, copy: o.copy, copy_note: o.copy_note.clone(), folio: if cancelled { s(&r["saleFolio"]) } else { s(&r["folio"]["text"]) },
@@ -283,8 +283,8 @@ pub(crate) fn model_close(c: &Value, o: &DocOpts) -> Model {
     let or0 = |v: &Value| if v.is_null() { "0".to_string() } else { s(v) };
     let g = |v: &Value| Some(group_amount(&s(v)));
     let mut rows: Vec<(String, Option<String>)> = vec![
-        ("Sesion".into(), opt(&c["sessionId"])), ("Apertura".into(), opt(&c["openedLocal"])), ("Cierre".into(), opt(&c["closedLocal"])),
-        ("Abrio".into(), who(&c["openedBy"])), ("Cerro".into(), who(&c["closedBy"])),
+        ("Apertura".into(), opt(&c["openedLocal"])), ("Cierre".into(), opt(&c["closedLocal"])),
+        ("Abrió".into(), who(&c["openedBy"])), ("Cerró".into(), who(&c["closedBy"])),
         ("Fondo inicial".into(), g(&sm["opening"])), (format!("Ventas efectivo ({})", or0(&sm["salesCount"])), g(&sm["cashSales"])),
         ("Entradas".into(), g(&sm["cashIn"])), ("Retiros".into(), g(&sm["cashOut"])),
     ];
@@ -296,7 +296,7 @@ pub(crate) fn model_close(c: &Value, o: &DocOpts) -> Model {
     rows.push(("Efectivo contado".into(), g(&c["counted"])));
     rows.push(("Diferencia".into(), g(&c["difference"])));
     if truthy(&c["reason"]) { rows.push(("Motivo".into(), opt(&c["reason"]))); }
-    if truthy(&c["approvedBy"]) { rows.push(("Autorizo".into(), who(&c["approvedBy"]))); }
+    if truthy(&c["approvedBy"]) { rows.push(("Autorizó".into(), who(&c["approvedBy"]))); }
     rows.push(("Movimientos".into(), Some(or0(&sm["movements"]))));
     if let Some(l) = nz(&o.sync_label) { rows.push(("Estado".into(), Some(l.to_string()))); }
     let h = &c["header"];

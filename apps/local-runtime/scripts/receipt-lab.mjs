@@ -276,7 +276,7 @@ try {
   await tap(page, '#tillCloses'); await page.waitForSelector('#tillout li.pick', { timeout: 8000 }); await page.click('#tillout li.pick')
   await page.waitForSelector('#tillout button:has-text("Imprimir corte")', { timeout: 8000 }); await page.keyboard.press('Control+P')
   const cutJob = await until(async () => { const j = (await D('jobs', { docId: sid })).v.jobs[0]; return j && j.state === 'SUBMITTED' && j })
-  const c1 = { expected: /Efectivo esperado/.test(cutText), diff: /Diferencia\s+0\.00/.test(cutText), closedBy: /Cerro\s+Cajero/.test(cutText), notice: /No es un comprobante fiscal/.test(cutText.replace(/\s+/g, ' ')) } // the notice wraps at 48 columns
+  const c1 = { expected: /Efectivo esperado/.test(cutText), diff: /Diferencia\s+0\.00/.test(cutText), closedBy: /Cerró\s+Cajero/.test(cutText), notice: /No es un comprobante fiscal/.test(cutText.replace(/\s+/g, ' ')) } // the notice wraps at 48 columns
   step('C1. closing from the UI shows the cut document (expected, counted, difference, opened/closed by name, local time, not a fiscal receipt); Ctrl+P prints it; an operator without pos.caja.close cannot', Object.values(c1).every(Boolean) && cutJob?.docKind === 'CASH_CLOSE' && await pdfOk(cutJob.jobId) && !plainCut.ok, `${JSON.stringify(c1)} ${cutText.replace(/\s+/g, ' ').slice(-260)} | ${cutJob?.state} | plain ${why(plainCut)}`)
 
   // ---- 9b. Price, tax and template change after the sale: issued documents keep what was issued ----
