@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, AlertDescription, AlertTitle, Button, EmptyState, ErrorState, PageHeader, ChipTabs, Skeleton } from '@runly/ui'
-import { MonitorSmartphone, Plus, Receipt, ReceiptText, Server } from 'lucide-react'
+import { Download, MonitorSmartphone, PlayCircle, Plus, Receipt, ReceiptText, Server } from 'lucide-react'
 import { runly } from '../../../lib/runly'
 import { isPosShell } from '../../../shell/pos/posHost.js'
 import { listOf, useRegisters, useSession } from './devices/useDevices.js'
@@ -11,6 +11,7 @@ import RegisterCards, { EmptyRegisters, PreviousDevices } from './devices/Regist
 import RegisterDialog from './devices/RegisterDialog.jsx'
 import ConnectRegisterDialog from './devices/ConnectRegisterDialog.jsx'
 import RevokeDialog from './devices/RevokeDialog.jsx'
+import { POS_DOWNLOAD_URL, POS_TUTORIAL_URL } from './devices/posLinks.js'
 import CommerceSyncPanel from './CommerceSyncPanel.jsx'
 import EdgeEstablishmentsPanel from './EdgeEstablishmentsPanel.jsx'
 
@@ -50,6 +51,7 @@ export default function DevicesScreen() {
       <PageHeader title="Cajas conectadas" description="Las computadoras y tabletas que pueden vender aunque se caiga el internet." className="pb-4"
         actions={<>
           {can('pos.admin.read') && <Button type="button" variant="outline" onClick={() => navigate('/app/m/runly.pos/pos/admin/comprobante')}><Receipt className="h-4 w-4" aria-hidden="true" />Comprobante de venta</Button>}
+          {canConnect && <Button asChild variant="outline"><a href={POS_DOWNLOAD_URL} target="_blank" rel="noreferrer"><Download className="h-4 w-4" aria-hidden="true" />Descargar Runly POS</a></Button>}
           {canConnect && <Button type="button" onClick={() => setConnecting(true)}><Plus className="h-4 w-4" aria-hidden="true" />Conectar una caja</Button>}
         </>} />
       <div className="space-y-4">
@@ -70,6 +72,12 @@ export default function DevicesScreen() {
           <EmptyRegisters terminals={terminals.filter((t) => !active.some((d) => d.terminalId === t.id))} outlets={outlets} onOpen={setSelected} />
           <PreviousDevices devices={devices.filter((d) => d.status !== 'ACTIVE')} onOpen={setSelected} />
         </>}
+        {view === 'cajas' && canConnect && (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[hsl(var(--muted-foreground))]">
+            <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />¿Primera vez?
+            <a className="font-medium text-[var(--brand-primary)] underline underline-offset-2" href={POS_TUTORIAL_URL} target="_blank" rel="noreferrer">Mira el tutorial en video, de la instalación a tu primera venta</a>
+          </p>
+        )}
         {view === 'ventas' && <CommerceSyncPanel can={can} />}
         {view === 'servidores' && <EdgeEstablishmentsPanel can={can} />}
       </div>

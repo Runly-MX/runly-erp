@@ -7,8 +7,8 @@ import { getApiUrl } from '../../../../lib/runtimeConfig'
 import { useSession } from './useDevices.js'
 import { activeSeriesOf } from './deviceState.js'
 import SeriesForm from './SeriesForm.jsx'
+import { POS_DOWNLOAD_URL, POS_TUTORIAL_URL } from './posLinks.js'
 
-const DOWNLOAD_URL = 'https://runly.mx/runly-pos'
 const STEPS = ['Elige la caja', 'Folios', 'En el equipo']
 
 /** Guided connection: outlet and register, its folio series, then what to do on the computer or tablet. */
@@ -61,8 +61,8 @@ export default function ConnectRegisterDialog({ open, onClose, outlets, terminal
           ) : <p className="text-sm">No tienes permiso para crear folios. Pídeselo a quien administra el punto de venta.</p>)}
           {step === 2 && terminal && (
             <ol className="list-decimal space-y-4 pl-5 text-sm">
-              <li>Instala Runly POS en la computadora o tablet Android.{' '}
-                <a className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] underline underline-offset-2" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">Descargar<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>
+              <li>Instala Runly POS en la computadora con Windows.{' '}
+                <a className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] underline underline-offset-2" href={POS_DOWNLOAD_URL} target="_blank" rel="noreferrer">Descargar<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>
               </li>
               <li className="space-y-2">
                 <span>Ábrelo y escribe la dirección de tu negocio:</span>
@@ -75,6 +75,11 @@ export default function ConnectRegisterDialog({ open, onClose, outlets, terminal
               <li>Elige <strong>{outlets.find((o) => o.id === outlet)?.name}</strong> y <strong>{terminal.name}</strong>, agrega a quienes van a cobrar y pon un PIN a cada quien.</li>
               <li>Listo: la caja aparecerá en esta pantalla.</li>
             </ol>
+          )}
+          {step === 2 && terminal && (
+            <p className="text-sm text-[hsl(var(--muted-foreground))]">¿Prefieres verlo en video?{' '}
+              <a className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] underline underline-offset-2" href={`${POS_TUTORIAL_URL}#conectar`} target="_blank" rel="noreferrer">Ver cómo se conecta<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>
+            </p>
           )}
         </div>
         <DialogFooter className="border-t px-6 py-4">
