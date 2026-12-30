@@ -192,7 +192,10 @@ try {
   await page.click('#sheetClose'); await sleep(400); const calm = !/a medias/.test(await page.locator('#tillGate').textContent())
   step('7. leaving the cut half way lets the person sell again or go on; the difference and its reason are on one screen', half && again && closed && calm && !(await sheet()), JSON.stringify({ half, again, closed, calm }))
   step('8. no script errors along the way', !errors.length, errors.join(' | '))
-} catch (e) { step('unexpected', false, e.stack) } finally {
+} catch (e) {
+  step('unexpected', false, e.stack)
+  console.log('screen at the failure:', await page?.evaluate(() => JSON.stringify({ msg: document.getElementById('posmsg')?.textContent, till: document.getElementById('tillmsg')?.textContent, alert: document.getElementById('tillalert')?.textContent, scan: document.getElementById('scan')?.value, reason: window.runlyScan?.sensitiveReason(), last: window.runlyScan?.last, cart: window.runlyPos?.current && { state: window.runlyPos.current.state, lines: window.runlyPos.current.lines.length, review: window.runlyPos.current.review }, sheet: document.querySelector('.app')?.dataset.sheet ?? null, charge: document.getElementById('chargebox')?.hidden })).catch(() => null))
+} finally {
   await browser?.close().catch(() => {})
   try { execFileSync('taskkill', ['/F', '/T', '/PID', String(app.pid)], { stdio: 'ignore' }) } catch { /* gone */ }
   await sleep(700); await B.stop().catch(() => {}); rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
