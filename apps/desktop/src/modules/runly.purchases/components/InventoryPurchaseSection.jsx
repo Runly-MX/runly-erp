@@ -9,6 +9,7 @@ import { PURCHASES_BASE_PATH, STAGE_ORDER, formatDay, formatMoney, hasPermission
 import { InventoryPurchaseDocCard } from './InventoryPurchaseTimeline.jsx'
 import { legacyPurchaseData, possibleDuplicates, splitPurchaseDocs } from './inventory-purchase-tiers.js'
 import { InventoryPurchaseLinkDialog } from './InventoryPurchaseLinkDialog.jsx'
+import { RelateInvoiceOrderConfirm } from './RelateInvoiceOrderConfirm.jsx'
 import { UnlinkRelationDialog } from './detail/UnlinkRelationDialog.jsx'
 
 // Unwraps `{ data }` when the SDK returns the envelope.
@@ -51,6 +52,7 @@ export default function InventoryPurchaseSection({ data: item }) {
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkType, setLinkType] = useState(null)
   const [unlinkDoc, setUnlinkDoc] = useState(null)
+  const [relatePair, setRelatePair] = useState(null)
   const itemId = item?.id
   const canRead = hasPermission(userProfile, 'purchases.relation.read')
   const canManage = hasPermission(userProfile, 'purchases.relation.manage')
@@ -107,6 +109,15 @@ export default function InventoryPurchaseSection({ data: item }) {
   const hasInvoice = hasStageDocs(stages, 'purchase_invoice')
   const replaceTypes = [hasOrder && 'order', hasInvoice && 'invoice'].filter(Boolean)
   const openLink = (type) => { setLinkType(type); setLinkOpen(true) }
+  const currentOrder = current.find((doc) => doc.type === 'purchase_order')
+  const currentInvoice = current.find((doc) => doc.type === 'purchase_invoice')
+  // `order === null` means the invoice has none; undefined means unknown, never ask.
+  const offerRelate = (invoice, order) => { if (invoice && order && invoice.order === null) setRelatePair({ invoice, order }) }
+  const onLinked = (type, doc) => {
+    refresh()
+    if (type === 'order') offerRelate(currentInvoice, doc)
+    else offerRelate(doc, currentOrder)
+  }
   const documentCount = current.length
   const allocated = Number(model?.allocatedAmount ?? 0)
 
@@ -128,6 +139,11 @@ export default function InventoryPurchaseSection({ data: item }) {
           <Replace className="mr-1.5 h-3.5 w-3.5" />{type === 'order' ? 'Cambiar orden' : 'Cambiar factura'}
         </Button>
       )) : null}
+      {canLink && currentOrder && currentInvoice?.order === null ? (
+        <Button type="button" size="sm" variant="outline" className="w-full" onClick={() => offerRelate(currentInvoice, currentOrder)}>
+          <Link2 className="mr-1.5 h-3.5 w-3.5" />Relacionar factura y orden
+        </Button>
+      ) : null}
     </div>
   ) : null
 
@@ -234,9 +250,10 @@ export default function InventoryPurchaseSection({ data: item }) {
           types={linkType ? [linkType] : linkTypes.filter((type) => !replaceTypes.includes(type))}
           replaceTypes={replaceTypes}
           linkedIds={linkedIds}
-          onLinked={refresh}
+          onLinked={onLinked}
         />
       ) : null}
+      <RelateInvoiceOrderConfirm pair={relatePair} onClose={() => setRelatePair(null)} onRelated={refresh} />
       {/* Shows the impact first: derived links need a keep/remove choice. */}
       <UnlinkRelationDialog
         relation={unlinkDoc?.relationId ? { id: unlinkDoc.relationId, label: unlinkDoc.number ?? 'Documento' } : null}

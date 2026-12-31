@@ -103,7 +103,7 @@ try {
   vx = (await call(compX, 'GET', '/ai/company/capabilities')).json.data;
   await call(compX, 'PUT', '/ai/company/capabilities', { disabled: [], revision: vx.revision });
 
-  // 7. instance disables certified + staged; certified six are default-on
+  // 7. instance disables certified + staged; certified actions are default-on
   v = (await call(instB, 'GET', '/ai/admin/capabilities')).json.data;
   assert.equal(find(v, 'contacts.contact.create').state.available, true);
   await call(instB, 'PUT', '/ai/admin/capabilities', { enabled: [KEY], disabled: ['contacts.contact.create'], revision: v.revision });

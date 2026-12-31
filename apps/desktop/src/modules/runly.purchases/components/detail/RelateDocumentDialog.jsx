@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Button, ComboboxField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@runly/ui'
 import { useRelationMutations, useSearchDocuments } from '../../hooks/usePurchases.js'
 import { documentLabel } from '../../lib/documentary.js'
+import { cascadeText } from '../../lib/relation-text.js'
 
 // Relates an order and an invoice after both exist (POST /purchases/relations,
 // invoice -> order, BILLED_FROM inferred by the API). One order per invoice;
@@ -20,7 +21,7 @@ export function RelateDocumentDialog({ kind, doc, open, onOpenChange }) {
   const query = useSearchDocuments({ type: other, search: debounced || undefined, pageSize: 20 }, open)
   const rows = useMemo(() => (query.data?.data ?? []).filter((row) => row.status !== 'CANCELLED'), [query.data?.data])
   rows.forEach((row) => known.current.set(row.id, row))
-  const options = rows.map((row) => ({ value: row.id, label: documentLabel(row), description: [row.supplierName, row.economicMode === 'DOCUMENTARY' ? 'Referencia' : row.statusLabel].filter(Boolean).join(' · ') || undefined }))
+  const options = rows.map((row) => ({ value: row.id, label: documentLabel(row), description: [row.supplierName, row.economicMode === 'DOCUMENTARY' ? 'Referencia' : row.statusLabel, row.order && `Ya pertenece a la orden ${row.order.number}`].filter(Boolean).join(' · ') || undefined }))
 
   const save = () => {
     const pick = known.current.get(selected)
@@ -29,7 +30,10 @@ export function RelateDocumentDialog({ kind, doc, open, onOpenChange }) {
       : { sourceType: 'purchase_invoice', sourceId: doc.id, targetType: 'purchase_order', targetId: selected }
     create.mutate(body, {
       // The mutation itself reports errors (409 when the invoice already has an order).
-      onSuccess: () => { toast.success(`${kind === 'orders' ? 'Factura' : 'Orden'} ${documentLabel(pick)} relacionada`); onOpenChange(false) },
+      onSuccess: (result) => {
+        toast.success(`${kind === 'orders' ? 'Factura' : 'Orden'} ${documentLabel(pick)} relacionada`, { description: cascadeText(result?.cascade) })
+        onOpenChange(false)
+      },
     })
   }
 
@@ -39,7 +43,7 @@ export function RelateDocumentDialog({ kind, doc, open, onOpenChange }) {
         <DialogHeader className="shrink-0" icon={Link2}>
           <DialogTitle>{kind === 'orders' ? 'Relacionar una factura' : 'Relacionar la orden de compra'}</DialogTitle>
           <DialogDescription>
-            {kind === 'orders' ? 'Una orden puede tener varias facturas.' : 'Una factura se relaciona con una sola orden.'} No es obligatorio: un documento puede quedarse sin su contraparte.
+            {kind === 'orders' ? 'Una orden puede tener varias facturas.' : 'Una factura se relaciona con una sola orden.'} El inventario de la factura también tomará la orden. No es obligatorio: un documento puede quedarse sin su contraparte.
           </DialogDescription>
         </DialogHeader>
         <div className="pt-4">

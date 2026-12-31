@@ -9,6 +9,7 @@ import { createPurchaseEconomicMode, isDocumentary } from './purchase-economic-m
 // documents are history: never shown in the field, never removed by it.
 import { MODULE_KEY, supplierNames, writeAudit } from './purchases-shared.js'
 import { lockItemLinks } from './inventory-purchase-uniqueness.js'
+import { orderSummaryOfInvoice } from './purchase-relation-cascade.js'
 
 export const PURCHASE_LINK_KINDS = {
   order: { field: 'purchaseOrderId', sourceType: 'purchase_order', relationType: 'PURCHASED_IN', model: 'purchaseOrder', path: '/purchases/orders' },
@@ -94,6 +95,7 @@ export async function loadPurchaseLinks(client, companyId, itemId) {
     out[kind] = {
       relationId: relation.id, relationIds, documentId: doc.id, id: doc.id, number: doc.number, reference: isDocumentary(doc) ? (await createPurchaseEconomicMode({ prisma: client }).references(companyId, [doc.id])).get(doc.id) ?? null : null, economicMode: isDocumentary(doc) ? 'DOCUMENTARY' : 'FINANCIAL', status: doc.status, statusLabel: isDocumentary(doc) ? 'Referencia registrada' : STATUS_LABELS[doc.status] ?? null,
       supplierName: names.get(doc.supplierId) ?? null, path: `${meta.path}/${doc.id}`,
+      ...(kind === 'invoice' ? { order: await orderSummaryOfInvoice(client, companyId, doc.id) } : {}),
     }
   }
   return out

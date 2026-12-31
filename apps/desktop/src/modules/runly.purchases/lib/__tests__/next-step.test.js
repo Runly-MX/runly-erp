@@ -69,3 +69,11 @@ test('case: open documents, policy block, ready to close, automatic, closed and 
   assert.equal(nextStep('cases', { status: 'CLOSED', closedAt: '2026-10-30', closure: {} }, [{ key: 'reopen' }]).secondary, 'reopen')
   assert.equal(nextStep('cases', { status: 'CANCELLED', closure: {} }, []).title, 'Expediente cancelado')
 })
+
+test('an order without invoices also offers relating an existing one', () => {
+  const doc = { status: 'ISSUED', receipt: { state: 'NOT_APPLICABLE' }, invoices: [] }
+  const both = nextStep('orders', doc, acts('invoice', 'relate'))
+  assert.deepEqual([both.cta, both.secondary], ['invoice', 'relate']); assert.match(both.detail, /que ya exista/)
+  const only = nextStep('orders', doc, acts('relate'))
+  assert.deepEqual([only.title, only.cta], ['Relacionar la factura', 'relate'])
+})

@@ -1,25 +1,25 @@
 [
  {
   "case": "unset",
-  "writesNoPanel": 6,
+  "writesNoPanel": 7,
   "stagedNoPanel": 0,
-  "writesPanelAllOn": 31,
+  "writesPanelAllOn": 32,
   "stagedPanelAllOn": 25,
   "readModules": 6
  },
  {
   "case": "empty value",
-  "writesNoPanel": 6,
+  "writesNoPanel": 7,
   "stagedNoPanel": 0,
-  "writesPanelAllOn": 31,
+  "writesPanelAllOn": 32,
   "stagedPanelAllOn": 25,
   "readModules": 6
  },
  {
-  "case": "explicit: the six",
-  "writesNoPanel": 6,
+  "case": "explicit: the certified",
+  "writesNoPanel": 7,
   "stagedNoPanel": 0,
-  "writesPanelAllOn": 6,
+  "writesPanelAllOn": 7,
   "stagedPanelAllOn": 0,
   "readModules": 6
  },

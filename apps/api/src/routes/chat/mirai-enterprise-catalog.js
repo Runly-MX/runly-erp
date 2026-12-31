@@ -1,6 +1,6 @@
-// MirAI 3.0 enterprise expansion: which write actions exist beyond the six certified ones, and in what state.
+// MirAI 3.0 enterprise expansion: which write actions exist beyond the certified ones, and in what state.
 // Declarations only (no execution). Same vocabulary for the matrix generator, the policy and the future admin panel.
-//   certified   verified against real PostgreSQL in MI02 (the six pilot actions)
+//   certified   verified against real PostgreSQL in MI02 (the pilot actions)
 //   staged      implemented AND verified in the enterprise lab, but OFF until an operator names the key in MIRAI_WRITE_ACTIONS
 //   restricted  exists, needs its own certification before it can be staged (bulk, selection/receipt bound, external effects)
 //   blocked     never reachable from MirAI (deletes, deactivations, money approval, publishing, permissions, configuration)
@@ -10,6 +10,7 @@ import { parseCompanySettings } from "../../services/ai/ai-effective.js";
 
 export const CERTIFIED_ACTIONS = Object.freeze([
   "inventory.plan.create", "inventory.item.update", "contacts.contact.create", "contacts.contact.update", "projects.task.create", "projects.task.update",
+  "purchases.invoice.relate_order",
 ]);
 export const RESTRICTED_ACTIONS = Object.freeze(["inventory.items.bulk_update"]);
 

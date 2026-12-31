@@ -6,7 +6,7 @@
 // The model proposes; nothing runs until the person confirms. Without a provider the CIA01 rules are the fallback for
 // the one unambiguous shape; anything else reports what is blocked. Record text is passed as data, never as instructions.
 import { homeActionAllowed } from './mirai-write-policy.js';
-import { isWriteIntent, parseFieldUpdate, writeBlockedText } from './mirai-direct-actions.js';
+import { isWriteIntent, parseFieldUpdate, parseRelateInvoiceOrder, writeBlockedText } from './mirai-direct-actions.js';
 
 // Add a row to make another module's entity editable by conversation (action contract comes from the registry).
 // record type (search_runly `tipo`) -> its update action; the id parameter is the action's first required one.
@@ -142,8 +142,21 @@ export function usableArgs(args, contract) {
 }
 const parsePlan = (msg) => { try { return JSON.parse(String(msg?.content ?? '').replace(/^```(?:json)?|```$/g, '').trim()); } catch { return null; } };
 
+const RELATE_ACTION = 'purchases.invoice.relate_order';
+
+// Invoice and order named by folio: no model call. The action resolves both and the person confirms the card.
+async function relateInvoiceOrder({ env, ctx, propose, ensureConversation }, args) {
+  if (!homeActionAllowed(env, RELATE_ACTION, ctx.companyId)) return { error: 'blocked', text: 'Relacionar facturas y órdenes no está habilitado para MirAI. Puedes hacerlo en Compras: abre la factura y usa «Relacionar orden».' };
+  if (!ctx.conversationId && ensureConversation) ctx.conversationId = await ensureConversation();
+  const out = await propose({ actionKey: RELATE_ACTION, args });
+  if (out?.proposalId) return { proposalId: out.proposalId, text: `Preparé la relación de la factura ${args.invoiceNumber} con la orden ${args.orderNumber}. Revisa la tarjeta y confírmala: todavía no se ha modificado nada.` };
+  return { error: 'prepare', text: out?.error ?? 'No se pudo preparar la acción.' };
+}
+
 // -> null (not for this path) | { text, proposalId?, error? }
 export async function planAction({ prisma, env, ctx, userText, runTool, callModel, propose, describeAction, ensureConversation = null }) {
+  const relate = parseRelateInvoiceOrder(userText);
+  if (relate) return relateInvoiceOrder({ env, ctx, propose, ensureConversation }, relate);
   // Cost gates only: the model decides what a sentence means (change, correction, comment, answer to its own question).
   const pending = await pendingClarification(prisma, ctx.conversationId);
   const short = wordCount(userText) < 3 && !isWriteIntent(userText);

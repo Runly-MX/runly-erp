@@ -33,12 +33,30 @@ export function parseFieldUpdate(text) {
   return null;
 }
 
+// "relaciona la factura 48210 con la orden de compra ADP-OC-1" (either order) -> { invoiceNumber, orderNumber } | null.
+const RELATE_VERB = /\b(?:relaciona|relacionar|relacione|relacioname|relacionala|vincula|vincular|vinculame|liga|ligar|asocia|asociar|enlaza|enlazar|une|unir|asigna|asignar)\b/;
+// "no." before a folio means "numero", not a negation.
+const NEGATION = /\bno\b(?!\.\s*[a-z._/-]*\d)/;
+// A folio follows its noun and has a digit; "1 y 2" names several documents, so it matches nothing.
+function foliosAfter(t, noun) {
+  const re = new RegExp(`(?<![\\w./-])${noun}(?=[\\s#:])[\\s:]*(?:(?:con|numero|num\\.|no\\.|folio|#)[\\s:]*)*([a-z0-9._/-]+)(\\s*(?:,|\\by\\b|\\be\\b)\\s*[a-z._/-]*\\d)?`, 'g');
+  return [...t.matchAll(re)].filter((m) => /\d/.test(m[1])).map((m) => (m[2] ? null : m[1].replace(/[._/-]+$/, '').toUpperCase()));
+}
+export function parseRelateInvoiceOrder(text) {
+  const t = fold(text);
+  if (!RELATE_VERB.test(t) || NEGATION.test(t) || /\b(?:facturas|ordenes)\b/.test(t)) return null;
+  const invoices = foliosAfter(t, 'factura');
+  const orders = foliosAfter(t, '(?:orden(?:\\s+de\\s+compra)?|oc)');
+  if (invoices.length !== 1 || orders.length !== 1 || !invoices[0] || !orders[0]) return null;
+  return { invoiceNumber: invoices[0], orderNumber: orders[0] };
+}
+
 // A request to change something: used so a provider failure never reads like "the summary could not be completed".
 // Cost gate for the planner (anywhere in the sentence); the model decides what it means.
 export const isWriteIntent = (text) => /\b(?:actualiz|modific|cambi|edit|pon|asign|agreg|agrega|anad|anot|incluy|ajust|defin|establec|registr|corrig|elimin|borr|mueve|mover|marca|crea|dale|cargale|haz|hazle)\w*/.test(fold(text));
 
 // Strict: the sentence STARTS with a change verb (wording of a provider failure only).
-export const startsWithChange = (text) => new RegExp(`^\\s*(?:${VERB}|elimin\\w*|borr\\w*|mueve|mover|marca\\w*|crea\\w*|da de alta)\\b`).test(fold(text));
+export const startsWithChange = (text) => new RegExp(`^\\s*(?:${VERB}|elimin\\w*|borr\\w*|mueve|mover|marca\\w*|crea\\w*|da de alta|relaciona|relacionar|vincula|vincular|liga|ligar|asocia|asociar|enlaza|enlazar)\\b`).test(fold(text));
 
 // A daily quota does not clear in a moment: say what happened and that nothing changed, without "try again in a moment".
 export const writeBlockedText = (stop) => `${stopText({ ...stop, partialResultsAvailable: false })} No se modifico nada.${stop?.stopReason === 'provider_budget' ? '' : ' Vuelve a pedirlo en un momento.'}`;

@@ -15,7 +15,7 @@ import { planRoute } from "./ai-route-plan.js";
 import { currentAiRuntime, currentCompanyId } from "./ai-runtime.js";
 import { estimateRequest, normalizeUsage } from "./ai-usage.js";
 import { compactRequest } from './context-admission.js';
-import { createOperationBudget, resolveContextProfile } from './context-builder.js';
+import { createOperationBudget } from './context-builder.js';
 import { logAi } from './ai-log.js';
 import { abortReason, AiStopError, providerStopReason, reasonOf, stopDiagnostic } from './ai-stop.js';
 import { privacyAllows } from './ai-route-plan.js';
@@ -103,10 +103,9 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
     const shared = { messages, tools, toolChoice, temperature, maxTokens: outputCap, jsonMode, useMaxCompletionTokens, reasoningEffort, timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, fetchImpl, signal, onDelta };
     const ownOperation = !operation;
     const op = operation ?? createOperation({ feature: feature ?? task, companyId: opCompany, rounds: 1 });
-    const policy = contextPolicy(cfg?.settings, env);
+    const policy = contextPolicy(cfg?.settings, env, { fallbackProfile: targets[0]?.paid ? 'standard' : null });
     if (task.startsWith('mirai_')) {
-      const profile = cfg?.settings?.advanced?.contextProfile ?? resolveContextProfile(env);
-      op.tokenBudget ??= createOperationBudget(profile);
+      op.tokenBudget ??= createOperationBudget(policy.profile, { operationInputLimit: policy.operationInputLimit });
       op.dataClasses ??= new Set();
       if (messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'))) op.dataClasses.add('images');
     }
@@ -114,6 +113,8 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
     else if (!policy.adaptable || op.tokenBudget.profile == null) {
       policy.requestInputLimit = Math.min(policy.requestInputLimit, op.tokenBudget.inputLimit ?? Infinity);
     }
+    // A shared operation keeps its own limit: a call routed to another provider must not shrink it.
+    if (op.tokenBudget) policy.operationInputLimit = op.tokenBudget.limit;
     if (cfg) { op.pin ??= cfg; op.companyId ??= opCompany; }
     op.routing ??= { attempts: 0, contextRecoveries: 0, paidBlocked: false };
     const callStart = op.routing.attempts;

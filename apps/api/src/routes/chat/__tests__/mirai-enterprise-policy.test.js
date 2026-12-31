@@ -10,7 +10,7 @@ import { resolveCompanyConfig } from '../../../services/ai/ai-effective.js';
 const on = { MIRAI_UNIVERSAL_WRITES: 'true' };
 const stub = () => new Proxy(function () {}, { get: (_t, k) => (k === 'then' ? undefined : stub()), apply: () => stub() });
 
-test('default Home set is exactly the six certified actions; bulk and staged stay out', () => {
+test('default Home set is exactly the certified actions; bulk and staged stay out', () => {
   assert.deepEqual([...allowedHomeActions(on)].sort(), [...CERTIFIED_ACTIONS].sort());
   assert.equal(allowedHomeActions({}).size, 0);
 });

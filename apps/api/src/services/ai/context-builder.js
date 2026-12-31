@@ -15,11 +15,12 @@ const MIN_CLIP_TOKENS = 40;
 // input: tokens of one request (messages + tools); operation: all rounds of one turn together; output: reserve for
 // the answer (max_tokens). Starting points measured against the models in use: Ollama's default num_ctx is 4096 and
 // Groq's free tier allows ~8k tokens per minute for openai/gpt-oss-120b, so "reduced" is the default; "standard" and
-// "extended" are for providers with larger limits (Block D).
+// "extended" are for providers with larger limits (Block D). There, operation is 5 model rounds x input, so a
+// multi-step module request does not stop half way; reduced stays at 12000 (Groq free tier).
 export const CONTEXT_PROFILES = {
   reduced: { input: 4000, operation: 12000, output: 1000, messageChars: 2000, toolResultChars: 2400, documentChars: 2400 },
-  standard: { input: 8000, operation: 24000, output: 1200, messageChars: 4000, toolResultChars: 6000, documentChars: 6000 },
-  extended: { input: 16000, operation: 48000, output: 1500, messageChars: 6000, toolResultChars: 8000, documentChars: 12000 },
+  standard: { input: 8000, operation: 40000, output: 1200, messageChars: 4000, toolResultChars: 6000, documentChars: 6000 },
+  extended: { input: 16000, operation: 80000, output: 1500, messageChars: 6000, toolResultChars: 8000, documentChars: 12000 },
 };
 
 export function resolveContextProfile(env = {}) {
@@ -129,10 +130,10 @@ export function buildContext({ profile = "reduced", inputLimit = null, instructi
 }
 
 // All rounds of one operation share one budget: a round that would go over it is not sent.
-export function createOperationBudget(profile = "reduced") {
+export function createOperationBudget(profile = "reduced", { operationInputLimit } = {}) {
   const p = CONTEXT_PROFILES[profile] ?? CONTEXT_PROFILES.reduced;
   // Output is reserved from each caller's existing cap (Home/chat/panel/module differ); model/admin caps are checked by the router.
-  return createTokenBudget({ profile, requestInputLimit: p.input, operationInputLimit: p.operation });
+  return createTokenBudget({ profile, requestInputLimit: p.input, operationInputLimit: operationInputLimit ?? p.operation });
 }
 
 // A tool result as the model reads it, clipped to the profile (JSON stays valid).

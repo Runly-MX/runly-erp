@@ -10,6 +10,7 @@ import { createAiCredentials } from "./ai-credentials.js";
 import { planRoute } from "./ai-route-plan.js";
 import { readSettings, SETTINGS_KEY, SNAPSHOT_KEY } from "./ai-settings.js";
 import { resolveProviders } from "./ai-providers.js";
+import { CONTEXT_PROFILES } from "./context-builder.js";
 import { usdToMicro } from "./gateway/money.js";
 import { settingsRevision } from './ai-admin-diagnostics.js';
 
@@ -165,8 +166,18 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
   };
 }
 
-// The context profile the active company's effective configuration pins (null = the server's default).
-export const contextProfileFor = (companyId = null) => current?.configFor(companyId ?? currentCompanyId())?.settings?.advanced?.contextProfile ?? null;
+// The context profile of the active company: the one its configuration pins; else 'standard' when a paid gateway
+// answers first (no free-tier window) and the server sets none. null = the server's default. Never throws.
+export function contextProfileFor(companyId = null) {
+  if (!current) return null;
+  try {
+    const id = companyId ?? currentCompanyId();
+    const pinned = current.configFor(id)?.settings?.advanced?.contextProfile;
+    if (pinned) return pinned;
+    if (CONTEXT_PROFILES[String(current.env?.MIRAI_CONTEXT_PROFILE ?? "").trim().toLowerCase()]) return null;
+    return current.plan("mirai_chat", { companyId: id }).targets[0]?.paid ? "standard" : null;
+  } catch { return null; }
+}
 
 // Why a task has no route, in words for the person (null when it has one, or for "no provider configured").
 export function aiUnavailableText(task, companyId) {

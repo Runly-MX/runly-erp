@@ -30,11 +30,11 @@ No se demostró otro proveedor autónomo en el camino auditado. Un endpoint comp
 
 | Perfil de contexto | Entrada inicial | Acumulado entrada del turno | Salida llamada | Fragmento documento | Resultado herramienta |
 |---|---:|---:|---:|---:|---:|
-| reduced (default) | 4,000 | 12,000 | 1,000 | 2,400 caracteres | 2,400 caracteres |
-| standard | 8,000 | 24,000 | 1,200 | 6,000 | 6,000 |
-| extended | 16,000 | 48,000 | 1,500 | 12,000 | 8,000 |
+| reduced | 4,000 | 12,000 | 1,000 | 2,400 caracteres | 2,400 caracteres |
+| standard | 8,000 | 40,000 | 1,200 | 6,000 | 6,000 |
+| extended | 16,000 | 80,000 | 1,500 | 12,000 | 8,000 |
 
-No son perfiles economy/balanced/advanced/custom del router: son configuraciones independientes. El admin puede fijar `advanced.contextProfile`; de lo contrario `MIRAI_CONTEXT_PROFILE`, o reduced. `admit` rechaza también una ronda que supere 1.5 veces la entrada del perfil. `buildContext` reserva 40% de ventana para crecimiento posterior en Home. Repetir instrucciones, herramientas y resultados acumula tokens aun si no aparecen datos nuevos.
+No son perfiles economy/balanced/advanced/custom del router: son configuraciones independientes. El admin puede fijar `advanced.contextProfile`; de lo contrario `MIRAI_CONTEXT_PROFILE`, o, si una pasarela de pago responde primero a `mirai_chat` y no hay perfil fijado, standard (en otro caso reduced, el valor por defecto). `admit` rechaza también una ronda que supere 1.5 veces la entrada del perfil. `buildContext` reserva 40% de ventana para crecimiento posterior en Home. Repetir instrucciones, herramientas y resultados acumula tokens aun si no aparecen datos nuevos.
 
 La reserva monetaria Home usa `rounds:7`, entrada acumulada del perfil y estimación de imágenes; clasificador y otras llamadas comparten operación monetaria. El acumulador `createOperationBudget` se aplica al loop de chat, no es la suma universal de toda llamada hecha por el turno. La telemetría distingue clasificador, estimación y uso reportado. **HIPÓTESIS**: mezclar estas cuentas en UI contribuye a mensajes poco claros.
 

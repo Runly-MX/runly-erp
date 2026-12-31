@@ -74,6 +74,15 @@ export function createPurchaseDocumentsService({ prisma, broadcaster, workflowSe
     return reversalProbe.value
   }
 
+  // Invoices billed from this order can belong to another purchase case: the order's stages count them too.
+  function withBilledInvoices(bundle, relations) {
+    const known = new Set(bundle.invoices.map(invoice => invoice.id))
+    const others = relations
+      .filter(entry => entry.relationType === 'BILLED_FROM' && entry.other.type === 'purchase_invoice' && !known.has(entry.other.id))
+      .map(({ other }) => ({ id: other.id, number: other.label, status: other.status, total: other.total }))
+    return { ...bundle, invoices: [...bundle.invoices, ...others] }
+  }
+
   async function get(kind, companyId, id, canRead) {
     const meta = def(kind)
     const doc = await findDoc(kind, companyId, id)
@@ -94,7 +103,7 @@ export function createPurchaseDocumentsService({ prisma, broadcaster, workflowSe
       lines,
       relations,
       case: bundle.case ? { id: bundle.case.id, number: bundle.case.number, title: bundle.case.title, status: bundle.case.status } : null,
-      stageMap: buildStageMap(workflow, bundle),
+      stageMap: buildStageMap(workflow, kind === 'orders' ? withBilledInvoices(bundle, relations) : bundle),
       approvals: approvals.map(plain),
       quotes: bundle.quotes.map(plain),
       policyCheck: stripContext(policyCheckFor(workflow, bundle, kind, doc)),

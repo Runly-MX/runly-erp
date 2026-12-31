@@ -34,6 +34,9 @@ export function getDocumentActions(kind, doc, { has, can }) {
   const s = doc.status
   const out = []
   const decide = has('approvals') && can('purchases.approval.decide')
+  // Relate an existing invoice and order, financial or documentary.
+  const relate = { key: 'relate', type: 'dialog', dialog: 'relate', label: kind === 'orders' ? 'Relacionar factura' : 'Relacionar orden', tone: 'secondary' }
+  const mayRelate = s !== 'CANCELLED' && can('purchases.relation.manage')
 
   // Control documental: the API lists what the document allows
   // (allowedActions); permissions decide who may do it. No financial,
@@ -47,7 +50,7 @@ export function getDocumentActions(kind, doc, { has, can }) {
     // One order per invoice: an invoice that has one is not offered another.
     const canRelate = kind === 'orders' || !(doc.orders ?? []).length
     if (allowed.has('relate') && canRelate && can('purchases.relation.manage')) {
-      out.push({ key: 'relate', type: 'dialog', dialog: 'relate', label: kind === 'orders' ? 'Relacionar factura' : 'Relacionar orden', tone: 'secondary' })
+      out.push(relate)
     }
     if (allowed.has('cancel') && can(kind === 'orders' ? 'purchases.order.update' : 'purchases.invoice.update')) {
       out.push({ ...cancel(noun), confirm: { ...cancel(noun).confirm, description: 'La referencia queda cancelada como historial, con sus relaciones y archivos.', commentRequired: true } })
@@ -66,6 +69,7 @@ export function getDocumentActions(kind, doc, { has, can }) {
     if (['ISSUED', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(s) && has('invoices') && can('purchases.invoice.create')) {
       out.push({ key: 'invoice', type: 'navigate', to: `invoices/new?orderId=${doc.id}`, label: 'Registrar factura', tone: 'secondary' })
     }
+    if (mayRelate && has('invoices')) out.push(relate)
     if (['ISSUED', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(s) && update) {
       // Goods still waiting and receipts in use: closing is an explicit, reasoned "close short".
       const pending = has('receipts') ? doc.receipt?.pendingLines?.length ?? 0 : 0
@@ -92,6 +96,8 @@ export function getDocumentActions(kind, doc, { has, can }) {
         ...(blocked ? { disabled: true, disabledReason: `Pendiente por política: ${(check.reasons ?? []).join('; ')}` } : {}),
       })
     }
+    // One order per invoice: an invoice that has one is not offered another.
+    if (mayRelate && has('purchaseOrders') && !(doc.orders ?? []).length) out.push(relate)
     if (['DRAFT', 'PENDING_APPROVAL', 'PENDING'].includes(s) && update) out.push(cancel('la factura'))
   }
 

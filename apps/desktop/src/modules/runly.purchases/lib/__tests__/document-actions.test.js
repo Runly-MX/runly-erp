@@ -81,3 +81,16 @@ test('case close follows the API closure check: disabled with reasons until read
   const ready = getDocumentActions('cases', { ...open, closure: { ready: true, openDocuments: [], blockers: [] } }, { has: all, can: all }).find((a) => a.key === 'close')
   assert.ok(!ready.disabled)
 })
+
+test('a financial order or invoice can be related with an existing counterpart', () => {
+  const on = { has: caps(['invoices', 'purchaseOrders', 'payments']), can: all }
+  const order = { id: 'o1', status: 'ISSUED' }
+  const keys = getDocumentActions('orders', order, on).map((a) => a.key)
+  assert.deepEqual(keys.slice(keys.indexOf('invoice'), keys.indexOf('close') + 1), ['invoice', 'relate', 'close'])
+  const invoice = { id: 'f1', status: 'PENDING' }
+  assert.deepEqual(getDocumentActions('invoices', invoice, on).map((a) => a.key), ['pay', 'relate', 'cancel'])
+  assert.ok(!getDocumentActions('invoices', { ...invoice, orders: [{ id: 'o1' }] }, on).some((a) => a.key === 'relate'))
+  const denied = { ...on, can: (k) => k !== 'purchases.relation.manage' }
+  assert.ok(!getDocumentActions('orders', order, denied).some((a) => a.key === 'relate'))
+  assert.ok(!getDocumentActions('orders', { ...order, status: 'CANCELLED' }, on).some((a) => a.key === 'relate'))
+})

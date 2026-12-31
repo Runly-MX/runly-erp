@@ -11,6 +11,7 @@ import { createPurchasesRouter } from '../../routes/purchases/index.js'
 import { createInventoryService } from '../inventory-service.js'
 import { createInventoryLabelService } from '../inventory-label-service.js'
 import { resetVersionsProbe } from '../purchases-shared.js'
+import { createPurchasesMiraiCapabilities } from '../../routes/purchases/mirai-capabilities.js'
 
 const url = process.env.PURCHASES_DOCUMENTARY_TEST_DATABASE_URL
 if (url) {
@@ -89,6 +90,8 @@ describe('purchase/inventory atomic identity on disposable PostgreSQL', { skip: 
     const require = createRequire(import.meta.url)
     const ddl = execFileSync(process.execPath, [require.resolve('prisma/build/index.js'), 'migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma', '--script'], { cwd: new URL('../../../../..', import.meta.url), encoding: 'utf8', maxBuffer: 8e6 })
     await pool.query(ddl)
+    // Created by a migration, not by the schema: the document search uses it.
+    await pool.query(`CREATE OR REPLACE FUNCTION atlas_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE AS 'SELECT $1'`)
     prisma = new PrismaClient({ adapter: new PrismaPg(pool) })
     resetVersionsProbe()
     for (const [id, slug] of [[A, 'bridge-a'], [B, 'bridge-b']]) await prisma.company.create({ data: { id, slug, name: slug } })
@@ -297,5 +300,44 @@ describe('purchase/inventory atomic identity on disposable PostgreSQL', { skip: 
     assert.equal(other.assetTag, current.assetTag); assert.equal(other.folio, current.folio)
     assert.deepEqual(await prisma.purchaseAllocation.findMany({ orderBy: { id: 'asc' } }), base)
     assert.equal(await prisma.auditLog.count({ where: { entityId: item.id, action: 'inventory.item.updated' } }) > 0, true)
+  })
+  it('relating an invoice to its order gives the order to every item, can be repeated to repair, and MirAI does the same', async () => {
+    const inv = createInventoryService({ prisma })
+    const doc = async (path, payload) => {
+      const res = await call('POST', path, payload)
+      assert.equal(res.status, 201, JSON.stringify(res.body))
+      return res.body.data
+    }
+    const setup = async (count) => {
+      const invoice = await doc('/purchases/invoices', { total: 100 })
+      const target = (await order(count)).doc
+      const items = []
+      for (let i = 0; i < count; i += 1) items.push(await inv.createItem({ name: `Equipo ${i}` }, A, authUserId))
+      for (const item of items) assert.equal((await relate('purchase_invoice', invoice.id, item.id)).status, 201)
+      return { invoice, target, ids: items.map(item => item.id) }
+    }
+    const linked = ({ target, ids }) => prisma.entityRelation.count({ where: { sourceId: target.id, targetId: { in: ids }, relationType: 'PURCHASED_IN' } })
+    const bill = ({ invoice, target }) => call('POST', '/purchases/relations', { sourceType: 'purchase_invoice', sourceId: invoice.id, targetType: 'purchase_order', targetId: target.id })
+
+    const first = await setup(15)
+    assert.equal((await relate('purchase_order', first.target.id, first.ids[0])).status, 201)
+    const billed = await bill(first)
+    assert.equal(billed.status, 201, JSON.stringify(billed.body))
+    assert.equal(await linked(first), 15)
+    const summary = (await call('GET', `/purchases/inventory/${first.ids[1]}/summary`)).body.data
+    const invoiceDoc = summary.timeline.flatMap(stage => stage.docs).find(entry => entry.type === 'purchase_invoice')
+    assert.equal(invoiceDoc.order.id, first.target.id)
+    await prisma.entityRelation.deleteMany({ where: { sourceId: first.target.id, targetId: first.ids[2], relationType: 'PURCHASED_IN' } })
+    assert.equal((await bill(first)).status, 201)
+    assert.equal(await linked(first), 15)
+
+    const second = await setup(3)
+    const action = createPurchasesMiraiCapabilities({ prisma }).actions.find(entry => entry.key === 'purchases.invoice.relate_order')
+    const actx = { companyId: A, actorProfileId: ACTOR, actorAuthUserId: authUserId, isAdmin: true }
+    const stored = async (model, id) => (await prisma[model].findUnique({ where: { id } })).number
+    const prepared = await action.prepare({ invoiceNumber: await stored('purchaseInvoice', second.invoice.id), orderNumber: await stored('purchaseOrder', second.target.id) }, actx)
+    assert.equal(prepared.error, undefined, prepared.error)
+    await action.execute(prepared.input, actx)
+    assert.equal(await linked(second), 3)
   })
 })

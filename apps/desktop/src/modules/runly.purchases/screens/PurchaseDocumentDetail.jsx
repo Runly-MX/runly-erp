@@ -242,7 +242,7 @@ export default function PurchaseDocumentDetail() {
       {runner.confirmDialog}
       {kind === 'orders' ? <ReceiveOrderDialog order={doc} open={dialog === 'receive'} onOpenChange={(o) => setDialog(o ? 'receive' : null)} /> : null}
       {kind === 'invoices' ? <PaymentDialog invoice={doc} open={dialog === 'pay'} onOpenChange={(o) => setDialog(o ? 'pay' : null)} /> : null}
-      {documentary ? <RelateDocumentDialog kind={kind} doc={doc} open={dialog === 'relate'} onOpenChange={(o) => setDialog(o ? 'relate' : null)} /> : null}
+      {['orders', 'invoices'].includes(kind) ? <RelateDocumentDialog kind={kind} doc={doc} open={dialog === 'relate'} onOpenChange={(o) => setDialog(o ? 'relate' : null)} /> : null}
       {['orders', 'invoices'].includes(kind) ? <CorrectionDialog kind={kind} doc={doc} open={dialog === 'correct'} onOpenChange={(o) => setDialog(o ? 'correct' : null)} /> : null}
       {kind === 'receipts' ? <ReceiptReversalDialog receipt={doc} open={dialog === 'reverseReceipt'} onOpenChange={(o) => setDialog(o ? 'reverseReceipt' : null)} /> : null}
       <CreateInventoryFromLineDialog line={lineForItems} open={Boolean(lineForItems)} onOpenChange={(o) => { if (!o) setLineForItems(null) }} />

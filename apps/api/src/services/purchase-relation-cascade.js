@@ -3,7 +3,7 @@
 // billing an invoice from an order does the same for the items it already has.
 // Items that already carry another order are left alone and counted as skipped.
 // Receives the transaction client explicitly.
-import { MODULE_KEY, writeAudit } from './purchases-shared.js'
+import { MODULE_KEY, supplierNames, writeAudit } from './purchases-shared.js'
 import { liveDocumentIds, lockItemLinks } from './inventory-purchase-uniqueness.js'
 
 export async function orderOfInvoice(client, companyId, invoiceId) {
@@ -13,6 +13,16 @@ export async function orderOfInvoice(client, companyId, invoiceId) {
     select: { targetId: true },
   })
   return relation?.targetId ?? null
+}
+
+// { id, number, status, supplierName } of the order the invoice bills, or null.
+export async function orderSummaryOfInvoice(client, companyId, invoiceId) {
+  const orderId = await orderOfInvoice(client, companyId, invoiceId)
+  if (!orderId) return null
+  const order = await client.purchaseOrder.findFirst({ where: { id: orderId, companyId }, select: { id: true, number: true, status: true, supplierId: true } })
+  if (!order) return null
+  const names = await supplierNames(client, companyId, [order.supplierId])
+  return { id: order.id, number: order.number, status: order.status, supplierName: names.get(order.supplierId) ?? null }
 }
 
 export async function invoiceItemIds(client, companyId, invoiceId) {

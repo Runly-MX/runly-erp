@@ -105,6 +105,22 @@ export function createPurchaseRelationsService({ prisma, broadcaster, workflowSe
     if (types.includes('inventory_item')) await workflowService.assertCapability(companyId, 'inventoryRelations')
   }
 
+  // Relating an invoice to its order again gives that order to the invoice's items that are still missing it.
+  async function repairInvoiceOrderItems(companyId, actorId, relation) {
+    const cascade = await prisma.$transaction(async tx => {
+      const ends = [[tx.purchaseInvoice, relation.sourceId], [tx.purchaseOrder, relation.targetId]]
+      for (const [model, id] of ends) {
+        const doc = await model.findFirst({ where: { id, companyId }, select: { status: true } })
+        if (doc?.status === 'CANCELLED') return null
+      }
+      return linkItemsToInvoiceOrder(tx, { companyId, actorId, invoiceId: relation.sourceId, itemIds: await invoiceItemIds(tx, companyId, relation.sourceId), orderId: relation.targetId })
+    })
+    if (cascade?.linked) {
+      await broadcast(broadcaster, companyId, 'purchase.relation.created', { relationId: relation.id, sourceType: relation.sourceType, sourceId: relation.sourceId, targetType: relation.targetType, targetId: relation.targetId })
+    }
+    return cascade?.linked || cascade?.skipped ? { ...relation, cascade } : relation
+  }
+
   async function createRelation(companyId, actorId, input = {}) {
     const sourceType = input.sourceType
     const targetType = input.targetType
@@ -128,7 +144,10 @@ export function createPurchaseRelationsService({ prisma, broadcaster, workflowSe
     const existing = await prisma.entityRelation.findFirst({
       where: { companyId, sourceModule: data.sourceModule, sourceType, sourceId: data.sourceId, targetModule: data.targetModule, targetType, targetId: data.targetId, relationType: data.relationType },
     })
-    if (existing) return existing
+    if (existing) {
+      const billing = data.relationType === 'BILLED_FROM' && sourceType === 'purchase_invoice' && targetType === 'purchase_order'
+      return billing ? repairInvoiceOrderItems(companyId, actorId, existing) : existing
+    }
     if (data.relationType === 'BILLED_FROM' && sourceType === 'purchase_invoice' && targetType === 'purchase_order') {
       const other = await prisma.entityRelation.findFirst({ where: { companyId, sourceModule: MODULE_KEY, sourceType, sourceId: data.sourceId, targetType, relationType: 'BILLED_FROM' } })
       if (other) throw conflict('La factura ya está relacionada con otra orden de compra.', 409, 'INVOICE_HAS_ORDER')

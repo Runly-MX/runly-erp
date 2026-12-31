@@ -147,16 +147,17 @@ export function createMiraiHomeTurn({
     const emit = (e) => { try { onEvent?.(e); } catch { /* a closed stream never breaks the turn */ } };
     if (!checkRate(ctx.actorProfileId)) throw new ChatServiceError("Voy un poco saturado, dame un momento e intentalo de nuevo.", 429);
     const started = Date.now();
-    const profile = profileNow(ctx);
+    const pinned = contextProfileFor(ctx.companyId);
+    const policy = contextPolicy(currentAiRuntime()?.configFor(ctx.companyId)?.settings, env, { fallbackProfile: pinned });
+    const profile = policy.profile;
     const limits = CONTEXT_PROFILES[profile];
     const meter = createAiMeter();
     // One budget reservation for the whole turn (classifier + every tool round), sized from the operation budget.
-    meter.operation = createOperation({ feature: "home", companyId: ctx.companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 1, inputTokens: limits.operation + Math.min(images.length, MAX_IMAGES) * IMAGE_TOKENS });
-    const budget = createOperationBudget(profile);
+    meter.operation = createOperation({ feature: "home", companyId: ctx.companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 1, inputTokens: policy.operationInputLimit + Math.min(images.length, MAX_IMAGES) * IMAGE_TOKENS });
+    const budget = createOperationBudget(profile, { operationInputLimit: policy.operationInputLimit });
     meter.operation.tokenBudget = budget;
     meter.operation.revalidate = ctx.revalidateAi;
     meter.operation.unknownHistory = Boolean(pieces.recent?.length || pieces.retrieved?.length || pieces.digest);
-    const policy = contextPolicy(currentAiRuntime()?.configFor(ctx.companyId)?.settings, env);
     meter.operation.dataClasses = new Set(pieces.documents?.length ? ['documents'] : []);
     for (const c of pieces.dataClasses ?? []) if (DATA_CLASSES.includes(c)) meter.operation.dataClasses.add(c);
     if (pieces.references?.length) meter.operation.dataClasses.add('documents'); // Quotes can carry document text.

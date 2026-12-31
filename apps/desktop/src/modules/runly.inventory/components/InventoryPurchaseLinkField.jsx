@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ConfirmDialog, CreatableComboboxField } from '@runly/ui'
+import { CreatableComboboxField } from '@runly/ui'
 import { toast } from 'sonner'
 import { ClipboardList, ReceiptText } from 'lucide-react'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
-import { useCapabilities, useRelationMutations, useSearchDocuments } from '../../runly.purchases/hooks/usePurchases.js'
+import { useCapabilities, useSearchDocuments } from '../../runly.purchases/hooks/usePurchases.js'
 import { hasPermission } from '../../runly.purchases/components/InventoryPurchaseMeta.js'
+import { RelateInvoiceOrderConfirm } from '../../runly.purchases/components/RelateInvoiceOrderConfirm.jsx'
 import { InventoryPurchaseQuickCreateDialog } from './InventoryPurchaseQuickCreateDialog.jsx'
 import { documentOptionLabel, planPurchaseLinkRule, purchaseDocCache } from '../lib/purchase-links.js'
 
@@ -27,7 +28,6 @@ export function InventoryPurchaseLinkField({ field, value, onChange, error, init
   const [dialog, setDialog] = useState(null)
   const [relate, setRelate] = useState(null)
   const known = useRef(purchaseDocCache[meta.kind])
-  const { create: createRelation } = useRelationMutations()
   // Compras in Control documental: quick create registers a reference.
   const documentary = useCapabilities({ enabled: canEdit }).documentary
 
@@ -38,6 +38,12 @@ export function InventoryPurchaseLinkField({ field, value, onChange, error, init
 
   const initial = initialData?.[meta.linkKey]
   if (initial?.id && !known.current.has(initial.id)) known.current.set(initial.id, initial)
+  // The saved invoice (and its order) must be known even if no search returns it.
+  const savedInvoice = initialData?.purchaseInvoiceLink
+  if (savedInvoice?.id && !purchaseDocCache.invoice.has(savedInvoice.id)) purchaseDocCache.invoice.set(savedInvoice.id, savedInvoice)
+  // A reloaded item replaces what an earlier visit left in the cache.
+  useEffect(() => { if (initial?.id) known.current.set(initial.id, initial) }, [initial])
+  useEffect(() => { if (savedInvoice?.id) purchaseDocCache.invoice.set(savedInvoice.id, savedInvoice) }, [savedInvoice])
   const query = useSearchDocuments({ type: meta.kind, search: debounced || undefined, pageSize: 20, ...(meta.kind === 'invoice' && values?.purchaseOrderId && !debounced ? { orderId: values.purchaseOrderId } : {}) }, canEdit)
   const rows = useMemo(() => query.data?.data ?? [], [query.data?.data])
   rows.forEach((row) => known.current.set(row.id, row))
@@ -60,17 +66,6 @@ export function InventoryPurchaseLinkField({ field, value, onChange, error, init
     } else if (rule.type === 'ask-relate') {
       setRelate({ invoice, order: purchaseDocCache.order.get(orderId) })
     }
-  }
-
-  function confirmRelate() {
-    const { invoice, order } = relate
-    createRelation.mutate({ sourceType: 'purchase_invoice', sourceId: invoice.id, targetType: 'purchase_order', targetId: order.id }, {
-      onSuccess: () => {
-        purchaseDocCache.invoice.set(invoice.id, { ...invoice, order: { id: order.id, number: order.number } })
-        toast.success(`Factura ${invoice.number} relacionada con la orden ${order.number}.`)
-        setRelate(null)
-      },
-    })
   }
 
   const options = useMemo(() => {
@@ -117,16 +112,10 @@ export function InventoryPurchaseLinkField({ field, value, onChange, error, init
           }}
         />
       ) : null}
-      <ConfirmDialog
-        open={Boolean(relate)}
-        onOpenChange={(open) => { if (!open) setRelate(null) }}
-        tone="primary"
-        title="¿Relacionar factura y orden?"
-        description={relate ? `La factura ${relate.invoice.number} aún no está relacionada con la orden ${relate.order?.number ?? ''}. Una orden puede tener varias facturas; una factura, solo una orden.` : ''}
-        confirmLabel="Relacionar"
-        cancelLabel="No relacionar"
-        loading={createRelation.isPending}
-        onConfirm={confirmRelate}
+      <RelateInvoiceOrderConfirm
+        pair={relate}
+        onClose={() => setRelate(null)}
+        onRelated={({ invoice, order }) => purchaseDocCache.invoice.set(invoice.id, { ...invoice, order: { id: order.id, number: order.number } })}
       />
     </>
   )

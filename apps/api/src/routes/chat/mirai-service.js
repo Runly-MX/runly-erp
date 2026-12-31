@@ -13,7 +13,8 @@ import { createAiRouter } from "../../services/ai/ai-router.js";
 import { AiClientError } from "../../services/ai/ai-client.js";
 import { aiUnavailableText, contextProfileFor, currentAiRuntime, isAiAvailable, isAiConfigured } from "../../services/ai/ai-runtime.js";
 import { createOperation } from "../../services/ai/budget.js";
-import { CONTEXT_PROFILES, createOperationBudget, resolveContextProfile } from "../../services/ai/context-builder.js";
+import { createOperationBudget } from "../../services/ai/context-builder.js";
+import { contextPolicy } from "../../services/ai/adaptive-routing.js";
 import { createPublicLookup } from "../../services/ai/public-lookup.js";
 import { stripMentionTokens } from "../../lib/mention-utils.js";
 import { ChatServiceError } from "./chat-service-error.js";
@@ -449,9 +450,9 @@ export function createMiraiService({
   // sized like the Home turn and settled once when the request ends.
   function requestMeter(feature, companyId) {
     const meter = createAiMeter();
-    const profile = contextProfileFor(companyId) ?? resolveContextProfile(env);
-    meter.operation = createOperation({ feature, companyId: companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 2, inputTokens: (CONTEXT_PROFILES[profile] ?? CONTEXT_PROFILES.reduced).operation });
-    meter.operation.tokenBudget = createOperationBudget(profile);
+    const policy = contextPolicy(currentAiRuntime()?.configFor(companyId)?.settings, env, { fallbackProfile: contextProfileFor(companyId) });
+    meter.operation = createOperation({ feature, companyId: companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 2, inputTokens: policy.operationInputLimit });
+    meter.operation.tokenBudget = createOperationBudget(policy.profile, { operationInputLimit: policy.operationInputLimit });
     meter.operation.dataClasses = new Set();
     return meter;
   }

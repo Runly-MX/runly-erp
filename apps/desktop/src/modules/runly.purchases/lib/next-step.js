@@ -80,9 +80,10 @@ function orderStep(doc, offered, today) {
   }
   const invoices = (doc.invoices ?? []).filter((invoice) => invoice.status !== 'CANCELLED')
   if (!invoices.length) {
-    return offered('invoice')
-      ? step('action', 'Registrar la factura', 'Queda ligada a esta orden; una orden puede tener varias facturas.', { cta: 'invoice' })
-      : step('waiting', 'Sin factura todavía', 'La registra quien tiene permiso para capturar facturas.')
+    const relate = offered('relate') ? 'relate' : null
+    if (offered('invoice')) return step('action', 'Registrar la factura', relate ? 'Captura una nueva o relaciona una que ya exista; una orden puede tener varias facturas.' : 'Queda ligada a esta orden; una orden puede tener varias facturas.', { cta: 'invoice', secondary: relate })
+    if (relate) return step('action', 'Relacionar la factura', 'Elige una que ya exista; una orden puede tener varias facturas.', { cta: relate })
+    return step('waiting', 'Sin factura todavía', 'La registra quien tiene permiso para capturar facturas.')
   }
   const open = invoices.filter((invoice) => invoice.status !== 'PAID')
   if (open.length) {

@@ -4,6 +4,7 @@ import { isDocumentary } from './purchase-economic-mode.js'
 // picker candidates and creating inventory items from a purchase line through
 // the official inventory service. Works (degrades) when runly.inventory is off.
 import { STAGE_LABELS, enabledStages } from './purchase-policies.js'
+import { orderSummaryOfInvoice } from './purchase-relation-cascade.js'
 import { MODULE_KEY, PurchasesServiceError, broadcast, cleanText, dateKey, notFound, num, pagination, searchTerms, writeAudit } from './purchases-shared.js'
 
 const TYPE_STAGE = {
@@ -44,6 +45,8 @@ export function createPurchaseInventoryBridge({ prisma, broadcaster, workflowSer
       total: entry.other.total, currency: entry.other.currency, date: entry.other.date ?? null, path: entry.other.path,
       origin: entry.origin, relationId: entry.id, supplierName: entry.other.type === 'purchase_receipt' ? null : entry.other.sublabel,
     }))
+
+    if (canRead('purchase_order')) for (const doc of docs) if (doc.type === 'purchase_invoice') doc.order = await orderSummaryOfInvoice(prisma, companyId, doc.id)
 
     // Receipts of related orders appear as inherited (they carry no item relation).
     const orderIds = docs.filter(doc => doc.type === 'purchase_order').map(doc => doc.id)

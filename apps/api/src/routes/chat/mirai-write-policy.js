@@ -9,6 +9,7 @@ export const VERIFIED_HOME_ACTIONS = Object.freeze([
   'contacts.contact.create', 'contacts.contact.update',
   'projects.task.create', 'projects.task.update',
   'inventory.items.bulk_update',
+  'purchases.invoice.relate_order',
 ]);
 
 export const writesEnabled = (env = process.env) => String(env.MIRAI_UNIVERSAL_WRITES ?? '').toLowerCase() === 'true';
@@ -18,7 +19,7 @@ const BULK_ACTIONS = Object.freeze(['inventory.items.bulk_update']);
 const DEFAULT_HOME_ACTIONS = Object.freeze(VERIFIED_HOME_ACTIONS.filter((k) => !BULK_ACTIONS.includes(k)));
 
 // MIRAI_WRITE_ACTIONS may narrow the default set or opt into a verified bulk action or a lab-verified STAGED action
-// (mirai-enterprise-catalog.js), never widen past those lists. Unset = the six certified actions only.
+// (mirai-enterprise-catalog.js), never widen past those lists. Unset = the certified actions only.
 export function allowedHomeActions(env = process.env) {
   if (!writesEnabled(env)) return new Set();
   const asked = String(env.MIRAI_WRITE_ACTIONS ?? '').split(',').map((s) => s.trim()).filter(Boolean);

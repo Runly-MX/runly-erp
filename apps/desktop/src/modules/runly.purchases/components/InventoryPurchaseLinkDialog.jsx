@@ -60,7 +60,7 @@ export function InventoryPurchaseLinkDialog({ open, onOpenChange, inventoryId, t
     }, token),
     onSuccess: (result, doc) => {
       client.invalidateQueries({ queryKey: ['purchases', 'relations'] })
-      onLinked?.()
+      onLinked?.(type, doc)
       const cascade = result?.data?.cascade ?? result?.cascade
       toast.success(`${TYPES[type].label} ${doc.reference ?? doc.number ?? ''} relacionada`.replace(/\s+/g, ' ').trim(), {
         description: cascade?.linked ? `También se relacionó su orden${doc.order?.number ? ` ${doc.order.number}` : ''}.` : undefined,

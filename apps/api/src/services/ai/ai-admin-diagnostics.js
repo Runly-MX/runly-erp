@@ -42,10 +42,10 @@ export function simulateRouting({ runtime, companyId = null, company = false, in
   const requirements = requestRequirements({tools:(args.tools ?? profile.needs.tools)?[{}]:[],jsonMode:args.structured ?? profile.needs.structured,measurement:{sections:{images:(args.vision ?? profile.needs.vision)?1:0}},requirements:{advancedReasoning:args.advanced}});
   const {needs}=requirements;
   const measurement = {estimatedInputTokens:args.inputTokens,reservedOutputTokens:Math.min(args.outputTokens,settings.advanced.maxOutputTokens ?? args.outputTokens)};
-  const policy = contextPolicy(settings,runtime.env);
-  if (!args.task.startsWith('mirai_')) { policy.requestInputLimit=null; policy.operationInputLimit=null; }
   const circuit = p => args.unavailable.includes(p) || runtime.circuitOpen(p,operationalScope);
   const route = planRoute({task:args.task,env:runtime.env,settings,snapshot:runtime.snapshot(),groqKey:runtime.credentials.keyForSync('groq',cc) ?? (cc ? null : undefined),gatewayKey:v=>runtime.credentials.hasKeySync(v,cc),circuitOpen:circuit,contextTokens:args.inputTokens,reservedOutputTokens:measurement.reservedOutputTokens,requirements});
+  const policy = contextPolicy(settings,runtime.env,{fallbackProfile:route.targets[0]?.paid?'standard':null});
+  if (!args.task.startsWith('mirai_')) { policy.requestInputLimit=null; policy.operationInputLimit=null; }
   const exclusions=['groq','ollama','gateway'].map(provider=>{
     const reasons=[];
     if(!settings.enabled)reasons.push('disabled');
@@ -137,5 +137,5 @@ export async function effectiveDiagnostics({runtime,companyId=null,company=false
     return {key,enabled,configured,circuitOpen:open,operational:open?'temporarily_unavailable':evidence[key]?.lastOkAt?'verified':'unverified',calls30d:evidence[key]?.calls ?? 0,lastErrorAt:evidence[key]?.lastErrorAt ?? null,budgetState:provider==='gateway'&&settings.enabled?(available===null?'unknown':available===0n?'blocked':'available'):'not_applicable',lastVerifiedAt:evidence[key]?.lastOkAt ?? null,externalBalanceUsd:null,tasks:tasks.filter(t=>t.candidates.some(c=>c.provider===provider&&(!variant||c.gateway===variant))).map(t=>t.key)};
   });
   // Company view reveals effective routing and governing restrictions, never the shared budget, keys or endpoints.
-  return {v:1,at:new Date().toISOString(),scope:company?'company':'instance',revision:settingsRevision(instance,row),source:cfg.source,profile:settings.profile,enabled:settings.enabled,context:contextPolicy(settings,runtime.env),execution:{homeToolRounds:HOME_TOOL_ROUNDS,chatToolRounds:CHAT_TOOL_ROUNDS,policy:'strict'},fallback:settings.advanced.fallback,routing:settings.advanced.routing,privacy:settings.privacy.classes,tasks,providers,resultSets:{ttlSeconds:86400,maxMembers:20000,perOwner:32,perCompany:128,revalidation:'all_members',certification:'MI01-E'},telemetry:{source:'best_effort',coverage:'MirAI runs only; historical fields may be unknown'}};
+  return {v:1,at:new Date().toISOString(),scope:company?'company':'instance',revision:settingsRevision(instance,row),source:cfg.source,profile:settings.profile,enabled:settings.enabled,context:contextPolicy(settings,runtime.env,{fallbackProfile:tasks.find(t=>t.key==='mirai_chat')?.candidates[0]?.paid?'standard':null}),execution:{homeToolRounds:HOME_TOOL_ROUNDS,chatToolRounds:CHAT_TOOL_ROUNDS,policy:'strict'},fallback:settings.advanced.fallback,routing:settings.advanced.routing,privacy:settings.privacy.classes,tasks,providers,resultSets:{ttlSeconds:86400,maxMembers:20000,perOwner:32,perCompany:128,revalidation:'all_members',certification:'MI01-E'},telemetry:{source:'best_effort',coverage:'MirAI runs only; historical fields may be unknown'}};
 }

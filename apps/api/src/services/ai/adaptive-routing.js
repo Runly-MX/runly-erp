@@ -3,15 +3,17 @@ import { MODEL_CATALOG } from './gateway/model-catalog.js';
 import { CONTEXT_PROFILES, resolveContextProfile } from './context-builder.js';
 import { evaluateAdmission } from './context-admission.js';
 
-export function contextPolicy(settings, env = {}) {
+// fallbackProfile (from the route: a paid gateway) applies only when nobody pinned a profile.
+export function contextPolicy(settings, env = {}, { fallbackProfile = null } = {}) {
   const explicit = settings?.advanced?.contextProfile ?? (CONTEXT_PROFILES[env.MIRAI_CONTEXT_PROFILE] ? env.MIRAI_CONTEXT_PROFILE : null);
-  const profile = explicit ?? resolveContextProfile(env);
+  const profile = explicit ?? fallbackProfile ?? resolveContextProfile(env);
   const limits = CONTEXT_PROFILES[profile];
   const routing = settings?.advanced?.routing;
   const adaptable = !explicit && routing?.adaptive === true && routing.contextMode === 'adaptive';
-  return { profile, source: explicit ? 'explicit_profile' : adaptable ? 'authorized_preference' : 'default_strict', adaptable,
+  return { profile, source: explicit ? 'explicit_profile' : fallbackProfile ? 'gateway_default' : adaptable ? 'authorized_preference' : 'default_strict', adaptable,
     preferredInput: limits.input, requestInputLimit: adaptable ? routing.adaptiveInputTokens : limits.input,
-    operationInputLimit: limits.operation, output: limits.output };
+    // Every round may use the adapted request size, so the operation grows with it.
+    operationInputLimit: adaptable ? Math.max(limits.operation, routing.adaptiveInputTokens * 3) : limits.operation, output: limits.output };
 }
 
 export function candidateCapabilities(target, settings) {

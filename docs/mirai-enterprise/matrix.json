@@ -2,16 +2,16 @@
  "summary": {
   "universalCapabilities": 336,
   "universalModification": 99,
-  "miraiActions": 60,
+  "miraiActions": 61,
   "miraiActionsNew": 17,
-  "certified": 6,
+  "certified": 7,
   "stagedExisting": 11,
-  "homeVerified": 7,
+  "homeVerified": 8,
   "integratedReads": 56,
   "stagedReads": 15,
   "byStatus": {
    "blocked": 33,
-   "certified": 6,
+   "certified": 7,
    "existing-unverified": 2,
    "integrated-read": 56,
    "integrated-read-staged": 15,
@@ -174,10 +174,10 @@
     "integratedWrites": 6
    },
    "runly.purchases": {
-    "total": 48,
+    "total": 49,
     "reads": 33,
-    "writes": 15,
-    "integratedWrites": 2
+    "writes": 16,
+    "integratedWrites": 3
    },
    "runly.studio": {
     "total": 15,
@@ -558,9 +558,9 @@
    "detail": "MirAI proposal executor"
   },
   {
-   "description": "Consulta Home de evento,eventos: lista, cuenta y agrupa; conserva resultados.",
+   "description": "Consulta Home de eventos. Operaciones: count, list, group.",
    "policyKey": "read:runly.calendar",
-   "title": "Consulta Home de evento,eventos:",
+   "title": "Consulta Home de eventos.",
    "capabilityId": "runly.calendar:home_event",
    "moduleKey": "runly.calendar",
    "moduleLabel": "Calendario",
@@ -2161,9 +2161,9 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
-   "description": "Consulta Home de archivo,archivos: lista, cuenta y agrupa; conserva resultados.",
+   "description": "Consulta Home de archivos. Operaciones: count, list, group.",
    "policyKey": "read:runly.files",
-   "title": "Consulta Home de archivo,archivos:",
+   "title": "Consulta Home de archivos.",
    "capabilityId": "runly.files:home_file",
    "moduleKey": "runly.files",
    "moduleLabel": "Archivos",
@@ -3205,9 +3205,9 @@
    "detail": "MirAI proposal executor"
   },
   {
-   "description": "Consulta Home de servicio,servicios: lista, cuenta y agrupa; conserva resultados.",
+   "description": "Consulta Home de servicios. Operaciones: count, list, group.",
    "policyKey": "read:runly.fleet",
-   "title": "Consulta Home de servicio,servicios:",
+   "title": "Consulta Home de servicios.",
    "capabilityId": "runly.fleet:home_service",
    "moduleKey": "runly.fleet",
    "moduleLabel": "Flota",
@@ -3225,9 +3225,9 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
-   "description": "Consulta Home de vehículo,vehículos: lista, cuenta y agrupa; conserva resultados.",
+   "description": "Consulta Home de vehículos. Operaciones: count, list, group.",
    "policyKey": "read:runly.fleet",
-   "title": "Consulta Home de vehículo,vehículos:",
+   "title": "Consulta Home de vehículos.",
    "capabilityId": "runly.fleet:home_vehicle",
    "moduleKey": "runly.fleet",
    "moduleLabel": "Flota",
@@ -3467,9 +3467,9 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
-   "description": "Consulta Home de activo,activos: lista, cuenta y agrupa; conserva resultados.",
+   "description": "Consulta Home de activos. Operaciones: count, list, group, duplicates.",
    "policyKey": "read:runly.inventory",
-   "title": "Consulta Home de activo,activos:",
+   "title": "Consulta Home de activos.",
    "capabilityId": "runly.inventory:home_item",
    "moduleKey": "runly.inventory",
    "moduleLabel": "Inventario",
@@ -5903,9 +5903,9 @@
    "detail": "MirAI proposal executor"
   },
   {
-   "description": "Consulta Home de tarea,tareas: lista, cuenta y agrupa; conserva resultados.",
+   "description": "Consulta Home de tareas. Operaciones: count, list, group.",
    "policyKey": "read:runly.projects",
-   "title": "Consulta Home de tarea,tareas:",
+   "title": "Consulta Home de tareas.",
    "capabilityId": "runly.projects:home_task",
    "moduleKey": "runly.projects",
    "moduleLabel": "Proyectos",
@@ -6228,9 +6228,9 @@
    "detail": "MirAI proposal executor"
   },
   {
-   "description": "Consulta Home de factura,facturas: lista, cuenta y agrupa; conserva resultados.",
+   "description": "Consulta Home de facturas. Operaciones: count, list, group.",
    "policyKey": "read:runly.purchases",
-   "title": "Consulta Home de factura,facturas:",
+   "title": "Consulta Home de facturas.",
    "capabilityId": "runly.purchases:home_invoice",
    "moduleKey": "runly.purchases",
    "moduleLabel": "Compras",
@@ -6248,9 +6248,9 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
-   "description": "Consulta Home de orden de compra,órdenes de compra: lista, cuenta y agrupa; conserva resultados.",
+   "description": "Consulta Home de órdenes de compra. Operaciones: count, list, group.",
    "policyKey": "read:runly.purchases",
-   "title": "Consulta Home de orden de compra,órdenes de compra:",
+   "title": "Consulta Home de órdenes de compra.",
    "capabilityId": "runly.purchases:home_order",
    "moduleKey": "runly.purchases",
    "moduleLabel": "Compras",
@@ -6985,6 +6985,26 @@
     "purchases.relation.manage"
    ],
    "status": "existing-unverified",
+   "detail": "MirAI panel action"
+  },
+  {
+   "description": "Relaciona una factura existente con una orden de compra existente, por folio. Los inventarios de la factura toman también esa orden.",
+   "policyKey": "purchases.invoice.relate_order",
+   "title": "Relacionar factura con orden de compra",
+   "capabilityId": "runly.purchases:purchases.invoice.relate_order",
+   "moduleKey": "runly.purchases",
+   "moduleLabel": "Compras",
+   "entity": "invoice",
+   "operation": "purchases.invoice.relate_order",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.relation.manage"
+   ],
+   "status": "certified",
    "detail": "MirAI panel action"
   },
   {
