@@ -12,7 +12,7 @@ Revisado: 2026-12-30. Confirma precios y comisiones en la tienda oficial antes d
 
 Empieza con una Point Smart 2. No compres Point Mini, Point Air ni Point Smart Flex: la
 documentación de Mercado Pago solo confirma la conexión con Point Smart 1 y 2.
-Cada caja necesita su propia terminal.
+Cada caja necesita su propia terminal. Para probar basta una.
 
 ## Antes de que llegue
 
