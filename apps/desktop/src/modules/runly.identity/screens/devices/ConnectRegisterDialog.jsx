@@ -61,7 +61,7 @@ export default function ConnectRegisterDialog({ open, onClose, outlets, terminal
           ) : <p className="text-sm">No tienes permiso para crear folios. Pídeselo a quien administra el punto de venta.</p>)}
           {step === 2 && terminal && (
             <ol className="list-decimal space-y-4 pl-5 text-sm">
-              <li>Instala Runly POS en la computadora con Windows.{' '}
+              <li>Instala Runly POS en la computadora con Windows o en el teléfono Android.{' '}
                 <a className="inline-flex items-center gap-1 font-medium text-[var(--brand-primary)] underline underline-offset-2" href={POS_DOWNLOAD_URL} target="_blank" rel="noreferrer">Descargar<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>
               </li>
               <li className="space-y-2">
