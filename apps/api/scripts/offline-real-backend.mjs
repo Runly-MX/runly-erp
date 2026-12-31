@@ -16,6 +16,7 @@ import { createOfflineDevicesRouter, createOfflineDeviceSyncRouter } from '../sr
 import { createOfflineDeviceService } from '../src/services/offline-device-service.js'
 import { createPosCommercialRouter } from '../src/routes/pos/pos-commercial-routes.js'
 import { createPosCustomerRouter } from '../src/routes/pos/pos-customer-routes.js'
+import { createPosStaffRouter } from '../src/routes/pos/pos-staff-routes.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...opts })
@@ -115,10 +116,12 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
     guarded.route('/', api)
     // F02-B admin surface (series, leases, quotas) as the administrator; the lab stubs only the session.
     const posAdmin = new Hono()
-    posAdmin.use('*', async (c, next) => { c.set('companyId', tenant.companyId); c.set('userId', users.admin); c.set('userContext', { isAdmin: true, permissionSet: new Set() }); return next() })
+    const adminAuth = (await db.userProfile.findUnique({ where: { id: users.admin } })).authUserId
+    posAdmin.use('*', async (c, next) => { c.set('companyId', tenant.companyId); c.set('userId', users.admin); c.set('authUserId', adminAuth); c.set('userContext', { isAdmin: true, permissionSet: new Set() }); return next() })
     posAdmin.route('/', createPosCommercialRouter({ prisma: db, requirePermission: () => async (c, next) => next(), offlineDevices: service }))
     // AirFlow closure: the ERP customer, credit and payment-review routes (transfer verification, reconciliation) as the administrator.
     posAdmin.route('/', createPosCustomerRouter({ prisma: db, requireAnyPermission: () => async (c, next) => next() }))
+    posAdmin.route('/', createPosStaffRouter({ prisma: db, requireAnyPermission: () => async (c, next) => next() }))
     guarded.route('/', posAdmin)
     app.get('/health', (c) => c.json({ ok: true, name: 'Runly API' }))
     app.post('/auth/login', async (c) => { const b = await c.req.json().catch(() => ({})); return b.identifier === 'admin@example.test' && b.password === 'lab-pass' ? c.json({ data: { access_token: 'lab-token' } }) : c.json({}, 401) })

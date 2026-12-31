@@ -4,8 +4,10 @@
   const { h, icon, btn } = window.RunlyPosUI
   const { invoke } = window.runly
   let n = 0
+  // An option is [value, text]; [group title, [options]] makes an optgroup.
+  const option = ([value, text]) => (Array.isArray(text) ? h('optgroup', { label: value }, text.map(option)) : h('option', { value }, text))
   function field(label, { options, ...props }, hint) {
-    const id = `acc${++n}`, input = options ? h('select', { id }, options.map(([value, text]) => h('option', { value }, text))) : h('input.input', { id, autocomplete: 'off', ...props })
+    const id = `acc${++n}`, input = options ? h('select', { id }, options.map(option)) : h('input.input', { id, autocomplete: 'off', ...props })
     return { input, node: h('div.field', {}, h('label', { htmlFor: id }, label), input, hint ? h('p', {}, hint) : null) }
   }
   /** A dialog with a form: fixed header and footer, the fields scroll. `submit` returns nothing when done, or throws. */

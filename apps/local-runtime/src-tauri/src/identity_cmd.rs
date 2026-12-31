@@ -322,10 +322,11 @@ pub async fn identity_renew(window: WebviewWindow, rt: Rt<'_>, api_url: String, 
     renew_with(&rt, &api_url, &identifier, &password, json!({})).await
 }
 
-/// The people of this register, changed by an administrator with their own account: who could be added (no change), add
-/// one with a PIN, or take one out. The instance decides and signs the new list.
+/// The people of this register, changed by an administrator with their own account: who could be added (no change), make
+/// someone a POS cashier (an HR employee or a new person), add one with a PIN, or take one out. The instance decides and
+/// signs the new list.
 #[tauri::command]
-pub async fn identity_people(window: WebviewWindow, rt: Rt<'_>, identifier: String, password: String, add: Option<String>, pin: Option<String>, remove: Option<String>) -> Result<Value, String> {
+pub async fn identity_people(window: WebviewWindow, rt: Rt<'_>, identifier: String, password: String, add: Option<String>, pin: Option<String>, remove: Option<String>, hire: Option<Value>) -> Result<Value, String> {
     guard(&window)?;
     let listed = |v: &Value, u: &str| v["users"].as_array().is_some_and(|l| l.iter().any(|x| x["userId"].as_str() == Some(u)));
     if let Some(user) = add {
@@ -352,9 +353,20 @@ pub async fn identity_people(window: WebviewWindow, rt: Rt<'_>, identifier: Stri
         (base, r.identity()?.company_id.ok_or("NOT_PROVISIONED")?, edge_pin)
     };
     let api = Api::login(&base, &identifier, &password, &company, edge_pin.as_deref()).await?;
+    if let Some(hire) = hire {
+        let body: serde_json::Map<String, Value> = ["role", "employeeId", "firstName", "lastName"].iter().filter_map(|k| Some((k.to_string(), hire.get(*k)?.clone()))).collect();
+        let (status, answer) = api.call(reqwest::Method::POST, "/pos/staff", Some(Value::Object(body))).await?;
+        // This route nests its error: {error:{code,message}}.
+        if !(200..300).contains(&status) { return Err(answer.pointer("/error/code").and_then(Value::as_str).map(String::from).unwrap_or_else(|| format!("HTTP_{status}"))) }
+        let person = answer.pointer("/data/personId").and_then(Value::as_str).ok_or("PEOPLE_UNSUPPORTED")?;
+        return Ok(json!({ "ok": true, "userId": person }));
+    }
     let (status, body) = api.call(reqwest::Method::GET, &format!("/offline-devices/provision-options?appId={APP_ID}&companyId={company}"), None).await?;
     if status != 200 { return Err(body["code"].as_str().map(String::from).unwrap_or_else(|| format!("HTTP_{status}"))) }
-    Ok(json!({ "ok": true, "users": body["data"]["users"] }))
+    // Optional extra: an older instance, an Edge or an account that may not manage cashiers only loses these two choices.
+    let staff = api.call(reqwest::Method::GET, "/pos/staff/candidates", None).await.ok().filter(|(status, v)| *status == 200 && v["data"]["canCreate"] == json!(true));
+    let employees = staff.as_ref().map_or_else(|| json!([]), |(_, v)| v["data"]["employees"].clone());
+    Ok(json!({ "ok": true, "users": body["data"]["users"], "employees": employees, "canCreate": staff.is_some() }))
 }
 
 async fn renew_with(rt: &Rt<'_>, api_url: &str, identifier: &str, password: &str, change: Value) -> Result<Value, String> {

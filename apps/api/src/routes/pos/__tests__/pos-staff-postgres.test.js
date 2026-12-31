@@ -43,6 +43,7 @@ describe('POS staff', { skip: !url }, () => {
     const made = await f.call('POST', '/pos/staff', { role: 'CASHIER', firstName: ' Ana ', lastName: 'Ruiz' });
     assert.equal(made.status, 200);
     const [row] = made.data.staff;
+    assert.equal(made.data.personId, row.employeeId, 'no account: the person is the employee');
     assert.deepEqual([row.name, row.role, row.active, row.reason], ['Ana Ruiz', 'CASHIER', true, null]);
     assert.equal((await other.call('PATCH', `/pos/staff/${row.id}`, { role: 'SUPERVISOR' })).status, 404);
     assert.equal((await other.call('DELETE', `/pos/staff/${row.id}`)).status, 404);
@@ -54,6 +55,11 @@ describe('POS staff', { skip: !url }, () => {
     assert.deepEqual([one.status, two.status], [200, 200]);
     assert.equal(one.data.staff[0].id, row.id, 'same row, same person id');
 
+    const linked = await db.hrEmployee.create({ data: { id: randomUUID(), companyId: f.company.id, firstName: 'Con', lastName: 'Cuenta', userProfileId: f.admin.id } });
+    const offered = await f.call('GET', '/pos/staff/candidates?q=con cuenta');
+    assert.deepEqual([offered.data.canCreate, offered.data.employees[0].personId], [true, f.admin.id]);
+    assert.equal((await f.call('POST', '/pos/staff', { role: 'CASHIER', employeeId: linked.id })).data.personId, f.admin.id);
+
     const people = createPosPeople({ prisma: db });
     assert.equal(await people.may(f.company.id, row.employeeId, 'pos.sale.create', 'pos.payments.create'), true);
     assert.equal(await people.may(f.company.id, row.employeeId, 'pos.discount.apply', 'pos.discounts.apply'), false);
@@ -61,6 +67,6 @@ describe('POS staff', { skip: !url }, () => {
     await db.hrEmployee.update({ where: { id: row.employeeId }, data: { status: 'terminated' } });
     assert.equal((await f.call('GET', '/pos/staff')).data.staff[0].reason, 'EMPLOYEE_INACTIVE');
     assert.equal(await people.may(f.company.id, row.employeeId, 'pos.sale.create', 'pos.payments.create'), false);
-    assert.equal(await db.auditLog.count({ where: { companyId: f.company.id, entityType: 'pos_staff' } }), 5);
+    assert.equal(await db.auditLog.count({ where: { companyId: f.company.id, entityType: 'pos_staff' } }), 6);
   });
 });

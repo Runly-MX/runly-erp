@@ -1,5 +1,6 @@
 // Cajeros: who may use this register. Anyone can read the list; adding or taking someone out asks for an administrator's own
-// account, used once. New users, their permissions and their password live in Runly on the web.
+// account, used once. A cashier can be picked or created here (saved in Recursos Humanos); Runly users, their permissions
+// and their password live in Runly on the web.
 (() => {
   const { h, icon, btn } = window.RunlyPosUI
   const { invoke } = window.runly
@@ -18,7 +19,7 @@
       users.length > 1 ? named(btn('Quitar', go(() => remove(u))), u) : null)
     d.append(h('div.dialog-in', {},
       h('header', {}, h('span.dialog-ic', {}, icon('users', 22)), h('div', {}, h('h2', {}, 'Cajeros'), h('p', {}, 'Quién puede entrar a esta caja')), h('button.iconbtn', { type: 'button', onclick: () => d.close(), attrs: { 'aria-label': 'Cerrar' } }, icon('x'))),
-      h('div.dialog-body', {}, h('ul.config-list', { id: 'peopleList' }, users.map(row)), h('p.sub', {}, 'Si alguien todavía no aparece, agrégalo primero en Runly: Punto de venta > Administración > Cajeros.')),
+      h('div.dialog-body', {}, h('ul.config-list', { id: 'peopleList' }, users.map(row)), h('p.sub', {}, 'Con Agregar cajero puedes elegir a alguien de Recursos Humanos o crear a una persona nueva.')),
       h('footer', {}, btn('Cerrar', () => d.close()), btn('Agregar cajero', go(find), { kind: 'primary' }))))
     d.onclose = () => d.remove()
     document.getElementById('app').append(d); d.showModal()
@@ -31,19 +32,41 @@
       const [r, s] = await Promise.all([invoke('identity_people', who), invoke('identity_status')])
       a.pass.input.value = ''
       const here = new Set((s?.grant?.users ?? []).map((u) => u.userId)), rest = (r.users ?? []).filter((u) => !here.has(u.userId))
-      if (!rest.length) throw new Error('NOBODY_TO_ADD')
-      choose(who, rest)
+      const taken = new Set([...here, ...(r.users ?? []).map((u) => u.userId)]), employees = (r.employees ?? []).filter((e) => !taken.has(e.personId))
+      if (!rest.length && !employees.length && !r.canCreate) throw new Error('NOBODY_TO_ADD')
+      choose(who, rest, employees, r.canCreate, (r.employees ?? []).length >= 30)
     } })
   }
 
-  function choose(who, rest) {
-    const person = A.field('Persona', { options: rest.map((u) => [u.userId, `${u.name ?? 'Sin nombre'} · ${role(u)}`]) }), p = newPin()
-    A.dialog({ ic: 'user-plus', title: 'Elige a la persona', text: 'Podrá entrar a esta caja con su PIN.', body: [person.node, h('div.pair', {}, p.a.node, p.b.node)], action: 'Agregar a esta caja', submit: async () => {
+  function choose(who, rest, employees, canCreate, capped) {
+    const groups = [
+      ['Ya pueden vender', rest.map((u) => [u.userId, `${u.name ?? 'Sin nombre'} · ${role(u)}`])],
+      ['De Recursos Humanos', employees.map((e) => [e.id, [e.name, e.jobTitle].filter(Boolean).join(' · ')])],
+    ].filter(([, list]) => list.length)
+    const person = A.field('Persona', { options: [...groups, ...(canCreate ? [['new', 'Crear una persona nueva']] : [])] }), p = newPin()
+    const as = A.field('Función', { options: [['CASHIER', 'Cajero: vende y cobra'], ['SUPERVISOR', 'Supervisor: también autoriza']] })
+    const first = A.field('Nombre', { type: 'text', maxLength: 80 }), last = A.field('Apellidos', { type: 'text', maxLength: 80 }, 'La persona también se guarda en Recursos Humanos.')
+    const names = h('div.pair', {}, first.node, last.node)
+    const employee = () => employees.some((e) => e.id === person.input.value), isNew = () => person.input.value === 'new'
+    const sync = () => {
+      as.node.hidden = !(isNew() || employee()); names.hidden = !isNew()
+      first.input.required = last.input.required = isNew()
+    }
+    person.input.onchange = sync; sync()
+    // Set once the person is saved as cashier: pressing the button again never creates them twice.
+    let hired = null
+    A.dialog({ ic: 'user-plus', title: 'Elige a la persona', text: 'Podrá entrar a esta caja con su PIN.', body: [person.node, names, as.node, h('div.pair', {}, p.a.node, p.b.node), capped ? h('p.sub', {}, 'Se muestran 30 personas de Recursos Humanos. A las demás agrégalas en Runly: Punto de venta > Administración > Cajeros.') : null], action: 'Agregar a esta caja', submit: async () => {
       const pin = p.a.input.value
       if (!window.runlyPin.valid(pin)) throw new Error('PIN_FORMAT')
       if (pin !== p.b.input.value) throw new Error('PIN_DIFFERENT')
-      await invoke('identity_people', { ...who, add: person.input.value, pin })
-      window.runlyLogin.remember(person.input.value, pin.length)
+      if (!hired && (isNew() || employee())) {
+        const hire = { role: as.input.value, ...(isNew() ? { firstName: first.input.value.trim(), lastName: last.input.value.trim() } : { employeeId: person.input.value }) }
+        hired = (await invoke('identity_people', { ...who, hire }).catch((e) => { throw /VALIDATION_ERROR/.test(String(e)) ? new Error('PERSON_INVALID') : e })).userId
+        for (const f of [person, as, first, last]) f.input.disabled = true
+      }
+      const userId = hired ?? person.input.value
+      await invoke('identity_people', { ...who, add: userId, pin })
+      window.runlyLogin.remember(userId, pin.length)
       p.a.input.value = p.b.input.value = ''; who.password = ''
       done()
     } })

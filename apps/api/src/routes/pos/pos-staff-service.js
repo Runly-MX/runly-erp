@@ -38,9 +38,10 @@ export function createPosStaffService({ prisma, hr = createHrService({ prisma })
         OR: [{ userProfileId: null }, { userProfile: { enabled: true, isBot: false } }],
         AND: words.map((w) => ({ OR: [{ firstName: { contains: w, mode: 'insensitive' } }, { lastName: { contains: w, mode: 'insensitive' } }] })),
       },
-      select: { id: true, firstName: true, lastName: true, jobTitle: true }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], take: 30,
+      select: { id: true, firstName: true, lastName: true, jobTitle: true, userProfileId: true }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], take: 30,
     });
-    return { employees: rows.map((e) => ({ id: e.id, name: staffName(e), jobTitle: e.jobTitle ?? null })) };
+    // canCreate tells an installed register that this instance answers with personId.
+    return { employees: rows.map((e) => ({ id: e.id, personId: e.userProfileId ?? e.id, name: staffName(e), jobTitle: e.jobTitle ?? null })), canCreate: true };
   }
 
   // Adding someone who was taken out enables the same row again: person_id never changes.
@@ -75,7 +76,7 @@ export function createPosStaffService({ prisma, hr = createHrService({ prisma })
     }
     const row = await enable(companyId, actorId, employee, role);
     await audit(companyId, actorId, row.id, 'pos.staff.add', { employeeId: employee.id, role });
-    return list(companyId);
+    return { ...(await list(companyId)), personId: row.personId };
   }
 
   async function change(companyId, actorId, id, data, action) {

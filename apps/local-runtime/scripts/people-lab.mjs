@@ -83,7 +83,7 @@ try {
   const gone = () => until(async () => !(await here()).includes(cashier))
   const add = async () => {
     await openPeople(); await click('Agregar cajero'); await until(() => dlg().getByLabel('Contraseña').isVisible()); await account(); await click('Buscar personas')
-    await until(() => dlg().getByLabel('PIN nuevo').isVisible()); await dlg().locator('select').selectOption(cashier)
+    await until(() => dlg().getByLabel('PIN nuevo').isVisible()); await dlg().getByLabel('Persona', { exact: true }).selectOption(cashier)
     await dlg().getByLabel('PIN nuevo').fill(PIN[cashier]); await dlg().getByLabel('Repite el PIN').fill(PIN[cashier])
   }
   await launch()
@@ -132,7 +132,7 @@ try {
   const flagged = (await staff.add({ companyId: co, actorId: supervisor, authUserId: null, body: { role: 'CASHIER', employeeId: employee.id } })).staff[0]
   const offer = (await inv('identity_people', { identifier: 'admin@example.test', password: 'lab-pass' })).v?.users ?? []
   await openPeople(); await click('Agregar cajero'); await until(() => dlg().getByLabel('Contraseña').isVisible()); await account(); await click('Buscar personas')
-  await until(() => dlg().getByLabel('PIN nuevo').isVisible()); await dlg().locator('select').selectOption(employee.id)
+  await until(() => dlg().getByLabel('PIN nuevo').isVisible()); await dlg().getByLabel('Persona', { exact: true }).selectOption(employee.id)
   await dlg().getByLabel('PIN nuevo').fill(PIN6); await dlg().getByLabel('Repite el PIN').fill(PIN6); await shot('5-rh'); await click('Agregar a esta caja')
   await until(async () => (await here()).includes(employee.id)); await until(() => page.isVisible('#peopleList')); await click('Cerrar')
   PIN[employee.id] = PIN6
@@ -144,6 +144,46 @@ try {
   await B.db.hrEmployee.update({ where: { id: employee.id }, data: { status: 'inactive' } }); await sync()
   const fired = await inv('identity_login', { userId: employee.id, pin: PIN6 })
   step('P7. inactive in HR: the register stops accepting their PIN at the next sync', !(await here()).includes(employee.id) && !fired.ok, why(fired))
+  // Both new ways in from the register itself: a brand new person, and an HR employee not flagged for POS yet.
+  const toChoose = async () => { await openPeople(); await click('Agregar cajero'); await until(() => dlg().getByLabel('Contraseña').isVisible()); await account(); await click('Buscar personas'); await until(() => dlg().getByLabel('PIN nuevo').isVisible()) }
+  // The open list has to be captured per size: resizing closes it.
+  const shotOpen = async (n, theme = 'light') => {
+    const was = await page.evaluate((t) => { const app = document.getElementById('app'), old = app.dataset.theme ?? ''; app.dataset.theme = t; return old }, theme)
+    for (const [k, width, height] of [['pc', 1280, 800], ['tel', 390, 844]]) {
+      await page.setViewportSize({ width, height }); await sleep(250); await page.screenshot({ path: join(SHOTS, `${n}-cerrado-${k}.png`) })
+      await dlg().getByLabel('Persona', { exact: true }).click(); await sleep(300); await page.screenshot({ path: join(SHOTS, `${n}-abierto-${k}.png`) })
+      await page.keyboard.press('Escape'); await sleep(200)
+    }
+    await page.setViewportSize({ width: 1280, height: 800 }); await page.evaluate((t) => { document.getElementById('app').dataset.theme = t }, was)
+  }
+  const join_ = async (pin) => { await dlg().getByLabel('PIN nuevo').fill(pin); await dlg().getByLabel('Repite el PIN').fill(pin) }
+  const added = async (id) => { const ok = await until(async () => (await here()).includes(id), 20000); await until(() => page.isVisible('#peopleList')); return !!ok }
+  await enter(supervisor)
+  await toChoose()
+  await dlg().getByLabel('Persona', { exact: true }).selectOption('new')
+  await dlg().getByLabel('Nombre').fill('Nora'); await dlg().getByLabel('Apellidos').fill('Nueva'); await join_('564738'); await shot('6-nueva')
+  await click('Agregar a esta caja')
+  const nora = await until(() => B.db.hrEmployee.findFirst({ where: { companyId: co, firstName: 'Nora', lastName: 'Nueva' } }))
+  const noraIn = nora && await added(nora.id)
+  const noraRow = await B.db.posStaff.findFirst({ where: { companyId: co, employeeId: nora?.id, enabled: true } })
+  const noraListed = (await page.locator('#peopleList li', { hasText: 'Nora Nueva' }).count()) === 1
+  await shot('7-cajeros'); await click('Cerrar')
+  PIN[nora?.id] = '564738'
+  const noraEnters = await enter(nora?.id)
+  step('P8. a brand new person is created from the register as cashier: HR employee and POS staff exist, they enter with the PIN and are listed',
+    !!noraIn && noraRow?.role === 'CASHIER' && noraListed && noraEnters.ok && (await B.db.hrEmployee.count({ where: { companyId: co, firstName: 'Nora' } })) === 1, `in=${noraIn} row=${noraRow?.role} listed=${noraListed} login=${why(noraEnters)}`)
+
+  const marco = await B.db.hrEmployee.create({ data: { companyId: co, firstName: 'Marco Antonio', lastName: 'Hernández de la Fuente Villaseñor', jobTitle: 'Encargado de mostrador' } })
+  await enter(supervisor); await toChoose()
+  const look = await dlg().getByLabel('Persona', { exact: true }).evaluate((e) => getComputedStyle(e).appearance)
+  await dlg().getByLabel('Persona', { exact: true }).selectOption(marco.id); await dlg().getByLabel('Función').selectOption('SUPERVISOR'); await join_('675849')
+  await shotOpen('8-lista'); await shotOpen('9-lista-oscura', 'dark')
+  await click('Agregar a esta caja')
+  const marcoIn = await added(marco.id); await click('Cerrar')
+  const marcoRow = await B.db.posStaff.findFirst({ where: { companyId: co, employeeId: marco.id, enabled: true } })
+  PIN[marco.id] = '675849'
+  const marcoEnters = await enter(marco.id)
+  step('P9. an HR employee not flagged for POS is picked in the same dialog, with the chosen role, and enters with the PIN', marcoIn && marcoRow?.role === 'SUPERVISOR' && marcoEnters.ok && look === 'base-select', `in=${marcoIn} row=${marcoRow?.role} login=${why(marcoEnters)} appearance=${look}`)
 } catch (e) { failed = true; console.error('LAB ERROR', e); await page?.screenshot({ path: join(SHOTS, 'error.png') }).catch(() => {}) } finally {
   await kill().catch(() => {})
   await B.stop().catch(() => {})
