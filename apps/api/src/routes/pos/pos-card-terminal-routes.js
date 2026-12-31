@@ -24,7 +24,7 @@ export function createPosCardTerminalRouter({ prisma, requireAnyPermission, serv
 
   app.get('/pos/card-terminals', manage, run((c, companyId) => svc.settings(companyId)));
   app.put('/pos/card-terminals/account', manage, run(async (c, companyId, actorId) => svc.connect(companyId, actorId, await body(c))));
-  app.delete('/pos/card-terminals/account', manage, run((c, companyId, actorId) => svc.disconnect(companyId, actorId)));
+  app.delete('/pos/card-terminals/account', manage, run((c, companyId, actorId) => svc.disconnect(companyId, actorId, c.req.query('provider'))));
   app.post('/pos/card-terminals/sync', manage, run((c, companyId) => svc.sync(companyId)));
   app.put('/pos/card-terminals/readers/:id', manage, run(async (c, companyId, actorId) => svc.assign(companyId, actorId, need(c.req.param('id')), (await body(c)).terminalId ?? null)));
 
@@ -59,7 +59,7 @@ export function createPosCardTerminalRouter({ prisma, requireAnyPermission, serv
   app.post('/pos/card-charges/:id/refund', verify, run((c, companyId, actorId) => svc.refund({ companyId, actorId, where: { id: need(c.req.param('id')), paymentId: null }, note: 'Cobro sin venta' })));
   app.post('/pos/card-charges/:id/close', verify, run(async (c, companyId, actorId) => svc.close(companyId, actorId, need(c.req.param('id')), await body(c))));
   // A refund of a sale: the money first, then the refund document with the reference this returns.
-  app.get('/pos/payments/:id/card-charge', refund, run(async (c, companyId) => ({ available: Boolean(await prisma.posCardCharge.findFirst({ where: { companyId, kind: 'CHARGE', state: 'APPROVED', paymentId: need(c.req.param('id')) }, select: { id: true } })) })));
+  app.get('/pos/payments/:id/card-charge', refund, run(async (c, companyId) => ({ available: await svc.refundable(companyId, need(c.req.param('id'))) })));
   app.post('/pos/payments/:id/card-refund', refund, run(async (c, companyId, actorId) => svc.refund({ companyId, actorId, where: { paymentId: need(c.req.param('id')) }, amount: String((await body(c)).amount ?? '') })));
   return app;
 }

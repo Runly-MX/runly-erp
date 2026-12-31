@@ -10,8 +10,8 @@ import FormDialog from '../../runly.catalog/components/FormDialog.jsx'
 import { POS_CARD } from './PosListPage.jsx'
 
 const about = (r) => (r.kind === 'REFUND' && r.state === 'APPROVED' ? ['Devolución sin registrar', 'El dinero ya regresó a la tarjeta. Termina la devolución desde la venta, por el mismo importe.']
-  : r.state === 'APPROVED' ? ['Cobrado sin venta', r.deviceId ? 'Lo cobró una caja instalada. Antes de reembolsar, revisa que esa caja no tenga ventas por enviar.' : 'La tarjeta se cobró y la venta no se cerró. Abre la venta y vuelve a Cobrar, o reembolsa.']
-    : ['Sin confirmar', 'Mercado Pago no nos confirmó el resultado. Búscalo en tu cuenta y escribe qué pasó.'])
+  : r.state === 'APPROVED' ? ['Cobrado sin venta', !r.refundable ? `La tarjeta se cobró y no tiene venta. Si la caja ya envió todo, devuelve el dinero en ${r.provider} y ciérralo aquí.` : r.deviceId ? 'Lo cobró una caja instalada. Antes de reembolsar, revisa que esa caja no tenga ventas por enviar.' : 'La tarjeta se cobró y la venta no se cerró. Abre la venta y vuelve a Cobrar, o reembolsa.']
+    : ['Sin confirmar', `${r.provider} no nos confirmó el resultado. Búscalo en tu cuenta y escribe qué pasó.`])
 
 export default function PosCardPending({ token }) {
   const qc = useQueryClient()
@@ -41,7 +41,7 @@ export default function PosCardPending({ token }) {
               </div>
               {!(r.kind === 'REFUND' && r.state === 'APPROVED') && (
                 <div className="flex md:w-40 [&>button]:flex-1 pointer-coarse:[&>button]:h-11">
-                  {r.state === 'APPROVED' ? <Button type="button" variant="outline" onClick={() => setRefund(r)}>Reembolsar</Button> : <Button type="button" variant="outline" onClick={() => setClosing(r)}>Ya lo revisé</Button>}
+                  {r.state === 'APPROVED' && r.refundable ? <Button type="button" variant="outline" onClick={() => setRefund(r)}>Reembolsar</Button> : <Button type="button" variant="outline" onClick={() => setClosing(r)}>Ya lo revisé</Button>}
                 </div>
               )}
             </li>
@@ -50,12 +50,12 @@ export default function PosCardPending({ token }) {
       </ul>
       <ConfirmDialog open={Boolean(refund)} onOpenChange={(v) => !v && setRefund(null)} title="Reembolsar a la tarjeta" description={refund ? `Se devuelven ${fmtMoney(refund.amount)} a la tarjeta${refund.last4 ? ` terminada en ${refund.last4}` : ''}. No se puede deshacer.` : ''} confirmLabel="Reembolsar" loading={refundM.isPending} onConfirm={() => refundM.mutate()} />
       {closing && (
-        <FormDialog open onOpenChange={(v) => !v && setClosing(null)} icon={CreditCard} title="Cerrar un cobro sin confirmar" description={`${fmtMoney(closing.amount)} del ${fmtDate(closing.createdAt)}`} size="md" onSubmit={() => note.trim().length >= 4 && closeM.mutate()}
+        <FormDialog open onOpenChange={(v) => !v && setClosing(null)} icon={CreditCard} title={closing.state === 'APPROVED' ? 'Cerrar un cobro sin venta' : 'Cerrar un cobro sin confirmar'} description={`${fmtMoney(closing.amount)} del ${fmtDate(closing.createdAt)}`} size="md" onSubmit={() => note.trim().length >= 4 && closeM.mutate()}
           footer={<>
             <Button type="button" variant="outline" onClick={() => setClosing(null)}>Cancelar</Button>
             <Button type="submit" loading={closeM.isPending} disabled={note.trim().length < 4}>Cerrar cobro</Button>
           </>}>
-          <TextField label="Qué viste en Mercado Pago" required value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="No se cobró, o ya lo devolví" />
+          <TextField label={`Qué viste en ${closing.provider}`} required value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="No se cobró, o ya lo devolví" />
         </FormDialog>
       )}
     </>

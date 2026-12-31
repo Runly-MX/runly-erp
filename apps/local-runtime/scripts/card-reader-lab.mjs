@@ -87,7 +87,7 @@ try {
   for (const [name, code, kind] of [['Efectivo', 'cash', 'CASH'], ['Tarjeta', 'card', 'CARD']]) await B.db.posPaymentMethod.create({ data: { companyId: A, name, code, kind } })
   const role = (await B.db.membership.findFirst({ where: { companyId: A, userId: B.users.cashier } })).roleId
   for (const k of ['pos.payments.create', 'pos.refunds.create']) { const p = await B.db.permission.upsert({ where: { key: k }, create: { key: k, name: k }, update: {} }); await B.db.rolePermission.create({ data: { roleId: role, permissionId: p.id } }).catch(() => {}) }
-  await cards.connect(A, B.users.admin, { accessToken: SIM_TOKEN })
+  await cards.connect(A, B.users.admin, { provider: 'MERCADO_PAGO', accessToken: SIM_TOKEN })
   const reader = await B.db.posCardReader.findFirst({ where: { companyId: A, externalId: SIM_READER } })
   await cards.assign(A, B.users.admin, reader.id, T1)
   const P3 = await B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[3] } })

@@ -5,7 +5,7 @@ export function createPosCardsDomain({ request, withAuthHeaders, toQueryString }
   return {
     settings: (token) => call('/pos/card-terminals', token),
     connect: (data, token) => call('/pos/card-terminals/account', token, 'PUT', data),
-    disconnect: (token) => call('/pos/card-terminals/account', token, 'DELETE'),
+    disconnect: (provider, token) => call(`/pos/card-terminals/account${toQueryString({ provider })}`, token, 'DELETE'),
     sync: (token) => call('/pos/card-terminals/sync', token, 'POST'),
     assign: (readerId, terminalId, token) => call(`/pos/card-terminals/readers/${id(readerId)}`, token, 'PUT', { terminalId }),
     context: (query, token) => call(`/pos/card-charges/context${toQueryString(query)}`, token),

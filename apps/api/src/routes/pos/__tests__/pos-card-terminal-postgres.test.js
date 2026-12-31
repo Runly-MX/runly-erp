@@ -5,6 +5,8 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createPosCardTerminalService } from '../pos-card-terminal-service.js';
 import { createMercadoPagoPoint } from '../../../services/mercado-pago-point.js';
+import { createClipPinpad } from '../../../services/clip-pinpad.js';
+import { CLIP_READER, createClipSim } from '../../../../../../scripts/fixtures/clip-pinpad-sim.mjs';
 import { createMercadoPagoSim } from '../../../../../../scripts/fixtures/mercado-pago-sim.mjs';
 
 const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
@@ -24,7 +26,7 @@ describe('Card terminals on PostgreSQL with a simulated provider', { skip: !url 
     const terminalId = (await db.posTerminal.create({ data: { companyId, outletId: outlet.id, name: 'Caja', code: `C${n}` } })).id;
     const sim = createMercadoPagoSim(), clock = { at: Date.now() };
     const svc = createPosCardTerminalService({ prisma: db, providerFor: (o) => createMercadoPagoPoint({ ...o, fetchImpl: sim.fetch, env: {} }), now: () => clock.at });
-    const set = await svc.connect(companyId, null, { accessToken: sim.token });
+    const set = await svc.connect(companyId, null, { provider: 'MERCADO_PAGO', accessToken: sim.token });
     await svc.assign(companyId, null, set.readers.find((r) => r.test).id, terminalId);
     const sale = async (amount = '116.00') => ({ companyId, terminalId, orderId: await uuid(), amount });
     const use = (charge, orderId, amount = '116.00', paymentId) => db.$transaction(async (tx) => svc.consume(tx, { companyId, chargeId: charge.id, orderId, amount, paymentId: paymentId ?? await uuid() }));
@@ -37,7 +39,7 @@ describe('Card terminals on PostgreSQL with a simulated provider', { skip: !url 
     assert.ok(raw.encryptedToken && !raw.encryptedToken.includes(sim.token));
     assert.ok(!JSON.stringify(await svc.settings(companyId)).includes(raw.encryptedToken));
     assert.equal(sim.terminals[0].operating_mode, 'PDV');
-    assert.equal(await code(svc.connect(companyId, null, { accessToken: 'APP_USR-wrong-token-000000000' })), 'CARD_ACCOUNT_REJECTED');
+    assert.equal(await code(svc.connect(companyId, null, { provider: 'MERCADO_PAGO', accessToken: 'APP_USR-wrong-token-000000000' })), 'CARD_ACCOUNT_REJECTED');
     assert.equal((await db.auditLog.findMany({ where: { companyId } })).some((a) => JSON.stringify(a).includes(sim.token)), false);
   });
 
@@ -156,10 +158,76 @@ describe('Card terminals on PostgreSQL with a simulated provider', { skip: !url 
   it('an account with unresolved money cannot be disconnected; a clean one forgets its credential', async () => {
     const { sim, svc, sale, companyId } = await shop();
     const c = await svc.start(await sale());
-    assert.equal(await code(svc.disconnect(companyId, null)), 'CARD_CHARGES_PENDING');
+    assert.equal(await code(svc.disconnect(companyId, null, 'MERCADO_PAGO')), 'CARD_CHARGES_PENDING');
     await svc.cancel({ id: c.id, companyId });
-    assert.equal((await svc.disconnect(companyId, null)).connected, false);
+    assert.equal((await svc.disconnect(companyId, null, 'MERCADO_PAGO')).accounts[0].connected, false);
     assert.equal((await db.posCardAccount.findFirst({ where: { companyId } })).encryptedToken, null);
     assert.equal(sim.orders.size, 1);
+  });
+
+  async function clipShop() {
+    const base = await shop(), sim = createClipSim(), { companyId, terminalId, clock } = base;
+    const svc = createPosCardTerminalService({ prisma: db, providerFor: (o) => createClipPinpad({ ...o, fetchImpl: sim.fetch, env: {} }), now: () => clock.at });
+    const set = await svc.connect(companyId, null, { provider: 'CLIP', accessToken: `Basic ${sim.token}` });
+    await svc.assign(companyId, null, set.readers.find((r) => r.serial === CLIP_READER).id, terminalId);
+    const use = (charge, orderId) => db.$transaction(async (tx) => svc.consume(tx, { companyId, chargeId: charge.id, orderId, amount: '116.00', paymentId: await uuid() }));
+    return { ...base, sim, svc, use };
+  }
+
+  it('Clip: takes the register over, charges once, and a refund is sent to the Clip account', async () => {
+    const { sim, svc, sale, use, companyId, terminalId } = await clipShop();
+    const set = await svc.settings(companyId);
+    assert.deepEqual(set.accounts.map((a) => a.connected), [true, true]);
+    assert.deepEqual(set.readers.filter((r) => r.terminalId === terminalId).map((r) => r.provider), ['CLIP']);
+    const s = await sale(), c = await svc.start(s);
+    assert.equal((await svc.start(s)).id, c.id, 'a second click is the same charge');
+    assert.equal(sim.payments.size, 1); assert.equal(sim.last().reference, c.id);
+    sim.act('take');
+    const held = await svc.cancel({ id: c.id, companyId });
+    assert.equal(held.state, 'WAITING'); assert.match(held.message, /Cancélalo ahí/);
+    sim.act('approve');
+    const ok = await svc.status({ id: c.id, companyId });
+    assert.equal(ok.state, 'APPROVED'); assert.equal(ok.message, null); assert.match(ok.reference, /^[A-Z0-9]{10} \*{4}4242$/);
+    const used = await use(c, s.orderId);
+    assert.match(used.batch, /^Clip pinpad-/);
+    const { paymentId } = await db.posCardCharge.findUnique({ where: { id: c.id } });
+    assert.equal(await svc.refundable(companyId, paymentId), false);
+    assert.equal(await code(svc.refund({ companyId, where: { paymentId }, amount: '116.00' })), 'CARD_PROVIDER_REFUSED');
+    assert.equal(await db.posCardCharge.count({ where: { companyId, kind: 'REFUND' } }), 0);
+  });
+
+  it('Clip: a lost answer is never sent again; it is withdrawn, or a person looks at it', async () => {
+    const { sim, svc, sale, companyId, clock } = await clipShop();
+    sim.drop = 1;
+    const s = await sale(), a = await svc.start(s);
+    assert.equal(a.state, 'PENDING');
+    assert.equal((await svc.start(s)).state, 'PENDING', 'still travelling: nothing is sent');
+    clock.at += 20_000; sim.down = 1;
+    assert.equal((await svc.status({ id: a.id, companyId })).state, 'PENDING', 'no connection: asked later');
+    const back = await svc.status({ id: a.id, companyId });
+    assert.equal(back.state, 'CANCELLED'); assert.match(back.message, /no llegó/);
+    assert.equal(sim.payments.size, 0);
+    clock.at = Date.now(); sim.drop = 1;
+    const b = await svc.start(await sale()); sim.act('take'); clock.at += 20_000;
+    assert.equal((await svc.status({ id: b.id, companyId })).state, 'REVIEW');
+    assert.equal(sim.calls.filter((x) => x.startsWith('POST')).length, 2, 'one request per charge');
+    assert.ok((await svc.pending(companyId)).some((r) => r.id === b.id && r.provider === 'Clip' && !r.refundable));
+    assert.equal((await svc.close(companyId, null, b.id, { note: 'No se cobró' })).state, 'CANCELLED');
+  });
+
+  it('Clip: not ready, declined, cancelled and unclear answers never close a sale; money without a sale is closed with a note', async () => {
+    const { sim, svc, sale, companyId, clock } = await clipShop();
+    sim.open = false;
+    const off = await svc.start(await sale());
+    assert.equal(off.state, 'DECLINED'); assert.match(off.message, /app PinPad/);
+    sim.open = true;
+    for (const [what, state] of [['decline', 'DECLINED'], ['cancel', 'CANCELLED'], ['empty', 'REVIEW']]) {
+      const c = await svc.start(await sale()); sim.act(what);
+      assert.equal((await svc.status({ id: c.id, companyId })).state, state, what);
+    }
+    const c = await svc.start(await sale()); sim.act('approve'); await svc.status({ id: c.id, companyId });
+    assert.equal(await code(svc.close(companyId, null, c.id, { note: 'Devuelto en Clip' })), 'NOT_FOUND', 'the cashier still has time');
+    clock.at += 4 * 60_000;
+    assert.equal((await svc.close(companyId, null, c.id, { note: 'Devuelto en Clip' })).state, 'CANCELLED');
   });
 });

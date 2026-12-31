@@ -43,7 +43,7 @@ export default function CardTerminalCharge({ card, money }) {
   const Icon = waiting ? Nfc : ok ? CircleCheck : CircleAlert
   const title = charge.state === 'PENDING' ? 'Confirmando con la terminal' : waiting ? 'Pide al cliente que acerque o inserte su tarjeta' : ok ? 'Pago aprobado' : charge.state === 'CANCELLED' ? 'Cobro cancelado' : charge.state === 'EXPIRED' ? 'Se acabó el tiempo del cobro' : charge.state === 'REVIEW' ? 'Este cobro necesita revisión' : 'Pago no aprobado'
   const text = charge.state === 'PENDING' ? 'La respuesta tarda más de lo normal. No vuelvas a cobrar: seguimos preguntando.'
-    : waiting ? (card.offline ? 'Sin respuesta por el momento. No vuelvas a cobrar: seguimos preguntando.' : 'Esperamos la respuesta de la terminal.')
+    : waiting ? (card.offline ? 'Sin respuesta por el momento. No vuelvas a cobrar: seguimos preguntando.' : charge.message ?? 'Esperamos la respuesta de la terminal.')
       : ok ? `${charge.reference ?? ''} Se aplica a la venta.` : charge.message ?? 'No se cobró nada. Puedes intentar de nuevo o elegir otra forma de pago.'
   return (
     <div role="status" aria-live="polite" className={`rounded-lg p-4 ${ok ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200' : waiting ? 'bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]' : 'bg-amber-50 text-amber-950 dark:bg-amber-400/10 dark:text-amber-100'}`}>
