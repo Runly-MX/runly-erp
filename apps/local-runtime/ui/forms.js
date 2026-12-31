@@ -38,7 +38,7 @@
     const pin = h('input', { type: 'password', inputMode: 'numeric', autocomplete: 'off', maxLength: 12, placeholder: '6 a 12 números' })
     const node = users.length
       ? h('div.row', {}, labeled('Quién autoriza', who, { name: 'Supervisor' }), labeled('Su PIN', pin, { name: 'PIN del supervisor' }))
-      : h('div.note', {}, icon('info', 18), h('span', {}, 'Hace falta otra persona que pueda autorizar y que tenga PIN en esta caja. Un administrador lo crea en Más > Crear o cambiar un PIN.'))
+      : h('div.note', {}, icon('info', 18), h('span', {}, 'Hace falta otra persona que pueda autorizar y que tenga PIN en esta caja. Un administrador lo crea en Más > Cajeros.'))
     return { node, pin, any: users.length > 0, get value() { return who.value && pin.value ? { userId: who.value, pin: pin.value } : null } }
   }
 

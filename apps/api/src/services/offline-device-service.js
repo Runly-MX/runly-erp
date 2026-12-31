@@ -51,6 +51,10 @@ export class OfflineDeviceError extends Error {
   constructor(message, status, code) { super(message); this.status = status; this.code = code }
 }
 
+// Someone who left a register stays in its list with `endedAt` (and `removed` when an administrator took them out): their
+// sales may still be on the way and the import checks who made them. Only the current ones are signed, shown or counted.
+const current = (users) => (users ?? []).filter((u) => !u.endedAt)
+
 const kidOf = (publicKey) => createHash('sha256').update(publicKey).digest('base64url').slice(0, 16)
 
 export function createOfflineDeviceService({ prisma, now = () => Date.now(), env = process.env }) {
@@ -210,8 +214,8 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
   async function grantUsers(companyId, requested, capabilities) {
     const users = []
     for (const { userId } of requested) {
-      const profile = await prisma.userProfile.findUnique({ where: { id: userId }, select: { id: true, displayName: true, isBot: true } }).catch(() => null)
-      if (!profile || profile.isBot) continue
+      const profile = await prisma.userProfile.findUnique({ where: { id: userId }, select: { id: true, displayName: true, isBot: true, enabled: true } })
+      if (!profile || profile.isBot || !profile.enabled) continue
       const perms = await resolveCompanyPermissions({ prisma, profileId: userId, companyId })
       const member = await prisma.membership.findFirst({ where: { userId, companyId, enabled: true }, select: { id: true } })
       if (!member) continue
@@ -276,7 +280,7 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     if (existing) {
       if (existing.publicKey !== body.devicePublicKey) throw new OfflineDeviceError('Esa solicitud ya se usó con otra clave.', 409, 'REQUEST_REUSED')
       if (existing.status !== 'ACTIVE') throw new OfflineDeviceError('El dispositivo fue revocado.', 410, 'REVOKED')
-      return { device: publicDevice(existing), grant: await issue(existing, existing.users, existing.grantSerial), trust: await trust(), replayed: true }
+      return { device: publicDevice(existing), grant: await issue(existing, current(existing.users), existing.grantSerial), trust: await trust(), replayed: true }
     }
     const preset = VALIDITY_PRESETS[body.validity] ?? VALIDITY_PRESETS['7d']
     const policy = normalizePolicy({ deviceValidityMs: preset, operatorValidityMs: Math.min(preset, VALIDITY_PRESETS['7d']) })
@@ -314,7 +318,7 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     const message = renewMessage({ instanceId: await instanceId(), deviceId, serial: body?.serial, timestamp })
     if (!(await verifyB64(device.publicKey, message, body?.proof ?? ''))) throw new OfflineDeviceError('La firma del dispositivo no es válida.', 400, 'BAD_PROOF')
     const perms = await resolveCompanyPermissions({ prisma, profileId: actorId, companyId })
-    const isListed = (device.users ?? []).some((u) => u.userId === actorId)
+    const isListed = current(device.users).some((u) => u.userId === actorId)
     if (!isListed && !hasCompanyPermission(perms, 'identity.devices.provision')) throw new OfflineDeviceError('No puedes renovar este dispositivo.', 403, 'PERMISSION_DENIED')
     // F02-E: devices provisioned before a capability existed keep their set; an administrator may extend it explicitly
     // (never automatically, never beyond what the app declares). Users are then recomputed against the new set.
@@ -326,9 +330,18 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
       if (extra.some((c) => !allowed.includes(c))) throw new OfflineDeviceError('Capacidad no declarada por la aplicación.', 400, 'UNKNOWN_CAPABILITY')
       capabilities = [...new Set([...device.capabilities, ...extra])]
     }
-    const users = await grantUsers(companyId, device.users ?? [], capabilities)
+    const ids = (v) => (Array.isArray(v) ? v : []).filter((x) => UUID.test(x ?? '')).slice(0, 50)
+    const add = ids(body?.addUsers), remove = ids(body?.removeUsers)
+    if ((add.length || remove.length) && !hasCompanyPermission(perms, 'identity.devices.provision')) throw new OfflineDeviceError('No tienes permiso para administrar dispositivos.', 403, 'PERMISSION_DENIED')
+    const known = device.users ?? []
+    const wanted = [...known.filter((u) => !u.removed && !add.includes(u.userId)), ...add.map((userId) => ({ userId }))].filter((u) => !remove.includes(u.userId))
+    const users = await grantUsers(companyId, wanted, capabilities)
+    if (add.some((id) => !users.some((u) => u.userId === id))) throw new OfflineDeviceError('Esa persona no tiene permiso para vender en esta empresa.', 400, 'USER_NOT_ELIGIBLE')
+    if (remove.length && !users.length) throw new OfflineDeviceError('La caja necesita al menos una persona.', 409, 'LAST_USER')
+    const left = known.filter((u) => !users.some((x) => x.userId === u.userId))
+      .map((u) => ({ ...u, endedAt: u.endedAt ?? now(), ...(remove.includes(u.userId) ? { removed: true } : {}) }))
     // Serial and renewal commit together; a concurrent renewal gets the next serial, never the same one.
-    const updated = await prisma.offlineDevice.update({ where: { id: device.id }, data: { grantSerial: { increment: 1 }, users, capabilities, lastRenewedAt: new Date(now()) } })
+    const updated = await prisma.offlineDevice.update({ where: { id: device.id }, data: { grantSerial: { increment: 1 }, users: [...users, ...left], capabilities, lastRenewedAt: new Date(now()) } })
     // A serial behind the issued one means the device state was restored from a backup (or copied).
     const staleSerial = Number(body?.serial) < device.grantSerial
     if (staleSerial) console.warn('[offline-devices] renewal from an older grant serial', device.id)
@@ -399,13 +412,18 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     return { companies, outlets, terminals: terminals.map((t) => ({ ...t, deviceSeries: series.find((s) => s.terminalId === t.id)?.code ?? null })), users, capabilities }
   }
 
-  return { instanceId, trust, rotateKey, provision, provisionOptions, renew, revoke, list, sign, signToken }
+  /** Who of this register's people may still use it now: deactivated in Runly, or without permission, are not here. */
+  async function activePeople(device) {
+    return (await grantUsers(device.companyId, current(device.users), device.capabilities)).map((u) => u.userId)
+  }
+
+  return { instanceId, trust, rotateKey, provision, provisionOptions, renew, activePeople, revoke, list, sign, signToken }
 }
 
 function publicDevice(d) {
   return {
     id: d.id, companyId: d.companyId, appId: d.appId, label: d.label, status: d.status, grantSerial: d.grantSerial,
-    capabilities: d.capabilities, users: (d.users ?? []).map((u) => ({ userId: u.userId, name: u.name ?? null, capabilities: u.capabilities })),
+    capabilities: d.capabilities, users: current(d.users).map((u) => ({ userId: u.userId, name: u.name ?? null, capabilities: u.capabilities })),
     policy: d.policy, createdAt: d.createdAt, lastRenewedAt: d.lastRenewedAt, revokedAt: d.revokedAt, revocationKind: d.revocationKind ?? null,
     branchId: d.branchId ?? null, terminalId: d.terminalId ?? null,
   }

@@ -94,6 +94,11 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
             if !more {
                 if page["manifest"].is_null() { summary["pull"] = json!({ "error": "NO_MANIFEST" }); break; }
                 verdict = lock(&rt)?.store_mut()?.projection_finish(&company_id, &page["manifest"], full, gen, &page, now())?;
+                // An instance from before this field says nothing and nothing changes.
+                if let Some(people) = page["people"].as_array() {
+                    let active: Vec<String> = people.iter().filter_map(|x| x.as_str().map(String::from)).collect();
+                    lock(&rt)?.set_people(&active, now())?;
+                }
             }
         } else {
             let items = page["items"].as_array().cloned().unwrap_or_default();

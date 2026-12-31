@@ -13,6 +13,21 @@ Elige una sección de la lista. En el celular, cada una se abre en su propia pan
 - **Cajas por enlace**: cobra desde una tableta con PIN, sin entrar al ERP.
 - **Apariencia**: sube el logo de tu empresa, que aparece arriba en la caja, y elige el color. Verás cómo queda antes de guardarlo.
 
+## Crear un cajero
+
+Primero crea el rol, una sola vez:
+
+1. En **Identidad > Roles y permisos** pulsa **Nuevo rol** y llámalo «Cajero».
+2. Abre el rol, busca el módulo de punto de venta y activa: **Acceder a POS**, **Usar terminal POS**, **Ver órdenes POS**, **Crear órdenes POS**, **Registrar pagos POS**, **Ver puesto de caja**, **Cobrar y registrar movimientos en caja**, **Cerrar caja y recibir cortes** y **Registrar movimientos de efectivo**.
+3. Pulsa **Guardar permisos**.
+
+Después, por cada persona:
+
+1. En **Identidad > Usuarios** pulsa **Nuevo usuario**, escribe sus datos y elige el rol «Cajero».
+2. En la caja instalada abre **Más > Cajeros > Agregar cajero**, entra con tu cuenta de administrador, elige a la persona y pídele que escriba su PIN.
+
+Para que alguien deje de usar una caja, pulsa **Quitar** en esa misma lista. Si lo desactivas en **Usuarios**, deja de entrar a todas las cajas en cuanto se conecten a internet. Sus ventas se conservan.
+
 ## Antes de comprar una terminal
 
 - Elige un modelo que Runly pueda usar: **Point Smart 1 o 2** de Mercado Pago, o **Clip Ultra, Total 3, Stand 2 o PinPad**. Otros modelos cobran por su cuenta y anotas la autorización a mano.

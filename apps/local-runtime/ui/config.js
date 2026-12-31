@@ -105,7 +105,7 @@
       h('header', {}, h('span.dialog-ic', {}, icon('settings', 22)), h('div', {}, h('h2', {}, 'Configuración de la caja'), h('p', {}, s.instanceUrl ? s.instanceUrl.replace(/^https?:\/\/|\/api$/g, '') : 'Sin conectar')), h('button.iconbtn', { type: 'button', onclick: () => d.close(), attrs: { 'aria-label': 'Cerrar' } }, icon('x'))),
       h('div.dialog-body', {}, h('ul.config-list', {},
         s.provisioned ? row('refresh-cw', 'Permiso para vender', s.grant.exp > Date.now() ? `Vence el ${day(s.grant.exp)}` : 'Venció', 'Renovar', run(async () => window.runlyAccount.renew())) : null,
-        s.provisioned ? row('users', 'Personas con PIN', `${people} ${people === 1 ? 'persona puede' : 'personas pueden'} entrar`, 'Crear o cambiar un PIN', run(async () => window.runlyAccount.pin())) : null,
+        s.provisioned ? row('users', 'Cajeros', `${people} ${people === 1 ? 'persona puede' : 'personas pueden'} entrar`, 'Ver cajeros', run(async () => window.runlyPeople.open())) : null,
         s.operator ? row('download', 'Guardar configuración', 'Impresoras, lectores, báscula y apariencia. Nunca incluye PIN ni ventas.', 'Guardar archivo', async () => { try { await save(); msg.className = 'sub ok'; msg.textContent = 'Archivo guardado en tus descargas.' } catch (e) { fail(e) } }) : null,
         s.operator ? row('file-up', 'Cargar configuración', 'Desde un archivo guardado en esta u otra caja.', 'Elegir archivo', run(load, false)) : null,
         row('life-buoy', 'Ayuda', 'Qué hacer cuando algo no funciona.', 'Ver ayuda', run(async () => window.runlyHelp.open())),

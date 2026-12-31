@@ -319,17 +319,58 @@ pub fn identity_authorize(window: WebviewWindow, rt: Rt, capability: String, int
 #[tauri::command]
 pub async fn identity_renew(window: WebviewWindow, rt: Rt<'_>, api_url: String, identifier: String, password: String) -> Result<Value, String> {
     guard(&window)?;
+    renew_with(&rt, &api_url, &identifier, &password, json!({})).await
+}
+
+/// The people of this register, changed by an administrator with their own account: who could be added (no change), add
+/// one with a PIN, or take one out. The instance decides and signs the new list.
+#[tauri::command]
+pub async fn identity_people(window: WebviewWindow, rt: Rt<'_>, identifier: String, password: String, add: Option<String>, pin: Option<String>, remove: Option<String>) -> Result<Value, String> {
+    guard(&window)?;
+    let listed = |v: &Value, u: &str| v["users"].as_array().is_some_and(|l| l.iter().any(|x| x["userId"].as_str() == Some(u)));
+    if let Some(user) = add {
+        let pin = pin.ok_or("PIN_FORMAT")?;
+        if !crate::identity::valid_pin(&pin) { return Err("PIN_FORMAT".into()) }
+        let r = renew_with(&rt, "", &identifier, &password, json!({ "addUsers": [user] })).await?;
+        if r["status"] == json!("REVOKED") { return Err("REVOKED".into()) }
+        if !listed(&r, &user) { return Err("PEOPLE_UNSUPPORTED".into()) } // an instance from before this ignores the request
+        lock(&rt)?.enroll(&user, &pin, now())?;
+        return Ok(json!({ "ok": true }));
+    }
+    if let Some(user) = remove {
+        if let Some(why) = lock(&rt)?.people_blocker()? { return Err(why.into()) }
+        let r = renew_with(&rt, "", &identifier, &password, json!({ "removeUsers": [user] })).await?;
+        if r["status"] == json!("REVOKED") { return Err("REVOKED".into()) }
+        if listed(&r, &user) { return Err("PEOPLE_UNSUPPORTED".into()) }
+        lock(&rt)?.forget_person(&user, now())?;
+        return Ok(json!({ "ok": true }));
+    }
+    let (base, company, edge_pin) = {
+        let r = lock(&rt)?;
+        let base = r.sync_base()?.ok_or("INSTANCE_URL_MISSING")?;
+        let edge_pin = r.edge_pin_for(&base)?;
+        (base, r.identity()?.company_id.ok_or("NOT_PROVISIONED")?, edge_pin)
+    };
+    let api = Api::login(&base, &identifier, &password, &company, edge_pin.as_deref()).await?;
+    let (status, body) = api.call(reqwest::Method::GET, &format!("/offline-devices/provision-options?appId={APP_ID}&companyId={company}"), None).await?;
+    if status != 200 { return Err(body["code"].as_str().map(String::from).unwrap_or_else(|| format!("HTTP_{status}"))) }
+    Ok(json!({ "ok": true, "users": body["data"]["users"] }))
+}
+
+async fn renew_with(rt: &Rt<'_>, api_url: &str, identifier: &str, password: &str, change: Value) -> Result<Value, String> {
     let (device_id, company_id, instance_id, serial) = {
-        let id = lock(&rt)?.identity()?;
+        let id = lock(rt)?.identity()?;
         (id.device_id.ok_or("NOT_PROVISIONED")?, id.company_id.ok_or("NOT_PROVISIONED")?, id.trust.ok_or("NOT_PROVISIONED")?.instance_id, id.highest_serial)
     };
-    let api_url = lock(&rt)?.resolve_base(&api_url)?; // empty: the address this register was linked to
-    let pin = lock(&rt)?.edge_pin_for(&api_url)?;
-    let api = Api::login(&api_url, &identifier, &password, &company_id, pin.as_deref()).await?;
+    let api_url = lock(rt)?.resolve_base(api_url)?; // empty: the address this register was linked to
+    let pin = lock(rt)?.edge_pin_for(&api_url)?;
+    let api = Api::login(&api_url, identifier, password, &company_id, pin.as_deref()).await?;
     let t = now();
-    let proof = lock(&rt)?.sign_renew(&instance_id, &device_id, serial, t)?;
-    let (status, body) = api.call(reqwest::Method::POST, &format!("/offline-devices/{device_id}/renew"), Some(json!({ "serial": serial, "timestamp": t, "proof": proof }))).await?;
-    let mut r = lock(&rt)?;
+    let mut request = change;
+    request["serial"] = json!(serial); request["timestamp"] = json!(t);
+    request["proof"] = json!(lock(rt)?.sign_renew(&instance_id, &device_id, serial, t)?);
+    let (status, body) = api.call(reqwest::Method::POST, &format!("/offline-devices/{device_id}/renew"), Some(request)).await?;
+    let mut r = lock(rt)?;
     if status == 410 || body.pointer("/data/status").and_then(Value::as_str) == Some("REVOKED") {
         r.apply_revocation(t)?;
         return Ok(json!({ "ok": true, "status": "REVOKED", "pending": r.pending()?.len() }));
@@ -341,7 +382,7 @@ pub async fn identity_renew(window: WebviewWindow, rt: Rt<'_>, api_url: String, 
     let server_time = data["serverTime"].as_i64().unwrap_or(t);
     let claims = r.install_grant(data["grant"].as_str().ok_or("BAD_RESPONSE")?, &device_id, &company_id, None, &trust_updates_of(&data["trust"]), &endorsements_of(&data["trust"]), server_time)?;
     r.audit(t, "renewed", None)?;
-    Ok(json!({ "ok": true, "status": "ACTIVE", "serial": claims["serial"], "exp": claims["exp"], "kid": claims.pointer("/iss/kid"), "staleSerial": data["staleSerial"] }))
+    Ok(json!({ "ok": true, "status": "ACTIVE", "serial": claims["serial"], "exp": claims["exp"], "kid": claims.pointer("/iss/kid"), "staleSerial": data["staleSerial"], "users": claims["users"] }))
 }
 
 #[derive(Deserialize)]

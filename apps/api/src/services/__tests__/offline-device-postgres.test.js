@@ -117,6 +117,39 @@ test('renewal: device proof required, serial grows (old grants become rollbacks)
   assert.notEqual(x.device.grantSerial, y.device.grantSerial)
 })
 
+test('people of a register: only an administrator adds or takes out, sales on the way keep their author, a deactivation is known at once', async () => {
+  const t = await tenant()
+  const s = svc()
+  const { key, body } = await provisionBody(s, t, { users: [{ userId: t.admin }] })
+  const p = await s.provision({ companyId: t.companyId, actorId: t.admin, body })
+  let serial = 0
+  const change = async (actorId, extra = {}) => s.renew({ companyId: t.companyId, actorId, deviceId: p.device.id, body: { ...await renewBody(s, p.device.id, key, ++serial), ...extra } })
+  const row = () => db.offlineDevice.findUnique({ where: { id: p.device.id } })
+  const names = (r) => r.device.users.map((u) => u.userId).sort()
+
+  assert.deepEqual(names(await change(t.admin, { addUsers: [t.cashier] })), [t.admin, t.cashier].sort())
+  await assert.rejects(change(t.cashier, { removeUsers: [t.admin] }), (e) => e.code === 'PERMISSION_DENIED')
+  await assert.rejects(change(t.admin, { addUsers: [(await tenant()).cashier] }), (e) => e.code === 'USER_NOT_ELIGIBLE', 'someone of another company')
+  await assert.rejects(change(t.admin, { removeUsers: [t.admin, t.cashier] }), (e) => e.code === 'LAST_USER')
+
+  const out = await change(t.admin, { removeUsers: [t.cashier] })
+  assert.deepEqual(names(out), [t.admin])
+  assert.deepEqual((await verifyFor(out.grant, out.trust, p.device.id, key)).claims.users.map((u) => u.userId), [t.admin], 'the signed grant leaves them out')
+  assert.ok((await row()).users.find((u) => u.userId === t.cashier).capabilities.length, 'their pending sales can still be checked')
+  assert.deepEqual(names(await change(t.admin)), [t.admin], 'a plain renewal never brings them back')
+  assert.deepEqual(names(await change(t.admin, { addUsers: [t.cashier] })), [t.admin, t.cashier].sort())
+  assert.equal((await row()).users.filter((u) => u.userId === t.cashier).length, 1)
+
+  const access = (enabled) => db.membership.updateMany({ where: { companyId: t.companyId, userId: t.cashier }, data: { enabled } })
+  await access(false)
+  assert.deepEqual(await s.activePeople(await row()), [t.admin])
+  assert.deepEqual(names(await change(t.admin)), [t.admin])
+  await access(true)
+  assert.deepEqual(names(await change(t.admin)), [t.admin, t.cashier].sort(), 'given access again, the next renewal brings them back')
+  await db.userProfile.update({ where: { id: t.cashier }, data: { enabled: false } })
+  assert.deepEqual(await s.activePeople(await row()), [t.admin], 'a user disabled in the whole instance too')
+})
+
 test('F02-E capability upgrade: never automatic, only by a device administrator, only capabilities the app declares', async () => {
   const t = await tenant()
   const s = svc()

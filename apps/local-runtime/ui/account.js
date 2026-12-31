@@ -34,11 +34,11 @@
       if (r.status === 'REVOKED') throw new Error('REVOKED')
     } })
   }
-  async function pin(after) {
+  async function pin(after, userId) {
     const s = await invoke('identity_status'), users = s?.grant?.users ?? []
     const who = field('Persona', { options: users.map((u) => [u.userId, `${u.name ?? 'Usuario'}${u.enrolled ? '' : ' (sin PIN)'}`]) })
     const p1 = field('PIN nuevo', { type: 'password', inputMode: 'numeric', maxLength: 12, required: true }, '6 a 12 números, no todos iguales.'), p2 = field('Repite el PIN', { type: 'password', inputMode: 'numeric', maxLength: 12, required: true })
-    who.input.value = (users.find((u) => !u.enrolled) ?? users[0])?.userId ?? ''
+    who.input.value = userId ?? (users.find((u) => !u.enrolled) ?? users[0])?.userId ?? ''
     const a = account()
     open({ ic: 'key-round', title: 'Crear o cambiar un PIN', text: 'Un administrador lo autoriza con su cuenta. Hace falta internet.', body: [who.node, h('div.pair', {}, p1.node, p2.node), h('div.pair', {}, a.user.node, a.pass.node)], action: 'Guardar PIN', submit: async () => {
       if (!window.runlyPin.valid(p1.input.value)) throw new Error('PIN_FORMAT')

@@ -113,6 +113,7 @@ pub fn run() {
             identity_cmd::identity_authorize,
             identity_cmd::identity_renew,
             identity_cmd::identity_enroll,
+            identity_cmd::identity_people,
             identity_cmd::register_reset,
             commands::local_catalog_search,
             commands::catalog_images,

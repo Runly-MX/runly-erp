@@ -55,6 +55,10 @@ pub struct Identity {
     /// that wipes WebView2 storage cannot leave a register selling without a sync destination.
     #[serde(default, rename = "instanceUrl", skip_serializing_if = "Option::is_none")]
     pub instance_url: Option<String>,
+    /// People of the grant that the instance no longer lets in (deactivated, or without permission). It only takes away:
+    /// the signed grant stays the limit. A new grant replaces the list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub withdrawn: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -295,7 +299,14 @@ impl Runtime {
         Ok(id)
     }
 
+    /// The verified grant without the people the instance withdrew: every decision about a person reads it from here.
     pub fn claims(&self, id: &Identity) -> Option<Value> {
+        let mut c = self.grant_claims(id)?;
+        if let Some(users) = c["users"].as_array_mut() { users.retain(|u| !id.withdrawn.iter().any(|w| u["userId"].as_str() == Some(w))); }
+        Some(c)
+    }
+
+    fn grant_claims(&self, id: &Identity) -> Option<Value> {
         let (token, trust, device_id) = (id.grant.as_ref()?, id.trust.as_ref()?, id.device_id.as_ref()?);
         let key = self.device_public_key().ok()?;
         identity::verify_grant(token, trust, &Expect { device_id, device_key: &key, company_id: id.company_id.as_deref(), app_id: APP_ID, highest_serial: id.highest_serial }).ok()
@@ -347,8 +358,45 @@ impl Runtime {
         // The signed issue time is the instance's clock: a floor raised by a clock that jumped forward resets here.
         id.high_water = claims["iat"].as_i64().unwrap_or(server_time);
         id.revoked = false;
+        id.withdrawn.clear();
         self.save_identity(&id)?;
         Ok(claims)
+    }
+
+    /// A charge or refund that already started and has no result yet (money may be moving).
+    fn money_in_progress(&self) -> Result<bool, String> {
+        let Some(st) = self.store.as_ref() else { return Ok(false) };
+        st.conn.query_row("SELECT EXISTS(SELECT 1 FROM charge_attempt WHERE state='STARTED') OR EXISTS(SELECT 1 FROM refund_attempt WHERE state='STARTED')", [], |r| r.get(0)).map_err(crate::store::db_err)
+    }
+
+    /// The instance answered who may still use this register. The person signed in keeps it until a charge or refund in
+    /// progress ends: cutting it there would leave money without its sale. The next sync applies it.
+    pub fn set_people(&mut self, active: &[String], now: i64) -> Result<(), String> {
+        let mut id = self.identity()?;
+        let Some(c) = self.grant_claims(&id) else { return Ok(()) };
+        let mut out: Vec<String> = c["users"].as_array().map(|u| u.iter().filter_map(|x| x["userId"].as_str()).filter(|u| !active.iter().any(|a| a == u)).map(String::from).collect()).unwrap_or_default();
+        let me = self.session.as_ref().map(|s| s.user_id.clone());
+        if me.as_ref().is_some_and(|m| out.contains(m)) && self.money_in_progress()? { out.retain(|u| Some(u) != me.as_ref()); }
+        if out == id.withdrawn { return Ok(()) }
+        let gone: Vec<String> = out.iter().filter(|u| !id.withdrawn.contains(u)).cloned().collect();
+        if me.is_some_and(|m| out.contains(&m)) { self.session = None; }
+        id.withdrawn = out;
+        self.save_identity(&id)?;
+        for u in &gone { self.audit(now, "person-withdrawn", Some(u))?; }
+        Ok(())
+    }
+
+    /// Why nobody can be taken out right now, if so.
+    pub fn people_blocker(&self) -> Result<Option<&'static str>, String> { Ok(if self.money_in_progress()? { Some("CHARGE_IN_PROGRESS") } else { None }) }
+
+    /// An administrator took this person out: the PIN goes, and the session if it is theirs. Sales and shifts stay.
+    pub fn forget_person(&mut self, user_id: &str, now: i64) -> Result<(), String> {
+        let mut id = self.identity()?;
+        id.credentials.remove(user_id);
+        id.attempts.remove(user_id);
+        self.save_identity(&id)?;
+        if self.session.as_ref().is_some_and(|s| s.user_id == user_id) { self.session = None; }
+        self.audit(now, "person-removed", Some(user_id))
     }
 
     /// Revoked at reconnect: grant, credentials and downloaded data are removed; pending operations stay.
@@ -401,6 +449,8 @@ impl Runtime {
     /// PIN check with the same lockout as login, without changing the session (used for supervisor approvals).
     pub fn verify_pin(&mut self, user_id: &str, pin: &str, now: i64) -> Result<Value, String> {
         let mut id = self.observe(now)?;
+        // A PIN outlives the grant that listed its owner; the owner no longer listed does not get in with it.
+        if self.claims(&id).is_some_and(|c| !c["users"].as_array().is_some_and(|u| u.iter().any(|x| x["userId"].as_str() == Some(user_id)))) { return Err("NOT_ENROLLED".into()) }
         let cred = id.credentials.get(user_id).cloned().ok_or("NOT_ENROLLED")?;
         let current = id.attempts.get(user_id).cloned().unwrap_or_default();
         let pending = match identity::begin_attempt(&current, now) {
