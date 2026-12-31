@@ -269,3 +269,42 @@ test('linking a Runly POS register leaves the company able to receive cash sales
   await db.posPaymentMethod.create({ data: { companyId: t.companyId, name: 'Caja', code: 'caja', kind: 'CASH', enabled: false } })
   assert.deepEqual(await link(t), [{ name: 'Caja', kind: 'CASH', enabled: false }])
 })
+
+test('POS staff enter the grant without a user, add to a user\'s permissions, drop out when HR deactivates them and keep their person id', async () => {
+  const t = await tenant()
+  const s = svc()
+  const hire = async (firstName, role, extra = {}) => {
+    const employee = await db.hrEmployee.create({ data: { id: await uuid(), companyId: t.companyId, firstName, lastName: 'Caja', ...extra } })
+    await db.posStaff.create({ data: { companyId: t.companyId, employeeId: employee.id, personId: extra.userProfileId ?? employee.id, role } })
+    return employee
+  }
+  const before = await s.provisionOptions({ actorId: t.admin, companyId: t.companyId, appId: 'runly.pos' })
+  assert.deepEqual(before.users.map((u) => u.userId), [t.admin], 'without staff, every eligible user')
+  const ana = await hire('Ana', 'CASHIER')
+  await hire('Carlos', 'SUPERVISOR', { userProfileId: t.cashier })
+  const roleId = (await db.membership.findFirst({ where: { companyId: t.companyId, userId: t.cashier } })).roleId
+  const inventory = await db.permission.upsert({ where: { key: 'inventory.items.read' }, update: {}, create: { key: 'inventory.items.read', name: 'inventory.items.read' } })
+  await db.rolePermission.create({ data: { roleId, permissionId: inventory.id } })
+
+  const options = await s.provisionOptions({ actorId: t.admin, companyId: t.companyId, appId: 'runly.pos' })
+  const byId = new Map(options.users.map((u) => [u.userId, u]))
+  assert.deepEqual([...byId.keys()].sort(), [ana.id, t.cashier, t.admin].sort())
+  assert.equal(byId.get(ana.id).name, 'Ana Caja')
+  assert.ok(byId.get(ana.id).capabilities.includes('pos.sale.create') && !byId.get(ana.id).capabilities.includes('pos.discount.apply'))
+  assert.ok(byId.get(t.cashier).capabilities.includes('pos.discount.apply'), 'staff role')
+  if (options.capabilities.includes('inventory.items.read')) assert.ok(byId.get(t.cashier).capabilities.includes('inventory.items.read'), 'union with the permission')
+  assert.ok(byId.get(ana.id).capabilities.every((c) => options.capabilities.includes(c)))
+
+  const device = { companyId: t.companyId, users: options.users, capabilities: options.capabilities }
+  await db.hrEmployee.update({ where: { id: ana.id }, data: { status: 'inactive' } })
+  assert.ok(!(await s.activePeople(device)).includes(ana.id))
+  await db.hrEmployee.update({ where: { id: ana.id }, data: { status: 'vacation' } })
+  assert.ok((await s.activePeople(device)).includes(ana.id))
+
+  // Linking an account later keeps the id the register and its sales know.
+  const late = await db.userProfile.create({ data: { id: await uuid(), authUserId: await uuid(), email: `late-${Date.now()}@example.test`, displayName: 'Ana Usuario' } })
+  await db.hrEmployee.update({ where: { id: ana.id }, data: { userProfileId: late.id } })
+  assert.ok((await s.activePeople(device)).includes(ana.id))
+  await db.userProfile.update({ where: { id: late.id }, data: { enabled: false } })
+  assert.ok(!(await s.activePeople(device)).includes(ana.id), 'a disabled linked account stops the person')
+})

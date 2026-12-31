@@ -1,4 +1,5 @@
 import { fail, json } from '../pos/pos-contracts.js';
+import { createPosPeople } from '../../services/pos-people.js';
 import { createPosCommandService } from '../pos/pos-command-service.js';
 import { createCatalogCommerceStock } from './catalog-commerce-stock.js';
 
@@ -46,12 +47,12 @@ export function createCatalogCommerceAdmin({prisma}) {
     if(!Number.isInteger(limit)||!Number.isInteger(offset))fail('VALIDATION_ERROR','Paginación inválida.',400);
     const where={companyId,productId,...(query.variantId?{variantId:query.variantId}:{}),...(query.outletId?{outletId:query.outletId}:{})};
     const [data,total]=await Promise.all([prisma.catalogStockMovement.findMany({where,orderBy:[{createdAt:'desc'},{id:'desc'}],take:limit,skip:offset}),prisma.catalogStockMovement.count({where})]);
-    const users=await prisma.userProfile.findMany({where:{id:{in:[...new Set(data.map((d)=>d.userId).filter(Boolean))]}},select:{id:true,displayName:true}});
+    const users=await createPosPeople({prisma}).personNames(companyId,data.map((d)=>d.userId));
     const refunds=await prisma.posRefund.findMany({where:{companyId,id:{in:data.filter((d)=>d.sourceType==='POS_REFUND').map((d)=>d.sourceId)}},select:{id:true,orderId:true}});
     const orders=await prisma.posOrder.findMany({where:{companyId,id:{in:[...data.filter((d)=>d.sourceType==='POS_SALE').map((d)=>d.sourceId),...refunds.map((r)=>r.orderId)]}}});
     return {data:data.map((m)=>({...m,quantityDelta:Number(m.quantityDelta),quantity_delta:Number(m.quantityDelta),created_at:m.createdAt,variant_id:m.variantId,product_id:m.productId,
       sourceLabel:({POS_SALE:'Venta POS',POS_REFUND:'Devolución POS',MANUAL_ADJUSTMENT:'Ajuste manual',WASTE:'Merma',LEGACY_ALLOCATION:'Asignación',OPENING_BALANCE:'Saldo inicial'})[m.sourceType]??'Movimiento histórico',
-      actorName:users.find((u)=>u.id===m.userId)?.displayName??null,
+      actorName:users.get(m.userId)??null,
       orderId:m.sourceType==='POS_SALE'?m.sourceId:refunds.find((r)=>r.id===m.sourceId)?.orderId??null,
       orderNumber:orders.find((o)=>o.id===(m.sourceType==='POS_SALE'?m.sourceId:refunds.find((r)=>r.id===m.sourceId)?.orderId))?.orderNumber??null})),total};
   }

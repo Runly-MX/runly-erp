@@ -110,7 +110,7 @@
 
   function stepOperators() {
     const users = options.users ?? []
-    if (!users.length) return show(2, h('div.note', {}, 'Nadie en esta empresa tiene permiso para vender. Asigna un rol de caja en Runly: Identidad > Usuarios. Después vuelve aquí.'), h('div.row', {}, back(stepTerminal), action('Ya lo asigné, buscar otra vez', () => pickCompany(options.companyId))))
+    if (!users.length) return show(2, h('div.note', {}, 'Nadie en esta empresa puede vender todavía. Agrega a tu cajero en Runly: Punto de venta > Administración > Cajeros. Después vuelve aquí.'), h('div.row', {}, back(stepTerminal), action('Ya lo agregué, buscar otra vez', () => pickCompany(options.companyId))))
     const rows = users.map((u) => {
       const kept = draft.picked.get(u.userId)
       const pinInput = (placeholder, i) => h('input', { type: 'password', inputMode: 'numeric', autocomplete: 'off', placeholder, maxLength: 12, disabled: !kept, value: kept?.[i] ?? '', attrs: { 'aria-label': `${placeholder} de ${u.name ?? 'usuario'}` } })

@@ -15,18 +15,14 @@ Elige una sección de la lista. En el celular, cada una se abre en su propia pan
 
 ## Crear un cajero
 
-Primero crea el rol, una sola vez:
+1. En **Punto de venta > Administración > Cajeros** pulsa **Agregar**.
+2. Elige a alguien de Recursos Humanos o créalo con su nombre y apellidos.
+3. Elige **Cajero** o **Supervisor**. El supervisor además autoriza descuentos y devoluciones.
+4. En la caja instalada abre **Más > Cajeros > Agregar cajero**, entra con tu cuenta de administrador, elige a la persona y pídele que escriba su PIN.
 
-1. En **Identidad > Roles y permisos** pulsa **Nuevo rol** y llámalo «Cajero».
-2. Abre el rol, busca el módulo de punto de venta y activa: **Acceder a POS**, **Usar terminal POS**, **Ver órdenes POS**, **Crear órdenes POS**, **Registrar pagos POS**, **Ver puesto de caja**, **Cobrar y registrar movimientos en caja**, **Cerrar caja y recibir cortes** y **Registrar movimientos de efectivo**.
-3. Pulsa **Guardar permisos**.
+No necesita correo ni contraseña. Para que deje de usar las cajas, pulsa **Quitar**: se conservan sus ventas y su registro en Recursos Humanos.
 
-Después, por cada persona:
-
-1. En **Identidad > Usuarios** pulsa **Nuevo usuario**, escribe sus datos y elige el rol «Cajero».
-2. En la caja instalada abre **Más > Cajeros > Agregar cajero**, entra con tu cuenta de administrador, elige a la persona y pídele que escriba su PIN.
-
-Para que alguien deje de usar una caja, pulsa **Quitar** en esa misma lista. Si lo desactivas en **Usuarios**, deja de entrar a todas las cajas en cuanto se conecten a internet. Sus ventas se conservan.
+Para cobrar desde la web o desde **Cajas por enlace**, la persona sigue necesitando un usuario de Runly.
 
 ## Antes de comprar una terminal
 

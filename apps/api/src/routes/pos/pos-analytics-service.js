@@ -3,6 +3,7 @@
 // details cannot drift. Money is PostgreSQL numeric -> text -> Decimal; never a binary float.
 import { Prisma } from '@prisma/client';
 import { decimal } from './pos-contracts.js';
+import { createPosPeople, personNameSql } from '../../services/pos-people.js';
 import { PosServiceError } from './service-helpers.js';
 
 const { sql, join, raw, empty } = Prisma;
@@ -62,6 +63,7 @@ export function parseFilters(query = {}, { today = new Date().toLocaleDateString
 
 // scopeProvider: an Edge reports its own authority and pending upstream work instead of the central inbox.
 export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
+  const people = createPosPeople({ prisma });
   // Visibility: without `all` the actor only sees their own operations (aggregates, lists, details, exports alike).
   const ownOnly = (scope) => (scope.all ? empty : sql` AND operator_id = ${scope.actorId}::uuid`);
 
@@ -180,13 +182,14 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
   async function names(companyId, rows, key, table, column) {
     const ids = [...new Set(rows.map((r) => r[key]).filter((v) => v && UUID.test(v)))];
     if (!ids.length) return new Map();
-    const found = await prisma.$queryRaw(sql`SELECT id::text AS id, ${raw(column)} AS name FROM ${raw(table)} WHERE id IN (${join(ids.map((i) => sql`${i}::uuid`))})${table === 'user_profile' ? empty : sql` AND company_id = ${companyId}::uuid`}`);
+    const found = await prisma.$queryRaw(sql`SELECT id::text AS id, ${raw(column)} AS name FROM ${raw(table)} WHERE id IN (${join(ids.map((i) => sql`${i}::uuid`))}) AND company_id = ${companyId}::uuid`);
     return new Map(found.map((r) => [r.id, r.name]));
   }
   async function labelRows(companyId, group, rows) {
-    const lookup = group === 'brand' ? null : { outlet: ['pos_outlet', 'name'], terminal: ['pos_terminal', 'name'], operator: ['user_profile', 'display_name'], category: ['catalog_category', 'name'] }[group];
-    if (!lookup) return group === 'brand' ? rows.map((r) => ({ ...r, label: r.key === 'none' ? 'Sin marca' : r.key })) : rows;
-    const map = await names(companyId, rows, 'key', lookup[0], lookup[1]);
+    const lookup = group === 'brand' ? null : { outlet: ['pos_outlet', 'name'], terminal: ['pos_terminal', 'name'], category: ['catalog_category', 'name'] }[group];
+    if (group !== 'operator' && !lookup) return group === 'brand' ? rows.map((r) => ({ ...r, label: r.key === 'none' ? 'Sin marca' : r.key })) : rows;
+    const map = group === 'operator' ? await people.personNames(companyId, rows.map((r) => r.key).filter((k) => UUID.test(k ?? '')))
+      : await names(companyId, rows, 'key', lookup[0], lookup[1]);
     return rows.map((r) => ({ ...r, label: map.get(r.key) ?? (r.key === 'none' ? (group === 'brand' ? 'Sin marca' : 'Sin asignar') : r.key) }));
   }
 
@@ -326,7 +329,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     const f = parseFilters(rawFilters);
     const limit = listOpts.limit ?? f.pageSize, offset = listOpts.limit ? 0 : (f.page - 1) * f.pageSize;
     const rows = await prisma.$queryRaw(sql`
-      SELECT o.id::text AS id, o.order_number, ${FOLIO} AS folio, o.paid_at, ou.name AS outlet, t.name AS terminal, u.display_name AS operator,
+      SELECT o.id::text AS id, o.order_number, ${FOLIO} AS folio, o.paid_at, ou.name AS outlet, t.name AS terminal, ${personNameSql(sql`o.created_by_id`, companyId)} AS operator,
              o.sales_channel::text AS channel, o.source, o.status::text AS status, o.currency,
              o.total_amount::text AS total, o.tax_amount::text AS tax,
              COALESCE((SELECT SUM(discount_amount) FROM pos_order_line d WHERE d.order_id = o.id AND NOT d.voided),0)::text AS discount,
@@ -334,7 +337,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
                        AND NOT EXISTS (SELECT 1 FROM pos_sale_cancellation c WHERE c.refund_id = r.id)),0)::text AS returned,
              (SELECT c.created_at FROM pos_sale_cancellation c WHERE c.order_id = o.id) AS cancelled_at,
              COUNT(*) OVER()::int AS n
-      FROM pos_order o JOIN pos_outlet ou ON ou.id = o.outlet_id LEFT JOIN pos_terminal t ON t.id = o.terminal_id LEFT JOIN user_profile u ON u.id = o.created_by_id
+      FROM pos_order o JOIN pos_outlet ou ON ou.id = o.outlet_id LEFT JOIN pos_terminal t ON t.id = o.terminal_id
       WHERE o.status IN ('PAID','REFUNDED') AND ${orderWhere(companyId, f, scope, 'o.paid_at')}
       ORDER BY ${orderBy(listOpts.query ?? {}, { paidAt: 'o.paid_at', total: 'o.total_amount', number: 'o.order_number' }, 'o.paid_at')}, o.id DESC
       LIMIT ${limit} OFFSET ${offset}`);
@@ -371,7 +374,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     const isCancel = kind === 'CANCEL';
     const rows = await prisma.$queryRaw(sql`
       SELECT r.id::text AS id, r.created_at, r.reason, r.reason_code, r.folio_text AS refund_folio, ${FOLIO} AS sale_folio, o.id::text AS order_id, o.order_number,
-             o.paid_at AS sale_at, ou.name AS outlet, t.name AS terminal, so.display_name AS sale_operator, ro.display_name AS document_operator,
+             o.paid_at AS sale_at, ou.name AS outlet, t.name AS terminal, ${personNameSql(sql`o.created_by_id`, companyId)} AS sale_operator, ${personNameSql(sql`r.created_by_id`, companyId)} AS document_operator,
              r.amount::text AS amount,
              COALESCE((SELECT SUM(rl.tax_amount) FROM pos_refund_line rl WHERE rl.refund_id = r.id),0)::text AS tax,
              (SELECT jsonb_object_agg(unit, q) FROM (SELECT l.quantity_unit AS unit, SUM(rl.quantity)::text AS q FROM pos_refund_line rl
@@ -380,7 +383,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
                AND l.quantity <> COALESCE((SELECT rl.quantity FROM pos_refund_line rl WHERE rl.refund_id = r.id AND rl.order_line_id = l.id),0)) AS is_total,
              COUNT(*) OVER()::int AS n
       FROM pos_refund r JOIN pos_order o ON o.id = r.order_id JOIN pos_outlet ou ON ou.id = o.outlet_id
-      LEFT JOIN pos_terminal t ON t.id = o.terminal_id LEFT JOIN user_profile so ON so.id = o.created_by_id LEFT JOIN user_profile ro ON ro.id = r.created_by_id
+      LEFT JOIN pos_terminal t ON t.id = o.terminal_id
       WHERE EXISTS (SELECT 1 FROM pos_refund_line x WHERE x.refund_id = r.id)
         AND ${isCancel ? sql`EXISTS` : sql`NOT EXISTS`} (SELECT 1 FROM pos_sale_cancellation c WHERE c.refund_id = r.id)
         AND ${orderWhere(companyId, f, scope, 'r.created_at')}
@@ -407,7 +410,7 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     if (f.operatorId) parts.push(sql`s.opened_by_id = ${f.operatorId}::uuid`);
     if (!scope.all) parts.push(sql`s.opened_by_id = ${scope.actorId}::uuid`);
     const rows = await prisma.$queryRaw(sql`
-      SELECT s.id::text AS id, s.status::text AS status, s.opened_at, s.closed_at, ou.name AS outlet, t.name AS terminal, uo.display_name AS opened_by, uc.display_name AS closed_by,
+      SELECT s.id::text AS id, s.status::text AS status, s.opened_at, s.closed_at, ou.name AS outlet, t.name AS terminal, ${personNameSql(sql`s.opened_by_id`, companyId)} AS opened_by, ${personNameSql(sql`s.closed_by_id`, companyId)} AS closed_by,
              s.opening_cash_amount::text AS opening, s.expected_cash_amount::text AS stored_expected, s.counted_cash_amount::text AS counted, s.difference_amount::text AS difference,
              COALESCE(p.cash,0)::text AS cash_sales, COALESCE(p.other,0)::text AS other_sales,
              COALESCE(m.cash_in,0)::text AS cash_in, COALESCE(m.cash_out,0)::text AS cash_out, COALESCE(m.deliveries,0)::text AS deliveries, COALESCE(m.refund_out,0)::text AS refund_out,
@@ -415,7 +418,6 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
              COALESCE(rf.cancel_total,0)::text AS cancelled_total, COALESCE(rf.return_total,0)::text AS returned_total,
              COUNT(*) OVER()::int AS n
       FROM pos_session s JOIN pos_outlet ou ON ou.id = s.outlet_id JOIN pos_terminal t ON t.id = s.terminal_id
-      LEFT JOIN user_profile uo ON uo.id = s.opened_by_id LEFT JOIN user_profile uc ON uc.id = s.closed_by_id
       LEFT JOIN LATERAL (SELECT SUM(pp.amount) FILTER (WHERE pm.kind = 'CASH') AS cash, SUM(pp.amount) FILTER (WHERE pm.kind <> 'CASH') AS other
                          FROM pos_payment pp JOIN pos_payment_method pm ON pm.id = pp.payment_method_id WHERE pp.session_id = s.id AND pp.status = 'CAPTURED') p ON true
       LEFT JOIN LATERAL (SELECT SUM(amount) FILTER (WHERE kind='IN') AS cash_in, SUM(amount) FILTER (WHERE kind='OUT') AS cash_out,
@@ -517,9 +519,9 @@ export function createPosAnalyticsService({ prisma, scopeProvider = null }) {
     const base = sql`
       -- catalog_stock_movement.created_at is TIMESTAMPTZ (unlike the naive timestamps of pos_order): one conversion, not two.
       w AS (SELECT sm.id, sm.created_at, sm.created_at AT TIME ZONE COALESCE(NULLIF(ou.timezone,''), ${DEFAULT_TZ}) AS local_at, sm.outlet_id, ou.name AS outlet, sm.product_id, p.name AS product, p.sku, p.brand, p.category_id,
-                   p.quantity_unit AS unit, (-sm.quantity_delta) AS qty, sm.reason AS code, sm.note, up.display_name AS who
+                   p.quantity_unit AS unit, (-sm.quantity_delta) AS qty, sm.reason AS code, sm.note, ${personNameSql(sql`sm.user_id`, companyId)} AS who
                    ${scope.costs ? sql`, cst.unit_cost AS unit_cost, (-sm.quantity_delta) * cst.unit_cost AS value` : sql`, NULL::numeric AS unit_cost, NULL::numeric AS value`}
-            FROM catalog_stock_movement sm JOIN catalog_product p ON p.id = sm.product_id LEFT JOIN pos_outlet ou ON ou.id = sm.outlet_id LEFT JOIN user_profile up ON up.id = sm.user_id ${costJoin}
+            FROM catalog_stock_movement sm JOIN catalog_product p ON p.id = sm.product_id LEFT JOIN pos_outlet ou ON ou.id = sm.outlet_id ${costJoin}
             WHERE sm.company_id = ${companyId}::uuid AND sm.source_type = 'WASTE' AND sm.created_at >= ${new Date(`${addDays(f.from, -1)}T00:00:00Z`)} AND sm.created_at < ${new Date(`${addDays(f.to, 2)}T00:00:00Z`)})`;
     const cond = [sql`local_at >= ${f.from}::date AND local_at < (${f.to}::date + 1)`];
     if (f.outletId) cond.push(sql`outlet_id = ${f.outletId}::uuid`);

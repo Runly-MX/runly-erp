@@ -18,7 +18,7 @@
       users.length > 1 ? named(btn('Quitar', go(() => remove(u))), u) : null)
     d.append(h('div.dialog-in', {},
       h('header', {}, h('span.dialog-ic', {}, icon('users', 22)), h('div', {}, h('h2', {}, 'Cajeros'), h('p', {}, 'Quién puede entrar a esta caja')), h('button.iconbtn', { type: 'button', onclick: () => d.close(), attrs: { 'aria-label': 'Cerrar' } }, icon('x'))),
-      h('div.dialog-body', {}, h('ul.config-list', { id: 'peopleList' }, users.map(row)), h('p.sub', {}, 'Si alguien todavía no existe en Runly, créalo primero en la web: Identidad > Usuarios.')),
+      h('div.dialog-body', {}, h('ul.config-list', { id: 'peopleList' }, users.map(row)), h('p.sub', {}, 'Si alguien todavía no aparece, agrégalo primero en Runly: Punto de venta > Administración > Cajeros.')),
       h('footer', {}, btn('Cerrar', () => d.close()), btn('Agregar cajero', go(find), { kind: 'primary' }))))
     d.onclose = () => d.remove()
     document.getElementById('app').append(d); d.showModal()
@@ -51,7 +51,7 @@
 
   function remove(u) {
     const a = A.account()
-    A.dialog({ ic: 'user-minus', title: `Quitar a ${u.name ?? 'esta persona'}`, text: 'Dejará de entrar a esta caja. Sus ventas se conservan y su usuario sigue en Runly.', body: [a.user.node, a.pass.node], action: 'Quitar de esta caja', submit: async () => {
+    A.dialog({ ic: 'user-minus', title: `Quitar a ${u.name ?? 'esta persona'}`, text: 'Dejará de entrar a esta caja. Sus ventas se conservan y sigue en Runly.', body: [a.user.node, a.pass.node], action: 'Quitar de esta caja', submit: async () => {
       await invoke('identity_people', { identifier: a.user.input.value.trim(), password: a.pass.input.value, remove: u.userId })
       a.pass.input.value = ''
       done()

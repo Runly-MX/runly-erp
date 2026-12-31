@@ -3,7 +3,7 @@ import { Button, StatusPill } from '@runly/ui'
 
 // One line of an administration list: the whole row opens it. Only what is off carries a mark; "active" is the normal state.
 // extra: a second control beside the row (never inside it). onRemove: the row can be deleted.
-export default function AdminRow({ icon: Icon, title, detail, enabled = true, onOpen, label, extra, onRemove }) {
+export default function AdminRow({ icon: Icon, title, detail, enabled = true, onOpen, label, extra, onRemove, removeLabel = 'Eliminar' }) {
   return (
     <li className="flex items-center gap-1">
       <button type="button" onClick={onOpen} aria-label={label}
@@ -17,7 +17,7 @@ export default function AdminRow({ icon: Icon, title, detail, enabled = true, on
         {!extra && !onRemove && <ChevronRight className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />}
       </button>
       {extra}
-      {onRemove && <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label={`Eliminar ${title}`} title="Eliminar" className="shrink-0 text-[hsl(var(--muted-foreground))] hover:text-destructive"><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>}
+      {onRemove && <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label={`${removeLabel} ${title}`} title={removeLabel} className="shrink-0 text-[hsl(var(--muted-foreground))] hover:text-destructive"><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>}
     </li>
   )
 }

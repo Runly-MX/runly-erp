@@ -5,6 +5,7 @@
 // sale from today's catalog: amounts, taxes and folio are the device's, verified (envelope hash, totals, receipt hash).
 // Every answer is an ack signed by the instance key, bound to the operation id, entity id, content hash and state.
 import { createHash } from 'node:crypto';
+import { auditOperator } from '../../services/pos-people.js';
 import { createEdgeCommercialEvents } from '../../edge/edge-commercial-events.js';
 import { validateEnvelopeV2, canonicalJson } from '@runly/local-identity';
 import { CommerceError, amount, decimal, sum } from './pos-contracts.js';
@@ -432,7 +433,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     }
     if (quote) {
       await tx.posQuote.updateMany({ where: { id: quote.id, status: { in: ['DRAFT', 'SENT'] } }, data: { status: 'CONVERTED', convertedOrderId: order.id } });
-      await tx.auditLog.create({ data: { companyId, actorId: p.operatorId, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: quote.id, action: 'pos.quote.convert', metadata: { orderId: order.id, deviceId: device.id } } });
+      await auditOperator(tx, { companyId, actorId: p.operatorId, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: quote.id, action: 'pos.quote.convert', metadata: { orderId: order.id, deviceId: device.id } });
     }
     const methodOf = new Map([['CASH', cash], ['CARD', card]]);
     for (const kind of new Set(p.payments.map((x) => x.method).filter((m) => ONLINE_TENDERS.includes(m)))) {

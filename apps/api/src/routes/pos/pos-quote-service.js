@@ -2,6 +2,7 @@
 // today's rules, the difference is reported). A layaway is an ordinary open order with customer terms: its advances are ordinary
 // payments (never new sales), it settles when the order is paid and cancelling it requires the advances to be refunded first.
 import { Prisma } from '@prisma/client';
+import { auditOperator } from '../../services/pos-people.js';
 import { CommerceError, amount, decimal, lineTotals } from './pos-contracts.js';
 import { createCatalogPriceRules } from '../catalog/catalog-price-rules.js';
 import { createPosCommandService } from './pos-command-service.js';
@@ -47,7 +48,7 @@ export function createPosQuoteService({ prisma, recovery }) {
       const last = await tx.posQuote.findFirst({ where: { companyId }, orderBy: { number: 'desc' }, select: { number: true } });
       const q = await tx.posQuote.create({ data: { companyId, outletId, contactId, number: (last?.number ?? 0) + 1, status: 'DRAFT', validUntil: new Date(Date.now() + days * 86_400_000), currency: settings?.currency ?? products[0]?.currency ?? 'MXN',
         lines: priced, totalAmount: amount(total), note: body.note ?? null, createdById: actorId ?? null } });
-      await tx.auditLog.create({ data: { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: q.id, action: 'pos.quote.create', metadata: { number: q.number, total: amount(total) } } });
+      await auditOperator(tx, { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: q.id, action: 'pos.quote.create', metadata: { number: q.number, total: amount(total) } });
       return view(q);
     });
   }
@@ -57,7 +58,7 @@ export function createPosQuoteService({ prisma, recovery }) {
     if (!q) throw bad('NOT_FOUND', 'Cotización no encontrada.', 404);
     if (['CONVERTED', 'CANCELLED'].includes(q.status)) throw bad('INVALID_TRANSITION', 'La cotización ya no admite cambios.');
     const row = await prisma.posQuote.update({ where: { id: q.id }, data: { status } });
-    await prisma.auditLog.create({ data: { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: q.id, action: `pos.quote.${status.toLowerCase()}` } });
+    await auditOperator(prisma, { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: q.id, action: `pos.quote.${status.toLowerCase()}` });
     return view(row);
   }
   // Idempotent: the same quote always maps to the same order (keys derive from the quote id).
@@ -100,7 +101,7 @@ export function createPosQuoteService({ prisma, recovery }) {
     const fresh = await priceQuote(companyId, q.outletId, q.lines);
     const days = Math.min(90, Math.max(1, Number.parseInt(body.validDays, 10) || 15));
     const row = await prisma.posQuote.update({ where: { id: q.id }, data: { lines: fresh.lines, totalAmount: amount(fresh.total), validUntil: new Date(Date.now() + days * 86_400_000), status: 'DRAFT' } });
-    await prisma.auditLog.create({ data: { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: q.id, action: 'pos.quote.refresh', before: { total: decimal(q.totalAmount).toFixed(2) }, after: { total: amount(fresh.total) } } });
+    await auditOperator(prisma, { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_quote', entityId: q.id, action: 'pos.quote.refresh', before: { total: decimal(q.totalAmount).toFixed(2) }, after: { total: amount(fresh.total) } });
     return view(row);
   }
 

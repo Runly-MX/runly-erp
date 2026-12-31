@@ -2,6 +2,7 @@
 // an approved charge to one sale, once. A request without an answer is never repeated as a new charge: it is asked again with
 // its own id, and the provider returns the one it already has.
 import { decryptPassword, encryptPassword } from '../../services/smtp-service.js';
+import { auditOperator } from '../../services/pos-people.js';
 import { CardProviderError, createMercadoPagoPoint, isTestReader } from '../../services/mercado-pago-point.js';
 import { createClipPinpad } from '../../services/clip-pinpad.js';
 import { CommerceError, amount, decimal } from './pos-contracts.js';
@@ -43,7 +44,7 @@ const view = (r) => r && ({ id: r.id, kind: r.kind, state: r.state, amount: amou
 
 export function createPosCardTerminalService({ prisma, providerFor = (o) => PROVIDERS[o.provider].create(o), now = () => Date.now() }) {
   const audit = (db, companyId, actorId, entityType, entityId, action, metadata) =>
-    db.auditLog.create({ data: { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType, entityId, action, metadata } });
+    auditOperator(db, { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType, entityId, action, metadata });
 
   function client(account) {
     if (!account?.enabled || !account.encryptedToken) throw bad('CARD_ACCOUNT_REJECTED', 'La cuenta de esta terminal no está conectada.');

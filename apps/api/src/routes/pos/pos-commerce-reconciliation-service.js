@@ -4,6 +4,7 @@
 // identity and folio conflicts can never be accepted), REJECT (the operation produces no effect, kept as evidence) or
 // add a NOTE. Every decision is a pos_commerce_resolution row (who, when, why, from/to state).
 import { CommerceError } from './pos-contracts.js';
+import { createPosPeople } from '../../services/pos-people.js';
 import { OP_TYPES, REVIEWABLE } from './pos-commerce-import-service.js';
 import { createPosCommandService } from './pos-command-service.js';
 
@@ -36,11 +37,11 @@ export function createPosCommerceReconciliationService({ prisma, importer }) {
     const row = await prisma.posCommerceInbox.findFirst({ where: { id, companyId }, include: { resolutions: { orderBy: { createdAt: 'asc' } } } });
     if (!row) fail('NOT_FOUND', 'Operación no encontrada.', 404);
     const actors = [...new Set(row.resolutions.map((r) => r.actorId))];
-    const names = actors.length ? await prisma.userProfile.findMany({ where: { id: { in: actors } }, select: { id: true, displayName: true } }) : [];
+    const names = await createPosPeople({ prisma }).personNames(companyId, actors);
     const siblings = await prisma.posCommerceInbox.findMany({ where: { companyId, opId: row.opId, id: { not: row.id } }, select: { id: true, state: true, payloadHash: true, receivedAt: true } });
     const device = await prisma.offlineDevice.findFirst({ where: { id: row.deviceId, companyId }, select: { id: true, label: true, status: true, revocationKind: true, revokedAt: true, terminalId: true } });
     return { ...summaryOf(row), payload: row.payload, attachments: row.attachments, payloadHash: row.payloadHash, dependsOn: row.dependsOn, device, siblings,
-      resolutions: row.resolutions.map((r) => ({ ...r, actorName: names.find((n) => n.id === r.actorId)?.displayName ?? null })) };
+      resolutions: row.resolutions.map((r) => ({ ...r, actorName: names.get(r.actorId) ?? null })) };
   }
 
   async function resolve({ companyId, actorId, id, action, note }) {

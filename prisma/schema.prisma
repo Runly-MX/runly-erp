@@ -1310,6 +1310,7 @@ model HrEmployee {
   assignedInvItems InvItem[]       @relation("EmployeeAssignedItems")
   invAssignments   InvAssignment[] @relation("EmployeeInvAssignments")
   invCustodies     InvCustody[]    @relation("EmployeeInvCustodies")
+  posStaff         PosStaff[]
 
   @@unique([companyId, userProfileId])
   @@index([companyId, enabled])
@@ -9011,4 +9012,23 @@ model PosAppDomain {
 
   @@index([companyId])
   @@map("pos_app_domain")
+}
+
+/// Point of Sale people: an HR employee and what they may do on a register. person_id is the operator id a sale stores.
+model PosStaff {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId   String   @db.Uuid @map("company_id")
+  employeeId  String   @db.Uuid @map("employee_id")
+  personId    String   @db.Uuid @map("person_id")
+  role        String
+  enabled     Boolean  @default(true)
+  createdById String?  @db.Uuid @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee HrEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, employeeId])
+  @@unique([companyId, personId])
+  @@map("pos_staff")
 }

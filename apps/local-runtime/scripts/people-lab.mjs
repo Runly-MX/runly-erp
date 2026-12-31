@@ -13,6 +13,7 @@ import { claimLabRoot, releaseLabRoot } from './lab-owner.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
 import { exited } from './lab-window.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { createPosStaffService } from '../../api/src/routes/pos/pos-staff-service.js'
 
 const EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 preflightOrExit(EXE, { kind: 'debug' })
@@ -125,6 +126,24 @@ try {
   const last = await inv('identity_people', { identifier: 'admin@example.test', password: 'lab-pass', remove: supervisor })
   const none = await inv('identity_people', { identifier: 'admin@example.test', password: 'lab-pass', add: B.users.nobody, pin: '735204' })
   step('P5. the last person and someone without permission to sell are refused', /LAST_USER/.test(last.e ?? '') && /USER_NOT_ELIGIBLE/.test(none.e ?? '') && (await here()).length === 1, `${why(last)} ${why(none)}`)
+  // An HR employee without a Runly account, flagged in Punto de venta > Administración > Cajeros.
+  const staff = createPosStaffService({ prisma: B.db })
+  const employee = await B.db.hrEmployee.create({ data: { companyId: co, firstName: 'Lucía', lastName: 'Prueba' } }), PIN6 = '918273'
+  const flagged = (await staff.add({ companyId: co, actorId: supervisor, authUserId: null, body: { role: 'CASHIER', employeeId: employee.id } })).staff[0]
+  const offer = (await inv('identity_people', { identifier: 'admin@example.test', password: 'lab-pass' })).v?.users ?? []
+  await openPeople(); await click('Agregar cajero'); await until(() => dlg().getByLabel('Contraseña').isVisible()); await account(); await click('Buscar personas')
+  await until(() => dlg().getByLabel('PIN nuevo').isVisible()); await dlg().locator('select').selectOption(employee.id)
+  await dlg().getByLabel('PIN nuevo').fill(PIN6); await dlg().getByLabel('Repite el PIN').fill(PIN6); await shot('5-rh'); await click('Agregar a esta caja')
+  await until(async () => (await here()).includes(employee.id)); await until(() => page.isVisible('#peopleList')); await click('Cerrar')
+  PIN[employee.id] = PIN6
+  const hired = await enter(employee.id), s6 = await sell(sku); await sync(); const d6 = await status()
+  const sold = await B.db.posOrder.findFirst({ where: { companyId: co, createdById: employee.id } })
+  step('P6. an HR employee with no Runly account is offered instead of every user, enters with a PIN and sells; the sale arrives in their name',
+    flagged?.active && offer.some((u) => u.userId === employee.id && u.name === 'Lucía Prueba') && !offer.some((u) => u.userId === cashier) && hired.ok && s6.ok && !!sold && d6.pending === 0 && d6.reconcile === 0,
+    `offer=${offer.map((u) => u.name)} login=${why(hired)} sale=${why(s6)} ${JSON.stringify(d6)}`)
+  await B.db.hrEmployee.update({ where: { id: employee.id }, data: { status: 'inactive' } }); await sync()
+  const fired = await inv('identity_login', { userId: employee.id, pin: PIN6 })
+  step('P7. inactive in HR: the register stops accepting their PIN at the next sync', !(await here()).includes(employee.id) && !fired.ok, why(fired))
 } catch (e) { failed = true; console.error('LAB ERROR', e); await page?.screenshot({ path: join(SHOTS, 'error.png') }).catch(() => {}) } finally {
   await kill().catch(() => {})
   await B.stop().catch(() => {})

@@ -9,6 +9,7 @@ import {
 import { generateKeyPair, privateKeyFromPkcs8, rawPublicKey, signerFor, verifyB64 } from '@runly/local-identity/node'
 import { printPolicyClaim } from '../routes/pos/pos-print-policy-service.js'
 import { resolveCompanyPermissions, hasCompanyPermission } from '../lib/company-scoped-permissions.js'
+import { createPosPeople } from './pos-people.js'
 
 const KEYS_CONFIG = 'offline_signing_keys'
 // F03-A: signed trust updates (rotation/retirement by the recovery authority). Public, signed documents: a database
@@ -210,17 +211,22 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     return { kid }
   }
 
-  // Current users and their capabilities: a user who left the company or lost the permission drops out.
+  const people = createPosPeople({ prisma })
+
+  // Current people and their capabilities: permissions of a member plus the POS staff role (no account needed). Whoever
+  // lost both drops out.
   async function grantUsers(companyId, requested, capabilities) {
     const users = []
+    const staff = new Map((await people.staffFor(companyId, requested.map((r) => r.userId))).map((s) => [s.personId, s]))
     for (const { userId } of requested) {
       const profile = await prisma.userProfile.findUnique({ where: { id: userId }, select: { id: true, displayName: true, isBot: true, enabled: true } })
-      if (!profile || profile.isBot || !profile.enabled) continue
-      const perms = await resolveCompanyPermissions({ prisma, profileId: userId, companyId })
-      const member = await prisma.membership.findFirst({ where: { userId, companyId, enabled: true }, select: { id: true } })
-      if (!member) continue
-      const caps = capabilities.filter((cap) => CAPABILITY_PERMISSION[cap] === null || (CAPABILITY_PERMISSION[cap] && hasCompanyPermission(perms, CAPABILITY_PERMISSION[cap])))
-      if (caps.length) users.push({ userId, name: profile.displayName ?? null, capabilities: caps })
+      if (profile && (profile.isBot || !profile.enabled)) continue
+      const person = staff.get(userId)
+      const member = profile && await prisma.membership.findFirst({ where: { userId, companyId, enabled: true }, select: { id: true } })
+      const perms = member ? await resolveCompanyPermissions({ prisma, profileId: userId, companyId }) : null
+      const caps = capabilities.filter((cap) => person?.capabilities.includes(cap)
+        || (member && (CAPABILITY_PERMISSION[cap] === null || (CAPABILITY_PERMISSION[cap] && hasCompanyPermission(perms, CAPABILITY_PERMISSION[cap])))))
+      if (caps.length) users.push({ userId, name: profile?.displayName ?? person?.name ?? null, capabilities: caps })
     }
     return users
   }
@@ -402,13 +408,16 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     const app = findApp(appId)
     if (!app) throw new OfflineDeviceError('Aplicación desconocida.', 400, 'UNKNOWN_APP')
     const capabilities = offlineCapabilities(app)
-    const [outlets, terminals, series, members] = await Promise.all([
+    const [outlets, terminals, series, members, staff] = await Promise.all([
       prisma.posOutlet.findMany({ where: { companyId, enabled: true }, select: { id: true, name: true }, orderBy: { name: 'asc' }, take: 200 }),
       prisma.posTerminal.findMany({ where: { companyId, enabled: true }, select: { id: true, name: true, outletId: true }, orderBy: { name: 'asc' }, take: 500 }),
       prisma.posReceiptSeries.findMany({ where: { companyId, issuer: 'DEVICE', status: 'ACTIVE' }, select: { terminalId: true, code: true } }),
       prisma.membership.findMany({ where: { companyId, enabled: true }, select: { userId: true }, take: 300 }),
+      people.staffFor(companyId),
     ])
-    const users = await grantUsers(companyId, members.map((m) => ({ userId: m.userId })), capabilities)
+    // A company with POS staff offers them (and whoever is connecting); otherwise every eligible user.
+    const offered = staff.length ? [...new Set([...staff.map((s) => s.personId), actorId])] : members.map((m) => m.userId)
+    const users = await grantUsers(companyId, offered.map((userId) => ({ userId })), capabilities)
     return { companies, outlets, terminals: terminals.map((t) => ({ ...t, deviceSeries: series.find((s) => s.terminalId === t.id)?.code ?? null })), users, capabilities }
   }
 

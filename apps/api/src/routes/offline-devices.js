@@ -13,7 +13,7 @@ import { createPosCustomerService } from './pos/pos-customer-service.js'
 import { createPosPaymentReviewService } from './pos/pos-payment-review-service.js'
 import { createPosCardTerminalService } from './pos/pos-card-terminal-service.js'
 import { createPosQuoteService } from './pos/pos-quote-service.js'
-import { resolveCompanyPermissions, hasCompanyPermission } from '../lib/company-scoped-permissions.js'
+import { createPosPeople } from '../services/pos-people.js'
 
 // F01-C device provisioning. Every route needs a signed-in user and a resolved company; the service checks
 // identity.devices.* (or, for renewal, that the caller is a user of the device's grant).
@@ -215,10 +215,11 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
   // ---- AirFlow closure D1/D2: online-only tenders. The device proof covers the body (operator included); the central still
   // checks that operator's permission and that the company has the method enabled. An Edge never mounts these paths.
   const customers = createPosCustomerService({ prisma })
+  const people = createPosPeople({ prisma })
   const reviews = createPosPaymentReviewService({ prisma })
   const tenderGate = async (device, operatorId, kind) => {
     if (!/^[0-9a-f-]{36}$/i.test(operatorId ?? '')) throw new OfflineDeviceError('Operador inválido.', 400, 'VALIDATION_ERROR')
-    if (!hasCompanyPermission(await resolveCompanyPermissions({ prisma, profileId: operatorId, companyId: device.companyId }), 'pos.payments.create')) throw new OfflineDeviceError('El operador no puede cobrar con este método.', 403, 'CAPABILITY_DENIED')
+    if (!await people.may(device.companyId, operatorId, 'pos.sale.create', 'pos.payments.create')) throw new OfflineDeviceError('El operador no puede cobrar con este método.', 403, 'CAPABILITY_DENIED')
     if (!await prisma.posPaymentMethod.findFirst({ where: { companyId: device.companyId, kind, enabled: true }, select: { id: true } })) throw new OfflineDeviceError('La empresa no tiene activo este método de pago.', 409, 'METHOD_DISABLED')
   }
   const signedRoute = (path, fn) => app.post(path, async (c) => {
@@ -255,7 +256,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
   // Returns the money to the card; the register then records its refund with the code this gives back.
   signedRoute('/offline-devices/sync/card-refund', async (device, b) => {
     if (!/^[0-9a-f-]{36}$/i.test(b.operatorId ?? '') || !/^[A-Z0-9]{4,12}$/.test(b.authCode ?? '') || !/^\d{1,10}(\.\d{1,2})?$/.test(b.amount ?? '')) throw new OfflineDeviceError('Devolución inválida.', 400, 'VALIDATION_ERROR')
-    if (!hasCompanyPermission(await resolveCompanyPermissions({ prisma, profileId: b.operatorId, companyId: device.companyId }), 'pos.refunds.create')) throw new OfflineDeviceError('El operador no puede devolver.', 403, 'CAPABILITY_DENIED')
+    if (!await people.may(device.companyId, b.operatorId, 'pos.return.create', 'pos.refunds.create')) throw new OfflineDeviceError('El operador no puede devolver.', 403, 'CAPABILITY_DENIED')
     return { refund: await cards.refund({ companyId: device.companyId, actorId: b.operatorId, where: { deviceId: device.id, code: b.authCode }, amount: b.amount }) }
   })
   // AirFlow closure D: quotes from the register. The central prices them (historic snapshot) and keeps them; the register
@@ -263,8 +264,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
   const quotes = createPosQuoteService({ prisma, recovery: null })
   const quoteGate = async (device, operatorId) => {
     if (!/^[0-9a-f-]{36}$/i.test(operatorId ?? '')) throw new OfflineDeviceError('Operador inválido.', 400, 'VALIDATION_ERROR')
-    const perms = await resolveCompanyPermissions({ prisma, profileId: operatorId, companyId: device.companyId })
-    if (!['pos.orders.create', 'pos.caja.operate'].some((k) => hasCompanyPermission(perms, k))) throw new OfflineDeviceError('El operador no puede cotizar.', 403, 'CAPABILITY_DENIED')
+    if (!await people.may(device.companyId, operatorId, 'pos.sale.create', ['pos.orders.create', 'pos.caja.operate'])) throw new OfflineDeviceError('El operador no puede cotizar.', 403, 'CAPABILITY_DENIED')
   }
   const wire = (v) => ({ ...v, validUntilMs: new Date(v.validUntil).getTime() }) // the register compares integers, never parses dates
   const ownQuote = async (device, id) => {

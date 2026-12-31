@@ -2,6 +2,7 @@
 // decision with their id; a transfer counts as received only after someone other than the requester confirms it against
 // the bank, and a card is settled only when someone matches it with the terminal batch. Runly never decides either.
 import { CommerceError, amount, decimal } from './pos-contracts.js';
+import { auditOperator } from '../../services/pos-people.js';
 
 const bad = (code, message, status = 409) => new CommerceError(code, message, status);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,7 +18,7 @@ const view = (r) => r && ({ id: r.id, kind: r.kind, state: r.state, amount: deci
 
 export function createPosPaymentReviewService({ prisma }) {
   const audit = (db, companyId, actorId, id, action, metadata) =>
-    db.auditLog.create({ data: { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_payment_review', entityId: id, action, metadata } });
+    auditOperator(db, { companyId, actorId: actorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_payment_review', entityId: id, action, metadata });
 
   /** Register side: a transfer the customer says they sent. Idempotent per device and charge attempt. */
   async function requestTransfer({ companyId, deviceId, operatorId, attemptId, amount: value, reference, bank }) {

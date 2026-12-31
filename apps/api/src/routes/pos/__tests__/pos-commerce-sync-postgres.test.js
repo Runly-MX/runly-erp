@@ -16,6 +16,8 @@ import { createPosCommerceRecoveryService } from '../pos-commerce-recovery-servi
 import { encodeSigned, canonicalJson } from '@runly/local-identity';
 import { createTerminal } from '../__fixtures__/offline-terminal.js';
 import { createPosQuoteService } from '../pos-quote-service.js';
+import { createPosAnalyticsService } from '../pos-analytics-service.js';
+import { toLocalIso } from '@runly/core';
 
 const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
 if (url && (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname) || new URL(url).pathname !== '/commerce_test')) throw new Error('Usa commerce_test local desechable.');
@@ -131,6 +133,27 @@ describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () =>
     assert.deepEqual(again.map((a) => a.state), acks.map((a) => a.state), 'repeated consolidation');
     assert.equal(await db.posOrder.count({ where: { companyId: f.company.id } }), 1);
     assert.equal((await db.posQuote.findUnique({ where: { id: q.id } })).convertedOrderId, order.id);
+  });
+
+  it('a staff operator without a Runly user sells: the sale applies, the audit carries the operator and reports show the name', async () => {
+    const f = await tenant();
+    const employee = await db.hrEmployee.create({ data: { id: randomUUID(), companyId: f.company.id, firstName: 'Ana', lastName: 'Ruiz' } });
+    await db.posStaff.create({ data: { companyId: f.company.id, employeeId: employee.id, personId: employee.id, role: 'CASHIER' } });
+    const quotes = createPosQuoteService({ prisma: db, recovery: null });
+    const q = await quotes.create(f.company.id, employee.id, { outletId: f.outlet.id, lines: [{ productId: f.product.id, quantity: 1 }] });
+    const term = createTerminal({ device: f.device, privateKey: f.keys.privateKey, companyId: f.company.id, outletId: f.outlet.id, terminalId: f.terminal.id, operatorId: employee.id, series: { seriesId: f.series.id, code: f.series.code }, lease: f.lease });
+    term.open('500.00');
+    term.sale([{ ...f.line('1'), pricing: { pinned: 'quote', quoteId: q.id }, ruleDiscount: q.lines[0].discountAmount, discount: q.lines[0].discountAmount }], { quote: q.id });
+    const acks = await services().importer.ingest(f.device, term.ops);
+    assert.deepEqual(acks.map((a) => [a.state, a.reasonCode ?? null]), [['APPLIED', null], ['APPLIED', null]]);
+    const audit = await db.auditLog.findFirst({ where: { companyId: f.company.id, action: 'pos.quote.convert' } });
+    assert.deepEqual([audit.actorId, audit.metadata.operatorId], [null, employee.id]);
+    const day = toLocalIso(new Date());
+    const analytics = createPosAnalyticsService({ prisma: db });
+    const range = { from: day.slice(0, 8) + '01', to: day };
+    assert.equal((await analytics.transactions(f.company.id, range, { all: true })).rows[0].operator, 'Ana Ruiz');
+    assert.equal((await analytics.sales(f.company.id, { ...range, group: 'operator' }, { all: true })).rows[0].label, 'Ana Ruiz');
+    assert.equal((await analytics.cash(f.company.id, range, { all: true })).rows[0].openedBy, 'Ana Ruiz');
   });
 
   it('out-of-order arrival waits for its dependency and applies when it arrives; the close waits for its sales', async () => {

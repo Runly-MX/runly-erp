@@ -1,6 +1,7 @@
 // F05-C customers: profiles on top of Contacts, the credit book (receivables) and the points book. Every balance is a SUM of
 // append-only entries (DB triggers refuse UPDATE/DELETE); a credit charge locks the customer first so two sales cannot both fit the limit.
 import { Prisma } from '@prisma/client';
+import { auditOperator } from '../../services/pos-people.js';
 import { CommerceError, amount, decimal, money } from './pos-contracts.js';
 import { createPosPaymentReviewService } from './pos-payment-review-service.js';
 
@@ -254,7 +255,7 @@ export function createPosCustomerService({ prisma }) {
         pts = p.toNumber();
       }
       const row = await tx.posPaymentReview.create({ data: { companyId, kind: method, state: 'CONFIRMED', deviceId, attemptId, contactId, amount: amount(v), points: pts, requestedById: operatorId, decidedAt: new Date() } });
-      await tx.auditLog.create({ data: { companyId, actorId: operatorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_payment_review', entityId: row.id, action: `pos.${method.toLowerCase()}.hold`, metadata: { contactId, amount: amount(v), points: pts, deviceId } } });
+      await auditOperator(tx, { companyId, actorId: operatorId ?? null, moduleKey: 'runly.pos', entityType: 'pos_payment_review', entityId: row.id, action: `pos.${method.toLowerCase()}.hold`, metadata: { contactId, amount: amount(v), points: pts, deviceId } });
       return holdView(row);
     });
   }

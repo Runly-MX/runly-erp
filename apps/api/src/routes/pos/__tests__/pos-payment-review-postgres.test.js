@@ -42,7 +42,7 @@ describe('AirFlow closure: transfer verification and card reconciliation on Post
   it('an ERP transfer waits for another person and applies once, only to its own order', async () => {
     const [companyId, cashier, supervisor, orderId, otherOrder] = [await company(), await person(), await person(), await uuid(), await uuid()];
     // The order lookup is the only thing outside the review table; the rest runs on PostgreSQL.
-    const erp = createPosPaymentReviewService({ prisma: { posOrder: { findFirst: async ({ where }) => ({ id: where.id, status: 'OPEN' }) }, posPaymentReview: db.posPaymentReview, auditLog: db.auditLog } });
+    const erp = createPosPaymentReviewService({ prisma: { posOrder: { findFirst: async ({ where }) => ({ id: where.id, status: 'OPEN' }) }, posPaymentReview: db.posPaymentReview, auditLog: db.auditLog, userProfile: db.userProfile } });
     const req = await erp.requestErpTransfer({ companyId, actorId: cashier, orderId, amount: '320.00', reference: 'SPEI 445566' });
     assert.equal(req.state, 'PENDING');
     assert.equal((await erp.requestErpTransfer({ companyId, actorId: cashier, orderId, amount: '320.00', reference: 'SPEI 445566' })).id, req.id, 'a retry is the same request');
