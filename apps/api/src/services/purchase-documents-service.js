@@ -8,7 +8,7 @@ import { autoCloseCase } from './purchase-case-closure.js'
 import { correctionPlan } from './purchase-corrections-rules.js'
 import { policyCheckFor } from './purchase-case-bundle.js'
 import { inheritFromOrders } from './purchase-relations-service.js'
-import { assertItemsFreeInTx } from './inventory-purchase-uniqueness.js'
+import { assertItemsFreeInTx, liveDocumentIds } from './inventory-purchase-uniqueness.js'
 import {
   DECISION_STATUS, KINDS, MODULE_KEY, PurchasesServiceError, SUPPLIER_SELECT, asDate, asMoney, assertExpected, assertLineCategories, assertSupplier,
   broadcast, cleanText, createApproval, createCase, currency, currentVersion, dateKey, guardedUpdate, invalidTransition, markCaseInProgress, allocateNumber,
@@ -204,9 +204,14 @@ export function createPurchaseDocumentsService({ prisma, broadcaster, workflowSe
 
   // An invoice bills a single order: linking another one replaces the previous link.
   async function linkOrders(tx, { companyId, actorId, invoiceId, orders, inheritItems }) {
-    await tx.entityRelation.deleteMany({
+    const replaced = await tx.entityRelation.findMany({
       where: { companyId, sourceModule: MODULE_KEY, sourceType: 'purchase_invoice', sourceId: invoiceId, targetType: 'purchase_order', relationType: 'BILLED_FROM', targetId: { notIn: orders.map(order => order.id) } },
+      select: { id: true, targetId: true },
     })
+    // Links to cancelled orders stay as history.
+    const live = await liveDocumentIds(tx, companyId, 'PURCHASED_IN', replaced.map(row => row.targetId))
+    const stale = replaced.filter(row => live.has(row.targetId)).map(row => row.id)
+    if (stale.length) await tx.entityRelation.deleteMany({ where: { companyId, id: { in: stale } } })
     for (const order of orders) {
       await relate(tx, { companyId, actorId, sourceType: 'purchase_invoice', sourceId: invoiceId, targetType: 'purchase_order', targetId: order.id, relationType: 'BILLED_FROM' })
     }

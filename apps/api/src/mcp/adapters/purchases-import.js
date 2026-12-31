@@ -5,6 +5,7 @@
 // missing links are added. New documents are created as drafts through the
 // same services the Compras screens use. No payments, receipts or issuing.
 import { z } from 'zod';
+import { orderOfInvoice } from '../../services/purchase-relation-cascade.js';
 import { insist } from '../config.js';
 import { hasCapability } from '../../services/purchases-service.js';
 import { inheritFromOrders } from '../../services/purchase-relations-service.js';
@@ -146,8 +147,8 @@ export function createPurchasesImportAction({ prisma, documents, relations, work
       insist(inBatch || order, 'invalid_proposal', `${row}: la orden ${entry.doc.orderNumber} no existe; agrégala al lote con kind "order".`);
       entry.order = { id: order?.id ?? null, number: order?.number ?? inBatch.doc.number, batchIndex: inBatch && !inBatch.existing ? inBatch.index : null };
       if (entry.existing) {
-        const billed = await prisma.entityRelation.findFirst({ where: { companyId, sourceModule: 'runly.purchases', sourceType: 'purchase_invoice', sourceId: entry.existing.id, targetType: 'purchase_order', relationType: 'BILLED_FROM' }, select: { targetId: true } });
-        insist(!billed || billed.targetId === entry.order.id, 'invalid_proposal', `${row}: la factura ya está relacionada con otra orden de compra.`, 409);
+        const billed = await orderOfInvoice(prisma, companyId, entry.existing.id);
+        insist(!billed || billed === entry.order.id, 'invalid_proposal', `${row}: la factura ya está relacionada con otra orden de compra.`, 409);
         entry.order.alreadyLinked = Boolean(billed);
         insist(billed || actx.can('purchases.relation.manage'), 'permission_denied', `${row}: no tienes permiso para relacionar documentos de compra.`, 403);
       }

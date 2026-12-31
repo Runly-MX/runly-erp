@@ -12,6 +12,7 @@ Inicio es la pantalla de entrada de Compras.
   - **Vencidas**: facturas por pagar o con pago parcial cuya fecha de vencimiento ya pasó.
   - **Por vencer**: facturas por pagar o con pago parcial que vencen hoy o después, o que no tienen fecha de vencimiento. Una factura vencida nunca aparece aquí, solo en Vencidas.
 - Cada fila muestra el documento, el proveedor, el importe (en facturas, el saldo) y el plazo; "Revisar" abre el documento y "Ver todo" abre la lista completa.
+- "Relaciones por revisar" aparece cuando una factura y una orden parecen ser la misma compra (comparten inventarios, están en el mismo expediente o coinciden en proveedor y total), o cuando ya están relacionadas pero faltan inventarios por tomar la orden. Dice por qué lo sugiere y cuántos inventarios cambiarían. Nada se relaciona sin tu confirmación; "Ocultar" quita la sugerencia solo en este navegador.
 - "Últimos 12 meses" resume lo comprometido en órdenes, lo facturado, el saldo por pagar y las facturas vencidas. Solo ves las cifras de los documentos que puedes consultar.
 - "En proceso por etapa" cuenta los documentos detenidos en cada etapa activa; las que están en cero van al final.
 - "Movimiento reciente", la tendencia de 12 meses y los proveedores con más compra completan la pantalla.

@@ -25,6 +25,7 @@ import { NO_INTERNALS, sanitizeAssistantText, WEB_PROMPT } from "./mirai-prompts
 import { createThinkFilter } from "../../services/ai/ai-stream.js";
 import { startsWithChange, writeBlockedText } from "./mirai-direct-actions.js";
 import { planAction } from "./mirai-action-planner.js";
+import { directPurchaseRead } from "./mirai-direct-reads.js";
 import { LOOK_AT_IMAGE_DEF, lookAtImage, MAX_IMAGES } from "./mirai-vision.js";
 
 const WRITE_TOOLS = new Set(["propose_action", "cancel_proposal"]);
@@ -175,11 +176,14 @@ export function createMiraiHomeTurn({
     // The classifier reads the same filtered history the answer does, never the raw conversation.
     emit({ type: "stage", stage: "understanding" });
     // CIA02: a natural modification request over a record (module unnamed) becomes a proposal: entity by search, one small JSON call, existing validation.
-    const direct = moduleTools?.describeAction && writesEnabled(env)
+    // Fixed purchase questions are answered from the module's own reads, no model call, writes on or off.
+    const read = moduleTools ? await directPurchaseRead({ toolset: moduleTools.toolset, tctx }, userText)
+      .catch((err) => { logAi('mirai.direct_read.failed', { operationId: meter.operation.id, surface: 'home', failure: err?.name }); return null; }) : null;
+    const direct = read ?? (moduleTools?.describeAction && writesEnabled(env)
       ? await planAction({ prisma, env, ctx: tctx, userText, runTool, describeAction: moduleTools.describeAction, ensureConversation: ctx.ensureConversation ?? null,
         propose: (a) => moduleTools.toolset.run("propose_action", a, tctx),
-        callModel: (messages) => callGroqRaw({ task: "mirai_chat", messages, jsonMode: true, maxTokens: 900, reasoningEffort: 'low', signal, meter }) }).catch((err) => { logAi('mirai.planner.failed', { operationId: meter.operation.id, surface: 'home', task: 'mirai_chat', stopReason: reasonOf(err), failure: err?.name }); return null; }) : null;
-    if (direct) toolLog.push({ name: "plan_action", ok: !direct.error || direct.error === "clarify", preexecuted: true });
+        callModel: (messages) => callGroqRaw({ task: "mirai_chat", messages, jsonMode: true, maxTokens: 900, reasoningEffort: 'low', signal, meter }) }).catch((err) => { logAi('mirai.planner.failed', { operationId: meter.operation.id, surface: 'home', task: 'mirai_chat', stopReason: reasonOf(err), failure: err?.name }); return null; }) : null);
+    if (direct) toolLog.push({ name: read ? "direct_read" : "plan_action", ok: !direct.error || direct.error === "clarify", preexecuted: true });
     const c = direct ? { route: "chat", ms: 0, mode: "direct" } : await classifyTurn({ conversationId: null, userText, signal, meter, history: pieces.recent.slice(-4) })
       .catch(err => ({ route: 'chat', mode: 'model', stop: err.stop ?? stopDiagnostic(reasonOf(err)) }));
     // Live in the Home only through Tavily (the query alone); the compound model would re-read the conversation.

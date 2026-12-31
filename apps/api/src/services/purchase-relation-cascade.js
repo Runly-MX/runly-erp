@@ -6,13 +6,29 @@
 import { MODULE_KEY, supplierNames, writeAudit } from './purchases-shared.js'
 import { liveDocumentIds, lockItemLinks } from './inventory-purchase-uniqueness.js'
 
+// The invoice's order is the newest BILLED_FROM to a live order; links to cancelled ones are history.
 export async function orderOfInvoice(client, companyId, invoiceId) {
-  const relation = await client.entityRelation.findFirst({
+  const relations = await client.entityRelation.findMany({
     where: { companyId, sourceModule: MODULE_KEY, sourceType: 'purchase_invoice', sourceId: invoiceId, targetType: 'purchase_order', relationType: 'BILLED_FROM' },
     orderBy: { createdAt: 'desc' },
     select: { targetId: true },
   })
-  return relation?.targetId ?? null
+  if (!relations.length) return null
+  const live = await liveDocumentIds(client, companyId, 'PURCHASED_IN', relations.map(row => row.targetId))
+  return relations.find(row => live.has(row.targetId))?.targetId ?? null
+}
+
+// Ids of invoices with a live order ('invoices') or of orders with a live invoice ('orders').
+// shortcut: callers pass these to NOT IN; fine for tens of thousands, move to NOT EXISTS past that.
+export async function documentsWithCounterpart(client, companyId, kind) {
+  const rows = kind === 'invoices'
+    ? await client.$queryRaw`SELECT DISTINCT r.source_id AS id FROM entity_relation r
+        JOIN purchase_order o ON o.id = r.target_id AND o.company_id = r.company_id AND o.status <> 'CANCELLED'
+        WHERE r.company_id = ${companyId}::uuid AND r.source_module = ${MODULE_KEY} AND r.source_type = 'purchase_invoice' AND r.target_type = 'purchase_order' AND r.relation_type = 'BILLED_FROM'`
+    : await client.$queryRaw`SELECT DISTINCT r.target_id AS id FROM entity_relation r
+        JOIN purchase_invoice i ON i.id = r.source_id AND i.company_id = r.company_id AND i.status <> 'CANCELLED'
+        WHERE r.company_id = ${companyId}::uuid AND r.source_module = ${MODULE_KEY} AND r.source_type = 'purchase_invoice' AND r.target_type = 'purchase_order' AND r.relation_type = 'BILLED_FROM'`
+  return rows.map(row => row.id)
 }
 
 // { id, number, status, supplierName } of the order the invoice bills, or null.

@@ -7,7 +7,7 @@ import { PurchasesServiceError } from '../../services/purchases-shared.js'
 export function createPurchasesRelationsRouter({ requirePermission, services }) {
   const router = new Hono()
   const handle = createHandler('[purchases:relations]')
-  const { workflow, relations, hydrator, inventory } = services
+  const { workflow, relations, hydrator, inventory, gaps } = services
 
   router.get('/purchases/relations/propagation', requirePermission('purchases.relation.read'), c =>
     handle(c, async () => {
@@ -15,6 +15,15 @@ export function createPurchasesRelationsRouter({ requirePermission, services }) 
       const { invoiceId, orderIds } = c.req.query()
       return { data: await relations.propagationPreview(companyOf(c), { invoiceId, orderIds }) }
     }))
+
+  router.get('/purchases/relations/suggestions', requirePermission('purchases.relation.read'), c =>
+    handle(c, async () => ({ data: await gaps.suggestions(companyOf(c), canReadOf(c)) })))
+
+  router.post('/purchases/relations/invoices/preview', requirePermission('purchases.relation.manage'), c =>
+    handle(c, async () => ({ data: await gaps.previewInvoices(companyOf(c), await body(c)) })))
+
+  router.post('/purchases/relations/invoices', requirePermission('purchases.relation.manage'), c =>
+    handle(c, async () => ({ data: await gaps.relateInvoices(companyOf(c), actorId(c), await body(c)) })))
 
   router.get('/purchases/relations', requirePermission('purchases.relation.read'), c =>
     handle(c, async () => {

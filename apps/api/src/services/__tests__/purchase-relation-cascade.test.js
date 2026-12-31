@@ -9,8 +9,7 @@ function fakeTx({ billedFrom = 'o1', orders = [], cancelled = [] }) {
     created,
     purchaseOrder: { findMany: async ({ where }) => where.id.in.filter(id => !cancelled.includes(id)).map(id => ({ id })) },
     entityRelation: {
-      findFirst: async () => (billedFrom ? { targetId: billedFrom } : null),
-      findMany: async () => orders,
+      findMany: async ({ where }) => (where.relationType === 'BILLED_FROM' ? (billedFrom ? [{ targetId: billedFrom }] : []) : orders),
       createMany: async ({ data }) => { created.push(...data); return { count: data.length } },
     },
     auditLog: { create: async () => ({}) },

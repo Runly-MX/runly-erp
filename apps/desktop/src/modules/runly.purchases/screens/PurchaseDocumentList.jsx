@@ -4,13 +4,14 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { Button, DataTable, EmptyState, ErrorState, FilterBar, MobileFiltersSheet, PageHeader, SearchInput, SegmentedControl, Skeleton, ViewModeSwitch, useIsMobile } from '@runly/ui'
 import { useCapabilities, useDocumentList, usePurchasesCan, useViewCounts } from '../hooks/usePurchases.js'
 import { usePurchaseRoute } from '../hooks/usePurchaseRoute.js'
-import { DOCUMENTARY_SECTIONS, LIST_SECTIONS } from '../lib/list-config.js'
+import { DOCUMENTARY_SECTIONS, LIST_SECTIONS, visibleViews } from '../lib/list-config.js'
 import { KINDS, ROOT } from '../lib/purchases-constants.js'
 import { buildColumns } from '../components/DocumentColumns.jsx'
 import { DocumentCard } from '../components/DocumentCard.jsx'
 import { SupplierField } from '../components/SupplierField.jsx'
 import { CaseCreateDialog } from '../components/CaseCreateDialog.jsx'
 import { ReadOnlyNotice } from '../components/ReadOnlyNotice.jsx'
+import { RelationSuggestions } from '../components/RelationSuggestions.jsx'
 
 const PAGE_SIZE = 25
 const VIEW_KEY = 'runly.purchases.documents.view'
@@ -33,7 +34,10 @@ export default function PurchaseDocumentList() {
   const { section, searchParams } = usePurchaseRoute()
   const caps = useCapabilities()
   const baseConfig = LIST_SECTIONS[section] ?? LIST_SECTIONS.orders
-  const config = caps.documentary && DOCUMENTARY_SECTIONS[section] ? { ...baseConfig, ...DOCUMENTARY_SECTIONS[section] } : baseConfig
+  const config = useMemo(() => {
+    const merged = caps.documentary && DOCUMENTARY_SECTIONS[section] ? { ...baseConfig, ...DOCUMENTARY_SECTIONS[section] } : baseConfig
+    return { ...merged, chips: visibleViews(merged.chips, caps.has) }
+  }, [baseConfig, section, caps.documentary, caps.has])
   // ?estado=<chip> opens the list on that view (links from Inicio).
   const urlStatus = searchParams.get('estado')
   const initialStatus = config.chips.some((c) => c.value === urlStatus) ? urlStatus : (config.defaultStatus ?? 'ALL')
@@ -141,6 +145,8 @@ export default function PurchaseDocumentList() {
           {list.isLoading ? 'Cargando...' : `${total} ${total === 1 ? 'documento' : 'documentos'} · más recientes primero`}
         </p>
       </div>
+
+      {section === 'invoices' && status === 'NO_ORDER' ? <RelationSuggestions /> : null}
 
       {list.isError ? (
         <ErrorState title="No se pudo cargar la lista" description={list.error?.message} onRetry={() => list.refetch()} />

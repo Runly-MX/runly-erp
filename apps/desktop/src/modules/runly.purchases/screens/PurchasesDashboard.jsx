@@ -14,6 +14,7 @@ import { StagesPanel } from '../components/dashboard/StagesPanel.jsx'
 import { periodItems, stageItems } from '../components/dashboard/WorkSummary.jsx'
 import { RecentPanel, SpendTrendPanel, SupplierRankingPanel } from '../components/dashboard/DashboardCharts.jsx'
 import { DocumentaryHome } from '../components/dashboard/DocumentaryHome.jsx'
+import { RelationSuggestions } from '../components/RelationSuggestions.jsx'
 
 // Inicio as a board: a row of KPI cards, then a grid of equal-height panels
 // (the work waiting on the user's role beside the stages of the flow; the
@@ -72,6 +73,7 @@ export default function PurchasesDashboard() {
       ) : (
         <>
           <KpiCards label="Resumen de compras" items={kpis} />
+          <RelationSuggestions limit={5} />
           <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
             <AttentionInbox queues={queues} className={WIDE_PANEL} />
             {small.map((render, i) => render(spans[i]))}

@@ -4,6 +4,8 @@
 // signed URL or file bytes: documents are listed by name only, through the files service so restricted files stay hidden.
 import { Prisma } from "@prisma/client";
 import { createFilesService } from "../../services/files-service.js";
+import { orderSummaryOfInvoice } from "../../services/purchase-relation-cascade.js";
+import { documentsByFolio } from "../../services/purchase-relation-gaps.js";
 
 const PAGE = 25;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,7 +25,21 @@ export function createPurchasesMiraiReads({ prisma, filesService = createFilesSe
     return { ids: [rows[0].id] };
   }
   const supplierFilter = (ids) => (ids ? Prisma.sql`AND o.supplier_id = ANY(${ids}::uuid[])` : Prisma.empty);
-  const mustRead = (actx) => (actx.can("purchases.order.read") ? null : { error: "No tienes permiso para consultar ordenes de compra." });
+  const mustRead = (actx) => (actx.can("purchases.order.read") ? null : { error: "No tienes permiso para consultar órdenes de compra." });
+  const noun = { order: "la orden", invoice: "la factura" };
+  // One document by folio (case-insensitive, internal number or documentary reference), or a readable error.
+  async function oneByFolio(companyId, kind, folio) {
+    const rows = await documentsByFolio(prisma, companyId, kind, folio);
+    if (!rows.length) return { error: `No encontré ${noun[kind]} ${folio}.` };
+    if (rows.length > 1) return { error: `Hay ${rows.length} documentos con el folio ${folio}. Ábrelo desde Compras para elegir el correcto.` };
+    return { doc: rows[0] };
+  }
+  const orderWhere = async (args, companyId) => {
+    if (UUID.test(String(args?.orderId ?? ""))) return { where: { id: args.orderId, companyId } };
+    if (!args?.orderNumber) return { error: "Indica orderId o el número de la orden (de purchases_search_documents)." };
+    const found = await oneByFolio(companyId, "order", String(args.orderNumber));
+    return found.error ? found : { where: { id: found.doc.id, companyId } };
+  };
 
   const purchases_order_detail = {
     name: "purchases_order_detail",
@@ -34,21 +50,21 @@ export function createPurchasesMiraiReads({ prisma, filesService = createFilesSe
     },
     async run(args, actx) {
       const denied = mustRead(actx); if (denied) return denied;
-      const where = UUID.test(String(args?.orderId ?? "")) ? { id: args.orderId, companyId: actx.companyId } : args?.orderNumber ? { number: String(args.orderNumber), companyId: actx.companyId } : null;
-      if (!where) return { error: "Indica orderId o el numero de la orden (de purchases_search_documents)." };
+      const target = await orderWhere(args, actx.companyId); if (target.error) return target;
+      const { where } = target;
       const order = await prisma.purchaseOrder.findFirst({ where });
       if (!order) return { error: "No encontre esa orden de compra, o no pertenece a esta empresa." };
       const [lines, receipts, relations, supplier, fileLinks] = await Promise.all([
         prisma.purchaseLine.findMany({ where: { companyId: actx.companyId, ownerType: "PURCHASE_ORDER", ownerId: order.id }, orderBy: { sortOrder: "asc" } }),
         prisma.purchaseReceipt.findMany({ where: { companyId: actx.companyId, orderId: order.id }, orderBy: { receivedAt: "asc" }, select: { id: true, number: true, receivedAt: true, status: true } }),
-        prisma.entityRelation.findMany({ where: { companyId: actx.companyId, sourceType: "purchase_order", sourceId: order.id, targetType: "purchase_invoice" }, select: { targetId: true, relationType: true, origin: true } }),
+        prisma.entityRelation.findMany({ where: { companyId: actx.companyId, sourceType: "purchase_invoice", targetType: "purchase_order", targetId: order.id, relationType: "BILLED_FROM" }, select: { sourceId: true, relationType: true, origin: true } }),
         order.supplierId ? prisma.contact.findFirst({ where: { id: order.supplierId, companyId: actx.companyId }, select: { name: true } }) : null,
         actx.can("files.assets.read") ? prisma.purchaseFile.findMany({ where: { companyId: actx.companyId, ownerType: "PURCHASE_ORDER", ownerId: order.id }, select: { fileAssetId: true }, take: 50 }) : [],
       ]);
       const invoices = relations.length && actx.can("purchases.invoice.read")
-        ? await prisma.purchaseInvoice.findMany({ where: { companyId: actx.companyId, id: { in: relations.map((r) => r.targetId) } }, select: { id: true, number: true, status: true, total: true, paidAmount: true, currency: true } })
+        ? await prisma.purchaseInvoice.findMany({ where: { companyId: actx.companyId, id: { in: relations.map((r) => r.sourceId) } }, select: { id: true, number: true, status: true, total: true, paidAmount: true, currency: true } })
         : [];
-      const origin = new Map(relations.map((r) => [r.targetId, r.origin]));
+      const origin = new Map(relations.map((r) => [r.sourceId, r.origin]));
       let visible = [];
       if (fileLinks.length) {
         const ids = fileLinks.map((f) => f.fileAssetId);
@@ -185,8 +201,8 @@ export function createPurchasesMiraiReads({ prisma, filesService = createFilesSe
     },
     async run(args, actx) {
       const denied = mustRead(actx); if (denied) return denied;
-      const where = UUID.test(String(args?.orderId ?? "")) ? { id: args.orderId, companyId: actx.companyId } : args?.orderNumber ? { number: String(args.orderNumber), companyId: actx.companyId } : null;
-      if (!where) return { error: "Indica orderId o el numero de la orden." };
+      const target = await orderWhere(args, actx.companyId); if (target.error) return target;
+      const { where } = target;
       const order = await prisma.purchaseOrder.findFirst({ where, select: { id: true, number: true } });
       if (!order) return { error: "No encontre esa orden de compra, o no pertenece a esta empresa." };
       const rels = await prisma.entityRelation.findMany({ where: { companyId: actx.companyId, sourceType: "purchase_order", sourceId: order.id, targetType: "inventory_item" }, select: { targetId: true, metadata: true }, take: 500 });
@@ -200,5 +216,38 @@ export function createPurchasesMiraiReads({ prisma, filesService = createFilesSe
     },
   };
 
-  return [purchases_order_detail, purchases_order_items, purchases_pending_delivery, purchases_quantity_issues, purchases_price_history];
+  const purchases_document_links = {
+    name: "purchases_document_links",
+    permission: "purchases.read",
+    definition: {
+      description: "De UNA factura u orden de compra, por folio: la orden que factura (si es factura) y los inventarios que tiene relacionados.",
+      parameters: { type: "object", properties: { kind: { type: "string", enum: ["order", "invoice"] }, number: { type: "string" } }, required: ["kind", "number"] },
+    },
+    async run(args, actx) {
+      const kind = args?.kind === "invoice" ? "invoice" : "order";
+      if (!actx.can(`purchases.${kind}.read`)) return { error: `No tienes permiso para consultar ${kind === "order" ? "órdenes" : "facturas"} de compra.` };
+      const found = await oneByFolio(actx.companyId, kind, String(args?.number ?? "").trim()); if (found.error) return found;
+      const { doc } = found;
+      const out = { documento: { id: doc.id, numero: doc.reference ?? doc.number, estado: doc.status } };
+      if (kind === "invoice" && actx.can("purchases.order.read")) {
+        const order = await orderSummaryOfInvoice(prisma, actx.companyId, doc.id);
+        out.orden = order && { id: order.id, numero: order.number, proveedor: order.supplierName };
+      }
+      if (actx.can("inventory.item.read")) {
+        const rels = await prisma.entityRelation.findMany({
+          where: { companyId: actx.companyId, sourceType: `purchase_${kind}`, sourceId: doc.id, targetType: "inventory_item", relationType: kind === "order" ? "PURCHASED_IN" : "INVOICED_ITEM" },
+          select: { targetId: true },
+        });
+        const where = { companyId: actx.companyId, id: { in: rels.map((r) => r.targetId) }, enabled: true };
+        const [total, items] = rels.length ? await Promise.all([
+          prisma.invItem.count({ where }),
+          prisma.invItem.findMany({ where, select: { id: true, name: true, serialNumber: true, assetTag: true }, orderBy: { name: "asc" }, take: 20 }),
+        ]) : [0, []];
+        out.equipos = { total, lista: items.map((i) => ({ id: i.id, nombre: i.name, serie: i.serialNumber, activo: i.assetTag })) };
+      }
+      return out;
+    },
+  };
+
+  return [purchases_document_links, purchases_order_detail, purchases_order_items, purchases_pending_delivery, purchases_quantity_issues, purchases_price_history];
 }

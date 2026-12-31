@@ -3,8 +3,10 @@
 // the rule the Purchases screens use). Documents are counted, listed and grouped;
 // amounts are not shown here: Purchases separates currencies and the documentary
 // profile has none, so the Home never adds them up. Cancelled documents are left
-// out. "Sin factura" / "sin orden" follow the purchase case, the only link
-// between both documents the module models.
+// out. "Sin factura" / "sin orden" follow the BILLED_FROM relation to a live
+// counterpart, the same rule the Purchases lists use.
+
+import { documentsWithCounterpart } from '../../purchase-relation-cascade.js';
 
 const ORDER_STATUS = {
   DRAFT: 'Borrador', PENDING_APPROVAL: 'Por aprobar', APPROVED: 'Aprobada', ISSUED: 'Emitida',
@@ -19,14 +21,6 @@ const supplierCatalog = { model: 'contact', where: (ctx) => ({ companyId: ctx.co
 const day = (d) => d?.toISOString().slice(0, 10) ?? null; // eslint-disable-line no-restricted-syntax -- @db.Date values
 
 export function createPurchasesSources({ prisma }) {
-  // Cases holding a live document of the other kind ("orders without invoice" = order whose case has none).
-  // shortcut: loads the case ids into a NOT IN list; fine for thousands of cases, move to a NOT EXISTS view past that.
-  const LIVE_CASES = {
-    purchase_invoice: (companyId) => prisma.$queryRaw`SELECT DISTINCT case_id AS id FROM purchase_invoice WHERE company_id = ${companyId}::uuid AND status <> 'CANCELLED'`,
-    purchase_order: (companyId) => prisma.$queryRaw`SELECT DISTINCT case_id AS id FROM purchase_order WHERE company_id = ${companyId}::uuid AND status <> 'CANCELLED'`,
-  };
-  const casesWith = async (table, companyId) => (await LIVE_CASES[table](companyId)).map((r) => r.id);
-
   async function supplierNames(rows) {
     const ids = [...new Set(rows.map((r) => r.supplierId).filter(Boolean))];
     if (!ids.length) return new Map();
@@ -57,7 +51,7 @@ export function createPurchasesSources({ prisma }) {
       status: { label: 'Estado', field: 'status', values: ORDER_STATUS },
       supplierId: { label: 'Proveedor', field: 'supplierId', catalog: 'supplier' },
       open: { label: 'Pendientes', flag: true, where: () => ({ status: { in: ORDER_OPEN } }) },
-      withoutInvoice: { label: 'Sin factura', flag: true, where: async (_, ctx) => ({ caseId: { notIn: await casesWith('purchase_invoice', ctx.companyId) } }) },
+      withoutInvoice: { label: 'Sin factura', flag: true, where: async (_, ctx) => ({ id: { notIn: await documentsWithCounterpart(prisma, ctx.companyId, 'orders') } }) },
     },
     rules: [
       { w: 'sin factura|facturar|facturas', f: { withoutInvoice: true } },
@@ -97,7 +91,7 @@ export function createPurchasesSources({ prisma }) {
       supplierId: { label: 'Proveedor', field: 'supplierId', catalog: 'supplier' },
       open: { label: 'Por pagar', flag: true, where: () => ({ status: { in: INVOICE_OPEN } }) },
       overdue: { label: 'Vencidas', flag: true, where: () => ({ status: { in: INVOICE_OPEN }, dueDate: { lt: new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`) } }) }, // eslint-disable-line no-restricted-syntax -- @db.Date
-      withoutOrder: { label: 'Sin orden de compra', flag: true, where: async (_, ctx) => ({ caseId: { notIn: await casesWith('purchase_order', ctx.companyId) } }) },
+      withoutOrder: { label: 'Sin orden de compra', flag: true, where: async (_, ctx) => ({ id: { notIn: await documentsWithCounterpart(prisma, ctx.companyId, 'invoices') } }) },
     },
     rules: [
       { w: 'sin orden|oc de compra', f: { withoutOrder: true } },

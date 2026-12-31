@@ -4,13 +4,17 @@ import { parseRelateInvoiceOrder, startsWithChange } from '../mirai-direct-actio
 import { planAction } from '../mirai-action-planner.js';
 import { createPurchasesRelationMiraiActions } from '../../purchases/mirai-relation-actions.js';
 
-const pair = { invoiceNumber: '48210', orderNumber: 'ADP-OC-000123' };
+const pair = { invoiceNumbers: ['48210'], orderNumber: 'ADP-OC-000123' };
 
 test('both word orders parse; questions, negations and several documents do not', () => {
   for (const t of ['relacionar orden de compra ADP-OC-000123 con la factura 48210', 'relaciona la factura 48210 con la orden de compra ADP-OC-000123',
     'Relaciona la factura no. 48210 con la OC ADP-OC-000123.']) assert.deepEqual(parseRelateInvoiceOrder(t), pair, t);
   for (const t of ['¿la factura 48210 está relacionada con la orden ADP-OC-000123?', 'desvincula la factura 1 de la orden 2',
-    'relaciona las facturas 1 y 2 con la orden 3', 'relaciona la factura 1 y 2 con la orden 3', 'no relaciones ni vincula la factura 1 con la orden 2']) assert.equal(parseRelateInvoiceOrder(t), null, t);
+    'relaciona la factura 1 con las ordenes 2 y 3', 'relaciona la factura 1 con la orden 2 y 3', 'no relaciones ni vincula la factura 1 con la orden 2']) assert.equal(parseRelateInvoiceOrder(t), null, t);
+  for (const t of ['relaciona las facturas F-1, F-2 y F-3 con la orden OC-9', 'relaciona la orden OC-9 con las facturas F-1, F-2, F-3 y F-1']) {
+    assert.deepEqual(parseRelateInvoiceOrder(t), { invoiceNumbers: ['F-1', 'F-2', 'F-3'], orderNumber: 'OC-9' }, t);
+  }
+  assert.deepEqual(parseRelateInvoiceOrder('vincula la factura F-1 y F-2 con la OC OC-9').invoiceNumbers, ['F-1', 'F-2']);
   assert.ok(startsWithChange('relaciona la factura 1 con la orden 2'));
 });
 
@@ -53,8 +57,18 @@ const doc = (id, number, extra = {}) => ({ id, number, supplierName: 'Prov', ord
 test('prepare: exact folio wins, item counts in the preview', async () => {
   const out = await action({ invoices: [doc('i2', '148210'), doc('i1', '48210')], orders: [doc('o1', 'ADP-OC-000123')], items: ['a', 'b', 'c'], mine: ['b'], others: ['c'] })
     .prepare(pair, { companyId: 'c' });
-  assert.equal(out.input.invoiceId, 'i1');
+  assert.deepEqual(out.input.invoices.map((i) => i.id), ['i1']);
   assert.deepEqual(out.preview.fields.map((f) => f.value), ['48210', 'ADP-OC-000123 · Prov', '1', '1']);
+});
+
+test('several invoices: one unknown folio proposes nothing, a partial run is reported as partial', async () => {
+  const two = { invoiceNumbers: ['48210', 'F-2'], orderNumber: 'ADP-OC-000123' };
+  const out = await action({ invoices: [doc('i1', '48210')], orders: [doc('o1', 'ADP-OC-000123')] }).prepare(two, { companyId: 'c' });
+  assert.equal(out.error, 'No encontré la factura F-2.');
+  const gaps = { relateInvoices: async () => ({ related: [{ id: 'i1' }], failed: [{ id: 'i2', message: 'Está cancelada.' }], linked: 1, skipped: 0 }) };
+  const [relate] = createPurchasesRelationMiraiActions({ prisma: {}, relations: {}, gaps });
+  await assert.rejects(relate.execute({ orderId: 'o1', orderNumber: 'OC-9', invoices: [{ id: 'i1', number: 'F-1' }, { id: 'i2', number: 'F-2' }] }, { companyId: 'c' }),
+    (err) => err.partial?.outcome === 'partial' && /F-2: Está cancelada/.test(err.message));
 });
 
 test('prepare: ambiguous, not found and another order are refused', async () => {

@@ -94,3 +94,12 @@ test('a financial order or invoice can be related with an existing counterpart',
   assert.ok(!getDocumentActions('orders', order, denied).some((a) => a.key === 'relate'))
   assert.ok(!getDocumentActions('orders', { ...order, status: 'CANCELLED' }, on).some((a) => a.key === 'relate'))
 })
+
+test('an invoice whose only order is cancelled can take another one', () => {
+  const on = { has: caps(['purchaseOrders']), can: all }
+  const cancelled = [{ id: 'o1', status: 'CANCELLED' }]
+  assert.ok(getDocumentActions('invoices', { id: 'f1', status: 'PENDING', orders: cancelled }, on).some((a) => a.key === 'relate'))
+  const documentary = { id: 'f2', status: 'REGISTERED', economicMode: 'DOCUMENTARY', allowedActions: ['relate'], orders: cancelled }
+  assert.ok(getDocumentActions('invoices', documentary, on).some((a) => a.key === 'relate'))
+  assert.ok(!getDocumentActions('invoices', { ...documentary, orders: [...cancelled, { id: 'o2', status: 'REGISTERED' }] }, on).some((a) => a.key === 'relate'))
+})

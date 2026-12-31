@@ -33,22 +33,33 @@ export function parseFieldUpdate(text) {
   return null;
 }
 
-// "relaciona la factura 48210 con la orden de compra ADP-OC-1" (either order) -> { invoiceNumber, orderNumber } | null.
+// "relaciona las facturas F-1, F-2 y F-3 con la orden OC-9" (either order) -> { invoiceNumbers, orderNumber } | null.
 const RELATE_VERB = /\b(?:relaciona|relacionar|relacione|relacioname|relacionala|vincula|vincular|vinculame|liga|ligar|asocia|asociar|enlaza|enlazar|une|unir|asigna|asignar)\b/;
 // "no." before a folio means "numero", not a negation.
 const NEGATION = /\bno\b(?!\.\s*[a-z._/-]*\d)/;
-// A folio follows its noun and has a digit; "1 y 2" names several documents, so it matches nothing.
-function foliosAfter(t, noun) {
-  const re = new RegExp(`(?<![\\w./-])${noun}(?=[\\s#:])[\\s:]*(?:(?:con|numero|num\\.|no\\.|folio|#)[\\s:]*)*([a-z0-9._/-]+)(\\s*(?:,|\\by\\b|\\be\\b)\\s*[a-z._/-]*\\d)?`, 'g');
-  return [...t.matchAll(re)].filter((m) => /\d/.test(m[1])).map((m) => (m[2] ? null : m[1].replace(/[._/-]+$/, '').toUpperCase()));
+// A folio follows its noun and has a digit.
+const PREFIX = '(?:(?:con|numero|num\\.|no\\.|folio|#)[\\s:]*)*';
+const FOLIO = '[a-z0-9._/-]*\\d[a-z0-9._/-]*';
+const MORE = `\\s*(?:,\\s*(?:(?:y|e)\\s+)?|\\b(?:y|e)\\s+)(?:la\\s+(?:factura\\s+)?)?${PREFIX}`;
+const MAX_INVOICES = 20;
+const clean = (folio) => folio.replace(/[._/-]+$/, '').toUpperCase();
+function invoiceFolios(t) {
+  const re = new RegExp(`(?<![\\w./-])facturas?(?=[\\s#:])[\\s:]*${PREFIX}(${FOLIO}(?:${MORE}${FOLIO})*)`, 'g');
+  const lists = [...t.matchAll(re)].flatMap((m) => [...m[1].matchAll(new RegExp(`(?:^|${MORE})(${FOLIO})`, 'g'))].map((x) => clean(x[1])));
+  return [...new Set(lists)];
+}
+// Only one order: a second folio after it ("orden 3 y 4") yields null.
+function orderFolios(t) {
+  const re = new RegExp(`(?<![\\w./-])(?:orden(?:\\s+de\\s+compra)?|oc)(?=[\\s#:])[\\s:]*${PREFIX}([a-z0-9._/-]+)(\\s*(?:,|\\by\\b|\\be\\b)\\s*[a-z._/-]*\\d)?`, 'g');
+  return [...t.matchAll(re)].filter((m) => /\d/.test(m[1])).map((m) => (m[2] ? null : clean(m[1])));
 }
 export function parseRelateInvoiceOrder(text) {
   const t = fold(text);
-  if (!RELATE_VERB.test(t) || NEGATION.test(t) || /\b(?:facturas|ordenes)\b/.test(t)) return null;
-  const invoices = foliosAfter(t, 'factura');
-  const orders = foliosAfter(t, '(?:orden(?:\\s+de\\s+compra)?|oc)');
-  if (invoices.length !== 1 || orders.length !== 1 || !invoices[0] || !orders[0]) return null;
-  return { invoiceNumber: invoices[0], orderNumber: orders[0] };
+  if (!RELATE_VERB.test(t) || NEGATION.test(t) || /\bordenes\b/.test(t)) return null;
+  const invoiceNumbers = invoiceFolios(t);
+  const orders = orderFolios(t);
+  if (!invoiceNumbers.length || invoiceNumbers.length > MAX_INVOICES || orders.length !== 1 || !orders[0]) return null;
+  return { invoiceNumbers, orderNumber: orders[0] };
 }
 
 // A request to change something: used so a provider failure never reads like "the summary could not be completed".

@@ -211,6 +211,28 @@ export function useInvalidateRelations() {
   ])
 }
 
+// Invoices and orders that look related but are not yet (no AI: API rules).
+export function useRelationSuggestions(enabled = true) {
+  const token = useToken()
+  return useQuery({
+    queryKey: ['purchases', 'relations', 'suggestions'],
+    queryFn: () => runly.purchases.relationSuggestions(token).then(one),
+    enabled: Boolean(token && enabled),
+    staleTime: 30 * 1000,
+  })
+}
+
+// What relating these invoices with the order would change, before confirming.
+export function useInvoiceRelationPreview({ orderId, invoiceIds }, enabled = true) {
+  const token = useToken()
+  return useQuery({
+    queryKey: ['purchases', 'relations', 'invoices-preview', orderId, invoiceIds],
+    queryFn: () => runly.purchases.previewInvoiceRelations({ orderId, invoiceIds }, token).then(one),
+    enabled: Boolean(token && orderId && invoiceIds.length && enabled),
+    placeholderData: keepPreviousData,
+  })
+}
+
 export function useRelationMutations() {
   const token = useToken()
   const invalidate = useInvalidateRelations()
@@ -233,7 +255,12 @@ export function useRelationMutations() {
     onSuccess: () => { invalidate(); toast.success('Relación eliminada') },
     onError,
   })
-  return { bulk, create, remove }
+  const relateInvoices = useMutation({
+    mutationFn: (data) => runly.purchases.relateInvoices(data, token).then(one),
+    onSuccess: invalidate,
+    onError,
+  })
+  return { bulk, create, remove, relateInvoices }
 }
 
 // { summary: { total, paid, balance, unrecordedLegacy, capabilityEnabled, ... }, payments: [...] }

@@ -76,7 +76,7 @@ export function defaultsFor(kind, { doc, inventoryIds = [], caseId = null, reque
     return {
       ...common, supplierId: doc?.supplierId ?? null, number: doc?.number ?? '', fiscalUuid: doc?.fiscalUuid ?? '',
       issueDate: dateInput(doc?.issueDate) || today(), dueDate: dateInput(doc?.dueDate),
-      orderIds: (doc?.orders ?? []).map((o) => o.id), inheritItems: true,
+      orderIds: (doc?.orders ?? []).filter((o) => o.status !== 'CANCELLED').map((o) => o.id), inheritItems: true,
     }
   }
   return {

@@ -2876,6 +2876,10 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
         deleteRelation: (id, token, options) =>
           send("DELETE", `/purchases/relations/${seg(id)}${toQueryString(options ?? {})}`, undefined, token),
         relationImpact: (id, token) => get(`/purchases/relations/${seg(id)}/impact`, token),
+        relationSuggestions: (token) => get("/purchases/relations/suggestions", token),
+        // data: { orderId, invoiceIds } (1 to 50).
+        previewInvoiceRelations: (data, token) => send("POST", "/purchases/relations/invoices/preview", data, token),
+        relateInvoices: (data, token) => send("POST", "/purchases/relations/invoices", data, token),
         // Individual invoice payments; data: { amount, paidAt, method, reference, idempotencyKey, expectedUpdatedAt }.
         listPayments: (invoiceId, token) => get(`/purchases/invoices/${seg(invoiceId)}/payments`, token),
         invoiceBalance: (invoiceId, token) => get(`/purchases/invoices/${seg(invoiceId)}/balance`, token),

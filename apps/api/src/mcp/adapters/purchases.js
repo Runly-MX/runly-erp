@@ -20,7 +20,7 @@ export function createPurchasesAdapter(dependencies) {
     if (hasCapability(current.capabilities, 'approvals')) { keys.add('purchases_list_approvals'); keys.add('purchases.approval.decide'); }
     return keys;
   }
-  return withNativeDomain({ moduleKey: capability.moduleKey, label: capability.label, queries: capability.tools.filter(tool => !tool.name.includes('_public_')),
+  return withNativeDomain({ moduleKey: capability.moduleKey, label: capability.label, queries: capability.tools.filter(tool => !tool.name.includes('_public_') && tool.name !== 'purchases_document_links'), // MirAI chat only for now
     // Keep procurement workflow transitions explicit. No automatic payment,
     // inventory receipt, invoice mutation, or external supplier communication.
     // The import only creates drafts / reuses documents and adds relations.

@@ -4,6 +4,7 @@ import { createPurchaseEconomicMode, isDocumentary } from './purchase-economic-m
 import { toLocalIso } from '@runly/core'
 import { KINDS, MODULE_KEY, cleanText, dateKey, num, pagination, plain, searchTerms, statusFilter, supplierNames } from './purchases-shared.js'
 import { billingSummary, receiptSummary } from './purchase-order-progress.js'
+import { documentsWithCounterpart } from './purchase-relation-cascade.js'
 
 const SEARCH_FIELDS = {
   cases: ['number', 'title'],
@@ -73,7 +74,7 @@ export function createPurchaseListing({ prisma }) {
       select: { sourceId: true, targetId: true },
     })
     if (!relations.length) return out
-    const orders = await prisma.purchaseOrder.findMany({ where: { companyId, id: { in: relations.map(row => row.targetId) } }, select: { id: true, number: true } })
+    const orders = await prisma.purchaseOrder.findMany({ where: { companyId, id: { in: relations.map(row => row.targetId) }, status: { not: 'CANCELLED' } }, select: { id: true, number: true } })
     const numbers = new Map(orders.map(order => [order.id, order.number]))
     for (const row of relations) if (numbers.has(row.targetId) && !out.has(row.sourceId)) out.set(row.sourceId, numbers.get(row.targetId))
     return out
@@ -136,6 +137,8 @@ export function createPurchaseListing({ prisma }) {
       where.status = { in: ['PENDING', 'PARTIALLY_PAID'] }
       where.dueDate = { lt: new Date(toLocalIso() + 'T00:00:00.000Z') }
     }
+    const unrelated = (kind === 'invoices' && String(query.withoutOrder) === 'true') || (kind === 'orders' && String(query.withoutInvoice) === 'true')
+    if (unrelated) where.id = { notIn: await documentsWithCounterpart(prisma, companyId, kind) }
     if (kind === 'receipts' && query.supplierId) {
       const orders = await prisma.purchaseOrder.findMany({ where: { companyId, supplierId: String(query.supplierId) }, select: { id: true } })
       where.orderId = { in: orders.map(order => order.id) }

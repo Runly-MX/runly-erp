@@ -49,7 +49,7 @@ function factsFor(kind, d) {
 // Orders and invoices: who and the dates that matter, in one line under the folio.
 function HeaderLine({ kind, doc }) {
   const supplier = doc.supplier ?? (doc.supplierName ? { name: doc.supplierName, id: doc.supplierId } : null)
-  const order = kind === 'invoices' ? (doc.orders ?? [])[0] : null
+  const order = kind === 'invoices' ? (doc.orders ?? []).find((o) => o.status !== 'CANCELLED') ?? doc.orders?.[0] ?? null : null
   const parts = isDocumentaryDoc(doc)
     ? [doc.issueDate ? `Fecha ${formatDate(doc.issueDate)}` : 'fecha sin capturar', doc.expectedDate && `entrega esperada ${formatDate(doc.expectedDate)}`, `registrada ${formatDate(doc.createdAt)}`]
     : kind === 'cases'

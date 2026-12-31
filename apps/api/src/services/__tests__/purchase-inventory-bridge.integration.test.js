@@ -335,9 +335,67 @@ describe('purchase/inventory atomic identity on disposable PostgreSQL', { skip: 
     const action = createPurchasesMiraiCapabilities({ prisma }).actions.find(entry => entry.key === 'purchases.invoice.relate_order')
     const actx = { companyId: A, actorProfileId: ACTOR, actorAuthUserId: authUserId, isAdmin: true }
     const stored = async (model, id) => (await prisma[model].findUnique({ where: { id } })).number
-    const prepared = await action.prepare({ invoiceNumber: await stored('purchaseInvoice', second.invoice.id), orderNumber: await stored('purchaseOrder', second.target.id) }, actx)
+    const prepared = await action.prepare({ invoiceNumbers: [await stored('purchaseInvoice', second.invoice.id)], orderNumber: await stored('purchaseOrder', second.target.id) }, actx)
     assert.equal(prepared.error, undefined, prepared.error)
     await action.execute(prepared.input, actx)
     assert.equal(await linked(second), 3)
+  })
+  it('suggests missing relations, relates several invoices and lets a cancelled order go', async () => {
+    const inv = createInventoryService({ prisma })
+    const post = async (path, payload) => {
+      const res = await call('POST', path, payload)
+      assert.ok(res.status < 300, JSON.stringify(res.body))
+      return res.body.data
+    }
+    const invoice = () => post('/purchases/invoices', { total: 100 })
+    const item = async (orderId, ...invoiceIds) => {
+      const row = await inv.createItem({ name: 'Equipo sugerido' }, A, authUserId)
+      for (const id of invoiceIds) assert.equal((await relate('purchase_invoice', id, row.id)).status, 201)
+      if (orderId) assert.equal((await relate('purchase_order', orderId, row.id)).status, 201)
+      return row.id
+    }
+    const suggested = async (company = A) => (await call('GET', '/purchases/relations/suggestions', null, { company })).body.data
+    const forInvoice = async id => (await suggested()).suggestions.find(entry => entry.invoice.id === id)
+
+    const target = (await order()).doc, other = (await order()).doc
+    const shared = await invoice(), complete = await invoice(), tie = await invoice()
+    await item(null, shared.id)
+    await item(target.id, shared.id)
+    // Billed first, then an item loses its order.
+    await post('/purchases/relations', { sourceType: 'purchase_invoice', sourceId: complete.id, targetType: 'purchase_order', targetId: target.id })
+    const lost = await item(null, complete.id)
+    await prisma.entityRelation.deleteMany({ where: { sourceId: target.id, targetId: lost, relationType: 'PURCHASED_IN' } })
+    await item(target.id, tie.id)
+    await item(other.id, tie.id)
+
+    const found = await forInvoice(shared.id)
+    assert.equal(found.order.id, target.id)
+    assert.deepEqual(found.reasons[0], { code: 'SHARED_ITEMS', count: 1 })
+    assert.equal(found.willTake, 1)
+    assert.equal((await forInvoice(complete.id)).kind, 'COMPLETE')
+    assert.equal(await forInvoice(tie.id), undefined)
+    assert.deepEqual(await suggested(B), { counts: { invoicesWithoutOrder: 0, itemsWithoutOrder: 0 }, total: 0, suggestions: [] })
+
+    const cancelled = await invoice()
+    await prisma.purchaseInvoice.update({ where: { id: cancelled.id }, data: { status: 'CANCELLED' } })
+    const preview = await post('/purchases/relations/invoices/preview', { orderId: target.id, invoiceIds: [shared.id] })
+    assert.deepEqual([preview.willTake, preview.keepOther], [1, 0])
+    const result = await post('/purchases/relations/invoices', { orderId: target.id, invoiceIds: [shared.id, cancelled.id] })
+    assert.deepEqual([result.related.length, result.failed.length, result.linked], [1, 1, 1])
+
+    const ids = async (kind, query) => (await call('GET', `/purchases/${kind}?pageSize=100&${query}`)).body
+    const without = await ids('invoices', 'withoutOrder=true')
+    assert.equal(without.total, without.data.length)
+    assert.equal(without.data.some(row => row.id === shared.id), false)
+    assert.equal(without.data.some(row => row.id === tie.id), true)
+    assert.equal((await ids('orders', 'withoutInvoice=true')).data.some(row => row.id === other.id), true)
+    assert.equal((await ids('orders', 'withoutInvoice=true')).data.some(row => row.id === target.id), false)
+
+    // A cancelled order stays as history and no longer blocks another one.
+    await prisma.purchaseOrder.update({ where: { id: target.id }, data: { status: 'CANCELLED' } })
+    assert.equal((await ids('invoices', 'withoutOrder=true')).data.some(row => row.id === shared.id), true)
+    const moved = await post('/purchases/relations/invoices', { orderId: other.id, invoiceIds: [shared.id] })
+    assert.deepEqual([moved.related.length, moved.failed.length], [1, 0])
+    assert.equal(await prisma.entityRelation.count({ where: { sourceId: shared.id, relationType: 'BILLED_FROM' } }), 2)
   })
 })

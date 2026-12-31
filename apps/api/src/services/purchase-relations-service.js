@@ -6,7 +6,7 @@ import {
 } from './purchases-shared.js'
 import { PURCHASE_ENTITY_TYPES } from './purchase-relation-hydration.js'
 import { assertItemsFreeInTx, assertItemsFreeOfKind, isUniqueItemRelation, itemsWithOtherDocument, liveDocumentIds, lockItemLinks } from './inventory-purchase-uniqueness.js'
-import { invoiceItemIds, linkItemsToInvoiceOrder } from './purchase-relation-cascade.js'
+import { invoiceItemIds, linkItemsToInvoiceOrder, orderOfInvoice } from './purchase-relation-cascade.js'
 
 const ITEM_RELATION_TYPE = {
   purchase_order: 'PURCHASED_IN',
@@ -149,8 +149,7 @@ export function createPurchaseRelationsService({ prisma, broadcaster, workflowSe
       return billing ? repairInvoiceOrderItems(companyId, actorId, existing) : existing
     }
     if (data.relationType === 'BILLED_FROM' && sourceType === 'purchase_invoice' && targetType === 'purchase_order') {
-      const other = await prisma.entityRelation.findFirst({ where: { companyId, sourceModule: MODULE_KEY, sourceType, sourceId: data.sourceId, targetType, relationType: 'BILLED_FROM' } })
-      if (other) throw conflict('La factura ya está relacionada con otra orden de compra.', 409, 'INVOICE_HAS_ORDER')
+      if (await orderOfInvoice(prisma, companyId, data.sourceId)) throw conflict('La factura ya está relacionada con otra orden de compra.', 409, 'INVOICE_HAS_ORDER')
     }
     const singleLink = isUniqueItemRelation(data.relationType) && targetType === 'inventory_item'
     if (singleLink || data.relationType === 'BILLED_FROM') await assertLiveDocument(companyId, data.relationType === 'BILLED_FROM' ? targetType : sourceType, data.relationType === 'BILLED_FROM' ? data.targetId : data.sourceId)
@@ -161,9 +160,9 @@ export function createPurchaseRelationsService({ prisma, broadcaster, workflowSe
     const relation = await prisma.$transaction(async tx => {
       if (data.relationType === 'BILLED_FROM' && sourceType === 'purchase_invoice' && targetType === 'purchase_order') {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${companyId + ':billed-from:' + data.sourceId}))::text`
-        const linked = await tx.entityRelation.findFirst({ where: { companyId, sourceModule: MODULE_KEY, sourceType, sourceId: data.sourceId, targetType, relationType: 'BILLED_FROM' } })
-        if (linked && linked.targetId !== data.targetId) throw conflict('La factura ya está relacionada con otra orden de compra.', 409, 'INVOICE_HAS_ORDER')
+        const linked = await tx.entityRelation.findFirst({ where: { companyId, sourceModule: MODULE_KEY, sourceType, sourceId: data.sourceId, targetType, targetId: data.targetId, relationType: 'BILLED_FROM' } })
         if (linked) return linked
+        if (await orderOfInvoice(tx, companyId, data.sourceId)) throw conflict('La factura ya está relacionada con otra orden de compra.', 409, 'INVOICE_HAS_ORDER')
         await assertLiveDocument(companyId, sourceType, data.sourceId, tx)
         await assertLiveDocument(companyId, targetType, data.targetId, tx)
       }
@@ -339,14 +338,14 @@ export function createPurchaseRelationsService({ prisma, broadcaster, workflowSe
     return { supplierIds: suppliers.map(row => row.id), documentIds }
   }
 
-  // invoiceId -> { id, number, supplierName } of the order it bills (an invoice has at most one).
+  // invoiceId -> { id, number, supplierName } of the live order it bills.
   async function orderOfInvoices(companyId, invoiceIds) {
     if (!invoiceIds.length) return new Map()
     const relations = await prisma.entityRelation.findMany({
       where: { companyId, sourceModule: MODULE_KEY, sourceType: 'purchase_invoice', sourceId: { in: invoiceIds }, targetType: 'purchase_order', relationType: 'BILLED_FROM' },
       orderBy: { createdAt: 'desc' },
     })
-    const orders = await prisma.purchaseOrder.findMany({ where: { companyId, id: { in: relations.map(row => row.targetId) } }, select: { id: true, number: true, supplierId: true, status: true } })
+    const orders = await prisma.purchaseOrder.findMany({ where: { companyId, id: { in: relations.map(row => row.targetId) }, status: { not: 'CANCELLED' } }, select: { id: true, number: true, supplierId: true, status: true } })
     const names = await supplierNames(prisma, companyId, orders.map(order => order.supplierId))
     const byId = new Map(orders.map(order => [order.id, { id: order.id, number: order.number, status: order.status, supplierName: names.get(order.supplierId) ?? null }]))
     const out = new Map()

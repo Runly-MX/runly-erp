@@ -4,6 +4,7 @@ import { EmptyState } from '@runly/ui'
 import { Panel } from './dashboard-theme.jsx'
 import { KpiCards } from './KpiCards.jsx'
 import { RecentPanel } from './DashboardCharts.jsx'
+import { RelationSuggestions } from '../RelationSuggestions.jsx'
 import { ROOT, TONES } from '../../lib/purchases-constants.js'
 import { WIDE_PANEL, boardSpans } from '../../lib/board-spans.js'
 import { formatDate } from '../../lib/format.js'
@@ -23,6 +24,7 @@ export function DocumentaryHome({ data, has, onOpen }) {
   return (
     <>
       <KpiCards label="Resumen documental" items={items} />
+      <RelationSuggestions limit={5} />
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
         <Panel title="Por completar o revisar" subtitle="Referencias sin proveedor o sin fecha. Completarlas es opcional." icon={FilePen} tone={TONES.amber} className={WIDE_PANEL}>
           {!(d.toComplete ?? []).length ? (

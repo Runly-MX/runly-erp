@@ -149,7 +149,7 @@ async function relateInvoiceOrder({ env, ctx, propose, ensureConversation }, arg
   if (!homeActionAllowed(env, RELATE_ACTION, ctx.companyId)) return { error: 'blocked', text: 'Relacionar facturas y órdenes no está habilitado para MirAI. Puedes hacerlo en Compras: abre la factura y usa «Relacionar orden».' };
   if (!ctx.conversationId && ensureConversation) ctx.conversationId = await ensureConversation();
   const out = await propose({ actionKey: RELATE_ACTION, args });
-  if (out?.proposalId) return { proposalId: out.proposalId, text: `Preparé la relación de la factura ${args.invoiceNumber} con la orden ${args.orderNumber}. Revisa la tarjeta y confírmala: todavía no se ha modificado nada.` };
+  if (out?.proposalId) return { proposalId: out.proposalId, text: `Preparé la relación de ${args.invoiceNumbers.length > 1 ? 'las facturas' : 'la factura'} ${args.invoiceNumbers.join(', ')} con la orden ${args.orderNumber}. Revisa la tarjeta y confírmala: todavía no se ha modificado nada.` };
   return { error: 'prepare', text: out?.error ?? 'No se pudo preparar la acción.' };
 }
 

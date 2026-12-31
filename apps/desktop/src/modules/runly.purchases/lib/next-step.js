@@ -37,7 +37,7 @@ function blockedByPolicy(doc, action) {
 function resolveLinks(doc) {
   const links = []
   const add = (link) => { if (link.id && !links.some((l) => l.id === link.id)) links.push(link) }
-  const order = (doc.orders ?? [])[0]
+  const order = (doc.orders ?? []).find((o) => o.status !== 'CANCELLED')
   for (const blocker of doc.policyCheck?.blocking ?? []) {
     if (blocker.stage === 'RECEIPT' && order) add({ label: `Recibir en ${order.label ?? order.number ?? 'la orden'}`, kind: 'orders', id: order.id })
     else if (['REQUEST', 'QUOTES', 'APPROVAL'].includes(blocker.stage) && doc.caseId) add({ label: `Expediente ${doc.case?.number ?? ''}`.trim(), kind: 'cases', id: doc.caseId })

@@ -27,6 +27,9 @@ const decisions = (noun, update) => (update
   ? [approve, reject(noun)]
   : [{ ...approve, via: 'approval' }, { ...reject(noun), via: 'approval' }])
 
+// A relation to a cancelled order stays as history and does not block another.
+const hasLiveOrder = (doc) => (doc.orders ?? []).some((o) => o.status !== 'CANCELLED')
+
 export function getDocumentActions(kind, doc, { has, can }) {
   if (!doc) return []
   // Capability off in the workflow: history is read-only (the API refuses writes too).
@@ -48,7 +51,7 @@ export function getDocumentActions(kind, doc, { has, can }) {
       out.push({ key: 'correct', type: 'dialog', dialog: 'correct', label: s === 'CANCELLED' ? 'Corregir observaciones' : 'Completar o corregir', tone: 'primary' })
     }
     // One order per invoice: an invoice that has one is not offered another.
-    const canRelate = kind === 'orders' || !(doc.orders ?? []).length
+    const canRelate = kind === 'orders' || !hasLiveOrder(doc)
     if (allowed.has('relate') && canRelate && can('purchases.relation.manage')) {
       out.push(relate)
     }
@@ -97,7 +100,7 @@ export function getDocumentActions(kind, doc, { has, can }) {
       })
     }
     // One order per invoice: an invoice that has one is not offered another.
-    if (mayRelate && has('purchaseOrders') && !(doc.orders ?? []).length) out.push(relate)
+    if (mayRelate && has('purchaseOrders') && !hasLiveOrder(doc)) out.push(relate)
     if (['DRAFT', 'PENDING_APPROVAL', 'PENDING'].includes(s) && update) out.push(cancel('la factura'))
   }
 

@@ -12,6 +12,7 @@ import { createPurchaseDocumentsService } from '../../services/purchase-document
 import { createPurchaseProcurementService } from '../../services/purchase-procurement-service.js'
 import { createPurchaseReceiptsService } from '../../services/purchase-receipts-service.js'
 import { createPurchaseRelationsService } from '../../services/purchase-relations-service.js'
+import { createPurchaseRelationGaps } from '../../services/purchase-relation-gaps.js'
 import { createPurchaseInventoryBridge } from '../../services/purchase-inventory-bridge.js'
 import { createPurchaseSuppliersService } from '../../services/purchase-suppliers-service.js'
 import { createPurchaseApprovalChatService } from '../../services/purchase-approval-chat-service.js'
@@ -32,6 +33,7 @@ export function createPurchasesServices({ prisma, broadcaster, inventoryService,
   const payments = createPurchasePaymentsService({ prisma, broadcaster, workflowService: workflow, caseBundle })
   const receiptReversals = createPurchaseReceiptReversalsService({ prisma, broadcaster, workflowService: workflow })
   const deps = { prisma, broadcaster, workflowService: workflow, caseBundle, hydrator, payments, receiptReversals }
+  const relations = createPurchaseRelationsService(deps)
   let inventory = inventoryService ?? null
   return {
     workflow,
@@ -44,7 +46,8 @@ export function createPurchasesServices({ prisma, broadcaster, inventoryService,
     corrections: createPurchaseCorrectionsService(deps),
     procurement: createPurchaseProcurementService(deps),
     receipts: createPurchaseReceiptsService(deps),
-    relations: createPurchaseRelationsService(deps),
+    relations,
+    gaps: createPurchaseRelationGaps({ prisma, relations }),
     suppliers: createPurchaseSuppliersService({ prisma, broadcaster, supabaseAdmin }),
     approvalChat: createPurchaseApprovalChatService({ prisma }),
     inventory: createPurchaseInventoryBridge({

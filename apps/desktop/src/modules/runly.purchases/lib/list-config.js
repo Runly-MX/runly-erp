@@ -4,7 +4,9 @@ const chips = (kind, keys) => [{ value: 'ALL', label: 'Todos' }, ...keys.map((ke
 
 // Saved views shown as a segmented control with counts (orders, invoices):
 // each is a status set the API filters on; the default leaves cancelled out.
-const view = (value, label, params) => ({ value, label, params })
+// `needs`: capability of the counterpart; the view is hidden without it.
+const view = (value, label, params, needs) => ({ value, label, params, ...(needs ? { needs } : {}) })
+export const visibleViews = (views, has) => views.filter((v) => !v.needs || has(v.needs))
 
 // Control documental (company mode DOCUMENTARY): references instead of
 // financial states. Historic financial documents still appear (Todas) with
@@ -14,6 +16,7 @@ export const DOCUMENTARY_SECTIONS = {
     title: 'Órdenes de compra', description: 'Referencias de órdenes, sus facturas y los activos que amparan.',
     chips: [
       view('LIVE', 'Vigentes', { status: 'REGISTERED,DRAFT,PENDING_APPROVAL,APPROVED,ISSUED,PARTIALLY_RECEIVED,RECEIVED,CLOSED' }),
+      view('NO_INVOICE', 'Sin factura', { withoutInvoice: 'true', status: 'REGISTERED,PENDING_APPROVAL,APPROVED,ISSUED,PARTIALLY_RECEIVED,RECEIVED,CLOSED' }, 'invoices'),
       view('REGISTERED', 'Referencias', { status: 'REGISTERED' }),
       view('CANCELLED', 'Canceladas', { status: 'CANCELLED' }),
       view('ALL', 'Todas', {}),
@@ -27,6 +30,7 @@ export const DOCUMENTARY_SECTIONS = {
     title: 'Facturas', description: 'Referencias de facturas, su orden si existe y los activos que amparan.',
     chips: [
       view('LIVE', 'Vigentes', { status: 'REGISTERED,DRAFT,PENDING_APPROVAL,PENDING,PARTIALLY_PAID,PAID' }),
+      view('NO_ORDER', 'Sin orden', { withoutOrder: 'true', status: 'REGISTERED,DRAFT,PENDING_APPROVAL,PENDING,PARTIALLY_PAID,PAID' }, 'purchaseOrders'),
       view('REGISTERED', 'Referencias', { status: 'REGISTERED' }),
       view('CANCELLED', 'Canceladas', { status: 'CANCELLED' }),
       view('ALL', 'Todas', {}),
@@ -47,6 +51,7 @@ export const LIST_SECTIONS = {
     views: true,
     chips: [
       view('OPEN', 'Abiertas', { status: 'DRAFT,PENDING_APPROVAL,APPROVED,ISSUED,PARTIALLY_RECEIVED,RECEIVED' }),
+      view('NO_INVOICE', 'Sin factura', { withoutInvoice: 'true', status: 'PENDING_APPROVAL,APPROVED,ISSUED,PARTIALLY_RECEIVED,RECEIVED,CLOSED' }, 'invoices'),
       view('TO_RECEIVE', 'Por recibir', { status: 'ISSUED,PARTIALLY_RECEIVED' }),
       view('DRAFT', 'Borradores', { status: 'DRAFT' }),
       view('CLOSED', 'Cerradas', { status: 'CLOSED' }),
@@ -66,6 +71,7 @@ export const LIST_SECTIONS = {
     views: true,
     chips: [
       view('ACTIVE', 'Vigentes', { status: 'DRAFT,PENDING_APPROVAL,PENDING,PARTIALLY_PAID,PAID' }),
+      view('NO_ORDER', 'Sin orden', { withoutOrder: 'true', status: 'DRAFT,PENDING_APPROVAL,PENDING,PARTIALLY_PAID,PAID' }, 'purchaseOrders'),
       view('OPEN', 'Por pagar', { status: 'PENDING,PARTIALLY_PAID' }),
       view('OVERDUE', 'Vencidas', { overdue: 'true' }),
       view('CAPTURE', 'En captura', { status: 'DRAFT,PENDING_APPROVAL' }),
