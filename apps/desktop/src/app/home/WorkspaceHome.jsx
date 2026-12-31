@@ -214,6 +214,8 @@ export function WorkspaceHome() {
     const next = new URLSearchParams(prev);
     if (id) {next.set("c", id);next.set('homeCompany',activeCompanyId);} else {next.delete("c");next.delete('homeCompany');}
     next.delete("view");
+    // `prev` can predate the consumed ?ask=: putting it back would send the question twice.
+    next.delete("ask");
     return next;
   }, { replace }), [setParams,activeCompanyId]);
   const conversation = useHomeConversation(convId, { onCreated: openConversation });
