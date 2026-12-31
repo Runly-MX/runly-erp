@@ -120,6 +120,15 @@ export function buildSearchExtras({ scope, response, searching, askMirai = null 
   return { top, bottom };
 }
 
+// Text meant for MirAI: MirAI first, then the records that match, without the generic suggestions. A module the
+// person named (buildCommandItems marks it) is always kept.
+const GENERIC_SECTIONS = new Set(["modules", "pages", "settings", "commands", "actions", "search:help", "assistant", "intents", "drafts"]);
+export function naturalSections({ extras, top = [], found = [] }) {
+  const named = found.filter((s) => s.named);
+  const specific = (sections) => sections.filter((s) => !GENERIC_SECTIONS.has(s.id));
+  return [...extras.bottom, ...named, ...specific(top), ...extras.top, ...specific(found)];
+}
+
 // ---- stale-response protection -------------------------------------------------
 // Every request gets an increasing id; only the latest id may write results.
 

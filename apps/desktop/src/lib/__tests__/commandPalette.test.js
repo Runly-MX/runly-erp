@@ -362,3 +362,15 @@ test("a manifest listing one path twice yields one tool row (unique React keys)"
   const keys = sections.find((s) => s.id === "tools").items.map((i) => i.key);
   assert.deepEqual(keys, ["action:custom.x:/trips"]);
 });
+
+test("a module is found by its name, its plural or a small typo, above records", () => {
+  const compras = { key: "runly.purchases", name: "Compras", navigation: [{ path: "/purchases/orders", label: "Órdenes de compra" }] };
+  const inventario = { key: "runly.inventory", name: "Inventario", navigation: [] };
+  const firstOf = (query) => buildCommandItems({ availableModules: [inventario, compras], query, searchGroups: [{ source: "x", label: "X", moduleKey: "runly.inventory", items: [{ id: "1", title: query, path: "/x" }] }] }).sections[0];
+  for (const [query, name] of [["compras", "Compras"], ["compra", "Compras"], ["inventarios", "Inventario"]]) {
+    assert.equal(firstOf(query).id, "modules", query);
+    assert.equal(firstOf(query).items[0].title, name);
+  }
+  const typo = buildCommandItems({ availableModules: [inventario, compras], query: "compars" }).sections;
+  assert.equal(typo.find((s) => s.id === "modules")?.items[0].title, "Compras");
+});

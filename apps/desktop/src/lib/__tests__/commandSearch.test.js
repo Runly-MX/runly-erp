@@ -9,6 +9,7 @@ import {
   buildSearchExtras,
   searchReducer,
   initialSearchState,
+  naturalSections,
 } from "../commandSearch.js";
 import { mapSearchGroups } from "../commandPalette.js";
 
@@ -73,4 +74,11 @@ test("buildSearchExtras: MirAI continuation row only when asked for", () => {
   const { bottom } = buildSearchExtras({ scope: null, searching: true, response: {}, askMirai: "serie 7XK9" });
   assert.equal(bottom[0].items[0].kind, "mirai-ask");
   assert.equal(bottom[0].items[0].text, "serie 7XK9");
+});
+
+test("naturalSections: MirAI first, a named module stays, generic suggestions go", () => {
+  const sec = (id) => ({ id, items: [] });
+  const ids = (found) => naturalSections({ extras: { top: [], bottom: [sec("ask")] }, top: [sec("intents"), sec("query")], found }).map((s) => s.id);
+  assert.deepEqual(ids([{ ...sec("modules"), named: true }, sec("search:items"), sec("pages")]), ["ask", "modules", "query", "search:items"]);
+  assert.deepEqual(ids([sec("modules"), sec("search:items")]), ["ask", "query", "search:items"]);
 });

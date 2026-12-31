@@ -14,6 +14,7 @@ import {
   buildSearchExtras,
   fallbackNotice,
   isReallyEmpty,
+  naturalSections,
   orderGroups,
   resolveSearchScope,
 } from "./commandSearch";
@@ -172,11 +173,11 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
     let found = withPeopleActions(base.sections, { chatAvailable: hasModule("runly.chat"), color: colorOf("runly.chat") });
     found = mergeContentResults(found, content.data, { color: colorOf("runly.files") });
     if (natural) {
-      const generic = new Set(["modules", "pages", "settings", "commands", "actions", "search:help", "assistant", "intents", "drafts"]);
-      const all = [...extras.bottom, ...top.filter((sec) => !generic.has(sec.id)), ...extras.top, ...found.filter((sec) => !generic.has(sec.id))];
+      const all = naturalSections({ extras, top, found });
       return { sections: all, flat: all.flatMap((sec) => sec.items) };
     }
-    const all = [...top, ...extras.top, ...found, ...(universal?.bottom ?? []), ...extras.bottom];
+    // A module called by its name goes above everything, suggestions included.
+    const all = [...found.filter((sec) => sec.named), ...top, ...extras.top, ...found.filter((sec) => !sec.named), ...(universal?.bottom ?? []), ...extras.bottom];
     return { sections: all, flat: all.flatMap((sec) => sec.items) };
   }, [active, availableModules, contextModule, commands, text, mode, recents, isOnline, response, loading, searchText, miraiAvailable, scope.moduleKey, scope.canWiden, scope.label, searchActive, inConversation, universal, plan.moduleKey, wantUnread, chatList, userProfile?.id, content.data]);
 

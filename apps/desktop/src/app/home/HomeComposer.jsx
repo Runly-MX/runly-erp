@@ -146,7 +146,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [miraiMode, setMiraiMode] = useState(false);
   const wrapRef = useRef(null);
-  const engine = useCommandEngine({ query, active: open && !miraiMode, analytics: onQuery ? { current: queryPlan, onQuery } : null, inConversation: variant === "dock" || opensUp || focusOnMount });
+  const engine = useCommandEngine({ query, active: open && !miraiMode, analytics: onQuery ? { current: queryPlan, onQuery } : null, inConversation: focusOnMount });
   const { modeMeta, trimmedQuery, searching, searchingContent, error, retry, showEmpty, notice, scopeModule, clearScope } = engine;
   const dock = variant === "dock";
   // The dock always opens its results above; a desktop composer pinned to the bottom (a conversation) does too.
@@ -361,7 +361,8 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
         // Same material as the composer: the results grow out of it (scale from its edge).
         // Phones use the denser tint, since the panel sits over page content.
         "fluid-glass absolute inset-x-0 z-40 flex flex-col overflow-hidden rounded-[1.5rem]",
-        up ? cn("bottom-full mb-2 max-h-[calc(var(--shell-viewport-height,100dvh)-13rem)]", dock && "fluid-glass-strong") : "top-full mt-2 max-h-[calc(100dvh-20rem)]",
+        // Desktop leaves room for the view tabs that float at the top.
+        up ? cn("bottom-full mb-2", dock ? "max-h-[calc(var(--shell-viewport-height,100dvh)-13rem)] fluid-glass-strong" : "max-h-[calc(var(--shell-viewport-height,100dvh)-17.5rem)]") : "top-full mt-2 max-h-[calc(100dvh-20rem)]",
       )}
     >
       {(modeMeta || notice || searching || searchingContent) && (

@@ -7,6 +7,7 @@
 
 import { CATEGORY_LABELS } from "./sortModules.js";
 import { initialsOf } from "./commandQuery.js";
+import { bestQuality, tokenize } from "./universal/textMatch.js";
 
 export const STATIC_PAGES = [
   {
@@ -69,6 +70,14 @@ export function scoreItem(query, { title, subtitle, keywords = [] } = {}) {
   if (words.length < 2) return 0;
   const fields = [title, subtitle, ...keywords];
   return words.every((word) => fields.some((field) => scoreMatch(word, field) > 0)) ? 20 : 0;
+}
+
+// Module names also match plurals ("inventarios") and small typos ("compars").
+function scoreModule(query, item) {
+  const tokens = tokenize(query);
+  const words = tokenize(item.title);
+  const quality = tokens.length ? Math.min(...tokens.map((t) => bestQuality(t, words))) : 0;
+  return Math.max(scoreItem(query, item), quality * 300);
 }
 
 // ---- descriptors ----------------------------------------------------------
@@ -299,7 +308,7 @@ export function buildCommandItems({
     .map((section) => {
       if (!q) return section;
       const scored = section.items
-        .map((item) => ({ item, score: scoreItem(q, item) }))
+        .map((item) => ({ item, score: section.id === "modules" ? scoreModule(q, item) : scoreItem(q, item) }))
         .filter((entry) => entry.score > 0)
         .sort(
           (a, b) =>
@@ -328,8 +337,8 @@ export function buildCommandItems({
   if (q && !mode) {
     const modulesSection = localSections.find((s) => s.id === "modules");
     const top = modulesSection?.items[0];
-    if (top && scoreItem(q, top) >= 300) {
-      sections = [modulesSection, ...sections.filter((s) => s !== modulesSection)];
+    if (top && scoreModule(q, top) >= 300) {
+      sections = [{ ...modulesSection, named: true }, ...sections.filter((s) => s !== modulesSection)];
     }
   }
 
