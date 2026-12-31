@@ -2,7 +2,9 @@
 
 Date: 2026-12-30. Everything in `docs/RUNLY_POS_RC17_CANDIDATE.md` applies; this lists only what changes. Production and pilot stay
 **NO APTO**. The Android test build is public (release `pos-v0.11.0-rc.18`, runly.mx/runly-pos/descargar#android). The Windows download
-stays on rc.14. Not installed on the owner's computer: it waits for the night-asleep test on rc.16.
+stays on rc.14. Installed on the owner's computer on 2026-12-31, after the night-asleep
+test passed on rc.16: 5 h in Modern Standby (Windows power events) with the register open, then it answered, showed the network
+available, closed in 0.1 s on the first request and left no WebView2 process behind. No sale was open during the night.
 
 ## Changes
 - **Instance:** cashiers and supervisors are HR employees flagged in Punto de venta > Administración > Cajeros, without a Runly account
