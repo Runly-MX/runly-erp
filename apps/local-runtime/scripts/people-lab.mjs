@@ -160,7 +160,7 @@ try {
   const added = async (id) => { const ok = await until(async () => (await here()).includes(id), 20000); await until(() => page.isVisible('#peopleList')); return !!ok }
   await enter(supervisor)
   await toChoose()
-  await dlg().getByLabel('Persona', { exact: true }).selectOption('new')
+  await dlg().getByRole('radio', { name: 'Crear persona nueva' }).click()
   await dlg().getByLabel('Nombre').fill('Nora'); await dlg().getByLabel('Apellidos').fill('Nueva'); await join_('564738'); await shot('6-nueva')
   await click('Agregar a esta caja')
   const nora = await until(() => B.db.hrEmployee.findFirst({ where: { companyId: co, firstName: 'Nora', lastName: 'Nueva' } }))
@@ -184,6 +184,18 @@ try {
   PIN[marco.id] = '675849'
   const marcoEnters = await enter(marco.id)
   step('P9. an HR employee not flagged for POS is picked in the same dialog, with the chosen role, and enters with the PIN', marcoIn && marcoRow?.role === 'SUPERVISOR' && marcoEnters.ok && look === 'base-select', `in=${marcoIn} row=${marcoRow?.role} login=${why(marcoEnters)} appearance=${look}`)
+
+  await enter(supervisor); await toChoose(); await dlg().getByRole('radio', { name: 'Crear persona nueva' }).click()
+  await dlg().getByLabel('Nombre').fill('Rita'); await dlg().getByLabel('Apellidos').fill('Repite'); await join_('456123')
+  B.faults.refuse = /\/renew$/; await click('Agregar a esta caja')
+  const refused = await until(async () => /LAB_REFUSED|No se pudo/.test(await dlg().locator('[role=status]').textContent())); B.faults.refuse = null
+  await click('Agregar a esta caja')
+  const rita = await B.db.hrEmployee.findMany({ where: { companyId: co, firstName: 'Rita' } }), ritaIn = await added(rita[0]?.id); await click('Cerrar')
+  step('P10. saved but not added to the register: pressing again adds that same person, never a second one', !!refused && rita.length === 1 && ritaIn, `refused=${refused} rows=${rita.length} in=${ritaIn}`)
+
+  B.faults.refuse = /^\/pos\/staff/; await toChoose()
+  const only = await dlg().getByRole('radio').count(), told = await dlg().getByText('Runly debe estar actualizado').isVisible(); await shot('10-sin-crear'); B.faults.refuse = null; await click('Cancelar')
+  step('P11. an instance that cannot create people yet: the list still works and the dialog says why', only === 0 && told, `radios=${only} told=${told}`)
 } catch (e) { failed = true; console.error('LAB ERROR', e); await page?.screenshot({ path: join(SHOTS, 'error.png') }).catch(() => {}) } finally {
   await kill().catch(() => {})
   await B.stop().catch(() => {})

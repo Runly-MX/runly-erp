@@ -113,6 +113,7 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
     const api = createOfflineDevicesRouter({ prisma: db, service, getUserContext: async () => ({ profile: { id: users.admin } }), resolveTenantContext: async () => ({ ok: true, tenant: { companyId: tenant.companyId } }) })
     const guarded = new Hono()
     guarded.use('*', async (c, next) => (c.req.header('authorization') === 'Bearer lab-token' ? next() : c.json({ error: 'No autorizado.' }, 401)))
+    guarded.use('*', async (c, next) => (faults.refuse?.test(c.req.path) ? c.json({ error: 'Lab.', code: 'LAB_REFUSED' }, 404) : next()))
     guarded.route('/', api)
     // F02-B admin surface (series, leases, quotas) as the administrator; the lab stubs only the session.
     const posAdmin = new Hono()
@@ -130,7 +131,7 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
     app.route('/', createOfflineDeviceSyncRouter({ prisma: db, service, now, supabaseAdmin }))
     app.route('/', guarded)
     // dropCommerceReply (F02-E): the server COMMITS the batch, then the connection dies before the reply reaches the device.
-    const faults = { offline: false, cutNthSync: 0, dropCommerceReply: 0, dropTenderReply: 0 }
+    const faults = { offline: false, cutNthSync: 0, dropCommerceReply: 0, dropTenderReply: 0, refuse: null }
     server = createServer(async (req, res) => {
       if (faults.offline) return req.socket.destroy()
       if (faults.cutNthSync && req.url.startsWith('/offline-devices/sync/catalog') && --faults.cutNthSync === 0) return req.socket.destroy()

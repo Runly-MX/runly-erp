@@ -43,26 +43,29 @@
       ['Ya pueden vender', rest.map((u) => [u.userId, `${u.name ?? 'Sin nombre'} · ${role(u)}`])],
       ['De Recursos Humanos', employees.map((e) => [e.id, [e.name, e.jobTitle].filter(Boolean).join(' · ')])],
     ].filter(([, list]) => list.length)
-    const person = A.field('Persona', { options: [...groups, ...(canCreate ? [['new', 'Crear una persona nueva']] : [])] }), p = newPin()
+    const person = A.field('Persona', { options: groups }), p = newPin()
+    let mode = groups.length ? 'pick' : 'new'
     const as = A.field('Función', { options: [['CASHIER', 'Cajero: vende y cobra'], ['SUPERVISOR', 'Supervisor: también autoriza']] })
     const first = A.field('Nombre', { type: 'text', maxLength: 80 }), last = A.field('Apellidos', { type: 'text', maxLength: 80 }, 'La persona también se guarda en Recursos Humanos.')
     const names = h('div.pair', {}, first.node, last.node)
-    const employee = () => employees.some((e) => e.id === person.input.value), isNew = () => person.input.value === 'new'
+    const isNew = () => mode === 'new', employee = () => !isNew() && employees.some((e) => e.id === person.input.value)
+    const how = groups.length && canCreate ? window.runlyForms.choice('Cómo agregarla', [['pick', 'Elegir a alguien', 'users'], ['new', 'Crear persona nueva', 'user-plus']], mode, (v) => { mode = v; sync() }) : null
+    const note = canCreate ? (capped ? 'Se muestran 30 personas de Recursos Humanos. A las demás agrégalas en Runly: Punto de venta > Administración > Cajeros.' : null) : 'Para crear a una persona nueva desde aquí, Runly debe estar actualizado y tu cuenta debe poder configurar Punto de venta. También puedes crearla en la web: Punto de venta > Administración > Cajeros.'
     const sync = () => {
-      as.node.hidden = !(isNew() || employee()); names.hidden = !isNew()
+      person.node.hidden = isNew(); as.node.hidden = !(isNew() || employee()); names.hidden = !isNew()
       first.input.required = last.input.required = isNew()
     }
     person.input.onchange = sync; sync()
     // Set once the person is saved as cashier: pressing the button again never creates them twice.
     let hired = null
-    A.dialog({ ic: 'user-plus', title: 'Elige a la persona', text: 'Podrá entrar a esta caja con su PIN.', body: [person.node, names, as.node, h('div.pair', {}, p.a.node, p.b.node), capped ? h('p.sub', {}, 'Se muestran 30 personas de Recursos Humanos. A las demás agrégalas en Runly: Punto de venta > Administración > Cajeros.') : null], action: 'Agregar a esta caja', submit: async () => {
+    A.dialog({ ic: 'user-plus', title: 'Agregar cajero', text: 'Podrá entrar a esta caja con su PIN.', body: [how, person.node, names, as.node, h('div.pair', {}, p.a.node, p.b.node), note ? h('p.sub', {}, note) : null].filter(Boolean), action: 'Agregar a esta caja', submit: async () => {
       const pin = p.a.input.value
       if (!window.runlyPin.valid(pin)) throw new Error('PIN_FORMAT')
       if (pin !== p.b.input.value) throw new Error('PIN_DIFFERENT')
       if (!hired && (isNew() || employee())) {
         const hire = { role: as.input.value, ...(isNew() ? { firstName: first.input.value.trim(), lastName: last.input.value.trim() } : { employeeId: person.input.value }) }
         hired = (await invoke('identity_people', { ...who, hire }).catch((e) => { throw /VALIDATION_ERROR/.test(String(e)) ? new Error('PERSON_INVALID') : e })).userId
-        for (const f of [person, as, first, last]) f.input.disabled = true
+        for (const b of [...(how?.children ?? []), ...[person, as, first, last].map((f) => f.input)]) b.disabled = true
       }
       const userId = hired ?? person.input.value
       await invoke('identity_people', { ...who, add: userId, pin })

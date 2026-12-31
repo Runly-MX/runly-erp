@@ -20,7 +20,7 @@ Elige una sección de la lista. En el celular, cada una se abre en su propia pan
 3. Elige **Cajero** o **Supervisor**. El supervisor además autoriza descuentos y devoluciones.
 4. En la caja instalada abre **Más > Cajeros > Agregar cajero**, entra con tu cuenta de administrador, elige a la persona y pídele que escriba su PIN.
 
-También puedes hacerlo todo desde la caja: en **Agregar cajero** se puede elegir a alguien de Recursos Humanos o crear una persona nueva.
+También puedes hacerlo todo desde la caja: en **Agregar cajero** puedes elegir a alguien de Recursos Humanos o pulsar **Crear persona nueva**.
 
 No necesita correo ni contraseña. Para que deje de usar las cajas, pulsa **Quitar**: se conservan sus ventas y su registro en Recursos Humanos.
 
