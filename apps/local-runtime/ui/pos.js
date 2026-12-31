@@ -270,5 +270,5 @@
     if (!s.operator) { current = null; render(null) }
   })
   render(null)
-  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, ensureCart, pay: prepareKey, pick: (it) => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan), get current() { return current }, get preparing() { return preparing }, clear() { current = null; render(null) } }
+  window.runlyPos = { key: (k) => (/Android/i.test(navigator.userAgent) ? '' : ` (${k})`), cart, render, run, ask, say, explain, focusScan, ERR, ensureCart, pay: prepareKey, pick: (it) => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan), get current() { return current }, get preparing() { return preparing }, clear() { current = null; render(null) } }
 })()

@@ -97,6 +97,7 @@ try {
   await until(async () => (await T('current')).v?.state === 'OPEN', 8000)
   await page.fill('#scan', P3.sku); await page.press('#scan', 'Enter')
   await until(async () => (await page.evaluate(() => window.runlyPos.current?.lines?.length)) === 1, 8000)
+  await page.waitForFunction(() => window.runlyPos.current?.totals)
   const before = await page.evaluate(() => window.runlyPos.current.totals.totalAmount)
   await pickCustomer('ana')
   const named = await page.evaluate(() => ({ title: document.getElementById('cartTitle').textContent, total: window.runlyPos.current.totals.totalAmount, customer: window.runlyPos.current.customer }))

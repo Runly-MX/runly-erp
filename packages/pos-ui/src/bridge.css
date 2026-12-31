@@ -236,6 +236,11 @@
   .app .topbar .mode button span { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .app .topbar .search > [data-icon=search] { display: none; }
   .side { margin: 8px 12px 8px 0; } .cart-head { padding: 6px 8px 2px; } .app .customer { min-height: 40px; }
   .sum { gap: 2px; padding: 8px 14px 10px; } .sum-row { font-size: 13px; } .sum-total strong { font-size: 28px; } .app .sum .btn { min-height: 48px; margin-top: 4px; font-size: 18px !important; } .nopay { font-size: 11px; line-height: 1.25; }
+  /* Charging: the total and the main button on one side, the way to pay on the other; stacked, nothing but the total fitted. */
+  .charge { grid-template: "head head" auto "led entry" minmax(0, 1fr) "foot entry" auto / minmax(0, 2fr) minmax(0, 3fr); }
+  .ch-head { padding: 4px 12px 0 16px; } .ledger { padding: 4px 16px; overflow-y: auto; } .due strong { font-size: 38px; } .ch-foot { padding: 4px 16px 10px; } .app .ch-foot .btn { min-height: 52px; font-size: 17px; }
+  .entry { grid-template-columns: minmax(0, 1fr) 190px; gap: 8px 12px; padding: 2px 16px 10px 4px; } .app .methods { gap: 6px; } .app .methods button { min-height: 56px; font-size: 13px; } .app .entry .keypad { gap: 6px; } .app .entry .keypad button { min-height: 44px; }
+  .entry[data-wait] { grid-template-columns: minmax(0, 1fr); } .entry[data-wait] .terminal-box { padding: 10px 14px; } .entry[data-wait] .terminal-box .row { margin-top: 8px; }
 }
 /* A long customer name is cut in narrow panels; tapping the sale header shows it whole (pos.js toggles data-full). */
 .customer[data-full] > span { white-space: normal; overflow-wrap: anywhere; } .customer[data-full] > span strong { display: block; }

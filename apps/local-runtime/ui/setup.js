@@ -95,7 +95,7 @@
     const sync = () => {
       const t = options.terminals.find((x) => x.id === terminal.value)
       label.value = t ? `${t.name} (${/Android/i.test(navigator.userAgent) ? 'Android' : 'Windows'})` : ''
-      warn.textContent = !t ? 'Esta sucursal todavía no tiene cajas. Crea una en Runly: Punto de venta > Administración > Cajas.' : t.deviceSeries ? `Serie de folios del dispositivo: ${t.deviceSeries}` : 'A esta caja le faltan sus folios. Créalos en Runly: Punto de venta > Administración > Cajas, botón "Crear folios". Sin ellos no podrá cobrar.'
+      warn.textContent = !t ? 'Esta sucursal todavía no tiene cajas. Crea una en Runly: Punto de venta > Administración > Cajas.' : t.deviceSeries ? `Sus tickets empezarán con ${t.deviceSeries}` : 'A esta caja le faltan sus folios. Créalos en Runly: Punto de venta > Administración > Cajas, botón "Crear folios". Sin ellos no podrá cobrar.'
       warn.className = `sub ${t?.deviceSeries ? 'ok' : 'warn'}`; next.disabled = !t
     }
     const fill = () => { terminal.replaceChildren(...options.terminals.filter((t) => t.outletId === outlet.value).map((t) => h('option', { value: t.id }, t.name))); sync() }

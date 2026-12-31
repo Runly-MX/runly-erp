@@ -22,8 +22,8 @@
     CARD_EXCEEDS_DUE: 'El importe con tarjeta supera lo que falta por cobrar', CARD_DATA_FORBIDDEN: 'No escribas el número de la tarjeta: solo la autorización y los últimos 4 dígitos',
     INVALID_AUTH_CODE: 'Autorización inválida (4 a 12 letras o números)', INVALID_LAST4: 'Los últimos dígitos deben ser 4 números', PAYMENT_METHOD_NOT_ENABLED: 'Tarjeta no habilitada para esta caja',
     TENDER_CONFLICT: 'Esa tarjeta ya se registró con otros datos', TOO_MANY_TENDERS: 'Demasiadas tarjetas en una venta', TENDER_UNKNOWN: 'Esa tarjeta ya no está registrada', ATTEMPT_CLOSED: 'Ese cobro ya terminó',
-    CARD_READER_NOT_ASSIGNED: 'Esta caja no tiene una terminal conectada', CARD_READER_BUSY: 'La terminal está atendiendo otro cobro: termínalo o cancélalo primero', CARD_ACCOUNT_REJECTED: 'Un administrador debe conectar otra vez la cuenta de Mercado Pago en Runly',
-    CARD_PROVIDER_UNAVAILABLE: 'Mercado Pago no respondió', CARD_PROVIDER_REFUSED: 'Mercado Pago no aceptó la operación', CARD_REFUND_PENDING: 'Hay una devolución de esta tarjeta sin terminar: regístrala primero por el mismo importe',
+    CARD_READER_NOT_ASSIGNED: 'Esta caja no tiene una terminal conectada', CARD_READER_BUSY: 'La terminal está atendiendo otro cobro: termínalo o cancélalo primero', CARD_ACCOUNT_REJECTED: 'Un administrador debe conectar otra vez la cuenta de la terminal en Runly',
+    CARD_PROVIDER_UNAVAILABLE: 'El servicio de la terminal no respondió', CARD_PROVIDER_REFUSED: 'La terminal no permite hacer esto desde Runly', CARD_REFUND_PENDING: 'Hay una devolución de esta tarjeta sin terminar: regístrala primero por el mismo importe',
     CARD_REFUND_UNCONFIRMED: 'No pudimos confirmar una devolución anterior: revísala en Conciliación, en Runly', REFUND_PREVIOUS_UNSENT: 'Espera a que se envíe la devolución anterior de esta venta',
     REFUND_METHOD_EXCEEDED: 'Cada forma de pago solo puede devolver lo que cobró',
   })
@@ -107,7 +107,7 @@
     const dueC = () => cents(charging.total) - charging.tenders.reduce((n, x) => n + cents(x.amount), 0)
     const cash = h('input.cash', { inputMode: 'decimal', placeholder: '0.00', autocomplete: 'off', attrs: { 'aria-label': 'Efectivo recibido' } })
     const change = h('div.change', {}, h('span', {}, 'Cambio'), h('strong', {}, '-'))
-    const ok = h('button.btn.btn-pay', { type: 'button', onclick: () => (toTerminal() ? terminalStart() : confirm(dueC() > 0 ? cash.value.trim() : null, ok)) }, 'Confirmar cobro (Enter)')
+    const ok = h('button.btn.btn-pay', { type: 'button', onclick: () => (toTerminal() ? terminalStart() : confirm(dueC() > 0 ? cash.value.trim() : null, ok)) }, `Confirmar cobro${P.key('Enter')}`)
     // Preview only (integer cents): the change of record is the one Rust returns after the commit.
     const preview = () => {
       const due = dueC(), got = cents(cash.value.trim())
@@ -132,12 +132,12 @@
     // approval stays for any other terminal. `charging.terminal`: the charge in progress, picked up again after a restart.
     let reader = null, byHand = false
     const toTerminal = () => (mode === 'card' || mode === 'mixed') && Boolean(reader) && !byHand && dueC() > 0
-    const okText = () => { ok.textContent = charging.terminal ? 'Esperando el pago' : toTerminal() ? 'Cobrar en la terminal (Enter)' : dueC() === 0 ? 'Confirmar venta (Enter)' : 'Confirmar cobro (Enter)' }
+    const okText = () => { ok.textContent = charging.terminal ? 'Esperando el pago' : toTerminal() ? `Cobrar en la terminal${P.key('Enter')}` : dueC() === 0 ? `Confirmar venta${P.key('Enter')}` : `Confirmar cobro${P.key('Enter')}` }
     const tBox = h('div.terminal-box', { attrs: { role: 'status', 'aria-live': 'polite' } })
     const tOther = h('button.btn.btn-ghost', { type: 'button', id: 'terminalOther', onclick: () => { byHand = true; paintTerminal() } }, 'Ya cobré en otra terminal')
     const byTerminal = h('div.terminal-form', { hidden: true }, tBox, h('div.row', {}, tOther))
     const terminal = (action, args) => invoke('tender_online', { action, args: { attemptId: charging.attemptId, ...args } }).catch((e) => ({ ok: false, reason: String(e) }))
-    function paintTerminal(note, bad) {
+    function paintTerminal(note, bad, said) {
       const x = charging?.terminal, on = Boolean(x || (reader && !byHand))
       byTerminal.hidden = !on; for (const n of cardForm.querySelectorAll('.pair,.help,#cardRecord')) n.hidden = on
       tOther.hidden = Boolean(x); cAmt.readOnly = Boolean(x); entry.toggleAttribute('data-wait', Boolean(x)); okText()
@@ -146,7 +146,7 @@
       if (!on) { cCode.focus(); return }
       if (!x) { tBox.className = `terminal-box${note ? (bad ? ' alert bad' : ' alert') : ''}`; tBox.textContent = note ?? 'El importe aparece solo en la terminal. No necesitas anotar la autorización.'; return }
       tBox.className = 'terminal-box'
-      tBox.replaceChildren(h('strong', {}, note ? 'Confirmando con la terminal' : 'Pide al cliente que acerque o inserte su tarjeta'), h('p', {}, note ?? `Esperamos la respuesta por $${fmt(x.amount)}.`),
+      tBox.replaceChildren(h('strong', {}, note ? 'Confirmando con la terminal' : 'Pide al cliente que acerque o inserte su tarjeta'), h('p', {}, note ?? said ?? `Esperamos la respuesta por $${fmt(x.amount)}.`),
         h('div.row', {}, h('button.btn.btn-soft', { type: 'button', id: 'terminalCancel', onclick: (e) => { e.target.disabled = true; terminalStep('cardCancel') } }, 'Cancelar cobro'),
           ...(reader?.test ? [h('button.btn.btn-ghost', { type: 'button', id: 'simOk', onclick: () => terminal('cardSimulate', { chargeId: x.id, approved: true }) }, 'Simular aprobado'), h('button.btn.btn-ghost', { type: 'button', id: 'simNo', onclick: () => terminal('cardSimulate', { chargeId: x.id, approved: false }) }, 'Simular rechazado')] : [])))
     }
@@ -156,7 +156,7 @@
       const x = r.charge
       if (x?.state === 'PENDING' || x?.state === 'WAITING') {
         charging.terminal = x; setMode('card'); cAmt.value = x.amount
-        paintTerminal(x.state === 'PENDING' ? 'La respuesta tarda más de lo normal. No vuelvas a cobrar: seguimos preguntando.' : undefined)
+        paintTerminal(x.state === 'PENDING' ? 'La respuesta tarda más de lo normal. No vuelvas a cobrar: seguimos preguntando.' : undefined, false, x.message)
         clearTimeout(charging.poll); charging.poll = setTimeout(() => terminalStep('cardStatus'), 2500)
         return
       }
@@ -296,7 +296,7 @@
     const tot = c.totals ?? {}
     // Esc closes the sheet wherever focus is (after a release focus sits on a button); the inputs handle it first.
     box.append(h('div.charge', { attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cobrar' }, onkeydown: (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel() } } },
-      h('header.ch-head', {}, h('h1', {}, 'Cobrar'), h('span.ch-who', {}, icon('user-round', 18), c.customer?.name ?? 'Público en general'), h('button.btn.btn-ghost', { type: 'button', onclick: cancel }, 'Cancelar (Esc)')),
+      h('header.ch-head', {}, h('h1', {}, 'Cobrar'), h('span.ch-who', {}, icon('user-round', 18), c.customer?.name ?? 'Público en general'), h('button.btn.btn-ghost', { type: 'button', onclick: cancel }, `Cancelar${P.key('Esc')}`)),
       entry,
       h('div.ledger', {},
         h('div.due', {}, h('span', {}, 'Total a cobrar'), h('strong', {}, `$${fmt(charging.total)}`)),
@@ -368,7 +368,7 @@
   function showDone(r) {
     charging = null
     const box = $('chargebox'); box.textContent = ''; box.dataset.done = '1' // a finished sale: any tool may dismiss it (dismissDone)
-    const next = h('button.btn.btn-primary.btn-lg', { type: 'button', onclick: () => { dismissDone(); P.focusScan(); $('scan').focus() } }, 'Nueva venta (Enter)')
+    const next = h('button.btn.btn-primary.btn-lg', { type: 'button', onclick: () => { dismissDone(); P.focusScan(); $('scan').focus() } }, `Nueva venta${P.key('Enter')}`)
     const tick = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); tick.setAttribute('class', 'tick'); tick.setAttribute('viewBox', '0 0 64 64'); tick.setAttribute('aria-hidden', 'true')
     tick.innerHTML = '<circle cx="32" cy="32" r="28" opacity=".25"/><path d="M19 33l9 9 17-19"/>'
     const prints = h('div.done-prints')

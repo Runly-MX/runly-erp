@@ -10,7 +10,7 @@
   // Display preferences only. WebView2 storage can lose them on a forced kill (D1): every change is also kept by the runtime,
   // which restores them at start (see the shell_prefs call below).
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(`runly.pos.${k}`); localStorage.setItem(`runly.pos.${k}`, v); invoke('shell_prefs', { set: { [k]: String(v) } }).catch(() => {}) } catch { return null } }
-  let ident = null, session = null, view = 'sale', skipOpen = false
+  let ident = null, session = null, view = 'sale', skipOpen = false, waitingSince = null
 
   // ---- icons and preferences --------------------------------------------------------------------------------------
   for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon, Number(e.dataset.size ?? 20)))
@@ -233,7 +233,9 @@
   function renderTop(s) {
     const off = !navigator.onLine, pend = s.pending ?? 0, nodest = s.provisioned && !s.edge && !s.instanceUrl, bad = s.revoked || s.storage?.ok === false || nodest
     const b = $('statusBtn')
-    b.toggleAttribute('data-off', off || bad || pend > 0)
+    // A sale takes seconds to travel: only one that stays behind for a minute is worth a warning.
+    waitingSince = pend > 0 ? waitingSince ?? Date.now() : null
+    b.toggleAttribute('data-off', off || bad || (pend > 0 && Date.now() - waitingSince > 60_000))
     b.replaceChildren(icon(bad ? 'circle-alert' : off ? 'cloud-off' : 'wifi'), h('span', {}, bad ? (s.revoked ? 'Caja desconectada' : nodest ? 'Falta la dirección de Runly' : 'Revisar almacenamiento') : off ? `Sin internet${pend ? ` · ${pend} por enviar` : ''}` : pend ? `${pend} por enviar` : 'En línea'))
     b.setAttribute('aria-label', `${b.textContent}. Ver conexión y sincronización`)
     const u = (s.grant?.users ?? []).find((x) => x.userId === s.operator)

@@ -9,6 +9,8 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { createPosCardTerminalService } from '../../api/src/routes/pos/pos-card-terminal-service.js'
+import { SIM_READER, SIM_TOKEN, serveMercadoPagoSim } from '../../../scripts/fixtures/mercado-pago-sim.mjs'
 
 const SDK = join(process.env.LOCALAPPDATA, 'Android/Sdk')
 const ADB = join(SDK, 'platform-tools/adb.exe')
@@ -24,6 +26,8 @@ async function until(fn, ms = 30000, every = 200) { const t = Date.now(); for (;
 const adb = (...a) => execFileSync(ADB, ['-s', SERIAL, ...a], { encoding: 'utf8', timeout: 120000 }).replace(/\r/g, '')
 const PORT_CDP = 9344
 if (!existsSync(APK)) throw new Error('build the APK first (docs/RUNLY_POS_ANDROID_F07.md)')
+const mp = await serveMercadoPagoSim(0)
+process.env.RUNLY_MP_API_BASE = mp.url; process.env.NODE_ENV = 'test'; process.env.JWT_SECRET ??= 'android-lab-secret'
 const B = await startRealBackend({ products: 20 })
 const apiPort = new URL(B.apiUrl).port
 // Playwright cannot attach to an Android WebView (no browser-context management), so this is a minimal CDP client:
@@ -73,6 +77,14 @@ try {
   const T1 = await B.uuid()
   await B.db.posTerminal.create({ data: { id: T1, companyId: B.company.id, outletId: B.outletA, name: 'Caja Android' } })
   await B.db.posPaymentMethod.create({ data: { companyId: B.company.id, name: 'Efectivo', code: 'cash', kind: 'CASH' } })
+  // A terminal of the simulated provider given to this register, before it syncs its payment methods.
+  await B.db.posPaymentMethod.create({ data: { companyId: B.company.id, name: 'Tarjeta', code: 'card', kind: 'CARD' } })
+  const role = (await B.db.membership.findFirst({ where: { companyId: B.company.id, userId: B.users.cashier } })).roleId
+  const pay = await B.db.permission.upsert({ where: { key: 'pos.payments.create' }, create: { key: 'pos.payments.create', name: 'pos.payments.create' }, update: {} })
+  await B.db.rolePermission.create({ data: { roleId: role, permissionId: pay.id } }).catch(() => {})
+  const cards = createPosCardTerminalService({ prisma: B.db })
+  await cards.connect(B.company.id, B.users.admin, { provider: 'MERCADO_PAGO', accessToken: SIM_TOKEN })
+  await cards.assign(B.company.id, B.users.admin, (await B.db.posCardReader.findFirst({ where: { companyId: B.company.id, externalId: SIM_READER } })).id, T1)
   sku = (await B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[3] } })).sku
   step('S0. lab setup: device series for the Android terminal', await admin('/pos/commercial/series', { outletId: B.outletA, terminalId: T1, code: 'LAB-AND', issuer: 'DEVICE' }) === 200)
 
@@ -190,6 +202,20 @@ try {
     head.click(); await new Promise((r) => setTimeout(r, 200)); const sp = t.parentElement, full = sp.scrollWidth <= sp.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 1 && head.hasAttribute('data-full'), pay = document.getElementById('prepare').getBoundingClientRect().bottom <= innerHeight
     head.click(); const folded = !head.hasAttribute('data-full'); t.textContent = keep; return { cut, full, pay, folded } })
   step('A16. landscape: a long customer name is cut by default, a tap on the sale header shows it whole with Cobrar still in view, a second tap folds it', nameCheck.cut && nameCheck.full && nameCheck.pay && nameCheck.folded, JSON.stringify(nameCheck))
+  // rc.16: a charge on the connected terminal, from the phone's own screens and in landscape, the narrowest height there is.
+  const has = (sel) => page.evaluate((q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.height > 0 ? { in: r.top >= 0 && r.bottom <= innerHeight + 1 } : null }, sel)
+  const press = (sel) => page.evaluate((q) => document.querySelector(q)?.click(), sel)
+  const offer = () => page.evaluate(() => /Cobrar en la terminal/.test(document.querySelector('#chargebox .btn-pay')?.textContent ?? ''))
+  await press('#prepare'); await until(() => has('#chargebox [data-m=card]'), 10000); await press('#chargebox [data-m=card]')
+  const offered = await until(offer, 15000); shot('terminal-landscape')
+  await press('#chargebox .btn-pay'); const wait = await until(() => has('#terminalCancel'), 15000); await sleep(400); shot('terminal-wait-landscape')
+  adb('shell', 'settings', 'put', 'system', 'user_rotation', '0'); await until(() => page.evaluate(() => innerWidth < innerHeight), 10000); await sleep(900)
+  const waitP = await has('#terminalCancel'); shot('terminal-wait')
+  await press('#simOk'); const paid = await until(() => page.evaluate(() => !!document.querySelector('#chargebox .paid li')), 15000); await sleep(400); shot('terminal-approved')
+  await press('#chargebox .btn-pay'); await until(async () => !(await has('#chargebox .btn-pay')), 10000)
+  await inv('sync_run', { baseUrl: B.apiUrl, real: true })
+  const matched = await until(() => B.db.posCardCharge.findFirst({ where: { companyId: B.company.id, kind: 'CHARGE', paymentId: { not: null } } }), 20000)
+  step('A20. a card charge on the connected terminal: the amount travels alone, the cancel button is on screen in both positions, the approval closes the sale and the central matches it', !!offered && wait?.in && waitP?.in && !!paid && !!matched && mp.sim.orders.size === 1, JSON.stringify({ offered, wait, waitP, paid, matched: !!matched, orders: mp.sim.orders.size }))
   adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
 } catch (e) { failed = true; console.log('FAIL lab error', String(e?.stack ?? e).slice(0, 500)) } finally {
   try { ws?.close() } catch { /* closed */ }

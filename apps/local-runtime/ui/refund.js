@@ -72,7 +72,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
       for (const ref of r.refunds.filter((x) => x.terminalId === r.refundTerminalId)) b.append(btn(`Ver devolución ${ref.folio}`, async () => { const result = await call('refundGet', { refundId: ref.refundId }); if (result?.state === 'CONFIRMED_EDGE') done({ ...result, replayed: true }) }, true))
     }
     if (!r.refundable) {
-      b.append(el('div', { className: 'alert', textContent: P.explain(r.blocked) }), el('div', { className: 'row' }, btn('Cerrar (Esc)', close, true)))
+      b.append(el('div', { className: 'alert', textContent: P.explain(r.blocked) }), el('div', { className: 'row' }, btn(`Cerrar${P.key('Esc')}`, close, true)))
       return
     }
     const rows = []
@@ -88,7 +88,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
     }
     const reason = select('Motivo', REASONS, 'DEFECT')
     const text = el('input', { placeholder: 'Obligatorio si eliges otro motivo' }); text.setAttribute('aria-label', 'Detalle del motivo')
-    const ok = btn('Confirmar devolución (Enter)', () => confirm(rows, reason, text, ok))
+    const ok = btn(`Confirmar devolución${P.key('Enter')}`, () => confirm(rows, reason, text, ok))
     const selectedAmount = el('div', { className: 'sub', role: 'status', textContent: edge() ? 'Selecciona las piezas para consultar el importe reembolsable.' : '' })
     panel.note = (msg) => { selectedAmount.textContent = msg } // a refused confirmation is also said INSIDE the panel, never only in the global bar
     if (edge()) {
@@ -166,14 +166,14 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
       const refund = { ...(cancellation ? { cancellation: true } : {}), attemptId: panel.attemptId, lines, reason: { code: reason.value, text: text.value.trim() || null }, approver, card: { amount: c.amt.value.trim(), authCode: 'TERMINAL' } }
       const begun = await call('refundBegin', { attemptId: panel.attemptId, saleId: panel.saleId })
       if (begun?.attemptId) refund.attemptId = panel.attemptId = begun.attemptId
-      const back = begun ? await invoke('tender_online', { action: 'cardRefund', args: { refund, authCode: c.auto.reference.authCode, amount: c.amt.value.trim() } }).catch((e) => ({ ok: false, reason: String(e) })) : null
+      const back = begun ? await window.runly.invoke('tender_online', { action: 'cardRefund', args: { refund, authCode: c.auto.reference.authCode, amount: c.amt.value.trim() } }).catch((e) => ({ ok: false, reason: String(e) })) : null
       if (!panel) return
       if (!back || back.ok === false) {
         panel.busy = false; button.disabled = false
         if (!back) return
         const why = P.explain(back); P.say(why, 'bad')
         // Not a charge of the terminal, or the provider refuses it (too old): it is reversed by hand.
-        if (['NOT_FOUND', 'CARD_PROVIDER_REFUSED'].includes(back.reason)) { c.byHand(); panel.note(`${why}. Haz la reversa en la terminal o en Mercado Pago y anota su autorización.`) } else panel.note(`No se devolvió a la tarjeta: ${why}. Puedes confirmar otra vez: no se devuelve dos veces.`)
+        if (['NOT_FOUND', 'CARD_PROVIDER_REFUSED'].includes(back.reason)) { c.byHand(); panel.note(`${why}. Haz la reversa en la terminal o en tu cuenta y anota su autorización.`) } else panel.note(`No se devolvió a la tarjeta: ${why}. Puedes confirmar otra vez: no se devuelve dos veces.`)
         return
       }
       c.done = true; c.amt.readOnly = true; c.code.value = back.authCode; c.last.value = back.last4 ?? ''
@@ -225,7 +225,7 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
       handed.textContent = ''; handed.append(el('strong', { textContent: outcome === 'DELIVERED' ? 'Efectivo entregado al cliente' : 'Efectivo NO entregado: incidencia registrada' }))
       window.runly.refresh()
     }
-    const yes = btn('Efectivo entregado (Enter)', () => deliver('DELIVERED'))
+    const yes = btn(`Efectivo entregado${P.key('Enter')}`, () => deliver('DELIVERED'))
     handed.append(btn('No se entregó', () => deliver('NOT_DELIVERED'), true), yes)
     b.append(el('div', { className: 'done' }, el('strong', { textContent: `Devolución confirmada ${r.state === 'CONFIRMED_EDGE' ? 'por Edge' : 'en esta terminal'} · Folio ${r.folio}` }),
       el('div', { textContent: `${r.replayed ? 'Resultado recuperado: verifica la entrega anterior; no reembolses de nuevo.' : refundText(r)} · venta ${r.saleFolio}` }), el('div', { className: 'sub', textContent: `Estado: ${{ PENDING_SYNC: 'pendiente de sincronizar', SYNCED: 'sincronizada', ATTENTION: 'requiere atención', IN_RECONCILIATION: 'en conciliación' }[r.sync] ?? r.sync}` })),
