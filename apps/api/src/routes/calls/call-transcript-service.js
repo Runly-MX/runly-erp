@@ -1,4 +1,4 @@
-import { EgressClient, RoomServiceClient, DirectFileOutput, S3Upload, TrackType } from "livekit-server-sdk";
+import { EgressClient, RoomServiceClient, DirectFileOutput, S3Upload, TrackSource, TrackType } from "livekit-server-sdk";
 import { readLiveKitConfig } from "./call-service.js";
 
 // Transcripcion de llamadas. Ver docs/TRANSCRIPTION_SPEC.md para el diseno
@@ -128,11 +128,12 @@ export function createCallTranscriptService({
   // recordings/transcripts/... (not recordings/...) keeps V2 track audio in
   // its own namespace, never colliding with a CallRecording's HLS segments
   // even though both live in the same bucket.
-  // Keyed by transcript + track sid: a participant who reconnects publishes a
-  // new track, and a second capture in the same call must not overwrite the
-  // first one's files.
-  function trackObjectKey(conversationId, callId, transcriptId, livekitIdentity, trackSid) {
-    return `recordings/transcripts/${conversationId}/${callId}/${transcriptId}/track_${livekitIdentity}_${trackSid}.ogg`;
+  // Keyed by transcript + track sid + offset: a reconnect publishes a new
+  // track, and a retry of the same track (or a start that timed out on our side
+  // but really ran in LiveKit) must never overwrite another attempt's file,
+  // which sits on a different timeline.
+  function trackObjectKey(conversationId, callId, transcriptId, livekitIdentity, trackSid, offsetMs) {
+    return `recordings/transcripts/${conversationId}/${callId}/${transcriptId}/track_${livekitIdentity}_${trackSid}_${offsetMs}.ogg`;
   }
   // Rows created before track_sid existed stored no objectKey up front.
   function legacyTrackObjectKey(conversationId, callId, livekitIdentity) {
@@ -240,7 +241,14 @@ export function createCallTranscriptService({
   async function listSpeakers(livekitRoomName) {
     const participants = await roomServiceClient().listParticipants(livekitRoomName);
     return (participants ?? [])
-      .map((p) => ({ identity: p.identity, audioTrack: p.tracks?.find((t) => t.type === TrackType.AUDIO) }))
+      .map((p) => {
+        const audio = (p.tracks ?? []).filter((t) => t.type === TrackType.AUDIO);
+        // A screen share with sound also publishes an AUDIO track; the source
+        // may be missing (old clients), so only that one is ruled out.
+        const audioTrack = audio.find((t) => t.source === TrackSource.MICROPHONE)
+          ?? audio.find((t) => t.source !== TrackSource.SCREEN_SHARE_AUDIO);
+        return { identity: p.identity, audioTrack };
+      })
       .filter((p) => p.audioTrack);
   }
 
@@ -250,8 +258,10 @@ export function createCallTranscriptService({
   // turned their mic on, or reconnected (a reconnect publishes a new track
   // sid) after capture began. Each track records its offset from the capture
   // start so the worker can place its segments on the call's timeline.
+  // A FAILED row is retried in place (one row per transcript + track sid).
   async function startTrackEgresses({ call, transcript, speakers, existingTracks = [] }) {
-    const capturedSids = new Set(existingTracks.map((t) => t.trackSid).filter(Boolean));
+    const capturedSids = new Set(existingTracks.filter((t) => t.status !== "FAILED").map((t) => t.trackSid).filter(Boolean));
+    const failedBySid = new Map(existingTracks.filter((t) => t.status === "FAILED" && t.trackSid).map((t) => [t.trackSid, t]));
     // Rows from before track_sid existed: treat their identity as captured
     // while still active, so an in-flight capture is not duplicated.
     const legacyActive = new Set(existingTracks
@@ -287,37 +297,49 @@ export function createCallTranscriptService({
         // capturing an audio track no one could ever attribute to a person.
         continue;
       }
-      const objectKey = trackObjectKey(call.conversationId, call.id, transcriptId, speaker.identity, speaker.audioTrack.sid);
+      const trackSid = speaker.audioTrack.sid;
+      const objectKey = trackObjectKey(call.conversationId, call.id, transcriptId, speaker.identity, trackSid, offsetMs);
+      const failed = failedBySid.get(trackSid);
+      const base = { transcriptId, livekitIdentity: speaker.identity, trackSid, offsetMs, speakerUserId, speakerGuestId };
+      const save = (data) => (failed
+        ? prisma.callTranscriptTrack.update({ where: { id: failed.id }, data })
+        : prisma.callTranscriptTrack.create({ data: { ...base, ...data } }));
+      // One participant failing must not abort capture for the rest.
+      let info;
       try {
-        const info = await client.startTrackEgress(
+        info = await client.startTrackEgress(
           call.livekitRoomName,
           new DirectFileOutput({
             filepath: objectKey,
             output: { case: "s3", value: new S3Upload({ ...s3, bucket: RECORDING_BUCKET, forcePathStyle: true }) },
           }),
-          speaker.audioTrack.sid,
+          trackSid,
         );
-        await prisma.callTranscriptTrack.create({
-          data: {
-            transcriptId,
-            egressId: info.egressId,
-            livekitIdentity: speaker.identity,
-            trackSid: speaker.audioTrack.sid,
-            offsetMs,
-            objectKey,
-            speakerUserId,
-            speakerGuestId,
-            status: "ACTIVE",
-          },
+      } catch (error) {
+        lastError = String(error?.message ?? error);
+        console.warn(`${LOG_PREFIX} No se pudo iniciar egress de pista:`, call.id, speaker.identity, lastError);
+        // Persisted so the missing speaker can be reported. egressId is NOT NULL.
+        const failureReason = lastError.slice(0, 500);
+        try {
+          await save(failed ? { failureReason } : { egressId: "", objectKey: null, status: "FAILED", failureReason, completedAt: now() });
+        } catch (dbError) {
+          console.warn(`${LOG_PREFIX} No se pudo registrar la pista fallida:`, call.id, speaker.identity, dbError?.message ?? dbError);
+        }
+        continue;
+      }
+      try {
+        await save({
+          egressId: info.egressId,
+          offsetMs,
+          objectKey,
+          status: "ACTIVE",
+          ...(failed ? { failureReason: null, completedAt: null, durationMs: null } : {}),
         });
         started += 1;
       } catch (error) {
-        // One participant's egress failing to start must not abort capture
-        // for the rest — their speech may still be picked up as bleed on
-        // another open mic (spec §0.2 accepted edge case), and there is
-        // nothing useful to persist for a track that never got an egressId.
+        // The egress did start, so no FAILED row: the next sweep tries again.
         lastError = String(error?.message ?? error);
-        console.warn(`${LOG_PREFIX} No se pudo iniciar egress de pista:`, call.id, speaker.identity, lastError);
+        console.warn(`${LOG_PREFIX} No se pudo guardar la pista iniciada:`, call.id, speaker.identity, lastError);
       }
     }
     return { started, error: lastError };
@@ -465,7 +487,7 @@ export function createCallTranscriptService({
           try {
             const speakers = await listSpeakers(liveCall.livekitRoomName);
             const { started: added, error: addError } = await startTrackEgresses({ call: liveCall, transcript, speakers, existingTracks: transcript.tracks });
-            if (added) transcript.tracks = await prisma.callTranscriptTrack.findMany({ where: { transcriptId: transcript.id } });
+            if (added || addError) transcript.tracks = await prisma.callTranscriptTrack.findMany({ where: { transcriptId: transcript.id } });
             if (addError) {
               await prisma.callTranscript.update({ where: { id: transcript.id }, data: { failureReason: egressFailureReason(addError) } });
               transcript.failureReason = egressFailureReason(addError);
@@ -508,8 +530,9 @@ export function createCallTranscriptService({
           const info = (infos ?? [])[0];
           if (!info) continue; // LiveKit no lo ha reportado todavia en este sondeo
 
-          if (info.status === 3 /* EGRESS_COMPLETE */) {
-            const file = info.fileResults?.[0];
+          const file = info.fileResults?.[0];
+          // LIMIT_REACHED is terminal too: usable only if it left a file.
+          if (info.status === 3 /* EGRESS_COMPLETE */ || (info.status === 6 /* EGRESS_LIMIT_REACHED */ && file)) {
             await prisma.callTranscriptTrack.update({
               where: { id: track.id },
               data: {
@@ -519,7 +542,7 @@ export function createCallTranscriptService({
                 completedAt: now(),
               },
             });
-          } else if (info.status === 4 /* EGRESS_FAILED */ || info.status === 5 /* EGRESS_ABORTED */) {
+          } else if ([4, 5, 6].includes(info.status) /* FAILED, ABORTED, LIMIT_REACHED without a file */) {
             await prisma.callTranscriptTrack.update({
               where: { id: track.id },
               data: { status: "FAILED", failureReason: info.error || "La captura de esta pista no se pudo completar.", completedAt: now() },
@@ -553,7 +576,7 @@ export function createCallTranscriptService({
             where: { id: transcript.id },
             data: anyReady
               ? { status: "PENDING" }
-              : { status: "FAILED", failureReason: "Ninguna pista de audio se pudo capturar.", completedAt: now() },
+              : { status: "FAILED", failureReason: transcript.failureReason || "Ninguna pista de audio se pudo capturar.", completedAt: now() },
           });
         }
       } catch (error) {
@@ -699,6 +722,14 @@ export function createCallTranscriptService({
     const row = await prisma.callTranscript.findUnique({
       where: { id: transcriptId },
       include: {
+        tracks: {
+          select: {
+            status: true,
+            livekitIdentity: true,
+            speakerUser: { select: { displayName: true } },
+            speakerGuest: { select: { displayName: true } },
+          },
+        },
         segments: {
           orderBy: { startMs: "asc" },
           // V2 (PER_TRACK) only — a MIXED (V1) segment never has either FK
@@ -716,8 +747,16 @@ export function createCallTranscriptService({
     // Flatten the resolved name onto speakerLabel — TranscriptViewerDialog.jsx
     // already renders segment.speakerLabel as a plain string (anticipated
     // ahead of V2 landing); it never reads speakerUser/speakerGuest directly.
+    const { tracks = [], ...transcript } = row;
+    // Speakers whose audio never made it: a FAILED track and no READY one.
+    const captured = new Set(tracks.filter((t) => t.status === "READY").map((t) => t.livekitIdentity));
+    const missingSpeakers = row.sourceKind !== "PER_TRACK" ? [] : [...new Set(tracks
+      .filter((t) => t.status === "FAILED" && !captured.has(t.livekitIdentity))
+      .map((t) => t.speakerUser?.displayName ?? t.speakerGuest?.displayName)
+      .filter(Boolean))];
     return {
-      ...row,
+      ...transcript,
+      missingSpeakers,
       segments: row.segments.map((segment) => ({
         ...segment,
         speakerLabel: segment.speakerUser?.displayName ?? segment.speakerGuest?.displayName ?? segment.speakerLabel ?? null,
@@ -851,6 +890,19 @@ export function createCallTranscriptService({
 
     if (supabaseAdmin) {
       const keys = expired.flatMap((t) => t.tracks.map((tr) => tr.objectKey).filter(Boolean));
+      // A failed or timed-out attempt can leave audio no row points to.
+      for (const t of expired.filter((row) => row.sourceKind === "PER_TRACK")) {
+        const folder = `recordings/transcripts/${t.conversationId}/${t.callId}/${t.id}`;
+        const { data, error } = await supabaseAdmin.storage.from(RECORDING_BUCKET).list(folder, { limit: 1000 });
+        if (error) {
+          console.warn(`${LOG_PREFIX} No se pudieron listar los archivos de una transcripción expirada (se reintentará):`, t.id, error.message ?? error);
+          return 0;
+        }
+        for (const file of data ?? []) {
+          const key = `${folder}/${file.name}`;
+          if (!keys.includes(key)) keys.push(key);
+        }
+      }
       if (keys.length) {
         const { error } = await supabaseAdmin.storage.from(RECORDING_BUCKET).remove(keys);
         if (error) {

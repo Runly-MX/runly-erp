@@ -115,6 +115,35 @@ class TranscribeFallbackTests(unittest.TestCase):
         self.assertEqual(used, {main.local_label()})
 
 
+class DownloadTrackAudioTests(unittest.TestCase):
+    TRACKS = [
+        {"object_key": k, "speaker_user_id": k, "speaker_guest_id": None, "livekit_identity": k, "offset_ms": 0}
+        for k in ("ok", "missing")
+    ]
+
+    def run_download(self, last_attempt):
+        conn = mock.MagicMock()
+        conn.cursor.return_value.__enter__.return_value.fetchall.return_value = self.TRACKS
+
+        def get_object(Bucket, Key):
+            if Key == "missing":
+                raise OSError("404")
+            return {"Body": mock.Mock(read=mock.Mock(return_value=b"x"))}
+
+        s3 = mock.Mock(get_object=get_object)
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(main, "s3_client", return_value=s3), \
+                mock.patch.object(main.subprocess, "run"):
+            return main.download_track_audio(conn, "t", Path(tmp), last_attempt=last_attempt)
+
+    def test_failed_download_retries_the_job_before_the_last_attempt(self):
+        with self.assertRaises(main.TransientError):
+            self.run_download(False)
+
+    def test_failed_download_is_skipped_on_the_last_attempt(self):
+        self.assertEqual([t["speaker_user_id"] for t in self.run_download(True)], ["ok"])
+
+
 class CollapseRepeatsTests(unittest.TestCase):
     def seg(self, text):
         return {"start_ms": 0, "end_ms": 1, "text": text}

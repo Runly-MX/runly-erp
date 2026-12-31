@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { TrackType } from "livekit-server-sdk";
+import { TrackSource, TrackType } from "livekit-server-sdk";
 import { createCallTranscriptService, CallTranscriptError } from "../call-transcript-service.js";
 
 const CALL = "11111111-1111-4111-8111-111111111111";
@@ -396,6 +396,25 @@ describe("createCallTranscriptService.cleanupExpiredTranscripts", () => {
     assert.deepEqual(deleteWhere.id.in, [TRANSCRIPT]);
   });
 
+  it("also removes audio left by an attempt no track row points to", async () => {
+    const folder = `recordings/transcripts/${CONV}/${CALL}/${TRANSCRIPT}`;
+    let removed;
+    const prisma = {
+      $queryRaw: async () => [],
+      callTranscript: {
+        findMany: async () => [{ id: TRANSCRIPT, callId: CALL, conversationId: CONV, sourceKind: "PER_TRACK", tracks: [{ objectKey: `${folder}/a.ogg` }, { objectKey: null }] }],
+        deleteMany: async () => ({ count: 1 }),
+      },
+    };
+    const bucket = {
+      list: async () => ({ data: [{ name: "a.ogg" }, { name: "orphan.ogg" }], error: null }),
+      remove: async (keys) => { removed = keys; return { error: null }; },
+    };
+    const svc = createCallTranscriptService({ prisma, supabaseAdmin: { storage: { from: () => bucket } } });
+    assert.equal(await svc.cleanupExpiredTranscripts(), 1);
+    assert.deepEqual(removed, [`${folder}/a.ogg`, `${folder}/orphan.ogg`]);
+  });
+
   it("returns 0 without querying deleteMany when nothing is expired", async () => {
     let deleteManyCalled = false;
     const prisma = {
@@ -531,6 +550,7 @@ describe("createCallTranscriptService egress rejection and fallback", () => {
         create: async ({ data }) => ({ id: TRANSCRIPT, createdAt: new Date(), ...data }),
         update: async ({ data }) => { updateData = data; },
       },
+      callTranscriptTrack: { create: async ({ data }) => data },
       callParticipant: { findMany: async () => [{ livekitIdentity: USER, userId: USER }] },
       callGuest: { findMany: async () => [] },
     };
@@ -733,5 +753,105 @@ describe("createCallTranscriptService.reconcileActiveTranscriptTracks", () => {
     assert.equal(created.length, 1);
     assert.equal(created[0].livekitIdentity, USER);
     assert.equal(created[0].trackSid, "TR_NEW");
+  });
+
+  it("retries a FAILED track in place on the next sweep", async () => {
+    const egress = new FakeTrackEgress();
+    const created = [];
+    const updates = [];
+    const prisma = openCapturePrisma({
+      tracks: [{ id: "track-1", egressId: "", status: "FAILED", livekitIdentity: USER, trackSid: "TR_USER" }],
+      created,
+      onTranscriptUpdate: () => { throw new Error("must not touch the transcript while capture is open"); },
+    });
+    prisma.callTranscriptTrack.update = async (args) => { updates.push(args); };
+    const svc = createCallTranscriptService({
+      prisma, env: env(), EgressClientImpl: egress,
+      callService: { getLiveCallOrThrow: async () => liveCall },
+      RoomServiceClientImpl: new FakeRoomService([{ identity: USER, tracks: [{ sid: "TR_USER", type: TrackType.AUDIO }] }]),
+    });
+    await svc.reconcileActiveTranscriptTracks();
+    assert.equal(created.length, 0);
+    assert.equal(updates.length, 1);
+    const { where, data } = updates[0];
+    assert.equal(where.id, "track-1");
+    assert.equal(data.status, "ACTIVE");
+    assert.equal(data.egressId, "egress_TR_USER");
+    assert.equal(data.failureReason, null);
+    assert.equal(data.completedAt, null);
+    assert.ok(data.objectKey.endsWith(`_TR_USER_${data.offsetMs}.ogg`));
+  });
+
+  it("leaves a FAILED row for the speaker whose egress would not start, without aborting the others", async () => {
+    const egress = new FakeTrackEgress();
+    egress.startTrackEgress = async (room, output, trackId) => {
+      if (trackId === "TR_USER") throw new Error("x".repeat(600));
+      return { egressId: `egress_${trackId}` };
+    };
+    const created = [];
+    let transcriptData;
+    const prisma = openCapturePrisma({ tracks: [], created, onTranscriptUpdate: (data) => { transcriptData = data; } });
+    const svc = createCallTranscriptService({
+      prisma, env: env(), EgressClientImpl: egress,
+      callService: { getLiveCallOrThrow: async () => liveCall },
+      RoomServiceClientImpl: new FakeRoomService([
+        { identity: USER, tracks: [{ sid: "TR_USER", type: TrackType.AUDIO }] },
+        { identity: GUEST_IDENTITY, tracks: [{ sid: "TR_GUEST", type: TrackType.AUDIO }] },
+      ]),
+    });
+    await svc.reconcileActiveTranscriptTracks();
+    assert.deepEqual(created.map((c) => [c.trackSid, c.status]), [["TR_USER", "FAILED"], ["TR_GUEST", "ACTIVE"]]);
+    assert.equal(created[0].egressId, "");
+    assert.equal(created[0].objectKey, null);
+    assert.equal(created[0].failureReason.length, 500);
+    assert.match(transcriptData.failureReason, /Egress/);
+  });
+
+  it("captures the microphone, never the screen-share audio", async () => {
+    const egress = new FakeTrackEgress();
+    const prisma = openCapturePrisma({ tracks: [], created: [], onTranscriptUpdate: () => {} });
+    const screen = { sid: "TR_SCREEN", type: TrackType.AUDIO, source: TrackSource.SCREEN_SHARE_AUDIO };
+    const svc = createCallTranscriptService({
+      prisma, env: env(), EgressClientImpl: egress,
+      callService: { getLiveCallOrThrow: async () => liveCall },
+      RoomServiceClientImpl: new FakeRoomService([
+        { identity: USER, tracks: [screen, { sid: "TR_MIC", type: TrackType.AUDIO, source: TrackSource.MICROPHONE }] },
+        { identity: GUEST_IDENTITY, tracks: [screen] },
+      ]),
+    });
+    await svc.reconcileActiveTranscriptTracks();
+    assert.deepEqual(egress.started.map((e) => e.trackId), ["TR_MIC"]);
+  });
+});
+
+describe("createCallTranscriptService.getTranscript missingSpeakers", () => {
+  const track = (identity, status, displayName) => ({
+    livekitIdentity: identity, status, speakerUser: displayName ? { displayName } : null, speakerGuest: null,
+  });
+  const get = (sourceKind) => createCallTranscriptService({
+    env: env(),
+    prisma: {
+      $queryRaw: async () => memberRows(),
+      callTranscript: {
+        findUnique: async () => ({
+          id: TRANSCRIPT, conversationId: CONV, status: "READY", sourceKind, segments: [],
+          tracks: [
+            track("a", "FAILED", "Ana"), track("a", "FAILED", "Ana"),
+            track("b", "FAILED", "Beto"), track("b", "READY", "Beto"),
+            track("c", "FAILED", null),
+          ],
+        }),
+      },
+    },
+  }).getTranscript({ transcriptId: TRANSCRIPT, profileId: USER });
+
+  it("names only speakers with a failed track and no captured one, without leaking the rows", async () => {
+    const out = await get("PER_TRACK");
+    assert.deepEqual(out.missingSpeakers, ["Ana"]);
+    assert.equal(out.tracks, undefined);
+  });
+
+  it("is empty for a mixed-audio transcript", async () => {
+    assert.deepEqual((await get("MIXED")).missingSpeakers, []);
   });
 });

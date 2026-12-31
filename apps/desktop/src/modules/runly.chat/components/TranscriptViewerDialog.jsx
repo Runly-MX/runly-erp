@@ -249,6 +249,12 @@ export function TranscriptViewerDialog({ transcriptId, open, onOpenChange, conve
                 Las grabaciones nuevas capturan el micrófono de cada participante por separado para lograrlo.
               </p>
             )}
+            {transcript.missingSpeakers?.length > 0 && (
+              <p role="alert" className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                No se pudo capturar el micrófono de {new Intl.ListFormat("es").format(transcript.missingSpeakers)}.
+                {" "}Lo que {transcript.missingSpeakers.length > 1 ? "dijeron" : "dijo"} puede faltar o aparecer a nombre de otra persona.
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-2 border-b border-[hsl(var(--border))] pb-3">
               <Button variant="outline" size="sm" onClick={handleCopy}>
                 <Copy className="h-3.5 w-3.5" />

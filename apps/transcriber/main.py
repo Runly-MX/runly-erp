@@ -233,15 +233,16 @@ def download_recording_audio(conn, recording_id, workdir: Path) -> Path:
     return audio_wav
 
 
-def download_track_audio(conn, transcript_id, workdir: Path):
+def download_track_audio(conn, transcript_id, workdir: Path, last_attempt=True):
     """V2 (PER_TRACK, spec §2.2/§3.1): descarga el archivo de audio de cada
     pista READY de esta transcripcion. A diferencia de la grabacion mezclada
     (un manifest HLS con muchos segmentos .ts), cada pista es un unico
     objeto (DirectFileOutput via startTrackEgress) — no hay manifest que
     resolver. Devuelve una lista de dicts {path, speaker_user_id,
-    speaker_guest_id}; una pista individual que falle al descargar/procesar
-    se omite (se loguea) en vez de abortar toda la transcripcion — las demas
-    pistas siguen siendo utiles."""
+    speaker_guest_id}. Si una pista falla al descargar y no es el ultimo
+    intento, se lanza TransientError para reintentar el trabajo (no perder a un
+    hablante); en el ultimo intento, o si falla ffmpeg, la pista se omite (se
+    loguea) — las demas pistas siguen siendo utiles."""
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
             "SELECT object_key, speaker_user_id, speaker_guest_id, livekit_identity, offset_ms "
@@ -262,6 +263,8 @@ def download_track_audio(conn, transcript_id, workdir: Path):
             with open(raw_path, "wb") as out:
                 out.write(obj["Body"].read())
         except Exception as error:  # noqa: BLE001
+            if not last_attempt:
+                raise TransientError(f"No se pudo descargar la pista {track['livekit_identity']}: {error}") from error
             print(f"{LOG_PREFIX} No se pudo descargar la pista {track['livekit_identity']} (se omite): {error}", file=sys.stderr)
             continue
 
@@ -540,7 +543,7 @@ def process_job(conn, job):
             vocabulary = job.get("vocabulary_prompt")
             used = set()
             if job["source_kind"] == "PER_TRACK":
-                tracks = download_track_audio(conn, transcript_id, workdir)
+                tracks = download_track_audio(conn, transcript_id, workdir, last_attempt=job["attempts"] >= MAX_ATTEMPTS)
                 report("TRANSCRIBING", 0)
                 segments, duration_ms, language = transcribe_tracks(
                     tracks, job.get("requested_language"), on_progress, engine, vocabulary, used,
