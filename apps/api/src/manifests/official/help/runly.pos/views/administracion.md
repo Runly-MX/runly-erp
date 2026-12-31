@@ -13,6 +13,14 @@ Elige una sección de la lista. En el celular, cada una se abre en su propia pan
 - **Cajas por enlace**: cobra desde una tableta con PIN, sin entrar al ERP.
 - **Apariencia**: sube el logo de tu empresa, que aparece arriba en la caja, y elige el color. Verás cómo queda antes de guardarlo.
 
+## Antes de comprar una terminal
+
+- Elige un modelo que Runly pueda usar: **Point Smart 1 o 2** de Mercado Pago, o **Clip Ultra, Total 3, Stand 2 o PinPad**. Otros modelos cobran por su cuenta y anotas la autorización a mano.
+- Cada caja necesita su propia terminal.
+- Ten internet estable donde vayas a cobrar.
+- Con Mercado Pago puedes ensayar sin terminal: conecta el Access Token de prueba y asigna la terminal de prueba a una caja.
+- Con Clip, escribe a sdk@payclip.com antes de comprar y confirma que podrán activar la app PinPad en tu cuenta.
+
 ## Cobrar con una terminal Point
 
 1. Enciende la terminal e inicia sesión en ella con tu cuenta de Mercado Pago.
@@ -25,7 +33,7 @@ Elige una sección de la lista. En el celular, cada una se abre en su propia pan
 2. En **Terminales de tarjeta** pulsa **Conectar cuenta** en Clip y pega tu clave.
 3. Abre la app PinPad en la terminal, pulsa **Buscar** y elige la caja que cobra con ella.
 
-Clip no tiene modo de prueba: cada cobro es real. Las devoluciones se hacen en tu cuenta o terminal Clip, y en Runly anotas su autorización.
+Clip no tiene cobros simulados: cada cobro es real. Clip indica que presta terminales de prueba a los negocios que aprueba; pregúntalo en el mismo correo. Las devoluciones se hacen en tu cuenta o terminal Clip, y en Runly anotas su autorización.
 
 ## Con otras terminales
 
