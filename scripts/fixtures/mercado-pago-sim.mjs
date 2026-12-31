@@ -1,6 +1,7 @@
 // A small Mercado Pago Point (Orders API) for tests and labs: same paths, keys and states as its documentation, no network.
 //   import { createMercadoPagoSim } ...      sim.fetch goes in place of fetch
 //   node scripts/fixtures/mercado-pago-sim.mjs 4899      the same over HTTP for a running API (RUNLY_MP_API_BASE)
+import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 
 export const SIM_TOKEN = 'APP_USR-lab-0000000000000000-lab'
@@ -12,7 +13,8 @@ export function createMercadoPagoSim({ readers = [SIM_READER, 'PAX_A910__LAB0000
   let seq = 0
   // drop: how many next calls lose their answer after being applied. down: calls that never arrive.
   const sim = { orders, terminals, drop: 0, down: 0, calls: [], token: SIM_TOKEN }
-  const id = (p) => `${p}01${String(++seq).padStart(4, '0')}${Math.random().toString(36).slice(2, 12).toUpperCase().padEnd(10, 'X')}ABCDEFGHJK`.slice(0, 29)
+  // Like the real ones (a ULID): the last characters are what tells two operations apart.
+  const id = (p) => `${p}01${String(++seq).padStart(4, '0')}${randomUUID().replaceAll('-', '').toUpperCase()}`.slice(0, 29)
   const err = (status, code, details) => [status, { errors: [{ code, message: code, ...(details ? { details } : {}) }] }]
   const pay = (o) => o.transactions.payments[0]
   const set = (o, status, detail = status) => { o.status = status; o.status_detail = detail; pay(o).status = status; pay(o).status_detail = detail }

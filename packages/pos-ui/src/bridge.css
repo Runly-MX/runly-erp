@@ -213,6 +213,11 @@
 /* AirFlow D2 charge: the cash and card forms are wrappers only, their fields stay items of the entry grid. Once a
    card is recorded the ledger leads with what is still due. */
 .entry-form > .pay-form { display: contents; }
+/* While the customer pays on the terminal only that matters: the methods and the keypad leave their place to it. */
+.entry[data-wait] :is(.methods, .keypad) { display: none; }
+.terminal-box p { margin: 4px 0 0; }
+.entry[data-wait] .terminal-box { padding: 16px; border-radius: 12px; background: var(--primary-soft); font-size: 1.0625rem; }
+.entry[data-wait] .terminal-box .row { margin-top: 14px; }
 .ledger:not([data-paid]) .due.rest, .ledger:not([data-paid]) .paid { display: none; }
 .ledger[data-paid] .due:not(.rest) strong { font-size: 30px; }
 .card-form .field input { width: 100%; min-width: 0; }

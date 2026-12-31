@@ -1,6 +1,10 @@
 # Plan: charging on card terminals
 
-Spec: `docs/superpowers/specs/2026-12-30-pos-card-terminals-design.md`. Status: Proposed. Each block is verified and committed alone.
+Spec: `docs/superpowers/specs/2026-12-30-pos-card-terminals-design.md`. Status: In Progress. Each block is verified and committed alone.
+
+Verified: 2026-12-30 (blocks 1, 2, 3, 4 and 5 with `scripts/fixtures/mercado-pago-sim.mjs`: 10 tests on PostgreSQL, a browser run of 5
+steps at phone and desktop sizes, `card-reader-lab` with 9 checks). Pending: a run against Mercado Pago's own virtual terminal, block 6
+and block 7. What changed while building is in the spec, "As built".
 
 1. **Accounts and terminals.** Migration (three tables), encrypted credentials with a key of its own, Mercado Pago `listReaders` and
    check, administration section. Check: unit tests, company isolation, no credentials in responses or logs.

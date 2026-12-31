@@ -112,14 +112,24 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
     }
     // AirFlow D2: a sale paid (partly) by card gives that part back as a reversal made on the bank terminal, registered here.
     const cardPaid = (r.payments ?? []).filter((x) => x.method === 'CARD')
+    // Charged on the terminal connected to this register: the instance returns it to the card, nothing to type.
+    const auto = cardPaid.find((x) => F.byTerminal(x.reference))
     const cardRow = !edge() && cardPaid.length ? (() => {
       const amt = el('input', { inputMode: 'decimal', placeholder: '0.00' })
       const code = el('input', { maxLength: 12 })
       const last = el('input', { inputMode: 'numeric', maxLength: 4 })
-      panel.card = { amt, code, last }
+      const typed = h('div.row', { hidden: Boolean(auto) }, F.labeled('Autorización de la reversa', code), F.labeled('Últimos 4 dígitos (opcional)', last))
+      panel.card = { amt, code, last, auto, byHand: () => { panel.card.auto = null; typed.hidden = false; code.focus() } }
+      if (auto) return F.card('Parte pagada con tarjeta', `Se pagó con tarjeta ${cardPaid.map((x) => `$${fmt(x.applied)}${x.reference?.last4 ? ` ****${x.reference.last4}` : ''}`).join(', ')}. Escribe cuánto regresa a la tarjeta: Runly lo devuelve solo al confirmar. El resto se entrega en efectivo.`,
+        h('div.row', {}, F.labeled('Importe a devolver a la tarjeta', amt)), typed)
       return F.card('Parte pagada con tarjeta', `Se pago con tarjeta ${cardPaid.map((x) => `$${fmt(x.applied)} (aut. ${x.reference?.authCode ?? '-'})`).join(', ')}. Haz la reversa en la terminal bancaria y anota su autorización; el resto se devuelve en efectivo.`,
         h('div.row', {}, F.labeled('Importe a devolver a la tarjeta', amt), F.labeled('Autorización de la reversa', code), F.labeled('Últimos 4 dígitos (opcional)', last)))
     })() : null
+    // Paid only by card on that terminal: what comes back is what goes to the card, so it is filled in (Rust checks it to the cent).
+    if (auto && (r.payments ?? []).every((x) => x.method === 'CARD')) for (const { qty } of rows) qty.addEventListener('input', () => {
+      const back = rows.filter((x) => x.l.returnable && qtyValid(x)).reduce((n, x) => n + Math.round(Number(x.l.availableAmount) * 100 * Number(x.qty.value.trim()) / Number(x.l.availableQty)), 0)
+      panel.card.amt.value = back > 0 ? (back / 100).toFixed(2) : ''
+    })
     b.append(ul, el('div', { className: 'row' }, F.labeled('Motivo', reason), F.labeled('Detalle del motivo', text)), ...(cardRow ? [cardRow] : []),
       selectedAmount,
       el('div', { className: 'acts' }, btn('Cancelar venta completa', () => { panel.cancel = true; for (const x of rows) if (x.l.returnable) { x.qty.value = String(x.l.availableQty); x.qty.dispatchEvent(new Event('input')) } P.say('Se devolverá toda la venta como CANCELACIÓN (conserva el folio de la venta)', 'ok') }, true), ok),
@@ -152,6 +162,22 @@ const DISP = [['RESALABLE', 'Revendible'], ['DAMAGED', 'Dañado'], ['DEFECTIVE',
     let r = null
     const cancellation = panel.cancel === true && rows.every((x) => x.l.returnable && x.qty.value.trim() === String(x.l.availableQty))
     const c = panel.card, toCard = c && c.amt.value.trim() && !/^0+(\.0+)?$/.test(c.amt.value.trim())
+    if (toCard && c.auto && !c.done) {
+      const refund = { ...(cancellation ? { cancellation: true } : {}), attemptId: panel.attemptId, lines, reason: { code: reason.value, text: text.value.trim() || null }, approver, card: { amount: c.amt.value.trim(), authCode: 'TERMINAL' } }
+      const begun = await call('refundBegin', { attemptId: panel.attemptId, saleId: panel.saleId })
+      if (begun?.attemptId) refund.attemptId = panel.attemptId = begun.attemptId
+      const back = begun ? await invoke('tender_online', { action: 'cardRefund', args: { refund, authCode: c.auto.reference.authCode, amount: c.amt.value.trim() } }).catch((e) => ({ ok: false, reason: String(e) })) : null
+      if (!panel) return
+      if (!back || back.ok === false) {
+        panel.busy = false; button.disabled = false
+        if (!back) return
+        const why = P.explain(back); P.say(why, 'bad')
+        // Not a charge of the terminal, or the provider refuses it (too old): it is reversed by hand.
+        if (['NOT_FOUND', 'CARD_PROVIDER_REFUSED'].includes(back.reason)) { c.byHand(); panel.note(`${why}. Haz la reversa en la terminal o en Mercado Pago y anota su autorización.`) } else panel.note(`No se devolvió a la tarjeta: ${why}. Puedes confirmar otra vez: no se devuelve dos veces.`)
+        return
+      }
+      c.done = true; c.amt.readOnly = true; c.code.value = back.authCode; c.last.value = back.last4 ?? ''
+    }
     const card = toCard ? { amount: c.amt.value.trim(), authCode: c.code.value.trim().toUpperCase(), ...(c.last.value.trim() ? { last4: c.last.value.trim() } : {}) } : undefined
     const args = { ...(cancellation ? { cancellation: true } : {}), attemptId: panel.attemptId, lines, reason: { code: reason.value, text: text.value.trim() || null }, approver, ...(card ? { card } : {}) }
     try {

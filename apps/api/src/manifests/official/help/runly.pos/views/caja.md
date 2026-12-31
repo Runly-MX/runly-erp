@@ -9,6 +9,7 @@ Aquí se cobra. Si la caja está cerrada, **Abrir caja** con el efectivo inicial
 - **Venta rápida** cobra un monto libre que no está en el catálogo (con el impuesto incluido).
 - **Aplicar descuento** por línea o a la venta; el servidor recalcula el total y el impuesto.
 - Al cobrar elige la forma de pago (efectivo, tarjeta, transferencia u otras que configures); los importes rápidos ayudan con el efectivo y puedes **Cobrar solo una parte** para dividir el pago. Si la sucursal lo permite, registra la propina.
+- Con una terminal conectada, elige **Tarjeta** y **Cobrar en la terminal**: el importe le llega solo y la venta se cierra al aprobarse. Si la respuesta tarda, **no vuelvas a cobrar**; Runly sigue preguntando y retoma el mismo cobro aunque cierres la ventana.
 - Al terminar ves el comprobante (**Ver comprobante**) y puedes imprimirlo; su estado indica si se imprimio o solo se solicito la impresión.
 - **Cancelar venta** quita los artículos de una venta sin cobro. Para devolver algo ya cobrado usa **Órdenes y devoluciones**.
 - En restaurante, **Cuentas por cobrar** lista las cuentas con consumo en cuanto el mesero las abre; toca una para ver su consumo y cobrarla. La mesa se libera cuando el cobro queda confirmado.

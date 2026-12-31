@@ -8,9 +8,18 @@ Elige una sección de la lista. En el celular, cada una se abre en su propia pan
 - **Tu negocio**: si vendes como tienda, restaurante o los dos, y si usas **Citas** o propinas.
 - **Sucursales** y **Cajas**: los lugares donde vendes y dónde cobras en cada uno. Una apagada no se puede usar, pero sigue en la lista.
 - **Formas de pago**: con qué te pueden pagar.
+- **Terminales de tarjeta**: conecta tu cuenta de Mercado Pago y elige qué caja cobra con cada terminal Point.
 - **Restaurante** (solo si alguna sucursal sirve mesas): estaciones de preparación, modificadores y el plano opcional. El bote de basura elimina una estación, un grupo o una opción; las ventas anteriores se conservan. Una estación con comandas sin entregar no se puede eliminar hasta terminarlas.
 - **Cajas por enlace**: cobra desde una tableta con PIN, sin entrar al ERP.
 - **Apariencia**: sube el logo de tu empresa, que aparece arriba en la caja, y elige el color. Verás cómo queda antes de guardarlo.
+
+## Cobrar con una terminal Point
+
+1. Enciende la terminal e inicia sesión en ella con tu cuenta de Mercado Pago.
+2. En **Terminales de tarjeta** pulsa **Conectar cuenta** y sigue los pasos para pegar tu Access Token.
+3. Elige la caja que cobra con esa terminal y reiníciala.
+
+Necesitas una forma de pago de tipo tarjeta. Si tu terminal es de otro banco, cobra en ella y registra el número de autorización, como siempre.
 
 ## Eliminar una sucursal, una caja o una forma de pago
 

@@ -25,7 +25,8 @@ pub(crate) async fn release_unused_holds(rt: &Rt<'_>, http: &reqwest::Client, ba
     json!({ "released": released, "left": left })
 }
 
-/// `action`: authorize (CREDIT/POINTS), transfer (register a transfer to verify), transferStatus, release (CREDIT/POINTS).
+/// `action`: authorize (CREDIT/POINTS), transfer (register a transfer to verify), transferStatus, release (CREDIT/POINTS);
+/// cardContext, cardCharge, cardStatus, cardCancel, cardSimulate, cardRefund: the card terminal connected to this register.
 #[tauri::command]
 pub async fn tender_online(window: WebviewWindow, rt: Rt<'_>, action: String, args: Value) -> Result<Value, String> {
     guard(&window)?;
@@ -64,6 +65,50 @@ pub async fn tender_online(window: WebviewWindow, rt: Rt<'_>, action: String, ar
             // The hold is released at the central first; only then the tender leaves the attempt. Offline: refused, kept.
             if let Err(e) = call("/offline-devices/sync/tender-release", json!({ "attemptId": attempt, "method": method })).await { return Ok(refused(e)); }
             till(&rt, "tenderOnlineVoid", json!({ "attemptId": attempt, "tenderId": s("tenderId") }))
+        }
+        "cardContext" | "cardCharge" | "cardStatus" | "cardCancel" | "cardSimulate" => {
+            let (path, mut body) = match action.as_str() {
+                "cardContext" => ("/offline-devices/sync/card-context", json!({})),
+                "cardCharge" => ("/offline-devices/sync/card-charge", json!({ "amount": amount })),
+                "cardStatus" => ("/offline-devices/sync/card-status", json!({ "chargeId": s("chargeId") })),
+                "cardCancel" => ("/offline-devices/sync/card-cancel", json!({ "chargeId": s("chargeId") })),
+                _ => ("/offline-devices/sync/card-simulate", json!({ "chargeId": s("chargeId"), "approved": args["approved"] })),
+            };
+            if matches!(action.as_str(), "cardContext" | "cardCharge") {
+                let chk = till(&rt, "tenderOnlineCheck", json!({ "attemptId": attempt, "amount": if amount.is_empty() { "0.01" } else { amount.as_str() } }))?;
+                if chk["ok"] != json!(true) { return Ok(chk); }
+                body["operatorId"] = chk["operator"].clone();
+                body["used"] = chk["codes"].clone();
+            }
+            body["attemptId"] = json!(attempt);
+            let r = match call(path, body).await { Ok(v) => v, Err(e) => return Ok(refused(e)) };
+            let c = &r["charge"];
+            if c["state"] != "APPROVED" { return Ok(json!({ "ok": true, "reader": r["reader"], "charge": c })); }
+            // Approved: recorded at once like any card. The charge id is the tender id, so asking twice never records it twice.
+            let mut tender = json!({ "method": "CARD", "amount": c["amount"], "authCode": c["code"] });
+            if c["last4"].is_string() { tender["last4"] = c["last4"].clone(); }
+            let mut out = till(&rt, "chargeTender", json!({ "attemptId": attempt, "tenderId": c["id"], "tender": tender }))?;
+            out["reader"] = r["reader"].clone();
+            out["charge"] = c.clone();
+            Ok(out)
+        }
+        "cardRefund" => {
+            // `refund`: the refund about to be confirmed, checked first so no money goes back for one this register would refuse.
+            // Without it: a charge a supervisor just removed from the sale.
+            let operator = if args["refund"].is_object() {
+                let mut req = args["refund"].clone();
+                req["check"] = json!(true);
+                let chk = till(&rt, "refund", req)?;
+                if chk["ok"] != json!(true) { return Ok(chk); }
+                chk["operator"].clone()
+            } else {
+                let chk = till(&rt, "tenderOnlineCheck", json!({ "attemptId": attempt, "amount": "0.01" }))?;
+                if chk["ok"] != json!(true) { return Ok(chk); }
+                if chk["codes"].as_array().is_some_and(|c| c.contains(&args["authCode"])) { return Ok(refused("TENDER_RECORDED")); }
+                chk["operator"].clone()
+            };
+            let r = match call("/offline-devices/sync/card-refund", json!({ "operatorId": operator, "authCode": args["authCode"], "amount": amount })).await { Ok(v) => v, Err(e) => return Ok(refused(e)) };
+            Ok(json!({ "ok": true, "authCode": r["refund"]["code"], "last4": r["refund"]["last4"] }))
         }
         _ => Ok(refused("UNKNOWN_ACTION")),
     }

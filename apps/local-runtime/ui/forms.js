@@ -70,5 +70,12 @@
     s.pin.focus()
     return (await p) ? s.value : null
   }
-  window.runlyForms = { labeled, amount, choice, card, more, supervisors, supervisorFields, prompt, text, supervisor, cancelAll() { for (const end of [...waiting]) end(false) } }
+  /** A card charged on the terminal connected to this register: its approval is the 10 characters Runly gives, a bank's has fewer. */
+  const byTerminal = (x) => /^[A-Z0-9]{10}$/.test(x?.authCode ?? '')
+  /** Returns a charge a supervisor just took out of the sale. [text, tone]: if it fails, it stays in Conciliación with its money. */
+  async function returnCharge(attemptId, x) {
+    const r = await window.runly.invoke('tender_online', { action: 'cardRefund', args: { attemptId, authCode: x.authCode, amount: x.amount } }).catch((e) => ({ ok: false, reason: String(e) }))
+    return r?.ok === false ? ['No se pudo devolver a la tarjeta. Quedó en Conciliación, en Runly: devuélvelo desde ahí o revierte el cargo en la terminal.', 'bad'] : ['El dinero regresa a la tarjeta', 'ok']
+  }
+  window.runlyForms = { byTerminal, returnCharge, labeled, amount, choice, card, more, supervisors, supervisorFields, prompt, text, supervisor, cancelAll() { for (const end of [...waiting]) end(false) } }
 })()

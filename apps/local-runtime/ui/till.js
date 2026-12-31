@@ -22,6 +22,9 @@
     CARD_EXCEEDS_DUE: 'El importe con tarjeta supera lo que falta por cobrar', CARD_DATA_FORBIDDEN: 'No escribas el número de la tarjeta: solo la autorización y los últimos 4 dígitos',
     INVALID_AUTH_CODE: 'Autorización inválida (4 a 12 letras o números)', INVALID_LAST4: 'Los últimos dígitos deben ser 4 números', PAYMENT_METHOD_NOT_ENABLED: 'Tarjeta no habilitada para esta caja',
     TENDER_CONFLICT: 'Esa tarjeta ya se registró con otros datos', TOO_MANY_TENDERS: 'Demasiadas tarjetas en una venta', TENDER_UNKNOWN: 'Esa tarjeta ya no está registrada', ATTEMPT_CLOSED: 'Ese cobro ya terminó',
+    CARD_READER_NOT_ASSIGNED: 'Esta caja no tiene una terminal conectada', CARD_READER_BUSY: 'La terminal está atendiendo otro cobro: termínalo o cancélalo primero', CARD_ACCOUNT_REJECTED: 'Un administrador debe conectar otra vez la cuenta de Mercado Pago en Runly',
+    CARD_PROVIDER_UNAVAILABLE: 'Mercado Pago no respondió', CARD_PROVIDER_REFUSED: 'Mercado Pago no aceptó la operación', CARD_REFUND_PENDING: 'Hay una devolución de esta tarjeta sin terminar: regístrala primero por el mismo importe',
+    CARD_REFUND_UNCONFIRMED: 'No pudimos confirmar una devolución anterior: revísala en Conciliación, en Runly', REFUND_PREVIOUS_UNSENT: 'Espera a que se envíe la devolución anterior de esta venta',
     REFUND_METHOD_EXCEEDED: 'Cada forma de pago solo puede devolver lo que cobró',
   })
   const HOLD = ['CREDIT', 'POINTS']
@@ -104,7 +107,7 @@
     const dueC = () => cents(charging.total) - charging.tenders.reduce((n, x) => n + cents(x.amount), 0)
     const cash = h('input.cash', { inputMode: 'decimal', placeholder: '0.00', autocomplete: 'off', attrs: { 'aria-label': 'Efectivo recibido' } })
     const change = h('div.change', {}, h('span', {}, 'Cambio'), h('strong', {}, '-'))
-    const ok = h('button.btn.btn-pay', { type: 'button', onclick: () => confirm(dueC() > 0 ? cash.value.trim() : null, ok) }, 'Confirmar cobro (Enter)')
+    const ok = h('button.btn.btn-pay', { type: 'button', onclick: () => (toTerminal() ? terminalStart() : confirm(dueC() > 0 ? cash.value.trim() : null, ok)) }, 'Confirmar cobro (Enter)')
     // Preview only (integer cents): the change of record is the one Rust returns after the commit.
     const preview = () => {
       const due = dueC(), got = cents(cash.value.trim())
@@ -123,12 +126,71 @@
     const cAmt = h('input', { inputMode: 'decimal', autocomplete: 'off', attrs: { 'aria-label': 'Importe con tarjeta' } })
     const cCode = h('input', { id: 'cardCode', autocomplete: 'off', maxLength: 12, attrs: { 'aria-label': 'Número de autorización', autocapitalize: 'characters' } })
     const cLast = h('input', { id: 'cardLast4', inputMode: 'numeric', autocomplete: 'off', maxLength: 4, attrs: { 'aria-label': 'Últimos 4 dígitos (opcional)' } })
-    const record = h('button.btn.btn-primary', { type: 'button', onclick: () => recordCard() }, 'Registrar tarjeta')
-    for (const i of [cAmt, cCode, cLast]) i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); recordCard() } if (e.key === 'Escape') { e.preventDefault(); cancel() } }
+    const record = h('button.btn.btn-primary', { type: 'button', id: 'cardRecord', onclick: () => recordCard() }, 'Registrar tarjeta')
+    for (const i of [cAmt, cCode, cLast]) i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (byTerminal.hidden) recordCard(); else terminalStart() } if (e.key === 'Escape') { e.preventDefault(); cancel() } }
+    // With a terminal connected to this register the amount travels to it and its answer is recorded alone; typing the
+    // approval stays for any other terminal. `charging.terminal`: the charge in progress, picked up again after a restart.
+    let reader = null, byHand = false
+    const toTerminal = () => (mode === 'card' || mode === 'mixed') && Boolean(reader) && !byHand && dueC() > 0
+    const okText = () => { ok.textContent = charging.terminal ? 'Esperando el pago' : toTerminal() ? 'Cobrar en la terminal (Enter)' : dueC() === 0 ? 'Confirmar venta (Enter)' : 'Confirmar cobro (Enter)' }
+    const tBox = h('div.terminal-box', { attrs: { role: 'status', 'aria-live': 'polite' } })
+    const tOther = h('button.btn.btn-ghost', { type: 'button', id: 'terminalOther', onclick: () => { byHand = true; paintTerminal() } }, 'Ya cobré en otra terminal')
+    const byTerminal = h('div.terminal-form', { hidden: true }, tBox, h('div.row', {}, tOther))
+    const terminal = (action, args) => invoke('tender_online', { action, args: { attemptId: charging.attemptId, ...args } }).catch((e) => ({ ok: false, reason: String(e) }))
+    function paintTerminal(note, bad) {
+      const x = charging?.terminal, on = Boolean(x || (reader && !byHand))
+      byTerminal.hidden = !on; for (const n of cardForm.querySelectorAll('.pair,.help,#cardRecord')) n.hidden = on
+      tOther.hidden = Boolean(x); cAmt.readOnly = Boolean(x); entry.toggleAttribute('data-wait', Boolean(x)); okText()
+      for (const m of methodsEl.children) if (x) m.disabled = true
+      ok.disabled = Boolean(x)
+      if (!on) { cCode.focus(); return }
+      if (!x) { tBox.className = `terminal-box${note ? (bad ? ' alert bad' : ' alert') : ''}`; tBox.textContent = note ?? 'El importe aparece solo en la terminal. No necesitas anotar la autorización.'; return }
+      tBox.className = 'terminal-box'
+      tBox.replaceChildren(h('strong', {}, note ? 'Confirmando con la terminal' : 'Pide al cliente que acerque o inserte su tarjeta'), h('p', {}, note ?? `Esperamos la respuesta por $${fmt(x.amount)}.`),
+        h('div.row', {}, h('button.btn.btn-soft', { type: 'button', id: 'terminalCancel', onclick: (e) => { e.target.disabled = true; terminalStep('cardCancel') } }, 'Cancelar cobro'),
+          ...(reader?.test ? [h('button.btn.btn-ghost', { type: 'button', id: 'simOk', onclick: () => terminal('cardSimulate', { chargeId: x.id, approved: true }) }, 'Simular aprobado'), h('button.btn.btn-ghost', { type: 'button', id: 'simNo', onclick: () => terminal('cardSimulate', { chargeId: x.id, approved: false }) }, 'Simular rechazado')] : [])))
+    }
+    /** What the instance said about the charge: recorded, still waiting, or finished without money. */
+    function terminalSaid(r) {
+      if (r.reader !== undefined && r.reader !== null) reader = r.reader
+      const x = r.charge
+      if (x?.state === 'PENDING' || x?.state === 'WAITING') {
+        charging.terminal = x; setMode('card'); cAmt.value = x.amount
+        paintTerminal(x.state === 'PENDING' ? 'La respuesta tarda más de lo normal. No vuelvas a cobrar: seguimos preguntando.' : undefined)
+        clearTimeout(charging.poll); charging.poll = setTimeout(() => terminalStep('cardStatus'), 2500)
+        return
+      }
+      charging.terminal = null; ok.disabled = false; cAmt.readOnly = false; entry.removeAttribute('data-wait')
+      if (x?.state === 'APPROVED') { charging.tenders = r.tenders; setMode('cash'); setMethods(); paint(); P.say('Pago con tarjeta aprobado', 'ok'); if (dueC() === 0) ok.focus(); return }
+      setMethods(); paint()
+      if (x) paintTerminal(x.message ?? 'No se cobró nada. Puedes intentar de nuevo o elegir otra forma de pago.', true)
+    }
+    async function terminalStep(action) {
+      const mine = charging, x = mine?.terminal
+      if (!x) return
+      clearTimeout(mine.poll)
+      const r = await terminal(action, { chargeId: x.id })
+      if (charging !== mine || mine.terminal !== x) return
+      if (r?.ok !== false) return terminalSaid(r)
+      // No answer: the charge may be going through, so it is asked again and never started over.
+      paintTerminal('Sin respuesta por el momento. No vuelvas a cobrar: seguimos preguntando.'); mine.poll = setTimeout(() => terminalStep('cardStatus'), 4000)
+    }
+    async function terminalStart() {
+      if (charging.busy || charging.terminal) return
+      const mine = charging
+      mine.busy = true; ok.disabled = true; paintTerminal('Enviando el importe a la terminal...')
+      let r = await terminal('cardCharge', { amount: cAmt.value.trim() }); const why = r?.ok === false ? P.explain(r) : null
+      // Without an answer nobody knows whether it began: the instance is asked before offering anything else.
+      if (why && charging === mine) { const c = await terminal('cardContext'); r = c?.ok !== false && c.charge ? c : null }
+      if (charging !== mine) return
+      mine.busy = false; ok.disabled = false
+      if (r) return terminalSaid(r)
+      paintTerminal(`${why}. Si la terminal muestra el importe, espera: al pulsar otra vez se retoma ese cobro.`, true); P.say(why, 'bad')
+    }
     const cardForm = h('div.pay-form.card-form', { hidden: true },
       h('label.amount', {}, h('span', {}, 'Importe con tarjeta'), h('span.amount-in', {}, h('i', {}, '$'), cAmt)),
       h('div.pair', {}, h('div.field', {}, h('label', { htmlFor: 'cardCode' }, 'Autorización'), cCode), h('div.field', {}, h('label', { htmlFor: 'cardLast4' }, 'Últimos 4 (opcional)'), cLast)),
-      h('p.help', {}, 'Cobra primero en la terminal bancaria y anota aquí su autorización. Runly no procesa la tarjeta.'), record)
+      h('p.help', {}, 'Cobra primero en la terminal bancaria y anota aquí su autorización. Runly no procesa la tarjeta.'), record, byTerminal)
     // AirFlow closure: credit, points and transfers are decided by the central instance; the register records its answer.
     const oAmt = h('input', { inputMode: 'decimal', autocomplete: 'off', attrs: { 'aria-label': 'Importe' } })
     const oRef = h('input', { id: 'transferRef', autocomplete: 'off', maxLength: 80, attrs: { 'aria-label': 'Referencia de la transferencia' } })
@@ -159,7 +221,8 @@
       if (isOnline) {
         oAmt.value = money(dueC()); refRow.hidden = m !== 'transfer'; oRef.value = ''; oBank.value = ''; oWait.hidden = true; oHelp.textContent = HELP[m]()
         oGo.textContent = m === 'transfer' ? 'Registrar transferencia' : `Autorizar ${m === 'credit' ? 'crédito' : 'puntos'}`; (m === 'transfer' ? oRef : oAmt).focus()
-      } else if (m !== 'cash') { cAmt.value = m === 'card' ? money(dueC()) : ''; cCode.value = ''; cLast.value = ''; (m === 'card' ? cCode : cAmt).focus() } else cash.focus()
+      } else if (m !== 'cash') { cAmt.value = m === 'card' ? money(dueC()) : ''; cCode.value = ''; cLast.value = ''; (m === 'card' && !(reader && !byHand) ? cCode : cAmt).focus(); paintTerminal() } else cash.focus()
+      okText()
     }
     const method = (m, ic, text, note, on) => { const x = h('button', { type: 'button', disabled: !on, dataset: { m }, attrs: { role: 'radio', 'aria-checked': String(m === 'cash') }, onclick: () => setMode(m) }, icon(ic, 24), h('span', {}, text, note ? h('small', {}, note) : null)); return x }
     const noCard = charging.card ? null : 'No disponible'
@@ -178,11 +241,12 @@
       const quick = [due, ...[20, 50, 100, 200, 500, 1000].map((d) => Math.ceil(due / (d * 100)) * d * 100)].filter((v, i, a) => v >= due && a.indexOf(v) === i).slice(0, 4)
       cashForm.querySelector('.sugs').replaceChildren(...(due > 0 ? quick.map((v, i) => h('button.btn.btn-soft', { type: 'button', onclick: () => { cash.value = money(v); preview(); cash.focus() } }, i === 0 && v === due ? `Exacto $${fmt(money(v))}` : `$${fmt(money(v))}`)) : []))
       cashForm.hidden = mode !== 'cash' || due === 0
-      ok.textContent = due === 0 ? 'Confirmar venta (Enter)' : 'Confirmar cobro (Enter)'
+      okText()
       for (const x of methodsEl.querySelectorAll('[data-m=card],[data-m=mixed]')) x.disabled = !charging.card || due === 0
       for (const k of ONLINE) { const x = methodsEl.querySelector(`[data-m=${k}]`); if (x) x.disabled = Boolean(offWhy(k)) || due === 0 }
       preview()
     }
+    const setMethods = () => { for (const x of methodsEl.children) if (x.dataset.m === 'cash') x.disabled = false }
     async function recordCard() {
       if (charging.busy) return
       const r = await t('chargeTender', { attemptId: charging.attemptId, tenderId: (charging.pendingTender ??= crypto.randomUUID()),
@@ -224,8 +288,10 @@
     async function voidCard(x) {
       const approver = await F.supervisor('sale.create', { into: paidEl.parentElement })
       if (!approver) return
-      const r = await t('chargeTenderVoid', { attemptId: charging.attemptId, tenderId: x.tenderId, approver }, 'Tarjeta quitada (revierte el cargo en la terminal bancaria)')
-      if (r) { charging.tenders = r.tenders; paint() }
+      const r = await t('chargeTenderVoid', { attemptId: charging.attemptId, tenderId: x.tenderId, approver }, F.byTerminal(x) ? 'Tarjeta quitada: devolviendo el dinero' : 'Tarjeta quitada (revierte el cargo en la terminal bancaria)')
+      if (!r) return
+      charging.tenders = r.tenders; paint()
+      if (F.byTerminal(x)) P.say(...await F.returnCharge(charging.attemptId, x))
     }
     const tot = c.totals ?? {}
     // Esc closes the sheet wherever focus is (after a release focus sits on a button); the inputs handle it first.
@@ -247,10 +313,17 @@
       keypad((k) => { const f = mode === 'cash' ? cash : cAmt; f.value = applyKey(f.value.trim(), k); preview(); if (matchMedia('(pointer:fine)').matches) f.focus() }))
     paint()
     if (dueC() === 0) ok.focus(); else cash.focus()
+    // The terminal of this register, and a charge it may have left in progress. Without connection, the approval is typed.
+    if (charging.card && charging.online.why !== 'EDGE_ONLINE_ONLY' && dueC() > 0 && navigator.onLine) {
+      const mine = charging, r = await terminal('cardContext')
+      if (charging !== mine || r?.ok === false) return
+      reader = r.reader ?? null
+      if (r.charge) terminalSaid(r); else if (reader && !cardForm.hidden) paintTerminal()
+    }
   }
 
   async function confirm(tendered, button) {
-    if (!charging || charging.busy) return // double click / double Enter: the first request is the only one in flight
+    if (!charging || charging.busy || charging.terminal) return // double click / double Enter: the first request is the only one in flight
     charging.busy = true; button.disabled = true
     let r = null
     try {
@@ -338,6 +411,7 @@
 
   async function cancel() {
     if (!charging || charging.busy) return
+    if (charging.terminal) { P.say('Hay un cobro en la terminal: cancélalo primero o espera su respuesta', 'warn'); return }
     // A recorded card stays recorded unless a supervisor drops the sale (the bank terminal must reverse it first).
     let approver
     // A credit or points hold charged nobody: it is released at the central now, or by the next sync round.

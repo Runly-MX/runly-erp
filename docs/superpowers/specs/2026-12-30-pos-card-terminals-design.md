@@ -4,8 +4,21 @@
 Integrated card terminals for Runly POS (Mercado Pago Point first, Clip second).
 
 ## 2. Status
-Proposed (2026-12-30). Implementation starts when the owner names the terminal and account to begin with. Plan:
-`docs/superpowers/plans/2026-12-30-pos-card-terminals.md`.
+In progress (2026-12-30). Mercado Pago Point is built and verified with a simulated provider; no real account or terminal has been used.
+Clip is not started. Plan: `docs/superpowers/plans/2026-12-30-pos-card-terminals.md`.
+
+### As built (replaces what the sections below say where they differ)
+- **No notices.** The screen that waits asks every 2.5 s and the server reads the provider, so there is no public route, no webhook
+  secret and nothing for the owner to configure. Old open charges are asked again when Conciliación opens.
+- **Credentials** use the encryption the instance already has for SMTP (key derived from `JWT_SECRET`), not a new key. If that secret
+  changes, the account has to be connected again.
+- **States:** `PENDING` (no answer yet), `WAITING`, `APPROVED`, `DECLINED`, `CANCELLED`, `EXPIRED`, `REVIEW` (a person decides: another
+  amount, or no answer for 23 h). A request without an answer is repeated with the same idempotency key, which is the charge id.
+- **Routes:** `/pos/card-terminals*` (`pos.settings.manage`), `/pos/card-charges*` and `/pos/payments/:id/card-refund` for the web;
+  `/offline-devices/sync/card-*`, signed, for the installed register. SDK domain: `posCards`.
+- **Installed register:** its sale format did not change. The charge is recorded as a card whose approval is the last ten characters of
+  the provider's order; the import matches device, code and amount. A refund is checked locally before any money goes back.
+- **Not built:** card brand in the sales export.
 
 ## 3. Context
 Runly POS sells on the web and on the installed register (Windows, Android). A card is charged today on the bank's own terminal and

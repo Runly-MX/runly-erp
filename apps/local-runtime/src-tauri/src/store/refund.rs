@@ -252,6 +252,12 @@ impl Store {
         if card_out > paid.1 - back.1 || cash_out > paid.0 - back.0 { return Err("REFUND_METHOD_EXCEEDED".into()); }
         // Cash cannot leave a drawer that does not hold it (policy cashLimit EXPECTED_CASH, not relaxable offline).
         if cash_out > self.summary(&tx, who.company, &session)?.expected() { return Err("INSUFFICIENT_CASH".into()); }
+        // Asked before a terminal returns the money: everything above holds, and no earlier refund of this sale is still unsent (the
+        // instance could not tell a second one apart from it).
+        if req["check"] == json!(true) {
+            if card_out > 0 && self.refunds_of(&tx, who.company, &sale_id)?.iter().any(|r| r["sync"] != "ACKNOWLEDGED") { return Err("REFUND_PREVIOUS_UNSENT".into()); }
+            return Ok(json!({ "ok": true, "operator": who.user }));
+        }
         fault("refund_validated")?;
         let series: String = tx.query_row("SELECT series_id FROM folio_series WHERE company_id=?1 AND terminal_id=?2 AND status='ACTIVE' ORDER BY generation DESC LIMIT 1", [who.company, who.terminal], |r| r.get(0)).optional().map_err(db_err)?.ok_or("SERIES_UNKNOWN")?;
         let (refund_id, op_id) = (crate::runtime::uuid_v4()?, crate::runtime::uuid_v4()?);

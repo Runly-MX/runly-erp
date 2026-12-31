@@ -116,7 +116,7 @@ impl Store {
         let recorded = self.tenders_of(&tx, who.company, attempt_id)?;
         if recorded.len() >= MAX_TENDERS { return Err("TOO_MANY_TENDERS".into()); }
         if recorded.iter().map(|t| t.1).sum::<i128>() + amount > total { return Err("TENDER_EXCEEDS_DUE".into()); }
-        Ok(json!({ "ok": true, "operator": who.user, "due": fmt_minor(total - recorded.iter().map(|t| t.1).sum::<i128>()) }))
+        Ok(json!({ "ok": true, "operator": who.user, "codes": recorded.iter().map(|t| t.2["authCode"].clone()).filter(|c| c.is_string()).collect::<Vec<_>>(), "due": fmt_minor(total - recorded.iter().map(|t| t.1).sum::<i128>()) }))
     }
 
     /// Records a tender the central authorized online: { method: CREDIT|POINTS|TRANSFER, amount, centralId, contactId? }.
