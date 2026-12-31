@@ -5,7 +5,7 @@ Integrated card terminals for Runly POS (Mercado Pago Point first, Clip second).
 
 ## 2. Status
 In progress (2026-12-30). Mercado Pago Point is built and verified with a simulated provider; no real account or terminal has been used.
-Clip is not started. Plan: `docs/superpowers/plans/2026-12-30-pos-card-terminals.md`.
+Clip was built the same day (`apps/api/src/services/clip-pinpad.js`), tried only with a simulator. Plan: `docs/superpowers/plans/2026-12-30-pos-card-terminals.md`.
 
 ### As built (replaces what the sections below say where they differ)
 - **No notices.** The screen that waits asks every 2.5 s and the server reads the provider, so there is no public route, no webhook
@@ -95,8 +95,8 @@ Provider interface: `listReaders`, `charge`, `status`, `cancel`, `refund`, `veri
 | Charge | `POST /v1/orders`, type `point`, `X-Idempotency-Key` | `POST /f2f/pinpad/v1/payment` |
 | Status | `GET /v1/orders/{id}` | `GET /f2f/pinpad/v1/payment?pinpadRequestId=` |
 | Cancel | `POST /v1/orders/{id}/cancel` | `DELETE /f2f/pinpad/v1/payment/{id}` |
-| Refund | `POST /v1/orders/{id}/refund` (90 days) | to confirm with Clip |
-| Notice | `x-signature`, HMAC-SHA256 | `PINPAD_INTENT_STATUS_CHANGED`; signature to confirm with Clip |
+| Refund | `POST /v1/orders/{id}/refund` (90 days) | not offered for PinPad charges: from the Clip account |
+| Notice | `x-signature`, HMAC-SHA256 | `PINPAD_INTENT_STATUS_CHANGED`; not signed; Runly polls instead |
 | Test without hardware | virtual terminal and simulated events | not found; a terminal enabled by Clip is needed |
 
 Sources: Mercado Pago developers, `docs/mp-point` (payment-processing, status-order-transaction, notifications, integration-test);

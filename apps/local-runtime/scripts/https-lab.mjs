@@ -129,7 +129,7 @@ try {
   await box.locator('input').nth(2).fill('admin@example.test')
   await box.locator('input').nth(3).fill('lab-pass')
   await box.getByRole('button', { name: 'Conectar' }).click()
-  const terminalStep = await until(async () => (await box.getByText('Serie de folios del dispositivo: LAB-H01').count()) > 0, 20000)
+  const terminalStep = await until(async () => (await box.getByText('Sus tickets empezarán con LAB-H01').count()) > 0, 20000)
   step('H6. wizard over HTTPS: single company skipped, outlet and terminal listed with its device series', !!terminalStep, await page.locator('#setupMsg').textContent())
   await page.screenshot({ path: join(SHOTS, 'f02f-setup-terminal.png') })
   await box.getByRole('button', { name: 'Continuar' }).click()
