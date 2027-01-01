@@ -1,12 +1,13 @@
 import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, DoorOpen, PanelLeftOpen, Plus } from 'lucide-react'
+import { Button, SegmentedControl } from '@runly/ui'
 import { useCalendarStore } from '../stores/useCalendarStore'
 import CalendarAppearanceMenu from './CalendarAppearanceMenu'
 
 const VIEWS = [
-  { key: 'day',    label: 'Día' },
-  { key: 'week',   label: 'Semana' },
-  { key: 'month',  label: 'Mes' },
-  { key: 'agenda', label: 'Agenda' },
+  { value: 'day', label: 'Día' },
+  { value: 'week', label: 'Semana' },
+  { value: 'month', label: 'Mes' },
+  { value: 'agenda', label: 'Agenda' },
 ]
 
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
@@ -29,20 +30,15 @@ function phoneTitle(view, dateStr) {
   return { main: MONTHS[d.getMonth()], sub: String(d.getFullYear()) }
 }
 
-function formatTitle(view, dateStr) {
+// Desktop title: what you are looking at in bold, the year beside it.
+function desktopTitle(view, dateStr) {
+  const { main } = phoneTitle(view, dateStr)
   const d = new Date(dateStr + 'T12:00:00')
-  if (view === 'day') {
-    return d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-  }
-  if (view === 'week') {
-    const start = new Date(d); start.setDate(d.getDate() - d.getDay())
-    const end = new Date(start); end.setDate(start.getDate() + 6)
-    if (start.getMonth() === end.getMonth()) {
-      return `${start.getDate()} – ${end.getDate()} ${MONTHS[end.getMonth()]} ${end.getFullYear()}`
-    }
-    return `${start.getDate()} ${MONTHS[start.getMonth()]} – ${end.getDate()} ${MONTHS[end.getMonth()]} ${end.getFullYear()}`
-  }
-  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+  if (view === 'day') return { main: d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }), year: d.getFullYear() }
+  if (view !== 'week') return { main: MONTHS[d.getMonth()], year: d.getFullYear() }
+  const end = new Date(d); end.setDate(d.getDate() + 6 - d.getDay())
+  const sameMonth = !/[a-z]/i.test(main)
+  return { main: sameMonth ? `${main} ${MONTHS[end.getMonth()].toLowerCase()}` : main, year: end.getFullYear() }
 }
 
 const phoneIconButton = 'flex h-10 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors active:bg-[hsl(var(--muted))]'
@@ -53,122 +49,59 @@ export default function CalendarToolbar({ onNewEvent, onToggleSidebar, onReserve
   const vertical = activeView === 'month'
   const title = phoneTitle(activeView, selectedDate)
 
+  const heading = desktopTitle(activeView, selectedDate)
+  const Prev = vertical ? ChevronUp : ChevronLeft
+  const Next = vertical ? ChevronDown : ChevronRight
+
   return (
-    <div className="bg-[hsl(var(--surface-1))]">
+    <div>
       {/* Phone: navigation + actions, then a full-width view switcher. */}
-      <div className="sm:hidden space-y-1.5 px-2 py-1.5">
+      <div className="space-y-1.5 px-2 py-1.5 sm:hidden">
         <div className="flex items-center gap-0.5">
           <button type="button" onClick={onToggleSidebar} aria-label="Mis calendarios" className={`${phoneIconButton} w-10`}>
             <PanelLeftOpen size={18} aria-hidden />
           </button>
           <button type="button" onClick={navigatePrev} aria-label="Anterior" className={`${phoneIconButton} w-9`}>
-            {vertical ? <ChevronUp size={18} aria-hidden /> : <ChevronLeft size={18} aria-hidden />}
+            <Prev size={18} aria-hidden />
           </button>
           <div className="min-w-0 flex-1 px-1 text-center leading-tight">
-            <h2 className="truncate text-base font-semibold capitalize text-[hsl(var(--foreground))]">{title.main}</h2>
-            <p className="truncate text-[11px] font-medium uppercase tracking-wide text-violet-400">{title.sub}</p>
+            <h2 className="truncate text-base font-semibold text-[hsl(var(--foreground))] first-letter:uppercase">{title.main}</h2>
+            <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{title.sub}</p>
           </div>
           <button type="button" onClick={navigateNext} aria-label="Siguiente" className={`${phoneIconButton} w-9`}>
-            {vertical ? <ChevronDown size={18} aria-hidden /> : <ChevronRight size={18} aria-hidden />}
+            <Next size={18} aria-hidden />
           </button>
-          <button type="button" onClick={navigateToday} className="ml-1 h-10 shrink-0 rounded-md border border-[hsl(var(--border))] px-3 text-xs font-semibold text-[hsl(var(--foreground))] transition-colors active:bg-[hsl(var(--muted))]">
-            Hoy
-          </button>
+          <Button variant="outline" onClick={navigateToday} className="ml-1 px-3">Hoy</Button>
           {onReserveRoom ? (
             <button type="button" onClick={onReserveRoom} aria-label="Reservar sala" className={`${phoneIconButton} ml-1 w-10`}>
               <DoorOpen size={18} aria-hidden />
             </button>
           ) : null}
-          <button type="button" onClick={onNewEvent} aria-label="Nuevo evento" className="ml-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-linear-to-br from-violet-500 to-fuchsia-500 text-white shadow-md shadow-violet-500/30 transition-transform active:scale-95">
-            <Plus size={19} aria-hidden />
-          </button>
+          <Button size="icon" onClick={onNewEvent} aria-label="Nuevo evento" className="ml-1.5 h-10 w-10 shrink-0"><Plus aria-hidden /></Button>
         </div>
-        <div role="tablist" aria-label="Vista" className="grid grid-cols-4 gap-1 rounded-md bg-[hsl(var(--muted))]/60 p-0.5">
-          {VIEWS.map((v) => (
-            <button
-              key={v.key}
-              type="button"
-              role="tab"
-              aria-selected={activeView === v.key}
-              onClick={() => setActiveView(v.key)}
-              className={[
-                'h-8 rounded-sm text-xs font-semibold transition-colors',
-                activeView === v.key
-                  ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
-                  : 'text-[hsl(var(--muted-foreground))] active:bg-[hsl(var(--background))]/60',
-              ].join(' ')}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl layout="row" ariaLabel="Vista" options={VIEWS} value={activeView} onChange={setActiveView} />
       </div>
 
       {/* Tablet / desktop: single row. */}
-      <div className="hidden sm:flex items-center gap-1.5 px-3 py-2">
-        <div className="flex items-center gap-0.5 shrink-0">
-          <button type="button"
-            onClick={navigatePrev}
-            aria-label="Anterior"
-            className="p-1.5 rounded hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]"
-          >
-            {vertical ? <ChevronUp size={16} /> : <ChevronLeft size={16} />}
-          </button>
-          <button type="button"
-            onClick={navigateNext}
-            aria-label="Siguiente"
-            className="p-1.5 rounded hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]"
-          >
-            {vertical ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-          </button>
+      <div className="hidden items-center gap-2 px-2 py-2 sm:flex">
+        <Button variant="outline" onClick={navigateToday} className="shrink-0 px-3">Hoy</Button>
+        <div className="flex shrink-0 items-center">
+          <Button variant="ghost" size="icon" onClick={navigatePrev} aria-label="Anterior"><Prev aria-hidden /></Button>
+          <Button variant="ghost" size="icon" onClick={navigateNext} aria-label="Siguiente"><Next aria-hidden /></Button>
         </div>
-
-        <h2 className="text-sm font-semibold text-[hsl(var(--foreground))] capitalize truncate min-w-40">
-          {formatTitle(activeView, selectedDate)}
+        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-[hsl(var(--foreground))] first-letter:uppercase">
+          {heading.main} <span className="font-normal tabular-nums text-[hsl(var(--muted-foreground))]">{heading.year}</span>
         </h2>
 
-        <button type="button"
-          onClick={navigateToday}
-          className="text-xs px-2.5 py-1 rounded border border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] shrink-0"
-        >
-          Hoy
-        </button>
-
-        <div className="flex-1" />
-
         <CalendarAppearanceMenu />
-
-        <div className="flex items-center rounded-lg border border-[hsl(var(--border))] overflow-hidden shrink-0">
-          {VIEWS.map((v) => (
-            <button type="button"
-              key={v.key}
-              onClick={() => setActiveView(v.key)}
-              className={[
-                'px-3 py-1 text-xs font-medium transition-colors',
-                activeView === v.key
-                  ? 'bg-violet-600 text-white'
-                  : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]',
-              ].join(' ')}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-
+        <SegmentedControl layout="row" ariaLabel="Vista" options={VIEWS} value={activeView} onChange={setActiveView} className="w-[21rem] shrink-0" />
         {onReserveRoom ? (
-          <button type="button" onClick={onReserveRoom}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[hsl(var(--border))] text-xs font-medium text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] shrink-0">
-            <DoorOpen size={14} aria-hidden />
-            <span>Reservar sala</span>
-          </button>
+          <Button variant="outline" onClick={onReserveRoom} className="shrink-0" title="Reservar sala">
+            <DoorOpen aria-hidden />
+            <span className="max-lg:sr-only">Reservar sala</span>
+          </Button>
         ) : null}
-        <button type="button"
-          onClick={onNewEvent}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium shrink-0"
-        >
-          <Plus size={14} />
-          <span>Nuevo</span>
-        </button>
+        <Button onClick={onNewEvent} className="shrink-0"><Plus aria-hidden />Nuevo</Button>
       </div>
     </div>
   )

@@ -12,7 +12,7 @@ import {
 } from "@runly/ui";
 
 const ANALYTICS_MODES = [
-  { value: "standard", label: "Estandar: mide todas las visitas" },
+  { value: "standard", label: "Estándar: mide todas las visitas" },
   { value: "consent_required", label: "Con consentimiento: solo mide si el visitante acepta" },
   { value: "off", label: "Apagada: no mide visitas" },
 ];
@@ -75,25 +75,25 @@ export function EditPropertyDialog({ open, onOpenChange, property, onSave, savin
           {property?.kind === "external_sdk" ? (
             <div className="space-y-1">
               <SelectField
-                label="Modo de analitica"
+                label="Modo de analítica"
                 value={form.analyticsMode}
                 options={ANALYTICS_MODES}
                 onValueChange={(value) => set("analyticsMode", value)}
               />
               <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-                Runly siempre respeta Do Not Track. El cambio aplica de inmediato, sin volver a copiar el codigo.
+                Runly siempre respeta Do Not Track. El cambio aplica de inmediato, sin volver a copiar el código.
               </p>
             </div>
           ) : null}
           <div className="rounded-lg border border-[hsl(var(--border))] p-3 space-y-3">
-            <p className="text-xs font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wide">
-              Proteccion de formularios (Cloudflare Turnstile)
+            <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
+              Protección de formularios (Cloudflare Turnstile)
             </p>
             <TextField
               label="Turnstile Site Key"
               value={form.turnstileSiteKey}
               onChange={(e) => set("turnstileSiteKey", e.target.value)}
-              placeholder="Clave publica"
+              placeholder="Clave pública"
             />
             <PasswordField
               label={
@@ -109,7 +109,7 @@ export function EditPropertyDialog({ open, onOpenChange, property, onSave, savin
               placeholder={turnstileSecretSet ? "••••••••" : "Clave secreta"}
             />
             <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-              Deja ambos campos vacios para no usar CAPTCHA — el honeypot anti-spam
+              Deja ambos campos vacíos para no usar CAPTCHA — el honeypot anti-spam
               sigue activo por defecto en cada formulario.
             </p>
           </div>

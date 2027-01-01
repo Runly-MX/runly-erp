@@ -5,10 +5,14 @@ import {
   Button,
   ConfirmDialog,
   DataTable,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   ErrorState,
   PageHeader,
 } from "@runly/ui";
-import { Activity, BellRing, Globe, Link2, Pencil, Play, Plus, Search, Trash2, Wrench } from "lucide-react";
+import { Activity, BellRing, Globe, Link2, MoreHorizontal, Pencil, Play, Plus, Search, Trash2, Wrench } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "../../../auth/AuthProvider.jsx";
@@ -22,8 +26,8 @@ import { StatusPageDialog } from "../components/StatusPageDialog.jsx";
 import { AlertRecipientsDialog } from "../components/AlertRecipientsDialog.jsx";
 
 const STATUS_LABEL = {
-  up: "En linea",
-  down: "Caido",
+  up: "En línea",
+  down: "Caído",
   degraded: "Con advertencia",
   paused: "Pausado",
   unknown: "Sin datos",
@@ -38,9 +42,9 @@ const STATUS_VARIANT = {
 const TYPE_LABEL = {
   http: "Disponibilidad",
   ssl: "Certificado SSL",
-  keyword: "Texto en la pagina",
+  keyword: "Texto en la página",
   api: "API o login",
-  heartbeat: "Senal de proceso",
+  heartbeat: "Señal de proceso",
   domain: "Vencimiento del dominio",
   tcp: "Puerto (TCP)",
   dns: "Registros DNS",
@@ -60,7 +64,7 @@ function statusBadge(monitor) {
 }
 
 function metricText(m) {
-  if (m.type === "ssl" || m.type === "domain") return m.sslDaysLeft == null ? "-" : `${m.sslDaysLeft} dias`;
+  if (m.type === "ssl" || m.type === "domain") return m.sslDaysLeft == null ? "-" : `${m.sslDaysLeft} días`;
   return m.latestLatencyMs == null ? "-" : `${m.latestLatencyMs} ms`;
 }
 
@@ -122,10 +126,10 @@ export default function GrowthMonitorsScreen() {
     mutationFn: ({ propertyId, payload, regenerate }) =>
       regenerate ? runly.growth.regenerateStatusPageLink(propertyId, token) : runly.growth.saveStatusPage(propertyId, payload, token),
     onSuccess: (_res, { regenerate }) => {
-      toast.success(regenerate ? "Enlace nuevo generado" : "Pagina de estado guardada");
+      toast.success(regenerate ? "Enlace nuevo generado" : "Página de estado guardada");
       queryClient.invalidateQueries({ queryKey: ["growth", "status-pages"] });
     },
-    onError: (err) => toast.error(err?.message || "No se pudo guardar la pagina de estado"),
+    onError: (err) => toast.error(err?.message || "No se pudo guardar la página de estado"),
   });
 
   const realErrorsQuery = useQuery({
@@ -168,7 +172,7 @@ export default function GrowthMonitorsScreen() {
       setConnection({ monitor: res.data, token: res.data.pingToken });
       refresh();
     },
-    onError: (err) => toast.error(err?.message || "No se pudo generar la direccion"),
+    onError: (err) => toast.error(err?.message || "No se pudo generar la dirección"),
   });
 
   const maintenanceMutation = useMutation({
@@ -201,7 +205,7 @@ export default function GrowthMonitorsScreen() {
     try {
       const { data } = await runly.growth.checkMonitorNow(monitor.id, token);
       if (data.ok) toast.success(data.error ? `Responde, con advertencia: ${data.error}` : "El sitio responde correctamente.");
-      else toast.error(data.error || "La prueba fallo.");
+      else toast.error(data.error || "La prueba falló.");
       refresh();
     } catch (err) {
       toast.error(err?.message || "No se pudo probar el monitor");
@@ -222,12 +226,12 @@ export default function GrowthMonitorsScreen() {
     const btn = (label, Icon, onClick, extra = {}) => (
       <Button key={label} type="button" variant="outline" size={labeled ? "default" : "icon"} title={label} aria-label={label} onClick={onClick} {...extra}>
         <Icon className="h-4 w-4" />
-        {labeled ? <span className="ml-2">{label}</span> : null}
+        {labeled ? <span>{label}</span> : null}
       </Button>
     );
     return [
       btn("Probar ahora", Play, () => handleCheckNow(m), { disabled: checkingId === m.id }),
-      m.type === "heartbeat" ? btn("Conexion", Link2, () => setConnection({ monitor: m, token: null })) : null,
+      m.type === "heartbeat" ? btn("Conexión", Link2, () => setConnection({ monitor: m, token: null })) : null,
       btn("Mantenimiento", Wrench, () => setMaintenanceTarget(m)),
       btn("Editar", Pencil, () => setDialogTarget(m)),
       m.enabled ? btn("Eliminar", Trash2, () => setDeleteTarget(m)) : null,
@@ -260,7 +264,7 @@ export default function GrowthMonitorsScreen() {
         header: "Latencia",
         cell: ({ row }) => metricText(row.original),
       },
-      { id: "checked", accessorFn: (m) => m.lastCheckedAt ?? "", header: "Revision", cell: ({ row }) => formatDateTime(row.original.lastCheckedAt) },
+      { id: "checked", accessorFn: (m) => m.lastCheckedAt ?? "", header: "Revisión", cell: ({ row }) => formatDateTime(row.original.lastCheckedAt) },
       ...(canManage
         ? [
             {
@@ -292,26 +296,35 @@ export default function GrowthMonitorsScreen() {
       <PageHeader
         eyebrow="Runly Growth"
         title="Monitores"
-        description="Revisiones activas de tus sitios: disponibilidad y certificado SSL. Recibes un aviso cuando un sitio cae, se recupera o su certificado esta por vencer."
+        description="Revisiones activas de tus sitios: disponibilidad y certificado SSL. Recibes un aviso cuando un sitio cae, se recupera o su certificado está por vencer."
         actions={
           canManage ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" onClick={() => setAlertsOpen(true)}>
-                <BellRing className="mr-2 h-4 w-4" />
-                Alertas
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setStatusOpen(true)}>
-                <Globe className="mr-2 h-4 w-4" />
-                Pagina de estado
-              </Button>
               <Button type="button" variant="outline" onClick={() => setDetectOpen(true)}>
-                <Search className="mr-2 h-4 w-4" />
+                <Search className="h-4 w-4" />
                 Detectar y crear
               </Button>
               <Button type="button" onClick={() => setDialogTarget({})}>
-                <Plus className="mr-2 h-4 w-4" />
+                <Plus className="h-4 w-4" />
                 Nuevo monitor
               </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="icon" aria-label="Más acciones" title="Más acciones">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setAlertsOpen(true)}>
+                    <BellRing className="mr-2 h-4 w-4" />
+                    Alertas
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setStatusOpen(true)}>
+                    <Globe className="mr-2 h-4 w-4" />
+                    Página de estado
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           ) : null
         }
@@ -326,7 +339,7 @@ export default function GrowthMonitorsScreen() {
           isLoading={monitorsQuery.isLoading}
           emptyIcon={Activity}
           emptyTitle="Sin monitores"
-          emptyDescription="Conecta un sitio con dominio en Sitios conectados y crearemos sus monitores automaticamente."
+          emptyDescription="Conecta un sitio con dominio en Sitios conectados y crearemos sus monitores automáticamente."
           searchPlaceholder="Buscar..."
           mobileCards
           renderCard={(m) => (
@@ -338,7 +351,7 @@ export default function GrowthMonitorsScreen() {
                 ["Tipo", TYPE_LABEL[m.type] ?? m.type],
                 ["Uptime 24h / 30d", `${pct(m.uptime24h)} / ${pct(m.uptime30d)}`],
                 [m.type === "ssl" || m.type === "domain" ? "Vence en" : "Latencia", metricText(m)],
-                ["Revision", formatDateTime(m.lastCheckedAt)],
+                ["Revisión", formatDateTime(m.lastCheckedAt)],
                 ...(m.lastError ? [["Detalle", m.lastError]] : []),
               ]}
               actions={canManage ? monitorActions(m, true) : null}
@@ -367,6 +380,7 @@ export default function GrowthMonitorsScreen() {
             { accessorKey: "cause", header: "Causa" },
           ]}
           data={incidents}
+          showToolbar={incidents.length > 0}
           isLoading={incidentsQuery.isLoading}
           emptyIcon={Activity}
           emptyTitle="Sin incidentes"
@@ -400,7 +414,7 @@ export default function GrowthMonitorsScreen() {
         <div>
           <h2 className="text-base font-semibold">Errores reales de visitantes (últimas 24 h)</h2>
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
-            Fallas del servidor que vieron personas navegando tu sitio. Se activan al copiar el codigo de Sitios conectados con la opcion de errores reales.
+            Fallas del servidor que vieron personas navegando tu sitio. Se activan al copiar el código de Sitios conectados con la opción de errores reales.
           </p>
         </div>
         <DataTable
@@ -411,11 +425,11 @@ export default function GrowthMonitorsScreen() {
               id: "status",
               accessorFn: (e) => (e.kind === "network" ? 0 : e.status),
               header: "Error",
-              cell: ({ row }) => (row.original.kind === "network" ? "Sin conexion" : `HTTP ${row.original.status}`),
+              cell: ({ row }) => (row.original.kind === "network" ? "Sin conexión" : `HTTP ${row.original.status}`),
             },
             { accessorKey: "total", header: "Reportes" },
             { accessorKey: "sessions", header: "Visitantes" },
-            { id: "last", accessorFn: (e) => e.lastSeen ?? "", header: "Ultimo", cell: ({ row }) => formatDateTime(row.original.lastSeen) },
+            { id: "last", accessorFn: (e) => e.lastSeen ?? "", header: "Último", cell: ({ row }) => formatDateTime(row.original.lastSeen) },
           ]}
           data={realErrorsQuery.data?.data ?? []}
           isLoading={realErrorsQuery.isLoading}
@@ -428,8 +442,8 @@ export default function GrowthMonitorsScreen() {
             <GrowthCard
               title={`${e.host ?? ""}${e.path ?? ""}`}
               subtitle={e.siteName}
-              badge={<Badge variant="destructive">{e.kind === "network" ? "Sin conexion" : `HTTP ${e.status}`}</Badge>}
-              rows={[["Reportes", e.total], ["Visitantes", e.sessions], ["Ultimo", formatDateTime(e.lastSeen)]]}
+              badge={<Badge variant="destructive">{e.kind === "network" ? "Sin conexión" : `HTTP ${e.status}`}</Badge>}
+              rows={[["Reportes", e.total], ["Visitantes", e.sessions], ["Último", formatDateTime(e.lastSeen)]]}
             />
           )}
         />
@@ -483,7 +497,7 @@ export default function GrowthMonitorsScreen() {
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
         title="Eliminar monitor"
-        description={`Dejaremos de revisar "${deleteTarget?.name ?? ""}" y desaparecera de la lista. El historial se conserva.`}
+        description={`Dejaremos de revisar "${deleteTarget?.name ?? ""}" y desaparecerá de la lista. El historial se conserva.`}
         confirmLabel="Eliminar"
         loading={disableMutation.isPending}
         onConfirm={() => disableMutation.mutate(deleteTarget.id)}

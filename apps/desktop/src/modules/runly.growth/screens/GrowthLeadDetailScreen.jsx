@@ -16,6 +16,10 @@ import {
   SelectField,
   TextareaField,
   DetailSkeleton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
 } from "@runly/ui";
 import {
   Ban,
@@ -24,6 +28,7 @@ import {
   Files,
   Mail,
   MessageSquareText,
+  MoreHorizontal,
   Phone,
   RotateCcw,
   UserRoundCheck,
@@ -54,6 +59,8 @@ import {
   getLeadStatusLabel,
   getLeadStatusVariant,
 } from "../lib/growth-leads.js";
+import { LEADS_BLUEPRINT } from "../lib/leads-list-blueprint.js";
+import { RecordScreenSplit } from "../../../components/RecordScreenSplit.jsx";
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("es-MX", {
   dateStyle: "medium",
@@ -79,9 +86,23 @@ function DetailItem({ label, value, icon: Icon }) {
   );
 }
 
+const LIST_PATH = "/app/m/runly.growth/leads";
+
 export default function GrowthLeadDetailScreen() {
   const { "*": wildcard } = useParams();
   const leadId = useMemo(() => getGrowthLeadId(wildcard), [wildcard]);
+  const [listSignal, setListSignal] = useState(0);
+  const bumpList = useCallback(() => setListSignal((n) => n + 1), []);
+  return (
+    <RecordScreenSplit blueprint={LEADS_BLUEPRINT} storageKey="growth-leads" listPath={LIST_PATH} activeId={leadId} refreshSignal={listSignal}>
+      {(showListAction) => (
+        <LeadRecord key={leadId} leadId={leadId} showListAction={showListAction} onChanged={bumpList} />
+      )}
+    </RecordScreenSplit>
+  );
+}
+
+function LeadRecord({ leadId, showListAction, onChanged }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { activeCompanyId } = useActiveCompany();
@@ -127,6 +148,7 @@ export default function GrowthLeadDetailScreen() {
   });
 
   const refreshLead = useCallback(async () => {
+    onChanged();
     await Promise.all([
       queryClient.invalidateQueries({
         queryKey: ["growth", "leads", "detail", leadId],
@@ -136,7 +158,7 @@ export default function GrowthLeadDetailScreen() {
         queryKey: ["growth", "leads", "summary"],
       }),
     ]);
-  }, [leadId, queryClient]);
+  }, [leadId, onChanged, queryClient]);
 
   const updateMutation = useMutation({
     mutationFn: (payload) => runly.growth.updateLead(leadId, payload, token),
@@ -297,7 +319,7 @@ export default function GrowthLeadDetailScreen() {
   return (
     <div className="min-h-dvh space-y-6 px-4 pb-6 md:px-6">
       <PageHeader
-        onBack={() => navigate("/app/m/runly.growth/leads")}
+        onBack={() => navigate(LIST_PATH)}
         backLabel="Leads"
         eyebrow="Runly Growth"
         title={lead.name || lead.email || "Lead sin nombre"}
@@ -308,36 +330,43 @@ export default function GrowthLeadDetailScreen() {
             mutable &&
             (canUseExistingContact || canCreateContact) ? (
               <Button onClick={() => setConvertOpen(true)}>
-                <UserRoundCheck className="mr-2 h-4 w-4" />
+                <UserRoundCheck className="h-4 w-4" />
                 Convertir
               </Button>
             ) : null}
             {canGenerateDocuments ? (
               <Button variant="outline" onClick={() => setGenerateOpen(true)}>
-                <Files className="mr-2 h-4 w-4" />
+                <Files className="h-4 w-4" />
                 Generar documento
               </Button>
             ) : null}
-            {canDisable ? (
-              <Button
-                variant="outline"
-                onClick={() =>
-                  lead.enabled
-                    ? setDisableOpen(true)
-                    : enabledMutation.mutate({
-                        enabled: true,
-                        updatedAt: lead.updatedAt,
-                      })
-                }
-                disabled={enabledMutation.isPending}
-              >
-                {lead.enabled ? (
-                  <Ban className="mr-2 h-4 w-4" />
-                ) : (
-                  <RotateCcw className="mr-2 h-4 w-4" />
-                )}
-                {lead.enabled ? "Deshabilitar" : "Habilitar"}
+            {showListAction ? (
+              <Button variant="outline" onClick={showListAction.onClick}>
+                {showListAction.icon}
+                {showListAction.label}
               </Button>
+            ) : null}
+            {canDisable ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" aria-label="Más acciones" title="Más acciones" disabled={enabledMutation.isPending}>
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className={lead.enabled ? "text-destructive focus:text-destructive" : undefined}
+                    onSelect={() =>
+                      lead.enabled
+                        ? setDisableOpen(true)
+                        : enabledMutation.mutate({ enabled: true, updatedAt: lead.updatedAt })
+                    }
+                  >
+                    {lead.enabled ? <Ban className="mr-2 h-4 w-4" /> : <RotateCcw className="mr-2 h-4 w-4" />}
+                    {lead.enabled ? "Deshabilitar" : "Habilitar"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
           </>
         }
@@ -364,7 +393,7 @@ export default function GrowthLeadDetailScreen() {
               <DetailItem label="Origen" value={lead.source} />
             </div>
             {lead.message ? (
-              <div className="rounded-xl bg-[hsl(var(--muted))] p-4">
+              <div className="rounded-xl bg-[hsl(var(--foreground))]/[0.04] p-4">
                 <p className="mb-1 text-xs font-medium text-[hsl(var(--muted-foreground))]">
                   Mensaje
                 </p>
@@ -529,7 +558,7 @@ export default function GrowthLeadDetailScreen() {
                   })
                 }
               >
-                <MessageSquareText className="mr-2 h-4 w-4" />
+                <MessageSquareText className="h-4 w-4" />
                 {noteMutation.isPending ? "Guardando..." : "Agregar nota"}
               </Button>
             </Card>
@@ -541,17 +570,16 @@ export default function GrowthLeadDetailScreen() {
                 <FileText className="h-4 w-4" />
                 <h2 className="text-base font-semibold">Formularios</h2>
               </div>
-              {lead.submissions.map((submission) => (
-                <div
-                  key={submission.id}
-                  className="rounded-xl border border-[hsl(var(--border))] p-3"
-                >
-                  <p className="text-sm font-medium">Envío web</p>
-                  <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                    {formatDate(submission.submittedAt)}
-                  </p>
-                </div>
-              ))}
+              <div className="divide-y divide-[hsl(var(--border))]">
+                {lead.submissions.map((submission) => (
+                  <div key={submission.id} className="py-2 first:pt-0 last:pb-0">
+                    <p className="text-sm font-medium">Envío web</p>
+                    <p className="text-xs text-[hsl(var(--muted-foreground))]">
+                      {formatDate(submission.submittedAt)}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </Card>
           ) : null}
         </div>

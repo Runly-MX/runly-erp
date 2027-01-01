@@ -11,7 +11,6 @@ export const useCalendarStore = create(
     (set, get) => ({
       activeView: 'month',
       selectedDate: todayDateString(),
-      selectedSlotHour: null,
       leftSidebarOpen: true,
       rightSidebarOpen: true,
       activeCalendarIds: [],
@@ -27,18 +26,11 @@ export const useCalendarStore = create(
       setAppearance: (patch) => set((s) => ({ appearance: { ...s.appearance, ...patch } })),
 
       setActiveView: (view) => set({ activeView: view }),
-      setSelectedDate: (date) => set({ selectedDate: date, selectedSlotHour: null }),
+      setSelectedDate: (date) => set({ selectedDate: date }),
       focusDate: (date) => set({
         selectedDate: date,
-        selectedSlotHour: null,
         rightSidebarOpen: true,
       }),
-      focusTimeSlot: (date, hour) => set({
-        selectedDate: date,
-        selectedSlotHour: hour,
-        rightSidebarOpen: true,
-      }),
-      clearSelectedSlot: () => set({ selectedSlotHour: null }),
       toggleLeftSidebar: () => set((s) => ({ leftSidebarOpen: !s.leftSidebarOpen })),
       toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
 
@@ -65,7 +57,7 @@ export const useCalendarStore = create(
         else if (activeView === 'week') d.setDate(d.getDate() - 7)
         else if (activeView === 'month') d.setMonth(d.getMonth() - 1)
         else if (activeView === 'agenda') d.setDate(d.getDate() - 7)
-        set({ selectedDate: toLocalIso(d), selectedSlotHour: null })
+        set({ selectedDate: toLocalIso(d) })
       },
 
       navigateNext: () => {
@@ -75,10 +67,10 @@ export const useCalendarStore = create(
         else if (activeView === 'week') d.setDate(d.getDate() + 7)
         else if (activeView === 'month') d.setMonth(d.getMonth() + 1)
         else if (activeView === 'agenda') d.setDate(d.getDate() + 7)
-        set({ selectedDate: toLocalIso(d), selectedSlotHour: null })
+        set({ selectedDate: toLocalIso(d) })
       },
 
-      navigateToday: () => set({ selectedDate: todayDateString(), selectedSlotHour: null }),
+      navigateToday: () => set({ selectedDate: todayDateString() }),
     }),
     {
       name: 'runly-calendar-prefs',

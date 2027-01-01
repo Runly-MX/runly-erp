@@ -65,7 +65,7 @@ function addOneHourSameDay(startLocal) {
   return `${datePart}T${String(h + 1).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-function buildDefaultForm(defaultDate, defaultCalendarId, allCalendars, defaultVideoUrl = "") {
+function buildDefaultForm(defaultDate, defaultCalendarId, allCalendars, defaultVideoUrl = "", defaultTime = "09:00") {
   const now = new Date();
   const base = defaultDate || toLocalIso(now);
   const calId =
@@ -77,8 +77,8 @@ function buildDefaultForm(defaultDate, defaultCalendarId, allCalendars, defaultV
     title: "",
     description: "",
     calendarId: calId,
-    startAt: `${base}T09:00`,
-    endAt: `${base}T10:00`,
+    startAt: `${base}T${defaultTime}`,
+    endAt: addOneHourSameDay(`${base}T${defaultTime}`),
     allDay: false,
     location: "",
     videoUrl: defaultVideoUrl || "",
@@ -151,7 +151,7 @@ function EventColorPicker({ value, calendarColor, onChange }) {
         )}
       </div>
       <p className="text-xs text-[hsl(var(--muted-foreground))]">
-        El color del calendario se conserva como franja a la izquierda del evento.
+        El color del calendario se conserva como un punto junto al título.
       </p>
     </div>
   );
@@ -160,6 +160,7 @@ function EventColorPicker({ value, calendarColor, onChange }) {
 export default function EventFormModal({
   event,
   defaultDate,
+  defaultTime,
   defaultCalendarId,
   // Opened-from-chat context ("Agendar reunión" in runly.chat): fixed,
   // non-editable for this iteration (YAGNI — no attendee-editing UI is
@@ -191,7 +192,7 @@ export default function EventFormModal({
   const [form, setForm] = useState(() =>
     isEdit
       ? buildEditForm(event)
-      : buildDefaultForm(defaultDate, defaultCalendarId, allCalendars, defaultVideoUrl),
+      : buildDefaultForm(defaultDate, defaultCalendarId, allCalendars, defaultVideoUrl, defaultTime),
   );
 
   // For new events: set calendarId once when calData first becomes available

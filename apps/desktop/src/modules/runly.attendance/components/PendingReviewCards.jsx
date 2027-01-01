@@ -10,7 +10,7 @@ const BASE = '/app/m/runly.attendance'
 
 function ReviewCard({ icon: Icon, title, value, caption, actionLabel, onAction }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-600/30 bg-amber-600/10 p-4">
+    <div className="flex items-center justify-between gap-3 rounded-2xl surface-card p-4">
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-600/15 text-amber-700 dark:text-amber-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
         <div className="min-w-0">

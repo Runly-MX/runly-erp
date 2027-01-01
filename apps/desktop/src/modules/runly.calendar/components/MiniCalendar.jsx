@@ -54,13 +54,13 @@ export default function MiniCalendar({ selectedDate, onSelectDate }) {
   return (
     <div className="select-none px-2 pb-2">
       <div className="flex items-center justify-between mb-2 px-1">
-        <button type="button" onClick={prevMonth} className="p-1 rounded hover:bg-[hsl(var(--muted))]">
+        <button type="button" onClick={prevMonth} aria-label="Mes anterior" className="p-1.5 rounded-md hover:bg-[hsl(var(--muted))]">
           <ChevronLeft size={14} />
         </button>
-        <span className="text-xs font-semibold text-[hsl(var(--foreground))]">
+        <span className="text-sm font-semibold text-[hsl(var(--foreground))]">
           {MONTHS[viewMonth]} {viewYear}
         </span>
-        <button type="button" onClick={nextMonth} className="p-1 rounded hover:bg-[hsl(var(--muted))]">
+        <button type="button" onClick={nextMonth} aria-label="Mes siguiente" className="p-1.5 rounded-md hover:bg-[hsl(var(--muted))]">
           <ChevronRight size={14} />
         </button>
       </div>
@@ -81,11 +81,11 @@ export default function MiniCalendar({ selectedDate, onSelectDate }) {
               type="button"
               onClick={() => handleSelect(cell)}
               className={[
-                'text-[11px] w-6 h-6 mx-auto rounded-full flex items-center justify-center transition-colors',
+                'text-xs tabular-nums w-7 h-7 mx-auto rounded-full flex items-center justify-center transition-colors',
                 !cell.current && 'text-[hsl(var(--muted-foreground))] opacity-40 cursor-default',
-                cell.current && 'hover:bg-[hsl(var(--muted))] cursor-pointer',
-                isSelected && 'bg-violet-600 text-white hover:bg-violet-700',
-                isToday && !isSelected && 'text-violet-600 font-bold',
+                cell.current && !isSelected && 'hover:bg-[hsl(var(--foreground))]/[0.07] cursor-pointer',
+                isSelected && 'bg-[var(--brand-primary)] font-semibold text-[var(--brand-primary-foreground)] hover:brightness-95',
+                isToday && !isSelected && 'bg-[color-mix(in_srgb,var(--brand-primary)_16%,transparent)] font-semibold',
               ].filter(Boolean).join(' ')}
             >
               {cell.day}

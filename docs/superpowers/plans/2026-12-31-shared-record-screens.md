@@ -89,7 +89,8 @@ Verified: 2026-12-31 (ui, desktop, module-compiler, fleet, inventory, HR and fil
 - [x] Ledger and Projects on the glass material: cards, register, summary, board, list, week, Gantt and overview; `Card` variants `solid` and `interactive` are glass everywhere. Verified: 2027-01-01 (unit tests, lint, web build, browser light and dark; 390 px for the account list, groups and board).
 - [x] A task dropped at the top of an empty board column stays there (it used to go back). Verified: 2027-01-01 (unit test, browser both ways).
 - [x] Record values are not broken across lines; a record without a photo keeps a small tile beside its title. Verified: 2027-01-01 (browser, 390 to 1918 px).
-- [ ] Calendar, Chat external inbox, Growth, Attendance and the nested boxes in Fleet reports.
+- [x] Calendar, Chat external inbox, Growth and Attendance. Verified: 2027-01-01 (eslint, 1951 ui+desktop tests, build:web; Calendar drag, menus and views in the browser. Lead detail and kiosk cards with data not yet seen on screen.)
+- [ ] Nested boxes in Fleet reports.
 - [ ] Related strip ("Del mismo tipo") and touch checks on a real device.
 
 ## Phase 5b — Glass material pass

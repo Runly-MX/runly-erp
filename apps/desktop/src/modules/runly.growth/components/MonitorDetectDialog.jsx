@@ -11,7 +11,7 @@ import {
   TextField,
 } from "@runly/ui";
 
-const TYPE_LABEL = { http: "Disponibilidad", ssl: "Certificado SSL", api: "API", keyword: "Texto", heartbeat: "Senal" };
+const TYPE_LABEL = { http: "Disponibilidad", ssl: "Certificado SSL", api: "API", keyword: "Texto", heartbeat: "Señal" };
 
 // Paste a URL, let Runly detect the platform and propose checks, then create the chosen ones.
 export function MonitorDetectDialog({ open, onOpenChange, properties, onDetect, onCreate }) {

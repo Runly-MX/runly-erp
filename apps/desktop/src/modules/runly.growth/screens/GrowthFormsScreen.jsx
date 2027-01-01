@@ -7,7 +7,7 @@ import {
   LoadingState, PageHeader, SelectField, SwitchField, Tabs, TabsContent,
   TabsList, TabsTrigger, TextField,
 } from "@runly/ui";
-import { Code2, Eye, FileText, Send, Trash2 } from "lucide-react";
+import { Code2, Eye, FileText, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "../../../auth/AuthProvider.jsx";
@@ -35,12 +35,9 @@ function FormCard({ form, active, onClick }) {
       tabIndex={0}
       onClick={onClick}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } }}
-      className={[
-        "w-full text-left rounded-xl border p-3.5 cursor-pointer",
-        active
-          ? "border-[var(--brand-primary)] bg-[var(--brand-primary)]/6 shadow-sm"
-          : "border-[hsl(var(--border))]",
-      ].join(" ")}
+      data-selected={active || undefined}
+      aria-pressed={active}
+      className="surface-card surface-lift w-full cursor-pointer rounded-xl p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
     >
       <div className="flex items-start justify-between gap-2 mb-2">
         <span className={`text-sm font-semibold leading-tight truncate ${active ? "text-[var(--brand-primary)]" : "text-[hsl(var(--foreground))]"}`}>
@@ -60,15 +57,15 @@ function FormCard({ form, active, onClick }) {
 function IntegrationTip({ formId }) {
   const snippet = `window.RunlyERP.renderForm("#mi-formulario", { formId: "${formId}" })`;
   return (
-    <div className="rounded-lg border border-[hsl(var(--border))] p-4 space-y-2 bg-[hsl(var(--muted)/0.4)]">
-      <p className="text-xs font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wide">
+    <div className="space-y-2 rounded-xl bg-[hsl(var(--foreground))]/[0.04] p-4">
+      <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
         Como usar en un sitio externo
       </p>
       <p className="text-xs text-[hsl(var(--muted-foreground))]">
         Con el snippet de <code className="font-mono">runly-sdk.js</code> ya instalado (ver "Sitios conectados"),
         renderiza el formulario completo en un contenedor:
       </p>
-      <pre className="overflow-x-auto rounded-md bg-[hsl(var(--background))] border border-[hsl(var(--border))] p-3 text-xs font-mono">
+      <pre className="overflow-x-auto rounded-md bg-[hsl(var(--background))] p-3 text-xs font-mono">
         {snippet}
       </pre>
       <p className="text-xs text-[hsl(var(--muted-foreground))]">
@@ -122,7 +119,7 @@ function NewFormDialog({ open, onOpenChange, propertyId, token, assignees, onCre
             value={data.defaultAssigneeUserId}
             onChange={(v) => set("defaultAssigneeUserId", v)}
           />
-          <SwitchField id="gf-lead" label="Crear lead automaticamente" checked={data.createsLead} onChange={(v) => set("createsLead", v)} />
+          <SwitchField id="gf-lead" label="Crear lead automáticamente" checked={data.createsLead} onChange={(v) => set("createsLead", v)} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
             <Button type="submit" disabled={mutation.isPending || !data.name.trim()}>
@@ -212,22 +209,25 @@ export default function GrowthFormsScreen() {
         eyebrow="Runly Growth"
         title="Formularios"
         description="Define campos y notificaciones para formularios en sitios internos o externos."
-        actions={<Button onClick={() => setNewFormOpen(true)}>Nuevo formulario</Button>}
+        actions={<Button onClick={() => setNewFormOpen(true)}><Plus className="h-4 w-4" aria-hidden="true" />Nuevo formulario</Button>}
       />
 
       {properties.length > 1 && (
+        <div className="max-w-sm">
         <SelectField
           label="Sitio"
           value={activePropertyId}
           options={properties.map((p) => ({ value: p.id, label: p.domain ? `${p.name} - ${p.domain}` : p.name }))}
           onValueChange={(id) => { setPropertyId(id); setSelectedFormId(null); }}
         />
+        </div>
       )}
 
       {formsQuery.isPending ? (
         <LoadingState message="Cargando formularios..." />
       ) : forms.length === 0 ? (
         <EmptyState
+          icon={FileText}
           title="Sin formularios"
           description="Crea tu primer formulario para capturar envíos desde este sitio."
           action={{ label: "Crear primer formulario", onClick: () => setNewFormOpen(true) }}
@@ -270,7 +270,7 @@ export default function GrowthFormsScreen() {
                       <TabsTrigger value="configuracion">Configuración</TabsTrigger>
                       <TabsTrigger value="api"><Code2 size={13} className="mr-1.5" />API</TabsTrigger>
                       <TabsTrigger value="envios">
-                        Envios
+                        Envíos
                         {subCount > 0 && (
                           <span className="ml-1.5 text-[10px] bg-[var(--brand-primary)] text-[var(--brand-primary-foreground)] rounded-full px-1.5 py-0.5 leading-none">
                             {subCount}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   Plus,
   MoreHorizontal,
@@ -15,7 +15,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  LoadingState,
+  RecordContextMenu,
+  Skeleton,
 } from "@runly/ui";
 import { useAuth } from "../../../auth/AuthProvider";
 import MiniCalendar from "./MiniCalendar";
@@ -52,120 +53,58 @@ function CalendarColorToggle({ color, checked, label, onChange }) {
   );
 }
 
-function CalendarItem({
-  cal,
-  isActive,
-  allIds,
-  onToggle,
-  onEdit,
-  onManage,
-  onDelete,
-  canEdit,
-  canShare,
-  canDelete,
-}) {
+function CalendarItem({ cal, isActive, allIds, onToggle, actions = [] }) {
   const calColor = cal.color || "#6B46C1";
-  const hasActions = canEdit || canShare || canDelete;
   return (
-    <div className="flex items-center gap-2 py-1 group">
-      <CalendarColorToggle
-        color={calColor}
-        checked={isActive}
-        label={cal.name}
-        onChange={() => onToggle(cal.id, allIds)}
-      />
-      {cal.icon && (
-        <CalendarIcon
-          name={cal.icon}
-          size={14}
+    <RecordContextMenu title={cal.name} items={actions}>
+      <div className="group -mx-2 flex min-h-8 items-center gap-2 rounded-md px-2 transition-colors hover:bg-[color-mix(in_srgb,var(--brand-primary)_7%,transparent)]">
+        <CalendarColorToggle
           color={calColor}
-          className="shrink-0"
+          checked={isActive}
+          label={cal.name}
+          onChange={() => onToggle(cal.id, allIds)}
         />
-      )}
-      <button
-        type="button"
-        aria-label={`${isActive ? "Ocultar" : "Mostrar"} calendario ${cal.name}`}
-        aria-pressed={isActive}
-        onClick={() => onToggle(cal.id, allIds)}
-        className="flex-1 min-w-0 truncate rounded-sm text-left text-xs text-[hsl(var(--foreground))] transition-colors hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-1"
-      >
-        {cal.name}
-      </button>
-      {hasActions && (
-        <div className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+        {cal.icon && <CalendarIcon name={cal.icon} size={14} color={calColor} className="shrink-0" />}
+        <button
+          type="button"
+          tabIndex={-1}
+          title={cal.name}
+          onClick={() => onToggle(cal.id, allIds)}
+          className={`min-w-0 flex-1 truncate py-1.5 text-left text-[13px] ${isActive ? "text-[hsl(var(--foreground))]" : "text-[hsl(var(--muted-foreground))]"}`}
+        >
+          {cal.name}
+        </button>
+        {actions.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-[hsl(var(--muted-foreground))]"
-                title="Opciones"
+                aria-label={`Acciones de ${cal.name}`}
+                className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
               >
-                <MoreHorizontal size={12} />
+                <MoreHorizontal aria-hidden />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              {canEdit && (
-                <DropdownMenuItem onClick={() => onEdit(cal)}>
-                  <Pencil size={13} className="mr-2 shrink-0" />
-                  Editar calendario
-                </DropdownMenuItem>
-              )}
-              {canEdit && canShare && <DropdownMenuSeparator />}
-              {canShare && (
-                <DropdownMenuItem onClick={() => onManage(cal)}>
-                  <Users size={13} className="mr-2 shrink-0" />
-                  Gestionar acceso
-                </DropdownMenuItem>
-              )}
-              {(canEdit || canShare) && canDelete && <DropdownMenuSeparator />}
-              {canDelete && (
-                <DropdownMenuItem
-                  onClick={() => onDelete(cal)}
-                  className="text-[hsl(var(--destructive))] focus:text-[hsl(var(--destructive))]"
-                >
-                  <Trash2 size={13} className="mr-2 shrink-0" />
-                  Eliminar calendario
-                </DropdownMenuItem>
-              )}
+              {actions.map(({ label, icon: Icon, onClick, variant }, i) => (
+                <Fragment key={label}>
+                  {variant && i > 0 ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem onClick={onClick} className={variant ? "text-destructive focus:text-destructive" : undefined}>
+                    <Icon aria-hidden className={`mr-2 h-4 w-4 shrink-0 ${variant ? "" : "opacity-70"}`} />
+                    {label}
+                  </DropdownMenuItem>
+                </Fragment>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </RecordContextMenu>
   );
 }
 
-function SharedCalendarItem({ cal, isActive, allIds, onToggle }) {
-  const calColor = cal.color || "#6B46C1";
-  return (
-    <div className="flex items-center gap-2 py-1">
-      <CalendarColorToggle
-        color={calColor}
-        checked={isActive}
-        label={cal.name}
-        onChange={() => onToggle(cal.id, allIds)}
-      />
-      {cal.icon && (
-        <CalendarIcon
-          name={cal.icon}
-          size={14}
-          color={calColor}
-          className="shrink-0"
-        />
-      )}
-      <button
-        type="button"
-        aria-label={`${isActive ? "Ocultar" : "Mostrar"} calendario ${cal.name}`}
-        aria-pressed={isActive}
-        onClick={() => onToggle(cal.id, allIds)}
-        className="flex-1 min-w-0 truncate rounded-sm text-left text-xs text-[hsl(var(--foreground))] transition-colors hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-1"
-      >
-        {cal.name}
-      </button>
-    </div>
-  );
-}
+const SECTION_TITLE = "mb-1 text-xs font-medium text-[hsl(var(--muted-foreground))]";
 
 export default function CalendarLeftSidebar({
   onNewCalendar,
@@ -196,7 +135,7 @@ export default function CalendarLeftSidebar({
   }
 
   return (
-    <aside className="w-56 h-full shrink-0 flex flex-col border-r border-[hsl(var(--border))] bg-[hsl(var(--surface-2))] overflow-y-auto">
+    <aside className="flex h-full w-60 shrink-0 flex-col overflow-y-auto border-r border-[hsl(var(--border))] max-sm:w-72 max-sm:bg-[hsl(var(--background))]">
       <div className="pt-3">
         <MiniCalendar
           selectedDate={selectedDate}
@@ -207,8 +146,8 @@ export default function CalendarLeftSidebar({
       <div className="flex-1 px-3 pt-3 pb-4">
         <div className="flex min-h-full flex-col">
           <section>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+            <div className="mb-1 flex items-center justify-between">
+              <span className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
                 Mis calendarios
               </span>
               <Button
@@ -217,14 +156,17 @@ export default function CalendarLeftSidebar({
                 size="icon-sm"
                 className="text-[hsl(var(--muted-foreground))]"
                 title="Nuevo calendario"
+                aria-label="Nuevo calendario"
                 disabled={!allowCreateCalendar}
               >
-                <Plus size={12} />
+                <Plus aria-hidden />
               </Button>
             </div>
 
             {isLoading && (
-              <LoadingState variant="inline" size="sm" message="Cargando..." />
+              Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex h-8 items-center gap-2"><Skeleton className="h-4 w-4 rounded-sm" /><Skeleton className="h-3 rounded" style={{ width: `${70 - i * 8}%` }} /></div>
+              ))
             )}
 
             {owned.map((cal) => (
@@ -234,26 +176,22 @@ export default function CalendarLeftSidebar({
                 isActive={isActive(cal.id)}
                 allIds={allIds}
                 onToggle={toggleCalendarFilter}
-                onEdit={onEditCalendar ?? (() => {})}
-                onManage={onShareCalendar ?? (() => {})}
-                onDelete={onDeleteCalendar ?? (() => {})}
-                canEdit={canManageCalendar(
-                  userProfile,
-                  "calendar.calendars.update",
-                )}
-                canShare={canManageCalendar(userProfile, "calendar.share.manage")}
-                canDelete={canDeleteCalendar({ userProfile, calendar: cal })}
+                actions={[
+                  canManageCalendar(userProfile, "calendar.calendars.update") && { label: "Editar calendario", icon: Pencil, onClick: () => onEditCalendar?.(cal) },
+                  canManageCalendar(userProfile, "calendar.share.manage") && { label: "Gestionar acceso", icon: Users, onClick: () => onShareCalendar?.(cal) },
+                  canDeleteCalendar({ userProfile, calendar: cal }) && { label: "Eliminar calendario", icon: Trash2, variant: "destructive", onClick: () => onDeleteCalendar?.(cal) },
+                ].filter(Boolean)}
               />
             ))}
           </section>
 
           {shared.length > 0 && (
-            <section>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))] mb-2">
+            <section className="mt-4">
+              <div className={SECTION_TITLE}>
                 Compartidos
               </div>
               {shared.map((cal) => (
-                <SharedCalendarItem
+                <CalendarItem
                   key={cal.id}
                   cal={cal}
                   isActive={isActive(cal.id)}
@@ -265,11 +203,11 @@ export default function CalendarLeftSidebar({
           )}
 
           <section className="mt-4">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))] mb-2">
+            <div className={SECTION_TITLE}>
               Días festivos
             </div>
             {HOLIDAY_COUNTRIES.map((c) => (
-              <SharedCalendarItem
+              <CalendarItem
                 key={c.code}
                 cal={{ id: c.code, name: c.label, color: c.color }}
                 isActive={holidayCountries.includes(c.code)}
@@ -279,7 +217,7 @@ export default function CalendarLeftSidebar({
           </section>
 
           <section className="mt-6 border-t border-[hsl(var(--border))] pt-4">
-            <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+            <div className={SECTION_TITLE}>
               Integraciones
             </div>
             <GoogleCalendarConnectionCard
@@ -291,8 +229,8 @@ export default function CalendarLeftSidebar({
               size="sm"
               className="mt-2 w-full justify-start text-[hsl(var(--muted-foreground))]"
             >
-              <Upload size={14} className="mr-2" />
-              Importar .ics
+              <Upload aria-hidden />
+              Importar archivo .ics
             </Button>
           </section>
         </div>

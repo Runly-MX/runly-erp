@@ -9,18 +9,20 @@ export const TINTS = ['#7C3AED', '#2563EB', '#0D9488', '#16A34A', '#D97706', '#E
 
 const mix = (color, pct, base) => (pct ? `color-mix(in srgb, ${color} ${pct}%, ${base})` : base)
 
-// Backdrop behind the month grid (visible between "relief" cards).
+// Backdrop behind the month grid. "Relieve" leaves it clear: its cells are glass over the
+// module's own light.
 export function gridBackdrop({ surface, tint }) {
-  if (surface === 'relief') return mix(tint, 7, 'hsl(var(--surface-2))')
-  if (surface === 'tinted') return mix(tint, 4, 'hsl(var(--surface-1))')
-  return undefined
+  if (surface === 'relief') return undefined
+  if (surface === 'tinted') return mix(tint, 4, 'hsl(var(--card) / 0.7)')
+  return 'hsl(var(--card) / 0.7)'
 }
 
 export function dayCellBg({ surface, tint, shadeWeekends }, { weekend, current }) {
-  const base = surface === 'relief' ? 'hsl(var(--card))' : 'hsl(var(--surface-1))'
+  // Days of the neighbour months are thinner glass, so the month's own days stand out.
+  const base = surface === 'relief' ? `hsl(var(--card) / ${current ? 0.78 : 0.34})` : 'transparent'
   const color = surface === 'plain' ? 'hsl(var(--muted-foreground))' : tint
   let pct = surface === 'tinted' ? 6 : 0
-  if (weekend && shadeWeekends) pct += surface === 'plain' ? 4 : 6
-  if (!current) pct += surface === 'plain' ? 3 : 4
+  if (weekend && shadeWeekends) pct += surface === 'plain' ? 4 : 5
+  if (!current && surface !== 'relief') pct += surface === 'plain' ? 3 : 4
   return mix(color, pct, base)
 }

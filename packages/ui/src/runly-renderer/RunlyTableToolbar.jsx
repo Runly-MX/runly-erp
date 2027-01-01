@@ -34,6 +34,19 @@ export function RunlyTableToolbar({
   onOpenColumnConfig,
   actions = null,
 }) {
+  const reload = (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="h-9 w-9 shrink-0 rounded-(--button-radius-sm,var(--radius-md)) p-0"
+      onClick={onReload}
+      title="Recargar"
+      aria-label="Recargar"
+    >
+      <RefreshCw className="h-4 w-4" />
+    </Button>
+  );
+  const showSecondRow = Boolean(actions) || selectedCount > 0 || loading || totalCount > 0;
   return (
     <div className="flex flex-col gap-2">
       {/* Row 1: Controls — search + filters + sort + view mode switch */}
@@ -97,6 +110,8 @@ export function RunlyTableToolbar({
             )}
           </Button>
         )}
+
+        {!actions && reload}
       </div>
 
       {filterBarFilters.length > 0 && (
@@ -107,8 +122,9 @@ export function RunlyTableToolbar({
         />
       )}
 
-      {/* Row 2: Actions — count/selection left, reload + Agregar right */}
-      <div className="flex items-center gap-2">
+      {/* Row 2: count/selection left, actions + reload right. Without actions, reload stays in row 1. */}
+      {showSecondRow && (
+      <div className="flex min-h-7 items-center gap-2">
         {selectedCount > 0 ? (
           <>
             <span className="text-xs font-medium tabular-nums text-[hsl(var(--foreground))]">
@@ -132,19 +148,14 @@ export function RunlyTableToolbar({
           )
         )}
 
-        <div className="ml-auto flex items-center gap-2">
-          {actions}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 w-9 rounded-(--button-radius-sm,var(--radius-md)) p-0"
-            onClick={onReload}
-            title="Recargar"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </Button>
-        </div>
+        {actions && (
+          <div className="ml-auto flex items-center gap-2">
+            {actions}
+            {reload}
+          </div>
+        )}
       </div>
+      )}
     </div>
   );
 }

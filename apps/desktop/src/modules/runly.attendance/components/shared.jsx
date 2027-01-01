@@ -83,7 +83,7 @@ export function CopyButton({ value, label = 'Copiar' }) {
 export function LinkBlock({ label, value, qr = true }) {
   return (
     <div className="space-y-2 rounded-xl border border-[hsl(var(--border))] p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">{label}</p>
+      <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">{label}</p>
       <div className="flex items-center gap-2">
         <code className="min-w-0 flex-1 truncate rounded-md bg-[hsl(var(--muted))] px-2 py-1.5 text-xs">{value}</code>
         <CopyButton value={value} />
@@ -159,10 +159,37 @@ export function ToneBadge({ tone = 'slate', icon: Icon, className, children }) {
   )
 }
 
-export function CardSkeletons({ count = 3, className = 'h-28' }) {
+// Identity line of a loading card or row: icon tile and two text lines.
+function SkeletonIdentity() {
+  return (
+    <div className="flex items-center gap-3">
+      <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+      <div className="min-w-0 flex-1 space-y-2">
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-3 w-1/2" />
+      </div>
+    </div>
+  )
+}
+
+// Loading cards inside a SectionCard, so they are soft blocks rather than cards.
+export function CardSkeletons({ count = 3 }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {Array.from({ length: count }).map((_, i) => <Skeleton key={i} className={`${className} rounded-2xl`} />)}
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="space-y-4 rounded-xl bg-[hsl(var(--foreground))]/[0.04] p-4">
+          <SkeletonIdentity />
+          <Skeleton className="h-3 w-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function RowSkeletons({ count = 3 }) {
+  return (
+    <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+      {Array.from({ length: count }).map((_, i) => <div key={i} className="min-h-14 py-2"><SkeletonIdentity /></div>)}
     </div>
   )
 }

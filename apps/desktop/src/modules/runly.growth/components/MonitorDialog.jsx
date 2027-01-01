@@ -134,7 +134,7 @@ export function MonitorDialog({ open, onOpenChange, monitor, properties, onSave,
                 options={properties.map((p) => ({ value: p.id, label: p.name }))}
                 onValueChange={(value) => set("propertyId", value)}
               />
-              <SelectField label="Tipo de revision" value={form.type} options={TYPE_OPTIONS} onValueChange={(value) => setForm((f) => ({ ...f, type: value, intervalSeconds: value === "domain" ? "86400" : f.intervalSeconds === "86400" ? "300" : f.intervalSeconds }))} />
+              <SelectField label="Tipo de revisión" value={form.type} options={TYPE_OPTIONS} onValueChange={(value) => setForm((f) => ({ ...f, type: value, intervalSeconds: value === "domain" ? "86400" : f.intervalSeconds === "86400" ? "300" : f.intervalSeconds }))} />
             </>
           ) : null}
           <TextField label="Nombre" value={form.name} onChange={(e) => set("name", e.target.value)} required autoFocus />
@@ -187,7 +187,7 @@ export function MonitorDialog({ open, onOpenChange, monitor, properties, onSave,
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField label="Encabezado (opcional)" value={form.headerName} onChange={(e) => set("headerName", e.target.value)} placeholder="Authorization" />
                 <TextField
-                  label={hasHeaderStored ? "Valor (vacio = conservar)" : "Valor del encabezado"}
+                  label={hasHeaderStored ? "Valor (vacío = conservar)" : "Valor del encabezado"}
                   type="password"
                   value={form.headerValue}
                   onChange={(e) => set("headerValue", e.target.value)}
@@ -205,7 +205,7 @@ export function MonitorDialog({ open, onOpenChange, monitor, properties, onSave,
           ) : null}
 
           <SelectField
-            label={form.type === "heartbeat" ? "Cada cuanto debe llegar la senal" : "Frecuencia"}
+            label={form.type === "heartbeat" ? "Cada cuánto debe llegar la señal" : "Frecuencia"}
             value={form.intervalSeconds}
             options={INTERVAL_OPTIONS}
             onValueChange={(value) => set("intervalSeconds", value)}

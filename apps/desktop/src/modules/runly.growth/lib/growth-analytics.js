@@ -2,17 +2,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ANALYTICS_TABS = [
   { value: "overview", label: "Resumen" },
-  { value: "acquisition", label: "Adquisicion" },
+  { value: "acquisition", label: "Adquisición" },
   { value: "content", label: "Contenido y CTA" },
   { value: "conversions", label: "Conversiones" },
-  { value: "retention", label: "Retencion D1/D7/D30" },
+  { value: "retention", label: "Retención D1/D7/D30" },
 ];
 
 export const ANALYTICS_RANGE_OPTIONS = [
   { value: "today", label: "Hoy" },
-  { value: "7", label: "Ultimos 7 dias" },
-  { value: "30", label: "Ultimos 30 dias" },
-  { value: "90", label: "Ultimos 90 dias" },
+  { value: "7", label: "Últimos 7 días" },
+  { value: "30", label: "Últimos 30 días" },
+  { value: "90", label: "Últimos 90 días" },
   { value: "custom", label: "Rango personalizado" },
 ];
 
@@ -88,4 +88,12 @@ export function formatAnalyticsPercent(value) {
   return `${Number(value ?? 0).toLocaleString("es-MX", {
     maximumFractionDigits: 2,
   })}%`;
+}
+
+// "2027-01-12" -> "12 ene", read as a local calendar day; anything else is returned untouched.
+export function formatAnalyticsDay(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
+  if (!match) return value;
+  const [, year, month, day] = match.map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
 }

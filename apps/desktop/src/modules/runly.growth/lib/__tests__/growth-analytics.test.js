@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   buildAnalyticsQuery,
+  formatAnalyticsDay,
   resolveAnalyticsFilters,
 } from "../growth-analytics.js";
 
@@ -48,6 +49,11 @@ describe("growth analytics filters", () => {
     assert.equal(filters.to, "2026-06-10");
     assert.equal(filters.siteId, "site-1");
     assert.equal(filters.compare, true);
+  });
+
+  it("shortens ISO days without shifting them and leaves other labels alone", () => {
+    assert.match(formatAnalyticsDay("2027-01-12"), /^12 ene/);
+    assert.equal(formatAnalyticsDay("google"), "google");
   });
 
   it("builds the API query without empty site filters", () => {

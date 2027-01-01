@@ -31,7 +31,7 @@ export function HrSuggestions({ query, onPick, busyId, title = 'Sugerencias de R
   if (!suggestions.isLoading && rows.length === 0) return null
   return (
     <div className="space-y-2 rounded-xl border border-teal-600/25 bg-teal-600/5 p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-400">{title}</p>
+      <p className="text-xs font-medium text-teal-700 dark:text-teal-400">{title}</p>
       {suggestions.isLoading ? <Skeleton className="h-12 rounded-lg" /> : (
         <ul className="space-y-1">
           {rows.map((hr) => {

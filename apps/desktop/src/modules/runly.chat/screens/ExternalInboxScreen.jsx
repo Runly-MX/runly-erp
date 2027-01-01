@@ -1,6 +1,20 @@
-import { useState, useEffect, useRef } from "react";
-import { EmptyState, Skeleton, Badge, renderMentionText } from "@runly/ui";
-import { MessageSquare, Search, ExternalLink, Clock, UserCheck, ChevronDown } from "lucide-react";
+import { useState, useEffect } from "react";
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  EmptyState,
+  Input,
+  PersonAvatar,
+  SegmentedControl,
+  Skeleton,
+  Switch,
+  renderMentionText,
+} from "@runly/ui";
+import { Check, ChevronDown, ExternalLink, Inbox, MessageSquare, Search, UserCheck } from "lucide-react";
 import { ChatWindow } from "../components/ChatWindow";
 import { useExternalInbox } from "../hooks/useExternalInbox";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -49,19 +63,18 @@ function ExternalConversationItem({ conv, isActive, onClick }) {
     <button
       type="button"
       onClick={onClick}
+      aria-current={isActive ? "true" : undefined}
       className={[
-        "w-full flex items-start gap-3 px-3 py-2.5 rounded-xl text-left transition-colors touch-manipulation",
+        "flex w-full touch-manipulation items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]",
         isActive
-          ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]"
-          : "hover:bg-[hsl(var(--muted))]",
+          ? "bg-[color-mix(in_srgb,var(--brand-primary)_14%,transparent)]"
+          : "hover:bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)]",
       ].join(" ")}
     >
       <div className="relative shrink-0">
-        <div className="h-9 w-9 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center text-sm font-semibold text-violet-600 dark:text-violet-300 uppercase">
-          {name[0]}
-        </div>
+        <PersonAvatar name={name} size="md" />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 h-4 min-w-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center px-1 ring-2 ring-[hsl(var(--background))]">
+          <span className="absolute -top-1 -right-1 h-4 min-w-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center px-1 ring-2 ring-[hsl(var(--background))]">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -69,23 +82,19 @@ function ExternalConversationItem({ conv, isActive, onClick }) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
           <p className={["text-sm truncate", unread > 0 ? "font-semibold" : "font-medium"].join(" ")}>{name}</p>
-          <span className="text-[10px] text-[hsl(var(--muted-foreground))] shrink-0 tabular-nums">
+          <span className="shrink-0 text-xs tabular-nums text-[hsl(var(--muted-foreground))]">
             {formatRelative(conv.last_message?.createdAt ?? conv.created_at)}
           </span>
         </div>
-        {conv.tracking_code && (
-          <p className="text-[9px] font-mono font-semibold text-[var(--brand-primary)] opacity-60 mt-0.5 tracking-wide">
-            {conv.tracking_code}
-          </p>
-        )}
-        {conv.guest_page_url && (
-          <p className="text-[10px] text-[hsl(var(--muted-foreground))] truncate mt-0.5">
-            {conv.guest_page_url.replace(/^https?:\/\//, "")}
-          </p>
-        )}
         {conv.last_message?.body && (
           <p className={["text-xs truncate mt-0.5", unread > 0 ? "text-[hsl(var(--foreground))]" : "text-[hsl(var(--muted-foreground))]"].join(" ")}>
             {renderMentionText(conv.last_message.body)}
+          </p>
+        )}
+        {(conv.tracking_code || conv.guest_page_url) && (
+          <p className="mt-0.5 flex min-w-0 gap-2 text-[11px] text-[hsl(var(--muted-foreground))]">
+            {conv.tracking_code && <span className="shrink-0 font-mono">{conv.tracking_code}</span>}
+            {conv.guest_page_url && <span className="truncate">{conv.guest_page_url.replace(/^https?:\/\//, "")}</span>}
           </p>
         )}
       </div>
@@ -126,9 +135,8 @@ function ReassignDropdown({ conversationId, currentUserId, onReassigned }) {
   const token = session?.access_token;
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const containerRef = useRef(null);
 
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["chat-available-operators"],
     queryFn: () => runly.chat.listAvailableOperators(token),
     enabled: open && Boolean(token),
@@ -144,56 +152,32 @@ function ReassignDropdown({ conversationId, currentUserId, onReassigned }) {
     },
   });
 
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(e) {
-      if (!containerRef.current?.contains(e.target)) setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
-
   const operators = data?.data ?? [];
 
+  const current = operators.find((op) => op.id === currentUserId);
+
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        disabled={isPending}
-        className="flex items-center gap-1 text-xs text-[var(--brand-primary)] hover:underline"
-      >
-        <UserCheck className="h-3 w-3 shrink-0" />
-        <span>Reasignar</span>
-        <ChevronDown className="h-3 w-3" />
-      </button>
-      {open && (
-        <div className="absolute top-full mt-1 left-0 z-50 w-52 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--surface-2))] shadow-xl overflow-hidden">
-          {operators.length === 0 && (
-            <p className="text-xs text-[hsl(var(--muted-foreground))] px-3 py-4 text-center">
-              Sin operadores disponibles.
-            </p>
-          )}
-          {operators.map((op) => (
-            <button
-              key={op.id}
-              type="button"
-              onClick={() => mutate(op.id)}
-              className={[
-                "w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-[hsl(var(--muted))] transition-colors text-left",
-                op.id === currentUserId ? "text-[var(--brand-primary)]" : "",
-              ].join(" ")}
-            >
-              <div className="h-6 w-6 rounded-full bg-[hsl(var(--muted))] flex items-center justify-center text-[10px] font-semibold shrink-0 uppercase">
-                {(op.displayName ?? op.email ?? "?")[0]}
-              </div>
-              <span className="truncate">{op.displayName ?? op.email ?? "Operador"}</span>
-              {op.id === currentUserId && <span className="ml-auto text-[9px] opacity-60">actual</span>}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" disabled={isPending} className="w-full justify-between">
+          <span className="flex min-w-0 items-center gap-2"><UserCheck aria-hidden /><span className="truncate">{current?.displayName ?? "Reasignar"}</span></span>
+          <ChevronDown aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        {isLoading ? <div className="space-y-2 p-2"><Skeleton className="h-6 rounded" /><Skeleton className="h-6 rounded" /></div> : null}
+        {!isLoading && operators.length === 0 ? (
+          <p className="px-3 py-4 text-center text-sm text-[hsl(var(--muted-foreground))]">Nadie está disponible en este momento.</p>
+        ) : null}
+        {operators.map((op) => (
+          <DropdownMenuItem key={op.id} onSelect={() => mutate(op.id)} className="gap-2">
+            <PersonAvatar name={op.displayName ?? op.email ?? "Operador"} size="sm" />
+            <span className="min-w-0 flex-1 truncate">{op.displayName ?? op.email ?? "Operador"}</span>
+            {op.id === currentUserId ? <Check aria-label="Asignado" className="h-4 w-4 text-[var(--brand-primary)]" /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -212,104 +196,59 @@ function VisitorInfoPanel({ conversation, onReassigned }) {
   const trackingCode = conversation.tracking_code ?? null;
 
   return (
-    <aside className="hidden lg:flex w-64 shrink-0 border-l border-[hsl(var(--border))] bg-[hsl(var(--surface-2))] flex-col overflow-y-auto">
-      <div className="p-4 space-y-4">
-        {/* Guest identity */}
-        <div>
-          <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-2">Visitante</p>
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center text-sm font-semibold text-violet-600 dark:text-violet-300 uppercase shrink-0">
-              {name[0]}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium truncate">{name}</p>
-              {email && <p className="text-xs text-[hsl(var(--muted-foreground))] truncate">{email}</p>}
-            </div>
-          </div>
+    <aside aria-label="Datos del visitante" className="hidden w-72 shrink-0 flex-col overflow-y-auto border-l border-[hsl(var(--border))] p-4 lg:flex">
+      <div className="flex flex-col items-center gap-2 pb-4 text-center">
+        <PersonAvatar name={name} size="lg" />
+        <div className="w-full min-w-0">
+          <p className="truncate text-base font-semibold">{name}</p>
+          {email && email !== name ? <p className="truncate text-sm text-[hsl(var(--muted-foreground))]">{email}</p> : null}
         </div>
-
-        {/* Tracking code */}
-        {trackingCode && (
-          <div>
-            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Número de seguimiento</p>
-            <p className="text-sm font-mono font-semibold text-[var(--brand-primary)] tracking-wide select-all">
-              {trackingCode}
-            </p>
-          </div>
-        )}
-
-        {/* Source URL */}
-        {pageUrl && (
-          <div>
-            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Página de origen</p>
-            <a
-              href={pageUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-xs text-[var(--brand-primary)] hover:underline"
-            >
-              <ExternalLink className="h-3 w-3 shrink-0" />
-              <span className="truncate">{pageUrl.replace(/^https?:\/\//, "")}</span>
-            </a>
-          </div>
-        )}
-
-        {/* Session start */}
-        {createdAt && (
-          <div>
-            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Inicio de sesión</p>
-            <div className="flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]">
-              <Clock className="h-3 w-3 shrink-0" />
-              <span>{formatExact(createdAt)}</span>
-            </div>
-          </div>
-        )}
-
-        {/* Idle expiry countdown */}
-        {countdown && (
-          <div>
-            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Sesión expira en</p>
-            <div className={[
-              "flex items-center gap-1 text-xs font-mono tabular-nums",
-              countdown === "Expirada" ? "text-red-400" : "text-amber-400",
-            ].join(" ")}>
-              <Clock className="h-3 w-3 shrink-0" />
-              <span>{countdown}</span>
-            </div>
-          </div>
-        )}
-
-        {/* Status */}
-        <div>
-          <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Estado</p>
-          <Badge variant={conversation.status === "closed" ? "secondary" : conversation.status === "pending" ? "warning" : "success"}>
-            {conversation.status === "open" ? "Abierta" : conversation.status === "pending" ? "Pendiente" : "Cerrada"}
-          </Badge>
-        </div>
-
-        {/* Guest read receipt */}
-        <div>
-          <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Lectura del visitante</p>
-          <p className="text-xs text-[hsl(var(--muted-foreground))]">
-            {conversation.guest_last_read_at
-              ? `Visto ${formatRelative(conversation.guest_last_read_at)}`
-              : "Aun no leido"}
-          </p>
-        </div>
-
-        {/* Operator reassignment */}
-        {conversation.status !== "closed" && (
-          <div>
-            <p className="text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] font-medium mb-1">Operador asignado</p>
-            <ReassignDropdown
-              conversationId={conversation.id}
-              currentUserId={conversation.assigned_user_id ?? conversation.assignedUserId}
-              onReassigned={onReassigned}
-            />
-          </div>
-        )}
+        <Badge variant={conversation.status === "closed" ? "secondary" : conversation.status === "pending" ? "warning" : "success"}>
+          {conversation.status === "open" ? "Abierta" : conversation.status === "pending" ? "Pendiente" : "Cerrada"}
+        </Badge>
       </div>
+
+      <dl className="divide-y divide-[hsl(var(--border))] border-y border-[hsl(var(--border))]">
+        {trackingCode ? <VisitorFact label="Número de seguimiento"><span className="select-all font-mono">{trackingCode}</span></VisitorFact> : null}
+        {pageUrl ? (
+          <VisitorFact label="Página de origen">
+            <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-1 text-[var(--brand-primary)] hover:underline">
+              <span className="truncate">{pageUrl.replace(/^https?:\/\//, "")}</span>
+              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+            </a>
+          </VisitorFact>
+        ) : null}
+        {createdAt ? <VisitorFact label="Inicio de sesión">{formatExact(createdAt)}</VisitorFact> : null}
+        {countdown ? (
+          <VisitorFact label="La sesión expira en">
+            <span className={`tabular-nums ${countdown === "Expirada" ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}`}>{countdown}</span>
+          </VisitorFact>
+        ) : null}
+        <VisitorFact label="Lectura del visitante">
+          {conversation.guest_last_read_at ? `Visto ${formatRelative(conversation.guest_last_read_at)}` : "Aún no leído"}
+        </VisitorFact>
+      </dl>
+
+      {conversation.status !== "closed" ? (
+        <div className="pt-4">
+          <p className="mb-1.5 text-xs text-[hsl(var(--muted-foreground))]">Operador asignado</p>
+          <ReassignDropdown
+            conversationId={conversation.id}
+            currentUserId={conversation.assigned_user_id ?? conversation.assignedUserId}
+            onReassigned={onReassigned}
+          />
+        </div>
+      ) : null}
     </aside>
+  );
+}
+
+function VisitorFact({ label, children }) {
+  return (
+    <div className="py-2.5">
+      <dt className="text-xs text-[hsl(var(--muted-foreground))]">{label}</dt>
+      <dd className="mt-0.5 min-w-0 text-sm">{children}</dd>
+    </div>
   );
 }
 
@@ -373,64 +312,27 @@ export function ExternalInboxScreen() {
       <div className="shrink-0 px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-3 border-b border-[hsl(var(--border))]">
         <div className="min-w-0">
           <h1 className="text-base sm:text-lg font-semibold tracking-tight truncate">Bandeja externa</h1>
-          <p className="hidden sm:block text-xs text-[hsl(var(--muted-foreground))]">Conversaciones de soporte en vivo</p>
+          <p className="hidden sm:block text-xs text-[hsl(var(--muted-foreground))]">Conversaciones de quienes escriben desde tu sitio web</p>
         </div>
-        <button
-          type="button"
-          onClick={handleToggleAvailability}
-          disabled={togglingAvailability}
-          className={[
-            "shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors border",
-            isAvailable
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20"
-              : "bg-[hsl(var(--muted))] border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted)/0.8)]",
-          ].join(" ")}
-          title={isAvailable ? "Disponible — clic para desactivar" : "No disponible — clic para activar"}
-        >
-          <span className={["w-1.5 h-1.5 rounded-full", isAvailable ? "bg-emerald-400" : "bg-[hsl(var(--muted-foreground))]"].join(" ")} />
-          <span className="hidden xs:inline">{isAvailable ? "Disponible" : "No disponible"}</span>
-          <span className="xs:hidden">{isAvailable ? "Activo" : "Inactivo"}</span>
-        </button>
+        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm">
+          <span className={isAvailable ? "font-medium" : "text-[hsl(var(--muted-foreground))]"}>{isAvailable ? "Disponible" : "No disponible"}</span>
+          <Switch checked={isAvailable} disabled={togglingAvailability} onCheckedChange={handleToggleAvailability} aria-label="Disponible para atender conversaciones" />
+        </label>
       </div>
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Left: conversation list — full width on mobile when mobileView === "list", fixed w on desktop */}
         <aside className={[
-          "flex flex-col shrink-0 border-r border-[hsl(var(--border))] bg-[hsl(var(--surface-2))]",
-          "w-full md:w-72",
+          "flex flex-col shrink-0 border-r border-[hsl(var(--border))]",
+          "w-full md:w-80",
           mobileView === "chat" ? "hidden md:flex" : "flex",
         ].join(" ")}>
-          {/* Search */}
-          <div className="px-3 py-2 border-b border-[hsl(var(--border))]">
-            <div className="flex items-center gap-2 bg-[hsl(var(--muted))] rounded-lg px-2.5 py-1.5">
-              <Search className="h-3.5 w-3.5 text-[hsl(var(--muted-foreground))] shrink-0" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar..."
-                className="flex-1 bg-transparent text-xs outline-none placeholder:text-[hsl(var(--muted-foreground))]"
-              />
+          <div className="space-y-2 p-3 pb-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[hsl(var(--muted-foreground))]" aria-hidden />
+              <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar conversaciones" placeholder="Nombre, correo o seguimiento" className="pl-9" />
             </div>
-          </div>
-
-          {/* Status tabs */}
-          <div className="flex border-b border-[hsl(var(--border))] shrink-0">
-            {STATUS_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setStatusFilter(opt.value)}
-                className={[
-                  "flex-1 py-2 text-xs font-medium transition-colors",
-                  statusFilter === opt.value
-                    ? "text-[var(--brand-primary)] border-b-2 border-[var(--brand-primary)]"
-                    : "text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]",
-                ].join(" ")}
-              >
-                {opt.label}
-              </button>
-            ))}
+            <SegmentedControl layout="row" ariaLabel="Estado de las conversaciones" options={STATUS_OPTIONS} value={statusFilter} onChange={setStatusFilter} />
           </div>
 
           {/* Conversation list */}
@@ -445,11 +347,12 @@ export function ExternalInboxScreen() {
               </div>
             ))}
             {!isLoading && filtered.length === 0 && (
-              <EmptyState
-                className="py-8"
-                title="Sin conversaciones"
-                description={search ? "Sin resultados para tu busqueda." : `No hay conversaciones ${statusFilter === "open" ? "abiertas" : statusFilter === "pending" ? "pendientes" : "cerradas"}.`}
-              />
+              <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+                <span className="media-placeholder flex h-14 w-14 items-center justify-center rounded-2xl"><Inbox className="h-6 w-6" strokeWidth={1.5} aria-hidden /></span>
+                <p className="text-sm text-[hsl(var(--muted-foreground))]">
+                  {search ? "Ninguna conversación coincide con tu búsqueda." : `No hay conversaciones ${statusFilter === "open" ? "abiertas" : statusFilter === "pending" ? "pendientes" : "cerradas"}.`}
+                </p>
+              </div>
             )}
             {filtered.map((conv) => (
               <ExternalConversationItem
@@ -478,13 +381,8 @@ export function ExternalInboxScreen() {
               }
             />
           ) : (
-            <div className="flex-1 hidden md:flex items-center justify-center text-[hsl(var(--muted-foreground))]">
-              <div className="text-center space-y-3">
-                <div className="mx-auto h-14 w-14 rounded-2xl bg-[hsl(var(--muted))] flex items-center justify-center">
-                  <MessageSquare className="h-7 w-7 text-[var(--brand-primary)]/40" />
-                </div>
-                <p className="text-sm">Selecciona una conversación</p>
-              </div>
+            <div className="hidden flex-1 items-center justify-center p-6 md:flex">
+              <EmptyState icon={MessageSquare} title="Elige una conversación" description="Aquí verás los mensajes y los datos de la persona que escribe desde tu sitio." className="w-full max-w-md" />
             </div>
           )}
         </div>

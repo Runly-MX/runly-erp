@@ -35,21 +35,37 @@ import {
 } from "recharts";
 
 import {
+  formatAnalyticsDay,
   formatAnalyticsNumber,
   formatAnalyticsPercent,
 } from "../lib/growth-analytics.js";
 
 const COLORS = {
-  primary: "#7c3aed",
+  primary: "var(--brand-primary)",
   secondary: "#0ea5e9",
-  success: "#16a34a",
   warning: "#f59e0b",
+};
+
+const AXIS = {
+  axisLine: false,
+  tickLine: false,
+  tick: { fill: "hsl(var(--muted-foreground))", fontSize: 12 },
+};
+const GRID = { stroke: "hsl(var(--border))", strokeDasharray: "3 3" };
+const TOOLTIP = {
+  contentStyle: {
+    background: "hsl(var(--popover, var(--card)))",
+    border: "1px solid hsl(var(--border))",
+    borderRadius: 12,
+    color: "hsl(var(--foreground))",
+  },
+  cursor: { fill: "hsl(var(--muted))", fillOpacity: 0.4 },
 };
 
 const acquisitionColumns = [
   { accessorKey: "source", header: "Fuente" },
   { accessorKey: "medium", header: "Medio" },
-  { accessorKey: "campaign", header: "Campana" },
+  { accessorKey: "campaign", header: "Campaña" },
   {
     accessorKey: "sessions",
     header: "Sesiones",
@@ -62,13 +78,13 @@ const acquisitionColumns = [
   },
   {
     accessorKey: "conversionRate",
-    header: "Conversion",
+    header: "Conversión",
     cell: ({ getValue }) => formatAnalyticsPercent(getValue()),
   },
 ];
 
 const landingColumns = [
-  { accessorKey: "path", header: "Pagina de entrada" },
+  { accessorKey: "path", header: "Página de entrada" },
   {
     accessorKey: "sessions",
     header: "Sesiones",
@@ -81,7 +97,7 @@ const landingColumns = [
   },
   {
     accessorKey: "conversionRate",
-    header: "Conversion",
+    header: "Conversión",
     cell: ({ getValue }) => formatAnalyticsPercent(getValue()),
   },
 ];
@@ -102,7 +118,7 @@ const pageColumns = [
 
 const ctaColumns = [
   { accessorKey: "label", header: "CTA" },
-  { accessorKey: "placement", header: "Ubicacion" },
+  { accessorKey: "placement", header: "Ubicación" },
   {
     accessorKey: "clicks",
     header: "Clics",
@@ -134,12 +150,12 @@ const formColumns = [
   },
   {
     accessorKey: "submits",
-    header: "Envios",
+    header: "Envíos",
     cell: ({ getValue }) => formatAnalyticsNumber(getValue()),
   },
   {
     accessorKey: "completionRate",
-    header: "Finalizacion",
+    header: "Finalización",
     cell: ({ getValue }) => formatAnalyticsPercent(getValue()),
   },
 ];
@@ -178,7 +194,7 @@ const retentionColumns = [
 ];
 
 const campaignColumns = [
-  { accessorKey: "campaign", header: "Campana" },
+  { accessorKey: "campaign", header: "Campaña" },
   { accessorKey: "source", header: "Fuente" },
   {
     accessorKey: "sessions",
@@ -223,7 +239,7 @@ function OverviewReport({ data }) {
   const totals = data.totals ?? {};
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
           label="Visitantes"
           value={formatAnalyticsNumber(totals.visitors)}
@@ -247,7 +263,7 @@ function OverviewReport({ data }) {
           }
         />
         <StatCard
-          label="Conversion"
+          label="Conversión"
           value={formatAnalyticsPercent(totals.conversionRate)}
           icon={Target}
           trend={data.deltas?.conversionRate?.percent}
@@ -267,10 +283,10 @@ function OverviewReport({ data }) {
                   <stop offset="95%" stopColor={COLORS.primary} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="date" />
-              <YAxis allowDecimals={false} />
-              <Tooltip />
+              <CartesianGrid {...GRID} vertical={false} />
+              <XAxis {...AXIS} dataKey="date" tickFormatter={formatAnalyticsDay} />
+              <YAxis {...AXIS} allowDecimals={false} />
+              <Tooltip {...TOOLTIP} labelFormatter={formatAnalyticsDay} />
               <Legend />
               <Area
                 type="monotone"
@@ -303,11 +319,11 @@ function AcquisitionReport({ data }) {
         {data.rows?.length ? (
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={data.rows.slice(0, 10)}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="source" />
-              <YAxis allowDecimals={false} />
-              <Tooltip />
-              <Bar dataKey="sessions" name="Sesiones" fill={COLORS.primary} />
+              <CartesianGrid {...GRID} vertical={false} />
+              <XAxis {...AXIS} dataKey="source" />
+              <YAxis {...AXIS} allowDecimals={false} />
+              <Tooltip {...TOOLTIP} />
+              <Bar dataKey="sessions" name="Sesiones" fill={COLORS.primary} radius={[6, 6, 0, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         ) : (
@@ -328,7 +344,7 @@ function AcquisitionReport({ data }) {
         mobileCards
         columns={acquisitionColumns}
         data={data.rows ?? []}
-        searchPlaceholder="Buscar fuente, medio o campana..."
+        searchPlaceholder="Buscar fuente, medio o campaña..."
         emptyTitle="Sin fuentes registradas"
         emptyDescription="La atribucion aparecerá cuando existan sesiones."
         emptyIcon={Route}
@@ -356,11 +372,11 @@ function ContentReport({ data }) {
         {data.rows?.length ? (
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={data.rows.slice(0, 10)} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-              <XAxis type="number" allowDecimals={false} />
-              <YAxis type="category" dataKey="path" width={isMobile ? 80 : 120} />
-              <Tooltip />
-              <Bar dataKey="pageviews" name="Vistas" fill={COLORS.secondary} />
+              <CartesianGrid {...GRID} horizontal={false} />
+              <XAxis {...AXIS} type="number" allowDecimals={false} />
+              <YAxis {...AXIS} type="category" dataKey="path" width={isMobile ? 80 : 120} />
+              <Tooltip {...TOOLTIP} />
+              <Bar dataKey="pageviews" name="Vistas" fill={COLORS.primary} radius={[0, 6, 6, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         ) : (
@@ -396,17 +412,17 @@ function ConversionsReport({ data }) {
   return (
     <div className="space-y-6">
       <ReportCard
-        title="Embudo de conversion"
-        description="Secuencia fija desde la vista del formulario hasta la conversion."
+        title="Embudo de conversión"
+        description="Secuencia fija desde la vista del formulario hasta la conversión."
       >
         {data.funnel?.length ? (
           <ResponsiveContainer width="100%" height={320}>
             <BarChart data={data.funnel} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-              <XAxis type="number" allowDecimals={false} />
-              <YAxis type="category" dataKey="label" width={isMobile ? 90 : 150} />
-              <Tooltip />
-              <Bar dataKey="count" name="Personas" fill={COLORS.success} />
+              <CartesianGrid {...GRID} horizontal={false} />
+              <XAxis {...AXIS} type="number" allowDecimals={false} />
+              <YAxis {...AXIS} type="category" dataKey="label" width={isMobile ? 90 : 150} />
+              <Tooltip {...TOOLTIP} />
+              <Bar dataKey="count" name="Personas" fill={COLORS.primary} radius={[0, 6, 6, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         ) : (
@@ -427,8 +443,8 @@ function ConversionsReport({ data }) {
         mobileCards
         columns={campaignColumns}
         data={data.campaigns ?? []}
-        searchPlaceholder="Buscar campana o fuente..."
-        emptyTitle="Sin conversiones por campana"
+        searchPlaceholder="Buscar campaña o fuente..."
+        emptyTitle="Sin conversiones por campaña"
         emptyDescription="Las campañas con conversiones aparecerán aquí."
         emptyIcon={Target}
         pageSize={15}
@@ -447,20 +463,24 @@ function RetentionReport({ data }) {
         {data.series?.length ? (
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={data.series}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="date" />
-              <YAxis allowDecimals={false} />
-              <Tooltip />
+              <CartesianGrid {...GRID} vertical={false} />
+              <XAxis {...AXIS} dataKey="date" tickFormatter={formatAnalyticsDay} />
+              <YAxis {...AXIS} allowDecimals={false} />
+              <Tooltip {...TOOLTIP} />
               <Legend />
               <Bar
                 dataKey="newVisitors"
                 name="Nuevos"
                 fill={COLORS.primary}
+                radius={[6, 6, 0, 0]}
+                maxBarSize={48}
               />
               <Bar
                 dataKey="returningVisitors"
                 name="Recurrentes"
                 fill={COLORS.secondary}
+                radius={[6, 6, 0, 0]}
+                maxBarSize={48}
               />
             </BarChart>
           </ResponsiveContainer>
@@ -469,16 +489,16 @@ function RetentionReport({ data }) {
         )}
       </ReportCard>
       <ReportCard
-        title="Retencion por cohorte"
+        title="Retención por cohorte"
         description="Porcentaje de visitantes que vuelve después de 1, 7 y 30 días."
       >
         {data.cohortSeries?.length ? (
           <ResponsiveContainer width="100%" height={320}>
             <LineChart data={data.cohortSeries}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="date" />
-              <YAxis unit="%" />
-              <Tooltip />
+              <CartesianGrid {...GRID} vertical={false} />
+              <XAxis {...AXIS} dataKey="date" tickFormatter={formatAnalyticsDay} />
+              <YAxis {...AXIS} unit="%" />
+              <Tooltip {...TOOLTIP} />
               <Legend />
               <Line
                 type="monotone"

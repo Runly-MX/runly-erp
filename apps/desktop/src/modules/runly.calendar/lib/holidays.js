@@ -130,7 +130,7 @@ export function holidaysForYear(year, countries = []) {
     for (const [day, title, official] of BUILDERS[country.code](year)) {
       const at = `${day}T00:00:00.000Z`
       out.push({
-        id: `holiday:${country.code}:${day}`,
+        id: `holiday:${country.code}:${day}:${title}`,
         title,
         description: official
           ? (country.code === 'US' ? 'Día festivo federal.' : 'Día de descanso obligatorio (Ley Federal del Trabajo).')

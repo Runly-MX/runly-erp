@@ -8,18 +8,17 @@ export function quotaTitle(row, lookups) {
   return parts.join(' · ') || 'Cuota general'
 }
 
-// One quota card (compliance report, cards view).
-export function QuotaCard({ row, lookups }) {
+// One quota card. `bare` = inside another card (summary), where it must not be a card itself.
+export function QuotaCard({ row, lookups, bare = false }) {
   const pct = row.required > 0 ? Math.min(100, Math.round((row.present / row.required) * 100)) : 100
   const failing = row.applies && !row.ok
   return (
-    <div className="relative h-full overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-card p-4 pl-5">
-      <span className={`absolute inset-y-0 left-0 w-1 ${!row.applies ? 'bg-slate-400' : failing ? 'bg-rose-500' : 'bg-emerald-500'}`} aria-hidden="true" />
+    <div className={bare ? 'h-full rounded-xl bg-[hsl(var(--foreground))]/[0.04] p-4' : 'h-full rounded-2xl surface-card p-4'}>
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 truncate text-sm font-semibold">{quotaTitle(row, lookups)}</p>
         {!row.applies ? <Badge variant="secondary">No aplica hoy</Badge> : failing ? <Badge variant="destructive">Faltan {row.missing}</Badge> : <Badge variant="success">Cumple</Badge>}
       </div>
-      <p className="mt-2 text-2xl font-bold tabular-nums">
+      <p className={`mt-2 text-2xl font-bold tabular-nums ${failing ? 'text-rose-700 dark:text-rose-400' : ''}`}>
         {row.present}<span className="text-base font-medium text-[hsl(var(--muted-foreground))]"> / {row.required} requeridos</span>
       </p>
       <ProgressBar value={pct} className="mt-3 h-2" aria-label="Avance de la cuota" barClassName={failing ? 'bg-red-500' : 'bg-emerald-500'} />
@@ -33,7 +32,7 @@ export function QuotaCards({ rows, lookups }) {
   }
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {rows.map((row) => <QuotaCard key={row.quotaId} row={row} lookups={lookups} />)}
+      {rows.map((row) => <QuotaCard key={row.quotaId} row={row} lookups={lookups} bare />)}
     </div>
   )
 }

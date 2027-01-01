@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeftRight, Link2, MapPin, MonitorSmartphone, Pencil, Plus, RotateCcw, ShieldCheck, ShieldOff } from 'lucide-react'
+import { ArrowLeftRight, Link2, MapPin, MonitorSmartphone, Plus, ShieldCheck } from 'lucide-react'
 import {
   Badge, Button, ConfirmDialog, DataTable, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, TextField,
 } from '@runly/ui'
-import { KioskCard } from '../components/KioskCard.jsx'
+import { KioskCard, KioskMenu, kioskMenuItems } from '../components/KioskCard.jsx'
 import { KioskSheet } from '../components/KioskSheet.jsx'
 import { KioskStatusBadge } from '../components/KioskStatusChips.jsx'
 import { LinkBlock, PageShell, ScreenHeader } from '../components/shared.jsx'
@@ -82,13 +82,7 @@ export default function AttendanceKiosks() {
           <div className="flex justify-end gap-1">
             {canConfigure && k.pairingPending ? <Button variant="ghost" size="sm" className={btn} aria-label="Aprobar emparejamiento" title="Aprobar emparejamiento" onClick={() => { setApproveCode(''); setApproveKiosk(k) }}><ShieldCheck className="h-4 w-4" /></Button> : null}
             <Button variant="ghost" size="sm" className={btn} aria-label="Enlace" title="Enlace" onClick={() => setLinkKiosk(k)}><Link2 className="h-4 w-4" /></Button>
-            {canConfigure ? (
-              <>
-                <Button variant="ghost" size="sm" className={btn} aria-label="Editar" title="Editar" onClick={() => openEdit(k)}><Pencil className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="sm" className={btn} aria-label="Restablecer" title="Restablecer" onClick={() => askReset(k)}><RotateCcw className="h-4 w-4" /></Button>
-                {!k.revokedAt ? <Button variant="ghost" size="sm" className={btn} aria-label="Revocar" title="Revocar" onClick={() => askRevoke(k)}><ShieldOff className="h-4 w-4" /></Button> : null}
-              </>
-            ) : null}
+            <KioskMenu items={kioskMenuItems(k, { canConfigure, onEdit: openEdit, onReset: askReset, onRevoke: askRevoke })} className={btn} />
           </div>
         )
       },

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CreditCard, KeyRound, Link2, Pencil, Smartphone } from 'lucide-react'
-import { Badge, Button } from '@runly/ui'
+import { Badge, Button, RecordContextMenu } from '@runly/ui'
 import { KIND_LABELS, fullName } from '../lib/attendanceLabels.js'
 import { hrExpedienteUrl, hrName } from './HrLinkPanel.jsx'
 import { ShiftNowBadge } from './ShiftNowBadge.jsx'
@@ -38,7 +38,12 @@ export function HrBadge({ hr }) {
 export function PersonCard({ person, lookups, canManage, onCredentials, onEdit }) {
   const inactive = person.enabled === false
   const meta = [person.groupName ?? lookups.groups.get(person.groupId), person.categoryName ?? lookups.categories.get(person.categoryId), person.shiftName ?? lookups.shifts.get(person.shiftId)].filter(Boolean).join(' · ')
+  const items = [
+    { label: 'Credenciales', icon: KeyRound, onClick: () => onCredentials(person.id) },
+    ...(canManage ? [{ label: 'Editar', icon: Pencil, onClick: () => onEdit(person.id) }] : []),
+  ]
   return (
+    <RecordContextMenu items={items} title={fullName(person)}>
     <div className="flex h-full flex-col gap-3 rounded-2xl surface-card p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
@@ -58,9 +63,10 @@ export function PersonCard({ person, lookups, canManage, onCredentials, onEdit }
       {meta ? <p className="truncate text-sm text-[hsl(var(--muted-foreground))]">{meta}</p> : null}
       <AccessChips person={person} />
       <div className="mt-auto flex justify-end gap-1">
-        <Button variant="ghost" size="sm" className="max-sm:h-11 max-sm:w-11" aria-label="Credenciales" onClick={() => onCredentials(person.id)}><KeyRound className="h-4 w-4" /></Button>
-        {canManage ? <Button variant="ghost" size="sm" className="max-sm:h-11 max-sm:w-11" aria-label="Editar" onClick={() => onEdit(person.id)}><Pencil className="h-4 w-4" /></Button> : null}
+        <Button variant="ghost" size="sm" className="max-sm:min-h-11" onClick={() => onCredentials(person.id)}><KeyRound className="h-4 w-4" />Credenciales</Button>
+        {canManage ? <Button variant="ghost" size="sm" className="max-sm:min-h-11" onClick={() => onEdit(person.id)}><Pencil className="h-4 w-4" />Editar</Button> : null}
       </div>
     </div>
+    </RecordContextMenu>
   )
 }

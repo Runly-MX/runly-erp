@@ -542,6 +542,12 @@ html {
     border-color: var(--brand-primary);
     background: color-mix(in srgb, var(--brand-primary) 9%, hsl(var(--card) / 0.8));
   }
+  /* "Nothing here yet" inside another container is a message, not a second card. */
+  html .surface-card .surface-card[data-empty-state] {
+    background: none !important;
+    border-color: transparent;
+    box-shadow: none;
+  }
   /* Opens a record: rises a little under the pointer, gives under the press. */
   .surface-lift {
     transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 260ms cubic-bezier(0.23, 1, 0.32, 1);

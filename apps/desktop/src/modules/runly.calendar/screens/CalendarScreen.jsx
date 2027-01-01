@@ -6,7 +6,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
 } from "lucide-react";
-import { ConfirmDialog } from "@runly/ui";
+import { Button, ConfirmDialog } from "@runly/ui";
 import { toast } from "sonner";
 import { useCalendarStore } from "../stores/useCalendarStore";
 import CalendarToolbar from "../components/CalendarToolbar";
@@ -14,9 +14,9 @@ import { useCalendarRoomReservation } from "../components/CalendarRoomReservatio
 import CalendarLeftSidebar from "../components/CalendarLeftSidebar";
 import CalendarRightSidebar from "../components/CalendarRightSidebar";
 import MonthView from "../components/MonthView";
-import WeekView from "../components/WeekView";
 import WeekGridView from "../components/WeekGridView";
-import DayView from "../components/DayView";
+import TimeGrid from "../components/TimeGrid";
+import { CalendarContextMenu } from "../components/CalendarContextMenu";
 import AgendaView from "../components/AgendaView";
 import DayAgendaSheet from "../components/DayAgendaSheet";
 import EventDetailModal, { EventDetailPanel } from "../components/EventDetailModal";
@@ -24,6 +24,8 @@ import EventFormModal from "../components/EventFormModal";
 import CalendarFormModal from "../components/CalendarFormModal";
 import CalendarShareModal from "../components/CalendarShareModal";
 import { useDeleteCalendar, useCalendarEvent } from "../hooks/useCalendarData";
+import { toLocalIso } from "../../../lib/localDate.js";
+import { weekDates, weekStartOf } from "../lib/week-grid";
 import { useMiraiRecordContext } from "../../runly.chat/lib/miraiPageContext";
 
 function useNarrow(breakpoint = 640) {
@@ -145,9 +147,13 @@ export default function CalendarScreen() {
   const [deleteCalendarTarget, setDeleteCalendarTarget] = useState(null);
   const deleteCalendarMutation = useDeleteCalendar();
 
-  function openNewEvent() {
-    setFormState({ _isNew: true, defaultDate: selectedDate });
+  function openNewEvent(dateStr = selectedDate, time) {
+    setSelectedDate(dateStr);
+    setFormState({ _isNew: true, defaultTime: time });
   }
+
+  const showDay = (dateStr) => { setSelectedDate(dateStr); setActiveView("day"); };
+  const shownDay = selectedDate || toLocalIso();
 
   function openEditEvent(event) {
     setDetailEvent(null);
@@ -167,42 +173,44 @@ export default function CalendarScreen() {
   }
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-[hsl(var(--surface-1))]">
+    <div className="flex h-full flex-col overflow-hidden">
       {/* Top toolbar row */}
       <div className="flex items-center gap-1 border-b border-[hsl(var(--border))] shrink-0">
-        <button type="button"
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={toggleLeftSidebar}
-          className="hidden sm:block p-2 ml-2 rounded hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] shrink-0"
-          title={
-            leftSidebarOpen
-              ? "Ocultar sidebar izquierdo"
-              : "Mostrar sidebar izquierdo"
-          }
+          className="ml-2 hidden shrink-0 sm:inline-flex"
+          aria-pressed={leftSidebarOpen}
+          title={leftSidebarOpen ? "Ocultar calendarios" : "Mostrar calendarios"}
+          aria-label={leftSidebarOpen ? "Ocultar calendarios" : "Mostrar calendarios"}
         >
           {leftSidebarOpen ? (
-            <PanelLeftClose size={16} />
+            <PanelLeftClose aria-hidden />
           ) : (
-            <PanelLeftOpen size={16} />
+            <PanelLeftOpen aria-hidden />
           )}
-        </button>
+        </Button>
 
         <div className="flex-1 min-w-0">
-          <CalendarToolbar onNewEvent={openNewEvent} onToggleSidebar={toggleLeftSidebar} onReserveRoom={roomReservation.available ? roomReservation.open : null} />
+          <CalendarToolbar onNewEvent={() => openNewEvent()} onToggleSidebar={toggleLeftSidebar} onReserveRoom={roomReservation.available ? roomReservation.open : null} />
         </div>
 
-        <button type="button"
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={toggleRightSidebar}
-          className="hidden sm:block p-2 mr-2 rounded hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] shrink-0"
-          title={
-            rightSidebarOpen ? "Ocultar panel derecho" : "Mostrar panel derecho"
-          }
+          className="mr-2 hidden shrink-0 sm:inline-flex"
+          aria-pressed={rightSidebarOpen}
+          title={rightSidebarOpen ? "Ocultar el panel del día" : "Mostrar el panel del día"}
+          aria-label={rightSidebarOpen ? "Ocultar el panel del día" : "Mostrar el panel del día"}
         >
           {rightSidebarOpen ? (
-            <PanelRightClose size={16} />
+            <PanelRightClose aria-hidden />
           ) : (
-            <PanelRightOpen size={16} />
+            <PanelRightOpen aria-hidden />
           )}
-        </button>
+        </Button>
       </div>
 
       {/* Main area */}
@@ -231,39 +239,34 @@ export default function CalendarScreen() {
           </>
         )}
 
-        <div className="flex-1 flex overflow-hidden min-w-0">
-          {activeView === "month" && (
-            <MonthView
-              onEventClick={setDetailEvent}
-              onDayClick={(dateStr) => {
-                setSelectedDate(dateStr);
-                if (isNarrow) setAgendaDate(dateStr);
-              }}
-              onNewEvent={(dateStr) => {
-                setSelectedDate(dateStr);
-                setFormState({ _isNew: true, defaultDate: dateStr });
-              }}
-            />
-          )}
-          {activeView === "week" && isNarrow && (
-            <WeekGridView
-              onEventClick={setDetailEvent}
-              onDayClick={(dateStr) => {
-                setSelectedDate(dateStr);
-                setAgendaDate(dateStr);
-              }}
-              onNewEvent={(dateStr) => {
-                setSelectedDate(dateStr);
-                setFormState({ _isNew: true, defaultDate: dateStr });
-              }}
-            />
-          )}
-          {activeView === "week" && !isNarrow && <WeekView onEventClick={setDetailEvent} />}
-          {activeView === "day" && <DayView onEventClick={setDetailEvent} />}
-          {activeView === "agenda" && (
-            <AgendaView onEventClick={setDetailEvent} />
-          )}
-        </div>
+        <CalendarContextMenu
+          onOpenEvent={setDetailEvent}
+          onEditEvent={openEditEvent}
+          onNewEvent={openNewEvent}
+          onOpenDay={showDay}
+          onOpenWeek={(dateStr) => { setSelectedDate(dateStr); setActiveView("week"); }}
+        >
+          <div className="flex min-w-0 flex-1 overflow-hidden">
+            {activeView === "month" && (
+              <MonthView
+                onEventClick={setDetailEvent}
+                onDayClick={(dateStr) => { if (isNarrow) setAgendaDate(dateStr); }}
+                onNewEvent={openNewEvent}
+                onShowDay={(dateStr) => (isNarrow ? setAgendaDate(dateStr) : showDay(dateStr))}
+              />
+            )}
+            {activeView === "week" && isNarrow && (
+              <WeekGridView
+                onEventClick={setDetailEvent}
+                onDayClick={(dateStr) => { setSelectedDate(dateStr); setAgendaDate(dateStr); }}
+                onNewEvent={openNewEvent}
+              />
+            )}
+            {activeView === "week" && !isNarrow && <TimeGrid key="week" days={weekDates(weekStartOf(shownDay))} onEventClick={setDetailEvent} onNewEvent={openNewEvent} />}
+            {activeView === "day" && <TimeGrid key="day" days={[shownDay]} onEventClick={setDetailEvent} onNewEvent={openNewEvent} />}
+            {activeView === "agenda" && <AgendaView onEventClick={setDetailEvent} onNewEvent={() => openNewEvent()} />}
+          </div>
+        </CalendarContextMenu>
 
         {isWide && detailEvent && (
           <EventDetailPanel
@@ -289,7 +292,7 @@ export default function CalendarScreen() {
                 isNarrow ? "absolute right-0 top-0 bottom-0 z-50 shadow-xl" : ""
               }
             >
-              <CalendarRightSidebar onNewEvent={openNewEvent} onEventClick={setDetailEvent} />
+              <CalendarRightSidebar onNewEvent={() => openNewEvent()} onEventClick={setDetailEvent} />
             </div>
           </>
         )}
@@ -303,7 +306,7 @@ export default function CalendarScreen() {
           onEventClick={(ev) => { setAgendaDate(null); setDetailEvent(ev); }}
           onNewEvent={(dateStr) => {
             setAgendaDate(null);
-            setFormState({ _isNew: true, defaultDate: dateStr });
+            openNewEvent(dateStr);
           }}
         />
       )}
@@ -323,6 +326,7 @@ export default function CalendarScreen() {
         <EventFormModal
           event={formState?._isNew ? undefined : formState}
           defaultDate={formState?._isNew ? selectedDate : undefined}
+          defaultTime={formState?._isNew ? formState.defaultTime : undefined}
           onClose={() => setFormState(null)}
           onSaved={() => setFormState(null)}
         />

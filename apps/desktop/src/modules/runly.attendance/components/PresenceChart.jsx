@@ -6,7 +6,7 @@ import { TEAL } from './shared.jsx'
 // Horizontal bar chart of people currently inside, one bar per bucket.
 export function PresenceChart({ title, data, bare = false }) {
   return (
-    <div className={bare ? 'rounded-xl border border-[hsl(var(--border))] p-4' : 'rounded-2xl surface-card p-4'}>
+    <div className={bare ? 'min-w-0' : 'rounded-2xl surface-card p-4'}>
       <h3 className="mb-3 text-sm font-semibold">{title}</h3>
       {data.length === 0 ? (
         <EmptyState variant="compact" icon={Users} title="Nadie presente por ahora." />

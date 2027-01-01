@@ -17,14 +17,14 @@ const STATE_TEXT = {
 
 function StatTile({ icon: Icon, tone, label, value, caption, state = 'muted', loading }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 rounded-2xl surface-card p-4 sm:p-5">
+    <div className="flex min-w-0 flex-col items-start gap-2 rounded-2xl surface-card p-4 sm:flex-row sm:gap-3 sm:p-5">
       <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', TONES[tone])}>
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-[hsl(var(--muted-foreground))]">{label}</p>
+      <div className="w-full min-w-0 flex-1">
+        <p className="line-clamp-2 text-xs font-medium text-[hsl(var(--muted-foreground))]">{label}</p>
         {loading ? <Skeleton className="mt-1 h-8 w-16" /> : <p className="text-3xl font-bold leading-tight tabular-nums">{value}</p>}
-        {loading ? <Skeleton className="mt-1 h-3 w-24" /> : <p className={cn('truncate text-xs font-medium', STATE_TEXT[state])}>{caption}</p>}
+        {loading ? <Skeleton className="mt-1 h-3 w-24" /> : <p className={cn('line-clamp-2 text-xs font-medium', STATE_TEXT[state])}>{caption}</p>}
       </div>
     </div>
   )
@@ -39,13 +39,13 @@ export function SummaryStats({ data, loading }) {
   const flagged = data?.flaggedLast7d ?? 0
   const pct = people > 0 ? Math.round((present / people) * 100) : 0
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatTile icon={UserCheck} tone="teal" label="Presentes ahora" value={present} loading={loading} state={present > 0 ? 'ok' : 'muted'} caption={people ? `${pct}% del personal activo` : 'Sin personal activo'} />
       <StatTile icon={Users} tone="blue" label="Personal activo" value={people} loading={loading} caption="Personas que pueden checar" />
       <StatTile
         icon={Target} tone={failing ? 'rose' : 'emerald'} label="Cuotas en incumplimiento" value={failing} loading={loading}
         state={totalQuotas === 0 ? 'muted' : failing ? 'bad' : 'ok'}
-        caption={totalQuotas === 0 ? 'Sin cuotas configuradas' : failing ? `de ${totalQuotas} cuotas` : 'Todas las cuotas cumplen'}
+        caption={totalQuotas === 0 ? 'Sin cuotas configuradas' : failing ? `de ${totalQuotas} ${totalQuotas === 1 ? 'cuota' : 'cuotas'}` : 'Todas las cuotas cumplen'}
       />
       <StatTile
         icon={CalendarCheck} tone={flagged ? 'amber' : 'emerald'} label="Checadas marcadas (7 días)" value={flagged} loading={loading}

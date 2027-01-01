@@ -88,7 +88,7 @@ export default function GoogleCalendarConnectionCard({ onOpen }) {
 
   if (isLoading) {
     return (
-      <div className="rounded-lg bg-[hsl(var(--surface-1))] px-3 py-2.5">
+      <div className="surface-card rounded-xl px-3 py-2.5">
         <div className="flex items-center gap-2.5">
           <Skeleton className="h-4 w-4 rounded-sm shrink-0" />
           <div className="flex-1 min-w-0 space-y-1.5">
@@ -130,7 +130,7 @@ export default function GoogleCalendarConnectionCard({ onOpen }) {
     <button
       type="button"
       onClick={onOpen}
-      className="group w-full rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--surface-1))] px-3 py-2.5 text-left transition-colors hover:bg-[hsl(var(--surface-2))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+      className="surface-card surface-lift group w-full rounded-xl px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
     >
       {/* Row 1: logo · name · arrow */}
       <div className="flex items-center gap-2">
@@ -146,19 +146,19 @@ export default function GoogleCalendarConnectionCard({ onOpen }) {
         {syncingCount > 0 ? (
           <>
             <Loader2 className="h-2.5 w-2.5 shrink-0 animate-spin text-[hsl(var(--muted-foreground))]" />
-            <span className="truncate text-[10px] text-[hsl(var(--muted-foreground))]">
+            <span className="truncate text-[11px] text-[hsl(var(--muted-foreground))]">
               Importando {syncingCount}
             </span>
           </>
         ) : errorCount > 0 ? (
           <>
             <AlertCircle className="h-2.5 w-2.5 shrink-0 text-red-500" />
-            <span className="truncate text-[10px] text-red-400">
+            <span className="truncate text-[11px] text-red-400">
               {errorCount} con error
             </span>
           </>
         ) : (
-          <span className="truncate text-[10px] text-[hsl(var(--muted-foreground))]">
+          <span className="truncate text-[11px] text-[hsl(var(--muted-foreground))]">
             {isConnected && connection?.googleEmail
               ? connection.googleEmail
               : state.summary}

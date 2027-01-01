@@ -22,7 +22,7 @@ export function MonitorMaintenanceDialog({ open, onOpenChange, monitor, saving, 
         </DialogHeader>
         <div className="space-y-3 py-2">
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
-            Durante el mantenimiento no revisamos este monitor ni enviamos alertas. Util al desplegar o migrar el sitio.
+            Durante el mantenimiento no revisamos este monitor ni enviamos alertas. Útil al desplegar o migrar el sitio.
           </p>
           <SelectField label="Duración" value={value} options={OPTIONS} onValueChange={setValue} />
         </div>

@@ -45,7 +45,7 @@ export function StatusPageDialog({ open, onOpenChange, properties, pages, saving
         </DialogHeader>
         <div className="space-y-4 py-2">
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
-            Una pagina que cualquiera con el enlace puede ver, sin iniciar sesion. Muestra el nombre de cada monitor, su estado y los incidentes de 30 dias. No muestra direcciones, errores tecnicos ni datos internos.
+            Una página que cualquiera con el enlace puede ver, sin iniciar sesión. Muestra el nombre de cada monitor, su estado y los incidentes de 30 días. No muestra direcciones, errores técnicos ni datos internos.
           </p>
           <SelectField
             label="Sitio"
@@ -59,19 +59,19 @@ export function StatusPageDialog({ open, onOpenChange, properties, pages, saving
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
             label="Publicar la página"
-            hint="Los nombres de tus monitores serán publicos; revisalos antes de compartir el enlace."
+            hint="Los nombres de tus monitores serán públicos; revísalos antes de compartir el enlace."
           />
           {page ? (
             <div className="space-y-2">
-              <TextField label="Enlace publico" value={publicUrl(page.slug)} readOnly />
+              <TextField label="Enlace público" value={publicUrl(page.slug)} readOnly />
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={copy}>
-                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  <Copy className="h-3.5 w-3.5" />
                   Copiar
                 </Button>
                 {page.enabled ? (
                   <Button type="button" variant="outline" size="sm" onClick={() => window.open(publicUrl(page.slug), "_blank", "noopener")}>
-                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    <ExternalLink className="h-3.5 w-3.5" />
                     Abrir
                   </Button>
                 ) : null}

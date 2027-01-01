@@ -1,10 +1,10 @@
 import { Check, Palette } from 'lucide-react'
-import { Popover, PopoverTrigger, PopoverContent, SegmentedControl, SwitchField } from '@runly/ui'
+import { Button, Popover, PopoverTrigger, PopoverContent, SegmentedControl, SwitchField } from '@runly/ui'
 import { useCalendarStore } from '../stores/useCalendarStore'
 import { SURFACES, TINTS } from '../lib/appearance'
 import { HOLIDAY_COUNTRIES } from '../lib/holidays'
 
-const LABEL = 'mb-2 text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]'
+const LABEL = 'mb-2 text-xs font-medium text-[hsl(var(--muted-foreground))]'
 
 export default function CalendarAppearanceMenu() {
   const { appearance, setAppearance, holidayCountries, toggleHolidayCountry } = useCalendarStore()
@@ -12,14 +12,9 @@ export default function CalendarAppearanceMenu() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label="Personalizar calendario"
-          title="Personalizar calendario"
-          className="p-1.5 rounded hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] shrink-0"
-        >
-          <Palette size={16} />
-        </button>
+        <Button variant="ghost" size="icon" aria-label="Personalizar calendario" title="Personalizar calendario" className="shrink-0">
+          <Palette aria-hidden />
+        </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-4 p-4">
         <section>

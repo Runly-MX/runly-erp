@@ -26,13 +26,13 @@ import { GrowthCard } from "../components/GrowthMobileCards.jsx";
 import { EditPropertyDialog } from "../components/EditPropertyDialog.jsx";
 
 const KIND_LABEL = {
-  website_module: "Sitio del modulo Web",
+  website_module: "Sitio del módulo Web",
   external_sdk: "Sitio externo (SDK)",
 };
 
 const STATUS_LABEL = {
   active: "Activo",
-  pending_verification: "Verificacion pendiente",
+  pending_verification: "Verificación pendiente",
   inactive: "Sin actividad reciente",
   disabled: "Desactivado",
 };
@@ -69,21 +69,21 @@ function ConnectHelpDialog() {
               <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[hsl(var(--muted-foreground))]">
                 <li>"Conectar sitio externo" → dale un nombre y su dominio.</li>
                 <li>Copia el snippet generado (botón "Ver código" si necesitas verlo de nuevo después).</li>
-                <li>Pegalo antes de <code className="font-mono">{"</body>"}</code> en el sitio externo y publicalo.</li>
+                <li>Pégalo antes de <code className="font-mono">{"</body>"}</code> en el sitio externo y publícalo.</li>
                 <li>Vuelve aquí y dale click a "Verificar" — solo pasa a Activo cuando llega el primer evento real.</li>
               </ol>
             </div>
             <div className="border-t border-[hsl(var(--border))] pt-3">
               <p className="font-semibold text-[hsl(var(--foreground))]">Estados</p>
               <ul className="mt-1.5 space-y-1.5 text-[hsl(var(--muted-foreground))]">
-                <li><Badge variant="warning">Verificacion pendiente</Badge> — creado, pero aun no llega ningun evento.</li>
+                <li><Badge variant="warning">Verificación pendiente</Badge> — creado, pero aún no llega ningún evento.</li>
                 <li><Badge variant="success">Activo</Badge> — ya recibimos al menos un evento real de ese sitio.</li>
                 <li><Badge variant="destructive">Sin actividad reciente</Badge> — estaba activo, pero no ha mandado datos en más de 48h. Se revisa cada hora y vuelve a Activo solo cuando lleguen eventos de nuevo.</li>
               </ul>
             </div>
             <p className="border-t border-[hsl(var(--border))] pt-3 text-xs text-[hsl(var(--muted-foreground))]">
               Si el sitio usa CAPTCHA (Turnstile), configura las claves en "Editar" y vuelve a copiar el snippet —
-              el widget solo se activa si esas claves ya estaban en el codigo pegado.
+              el widget solo se activa si esas claves ya estaban en el código pegado.
             </p>
           </div>
         </DialogContent>
@@ -161,24 +161,24 @@ export default function GrowthPropertiesScreen() {
   const propertyActions = (p) => [
     p.kind === "external_sdk" && p.status === "pending_verification" ? (
       <Button key="verify" type="button" variant="outline" size="sm" disabled={verifyMutation.isPending} onClick={() => handleVerify(p.id)}>
-        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Verificar
+        <RefreshCw className="h-3.5 w-3.5" />Verificar
       </Button>
     ) : null,
     p.kind === "external_sdk" ? (
       <Button key="code" type="button" variant="outline" size="sm" onClick={() => setSnippetTarget(p)}>
-        <Code2 className="mr-1.5 h-3.5 w-3.5" />Ver codigo
+        <Code2 className="h-3.5 w-3.5" />Ver código
       </Button>
     ) : null,
     <Button key="edit" type="button" variant="outline" size="sm" onClick={() => setEditTarget(p)}>
-      <Pencil className="mr-1.5 h-3.5 w-3.5" />Editar
+      <Pencil className="h-3.5 w-3.5" />Editar
     </Button>,
     p.kind === "external_sdk" ? (
       <Button key="delete" type="button" variant="outline" size="sm" onClick={() => setDeleteTarget(p)}>
-        <Trash2 className="mr-1.5 h-3.5 w-3.5" />Eliminar
+        <Trash2 className="h-3.5 w-3.5" />Eliminar
       </Button>
     ) : p.websiteSiteId ? (
       <Button key="open" type="button" variant="outline" size="sm" title="Este sitio se administra y elimina en el módulo Web" onClick={() => navigate(`/app/m/runly.website/sites/${p.websiteSiteId}`)}>
-        <ExternalLink className="mr-1.5 h-3.5 w-3.5" />Abrir en Web
+        <ExternalLink className="h-3.5 w-3.5" />Abrir en Web
       </Button>
     ) : null,
   ];
@@ -236,7 +236,7 @@ export default function GrowthPropertiesScreen() {
             <ConnectHelpDialog />
             {canManage ? (
               <Button type="button" onClick={() => setDialogOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
+                <Plus className="h-4 w-4" />
                 Conectar sitio externo
               </Button>
             ) : null}

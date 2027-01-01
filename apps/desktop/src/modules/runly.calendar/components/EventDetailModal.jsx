@@ -126,10 +126,10 @@ const RECURRENCE_LABELS = {
 
 function InfoRow({ icon: Icon, label, children }) {
   return (
-    <div className="flex items-start gap-3 px-3.5 py-3">
+    <div className="flex items-start gap-3 py-3">
       <Icon size={16} className="mt-0.5 shrink-0 text-[hsl(var(--muted-foreground))]" />
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
+        <div className="text-xs text-[hsl(var(--muted-foreground))]">
           {label}
         </div>
         <div className="mt-0.5 break-words text-sm text-[hsl(var(--foreground))]">{children}</div>
@@ -247,7 +247,7 @@ function EventDetailContent({ event, onClose, onEdit, canEdit, canDelete, Title,
           )}
 
           {isBooking && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--border))] p-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[hsl(var(--foreground))]/[0.04] p-3 text-sm">
               <span className="flex items-center gap-2 text-[hsl(var(--muted-foreground))]"><CalendarCheck size={16} aria-hidden="true" />Se administra en Reservaciones.</span>
               <Link to={`/app/m/runly.bookings/reservations?reservacion=${event.sourceEntityId}`} onClick={onClose} className="inline-flex min-h-11 items-center font-medium text-[hsl(var(--primary))] hover:underline">Abrir reservación</Link>
             </div>
@@ -257,12 +257,12 @@ function EventDetailContent({ event, onClose, onEdit, canEdit, canDelete, Title,
             <MarkdownViewer value={event.description} accentColor={calColor} />
           )}
 
-          <div className="divide-y divide-[hsl(var(--border))] overflow-hidden rounded-xl border border-[hsl(var(--border))]">
+          <div className="divide-y divide-[hsl(var(--border))] border-y border-[hsl(var(--border))]">
             {event.location && <InfoRow icon={MapPin} label="Ubicación">{event.location}</InfoRow>}
 
             {event.videoUrl && (
               <InfoRow icon={Video} label="Videollamada">
-                <a href={event.videoUrl} target="_blank" rel="noopener noreferrer" className="text-violet-500 hover:underline">
+                <a href={event.videoUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--brand-primary)] hover:underline">
                   {isChatMeeting ? "Enlace para invitados externos" : "Unirse a la videollamada"}
                 </a>
               </InfoRow>
@@ -336,7 +336,7 @@ export function EventDetailPanel({ event, onClose, ...rest }) {
   return (
     <aside
       aria-label="Detalle del evento"
-      className="flex w-[360px] shrink-0 flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--surface-1))] animate-in slide-in-from-right-4 fade-in-0 duration-200"
+      className="flex w-[360px] shrink-0 flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))]/60 animate-in slide-in-from-right-4 fade-in-0 duration-200"
     >
       {event._isLoading ? (
         <LoadingSkeleton />

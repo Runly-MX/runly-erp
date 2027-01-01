@@ -97,7 +97,7 @@ export function ConnectExternalSiteDialog({
       if (result?.verified) setProperty(result.data);
       setOutcome(describeVerification(result));
     } catch (error) {
-      setOutcome({ kind: "error", message: error?.message || "No se pudo verificar la conexion. Intenta de nuevo." });
+      setOutcome({ kind: "error", message: error?.message || "No se pudo verificar la conexión. Intenta de nuevo." });
     }
   }
 
@@ -135,7 +135,7 @@ export function ConnectExternalSiteDialog({
       <DialogContent size="xl">
         <DialogHeader icon={Plug}>
           <DialogTitle>
-            {existingProperty ? "Codigo de instalacion" : "Conectar sitio externo"}
+            {existingProperty ? "Código de instalación" : "Conectar sitio externo"}
           </DialogTitle>
           <DialogDescription>
             {property
@@ -170,7 +170,7 @@ export function ConnectExternalSiteDialog({
                   checked={captureErrors}
                   onChange={(event) => setCaptureErrors(event.target.checked)}
                   label="Avisar de errores reales de los visitantes (opcional)"
-                  hint="Si el servidor de tu sitio falla al atender a un visitante, lo verás en Monitores. Solo se guarda la dirección sin datos personales, el estado y la hora. También inicia la analitica del sitio, que respeta su configuración de consentimiento y No rastrear."
+                  hint="Si el servidor de tu sitio falla al atender a un visitante, lo verás en Monitores. Solo se guarda la dirección sin datos personales, el estado y la hora. También inicia la analítica del sitio, que respeta su configuración de consentimiento y No rastrear."
                 />
               </section>
 
@@ -181,16 +181,16 @@ export function ConnectExternalSiteDialog({
                     {snippet}
                   </pre>
                   <Button type="button" size="sm" variant="outline" className="absolute right-2 top-2" onClick={handleCopy}>
-                    {copied ? <Check className="mr-1.5 h-4 w-4" aria-hidden /> : <Copy className="mr-1.5 h-4 w-4" aria-hidden />}
+                    {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
                     {copied ? "Copiado" : "Copiar"}
                   </Button>
                 </div>
                 <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                  Es una sola etiqueta, sin codigo en linea. Si tu sitio tiene una politica de seguridad (CSP), permite este servidor en script-src y connect-src.
+                  Es una sola etiqueta, sin código en línea. Si tu sitio tiene una política de seguridad (CSP), permite este servidor en script-src y connect-src.
                 </p>
                 {!property.turnstileSiteKey && (
                   <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                    Este sitio no tiene Turnstile configurado: el formulario funciona sin CAPTCHA. Si mas tarde agregas las claves en "Editar", vuelve a copiar este codigo para que el widget se active.
+                    Este sitio no tiene Turnstile configurado: el formulario funciona sin CAPTCHA. Si más tarde agregas las claves en "Editar", vuelve a copiar este código para que el widget se active.
                   </p>
                 )}
               </section>
@@ -198,7 +198,7 @@ export function ConnectExternalSiteDialog({
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">3. Publica, abre tu sitio y verifica</h3>
                 <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                  Despues de publicar el cambio, abre tu sitio en el navegador y pulsa Verificar conexion.
+                  Después de publicar el cambio, abre tu sitio en el navegador y pulsa Verificar conexión.
                 </p>
                 {outcome && (
                   <p role="status" className={`flex items-start gap-2 rounded-lg p-3 text-sm ${outcomeTone}`}>
@@ -221,8 +221,8 @@ export function ConnectExternalSiteDialog({
             </Button>
           ) : (
             <Button type="button" onClick={handleVerify} disabled={verifying}>
-              <RefreshCw className={`mr-2 h-4 w-4 ${verifying ? "animate-spin" : ""}`} aria-hidden />
-              {verifying ? "Verificando..." : verified ? "Verificar de nuevo" : "Verificar conexion"}
+              <RefreshCw className={`h-4 w-4 ${verifying ? "animate-spin" : ""}`} aria-hidden />
+              {verifying ? "Verificando..." : verified ? "Verificar de nuevo" : "Verificar conexión"}
             </Button>
           )}
         </DialogFooter>

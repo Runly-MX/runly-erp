@@ -1,6 +1,6 @@
 import { useRef } from "react";
-import { BellRing, CalendarCheck2, CalendarPlus, ChevronLeft, ChevronRight, MapPin, Sparkles } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@runly/ui";
+import { BellRing, CalendarCheck2, CalendarPlus, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { Button, Sheet, SheetContent, SheetDescription, SheetTitle } from "@runly/ui";
 import { toLocalIso } from "../../../lib/localDate.js";
 import { useCalendarStore } from "../stores/useCalendarStore";
 import { useYearEvents } from "../hooks/useCalendarData";
@@ -36,14 +36,14 @@ function AgendaRow({ event, onClick }) {
           {event.endAt && <span className="block">{time(event.endAt)}</span>}
         </span>
       )}
-      <span className="w-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+      <span aria-hidden className="mt-3 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
       <span
         className="min-w-0 flex-1 rounded-md px-2.5 py-1.5"
         style={{ backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }}
       >
         <span className="flex items-center gap-1.5">
           <span className="truncate text-sm font-semibold">{event.title}</span>
-          {live && <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-400">En curso</span>}
+          {live && <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">En curso</span>}
           {hasReminder(event) && <BellRing size={12} className="shrink-0 text-[hsl(var(--muted-foreground))]" aria-label="Con recordatorio" />}
         </span>
         {(event.location || event.calendar?.name) && (
@@ -65,14 +65,9 @@ function FreeDay({ dateStr, today }) {
       : "Nada agendado todavía. Aparta tiempo antes de que se llene.";
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-8 text-center motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300">
-      <div className="relative flex h-28 w-28 items-center justify-center">
-        <span aria-hidden className="absolute inset-0 rounded-full bg-linear-to-br from-violet-500/25 to-sky-500/15 motion-safe:animate-[pulse_3s_ease-in-out_infinite]" />
-        <span aria-hidden className="absolute inset-3 rounded-full bg-linear-to-br from-violet-500/30 to-fuchsia-500/20" />
-        <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-linear-to-br from-violet-500 to-fuchsia-500 text-white shadow-lg shadow-violet-500/40">
-          <CalendarCheck2 size={26} aria-hidden />
-        </span>
-        <Sparkles size={16} aria-hidden className="absolute right-2 top-3 text-amber-300 motion-safe:animate-bounce" />
-      </div>
+      <span className="media-placeholder flex h-20 w-20 items-center justify-center rounded-2xl">
+        <CalendarCheck2 size={36} strokeWidth={1.4} aria-hidden />
+      </span>
       <div className="space-y-1.5">
         <p className="text-lg font-semibold">Día libre</p>
         <p className="mx-auto max-w-xs text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">{message}</p>
@@ -111,17 +106,17 @@ export default function DayAgendaSheet({ dateStr, onClose, onEventClick, onNewEv
       <SheetContent side="bottom" className="flex min-h-[62dvh] flex-col gap-0 p-0">
         <div className="flex shrink-0 items-center gap-3 border-b border-[hsl(var(--border))] px-4 pb-3 pt-1">
           <div className={cx(
-            "flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-md leading-none shadow-md",
-            isToday ? "bg-linear-to-br from-violet-500 to-fuchsia-500 text-white shadow-violet-500/30" : "bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]",
+            "flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none",
+            isToday ? "bg-[var(--brand-primary)] text-[var(--brand-primary-foreground)]" : "bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]",
           )}>
-            <span className={cx("text-[10px] font-semibold uppercase tracking-wider", isToday ? "text-white/85" : "text-violet-400")}>{weekday}</span>
+            <span className={cx("text-xs font-medium", isToday ? "opacity-90" : "text-[hsl(var(--muted-foreground))]")}>{weekday}</span>
             <span className="mt-1 text-2xl font-bold tabular-nums">{date?.getDate()}</span>
           </div>
           <div className="min-w-0 flex-1">
             <SheetTitle className="truncate text-base first-letter:uppercase">{longDate}</SheetTitle>
             <SheetDescription className="text-xs">
-              {isToday && <span className="mr-1.5 font-semibold text-violet-400">Hoy ·</span>}
-              {total === 0 ? "Sin eventos" : `${total} ${total === 1 ? "evento" : "eventos"}`}
+              {isToday && <span className="font-semibold text-[hsl(var(--foreground))]">Hoy, </span>}
+              {total === 0 ? (isToday ? "sin eventos" : "Sin eventos") : `${total} ${total === 1 ? "evento" : "eventos"}`}
             </SheetDescription>
           </div>
           {onChangeDate && (
@@ -144,13 +139,13 @@ export default function DayAgendaSheet({ dateStr, onClose, onEventClick, onNewEv
             <div className="space-y-3">
               {allDay.length > 0 && (
                 <section>
-                  <h3 className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Todo el día</h3>
+                  <h3 className="px-2 pb-1 text-xs font-medium text-[hsl(var(--muted-foreground))]">Todo el día</h3>
                   {allDay.map((ev) => <AgendaRow key={`${ev.id}-${ev.startAt}`} event={ev} onClick={onEventClick} />)}
                 </section>
               )}
               {timed.length > 0 && (
                 <section>
-                  {allDay.length > 0 && <h3 className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Con horario</h3>}
+                  {allDay.length > 0 && <h3 className="px-2 pb-1 text-xs font-medium text-[hsl(var(--muted-foreground))]">Con horario</h3>}
                   {timed.map((ev) => <AgendaRow key={`${ev.id}-${ev.startAt}`} event={ev} onClick={onEventClick} />)}
                 </section>
               )}
@@ -159,13 +154,9 @@ export default function DayAgendaSheet({ dateStr, onClose, onEventClick, onNewEv
         </div>
 
         <div className="shrink-0 border-t border-[hsl(var(--border))] px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">
-          <button
-            type="button"
-            onClick={() => onNewEvent(dateStr)}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-linear-to-r from-violet-600 to-fuchsia-500 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition-transform active:scale-[0.98]"
-          >
-            <CalendarPlus size={18} aria-hidden />Nuevo evento
-          </button>
+          <Button size="lg" onClick={() => onNewEvent(dateStr)} className="w-full">
+            <CalendarPlus aria-hidden />Nuevo evento
+          </Button>
         </div>
       </SheetContent>
     </Sheet>

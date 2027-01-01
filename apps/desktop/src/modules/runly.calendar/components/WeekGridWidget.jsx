@@ -41,10 +41,10 @@ function MonthPanel({ weekStart, today, busyDays, onPickDate }) {
             type="button"
             onClick={() => onPickDate(dateStr)}
             aria-label={`Ir a la semana del ${Number(dateStr.slice(8))} de ${MONTHS[Number(dateStr.slice(5, 7)) - 1]}`}
-            className={cx("relative flex h-[17px] items-center justify-center tabular-nums", weekStartOf(dateStr) === weekStart && "bg-violet-500/15", !dateStr.startsWith(monthKey) && "text-[hsl(var(--muted-foreground))]/50")}
+            className={cx("relative flex h-[17px] items-center justify-center tabular-nums", weekStartOf(dateStr) === weekStart && "bg-[color-mix(in_srgb,var(--brand-primary)_15%,transparent)]", !dateStr.startsWith(monthKey) && "text-[hsl(var(--muted-foreground))]/50")}
           >
-            <span className={cx("flex h-4 w-4 items-center justify-center rounded-full", dateStr === today && "bg-violet-600 font-semibold text-white")}>{Number(dateStr.slice(8))}</span>
-            {busyDays.has(dateStr) && dateStr !== today && <span aria-hidden className="absolute bottom-0 h-[3px] w-[3px] rounded-full bg-violet-500" />}
+            <span className={cx("flex h-4 w-4 items-center justify-center rounded-full", dateStr === today && "bg-[var(--brand-primary)] font-semibold text-[var(--brand-primary-foreground)]")}>{Number(dateStr.slice(8))}</span>
+            {busyDays.has(dateStr) && dateStr !== today && <span aria-hidden className="absolute bottom-0 h-[3px] w-[3px] rounded-full bg-[var(--brand-primary)]" />}
           </button>
         ))}
       </div>
@@ -116,14 +116,14 @@ export default function WeekGridWidget({ mode, onModeChange, weekStart, today, b
       aria-label={`Widget: ${WIDGET_MODES[index].label}`}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
-      className="flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden rounded-md border border-violet-500/25 bg-linear-to-br from-violet-600/15 via-[hsl(var(--card))] to-sky-500/10 p-1.5 shadow-lg shadow-black/10"
+      className="flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden rounded-xl surface-card p-1.5"
     >
       <div className="flex shrink-0 items-center justify-between gap-1">
-        <span className="truncate text-[11px] font-medium uppercase text-[hsl(var(--muted-foreground))]">{WIDGET_MODES[index].label}</span>
+        <span className="truncate text-[11px] font-medium text-[hsl(var(--muted-foreground))]">{WIDGET_MODES[index].label}</span>
         <div role="tablist" aria-label="Vista del widget" className="flex items-center">
           {WIDGET_MODES.map((m, i) => (
             <button key={m.key} type="button" role="tab" aria-selected={i === index} aria-label={m.label} onClick={() => onModeChange(m.key)} className="flex h-6 w-5 items-center justify-center">
-              <span className={cx("h-1.5 rounded-full transition-all", i === index ? "w-3 bg-violet-600" : "w-1.5 bg-[hsl(var(--muted-foreground))]/40")} />
+              <span className={cx("h-1.5 rounded-full transition-all", i === index ? "w-3 bg-[var(--brand-primary)]" : "w-1.5 bg-[hsl(var(--muted-foreground))]/40")} />
             </button>
           ))}
         </div>

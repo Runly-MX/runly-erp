@@ -6,9 +6,9 @@ import {
   EmptyState,
   ErrorState,
   Label,
-  LoadingState,
   PageHeader,
   SelectField,
+  Skeleton,
   Switch,
   Tabs,
   TabsList,
@@ -119,15 +119,15 @@ export default function GrowthAnalyticsScreen() {
       });
       downloadBlob(blob, `growth-${filters.tab}-${filters.from}-${filters.to}.csv`);
     } catch (error) {
-      toast.error(error?.message || "No se pudo exportar la analitica");
+      toast.error(error?.message || "No se pudo exportar la analítica");
     }
   }
 
   if (!canRead) {
     return (
       <div className="min-h-dvh p-4 md:p-6">
-        <PageHeader eyebrow="Runly Growth" title="Analitica web" />
-        <ErrorState description="No tienes permisos para consultar la analitica web." />
+        <PageHeader eyebrow="Runly Growth" title="Analítica web" />
+        <ErrorState description="No tienes permisos para consultar la analítica web." />
       </div>
     );
   }
@@ -146,8 +146,8 @@ export default function GrowthAnalyticsScreen() {
     <div className="min-h-dvh space-y-6 p-4 md:p-6">
       <PageHeader
         eyebrow="Runly Growth"
-        title="Analitica web"
-        description="Mide adquisicion, contenido, formularios, conversion y retencion del storefront publicado."
+        title="Analítica web"
+        description="Mide adquisición, contenido, formularios, conversión y retención de tu sitio publicado."
         actions={
           canExport ? (
             <Button
@@ -156,60 +156,61 @@ export default function GrowthAnalyticsScreen() {
               onClick={handleExport}
               disabled={reportLoading}
             >
-              <Download className="mr-2 h-4 w-4" />
+              <Download className="h-4 w-4" />
               Exportar CSV
             </Button>
           ) : null
         }
       />
 
-      <div className="grid gap-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 md:grid-cols-2 xl:grid-cols-[180px_240px_1fr]">
-        <SelectField
-          label="Periodo"
-          value={filters.range}
-          options={ANALYTICS_RANGE_OPTIONS}
-          onValueChange={(range) => updateFilters({ range })}
-        />
-        <SelectField
-          label="Sitio"
-          value={filters.siteId || "__all__"}
-          options={siteOptions}
-          disabled={sitesLoading}
-          onValueChange={(siteId) =>
-            updateFilters({ siteId: siteId === "__all__" ? "" : siteId })
-          }
-        />
-        <div className="flex items-end">
-          <div className="flex h-11 w-full items-center justify-between rounded-lg border border-[hsl(var(--border))] px-3.5">
-            <div>
-              <Label htmlFor="growth-analytics-compare">
-                Comparar periodo anterior
-              </Label>
-              <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                Mismo numero de dias
-              </p>
-            </div>
-            <Switch
-              id="growth-analytics-compare"
-              checked={filters.compare}
-              onCheckedChange={(compare) => updateFilters({ compare })}
-            />
-          </div>
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl surface-card p-3">
+        <div className="w-full sm:w-48">
+          <SelectField
+            label="Periodo"
+            value={filters.range}
+            options={ANALYTICS_RANGE_OPTIONS}
+            onValueChange={(range) => updateFilters({ range })}
+          />
+        </div>
+        <div className="w-full sm:w-64">
+          <SelectField
+            label="Sitio"
+            value={filters.siteId || "__all__"}
+            options={siteOptions}
+            disabled={sitesLoading}
+            onValueChange={(siteId) =>
+              updateFilters({ siteId: siteId === "__all__" ? "" : siteId })
+            }
+          />
         </div>
         {filters.range === "custom" ? (
           <>
-            <DatePickerField
-              label="Desde"
-              value={filters.from}
-              onChange={(from) => updateFilters({ from })}
-            />
-            <DatePickerField
-              label="Hasta"
-              value={filters.to}
-              onChange={(to) => updateFilters({ to })}
-            />
+            <div className="w-full sm:w-44">
+              <DatePickerField
+                label="Desde"
+                value={filters.from}
+                onChange={(from) => updateFilters({ from })}
+              />
+            </div>
+            <div className="w-full sm:w-44">
+              <DatePickerField
+                label="Hasta"
+                value={filters.to}
+                onChange={(to) => updateFilters({ to })}
+              />
+            </div>
           </>
         ) : null}
+        <div className="ml-auto flex min-h-11 items-center gap-2">
+          <Label htmlFor="growth-analytics-compare">
+            Comparar periodo anterior
+          </Label>
+          <Switch
+            id="growth-analytics-compare"
+            checked={filters.compare}
+            onCheckedChange={(compare) => updateFilters({ compare })}
+          />
+        </div>
       </div>
 
       <Tabs
@@ -228,10 +229,15 @@ export default function GrowthAnalyticsScreen() {
       </Tabs>
 
       {reportLoading ? (
-        <LoadingState message="Cargando analitica..." />
+        <div className="space-y-6" role="status" aria-label="Cargando analítica">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
+          </div>
+          <Skeleton className="h-96 rounded-2xl" />
+        </div>
       ) : reportIsError ? (
         <ErrorState
-          title="No se pudo cargar la analitica"
+          title="No se pudo cargar la analítica"
           description={reportError?.message}
           onRetry={() => refetchReport()}
         />

@@ -12,10 +12,10 @@ function pingUrl(token) {
 function buildPrompt(url, name) {
   return [
     `Necesito que mi proyecto avise a un monitor externo cada vez que el proceso "${name}" termine bien.`,
-    "Agrega una llamada HTTP GET con timeout de 10 segundos a esta URL al final de cada ejecucion exitosa:",
+    "Agrega una llamada HTTP GET con timeout de 10 segundos a esta URL al final de cada ejecución exitosa:",
     url,
-    "Si el proceso falla, no debe llamarla. No guardes la URL en el codigo: leela de una variable de entorno llamada RUNLY_PING_URL.",
-    "Tambien agrega una ruta GET /health que responda 200 con { \"ok\": true } solo si la base de datos responde.",
+    "Si el proceso falla, no debe llamarla. No guardes la URL en el código: léela de una variable de entorno llamada RUNLY_PING_URL.",
+    "También agrega una ruta GET /health que responda 200 con { \"ok\": true } solo si la base de datos responde.",
   ].join("\n");
 }
 
@@ -30,7 +30,7 @@ function CopyBlock({ label, text }) {
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">{label}</p>
         <Button type="button" variant="outline" size="sm" onClick={copy}>
-          <Copy className="mr-1.5 h-3.5 w-3.5" />
+          <Copy className="h-3.5 w-3.5" />
           Copiar
         </Button>
       </div>
@@ -45,13 +45,13 @@ export function MonitorConnectionDialog({ open, onOpenChange, monitor, pingToken
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Conexion de {monitor?.name ?? "monitor"}</DialogTitle>
+          <DialogTitle>Conexión de {monitor?.name ?? "monitor"}</DialogTitle>
         </DialogHeader>
         <div className="max-h-[70vh] space-y-4 overflow-y-auto py-2">
           {url ? (
             <>
               <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                Haz que tu proceso llame a esta direccion cuando termine bien. Si deja de llegar la senal, te avisaremos. Guarda la direccion ahora: por seguridad no se vuelve a mostrar.
+                Haz que tu proceso llame a esta dirección cuando termine bien. Si deja de llegar la señal, te avisaremos. Guarda la dirección ahora: por seguridad no se vuelve a mostrar.
               </p>
               <CopyBlock label="Dirección de la señal" text={url} />
               <CopyBlock label="Desde la terminal o un cron (cada 5 minutos)" text={`*/5 * * * * curl -fsS -m 10 "${url}" > /dev/null`} />
@@ -60,13 +60,13 @@ export function MonitorConnectionDialog({ open, onOpenChange, monitor, pingToken
             </>
           ) : (
             <p className="text-sm text-[hsl(var(--muted-foreground))]">
-              La direccion de la senal solo se muestra al crearla. Si la perdiste, genera una nueva; la anterior dejara de funcionar.
+              La dirección de la señal solo se muestra al crearla. Si la perdiste, genera una nueva; la anterior dejará de funcionar.
             </p>
           )}
           {onRegenerate ? (
             <Button type="button" variant="outline" disabled={regenerating} onClick={onRegenerate}>
-              <KeyRound className="mr-1.5 h-4 w-4" />
-              {regenerating ? "Generando..." : "Generar nueva direccion"}
+              <KeyRound className="h-4 w-4" />
+              {regenerating ? "Generando..." : "Generar nueva dirección"}
             </Button>
           ) : null}
         </div>

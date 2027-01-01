@@ -1,54 +1,36 @@
 import { BellRing } from 'lucide-react'
 import { hasReminder } from '../lib/reminder-utils'
+import { eventColors, softStyle, solidStyle, timeOf } from '../lib/event-style'
+import { useCalendarMenu } from './CalendarContextMenu'
 
-// Event color fills the chip; when it differs from its calendar's color, the
-// calendar color stays visible as a left accent so the calendar is still recognizable.
-export function eventColors(event) {
-  const calendarColor = event.calendar?.color || '#6B46C1'
-  const own = event.color && event.color.toLowerCase() !== calendarColor.toLowerCase() ? event.color : null
-  return { bg: own || calendarColor, accent: own ? calendarColor : null }
-}
-
-export default function EventChip({
-  event,
-  onClick,
-  compact = false,
-  hideTime = false,
-  hideReminder = false,
-  style,
-}) {
-  const { bg, accent } = eventColors(event)
-  const reminder = !hideReminder && hasReminder(event)
-  // Holidays read as a soft label, not as a booked block of time.
-  const colors = event._holiday
-    ? { backgroundColor: `color-mix(in srgb, ${bg} 16%, hsl(var(--surface-1)))`, color: bg, boxShadow: `inset 3px 0 0 ${bg}` }
-    : accent
-      // Calendar tab (6px) + a light 2px divider, so it reads even next to a similar hue.
-      ? { backgroundColor: bg, boxShadow: `inset 6px 0 0 ${accent}, inset 8px 0 0 rgba(255,255,255,0.9)`, paddingLeft: compact ? '12px' : '13px' }
-      : { backgroundColor: bg }
-
+// One-line event: an all-day one is a filled bar, a holiday a soft label and a timed one a
+// dot with its hour, so what takes the whole day reads before what takes an hour.
+export default function EventChip({ event, onClick, onPointerDown, dimmed = false, className = '', style }) {
+  const { color, calendarColor } = eventColors(event)
+  const openMenuFor = useCalendarMenu()
+  const timed = !event.allDay
   return (
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onClick?.(event) }}
-      title={event.title}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onPointerDown={onPointerDown}
+      onContextMenu={() => openMenuFor({ event })}
+      title={timed ? `${timeOf(event.startAt)} ${event.title}` : event.title}
       className={[
-        'block w-full overflow-hidden text-left rounded px-1.5 font-medium cursor-pointer',
-        event._holiday ? '' : 'text-white',
-        'hover:brightness-90 transition-all',
-        compact ? 'h-5 text-[11px] leading-5 py-0' : 'text-xs py-0.5',
+        'flex h-5 w-full min-w-0 cursor-pointer select-none items-center gap-1 overflow-hidden rounded-md px-1.5 text-left text-[11px] leading-5 [-webkit-touch-callout:none]',
+        'transition-[background-color,filter,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
+        timed ? 'font-medium hover:bg-[hsl(var(--foreground))]/[0.07]' : 'font-semibold hover:brightness-95',
+        dimmed ? 'opacity-30' : '',
+        className,
       ].join(' ')}
-      style={{ ...colors, ...style }}
+      style={{ ...(timed ? null : event._holiday ? softStyle(color) : solidStyle(color)), ...style }}
     >
-      <span className="flex min-w-0 items-center gap-1">
-        {reminder && <BellRing size={compact ? 10 : 12} className="opacity-90 shrink-0" />}
-        {!event.allDay && !compact && !hideTime && (
-          <span className="opacity-80">
-            {new Date(event.startAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false })}
-          </span>
-        )}
-        <span className="min-w-0 flex-1 truncate">{event.title}</span>
-      </span>
+      {timed ? <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} /> : null}
+      {calendarColor ? <span aria-hidden className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/80" style={{ backgroundColor: calendarColor }} /> : null}
+      {timed ? <span className="shrink-0 tabular-nums text-[hsl(var(--muted-foreground))] max-sm:hidden">{timeOf(event.startAt)}</span> : null}
+      <span className="min-w-0 flex-1 truncate">{event.title}</span>
+      {hasReminder(event) ? <BellRing size={10} className="shrink-0 opacity-70 max-sm:hidden" aria-label="Con recordatorio" /> : null}
     </button>
   )
 }

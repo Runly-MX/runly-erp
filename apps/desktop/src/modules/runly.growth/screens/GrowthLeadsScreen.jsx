@@ -1,20 +1,14 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   RunlyTable,
   Button,
   ErrorState,
   PageHeader,
-  StatCard,
+  StatusCounters,
   useIsMobile,
 } from "@runly/ui";
-import {
-  CircleCheckBig,
-  Clock3,
-  UserPlus,
-  UserRoundSearch,
-  UsersRound,
-} from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -24,53 +18,17 @@ import { runly } from "../../../lib/runly.js";
 import { getApiUrl } from "../../../lib/runtimeConfig.js";
 import { componentRegistry } from "../../../lib/moduleComponentRegistry.js";
 import { CreateLeadDialog } from "../components/CreateLeadDialog.jsx";
-import {
-  LEAD_PRIORITY_OPTIONS,
-  LEAD_STATUS_OPTIONS,
-} from "../lib/growth-leads.js";
+import { LEADS_BLUEPRINT } from "../lib/leads-list-blueprint.js";
 
 const API_BASE_URL = getApiUrl();
 
-const LEADS_BLUEPRINT = {
-  key: "growth.leads.table",
-  schema: {
-    apiPath: "/growth/leads",
-    primaryField: "name",
-    searchable: true,
-    searchPlaceholder: "Buscar por nombre, correo, teléfono o empresa...",
-    columns: [
-      { field: "name", label: "Lead", sortable: true, link: true },
-      {
-        field: "status",
-        label: "Estado",
-        sortable: true,
-        type: "select",
-        options: LEAD_STATUS_OPTIONS,
-        component: "runly.growth:LeadStatusBadge",
-      },
-      {
-        field: "priority",
-        label: "Prioridad",
-        sortable: false,
-        type: "select",
-        options: LEAD_PRIORITY_OPTIONS,
-        component: "runly.growth:LeadPriorityBadge",
-        defaultVisible: false,
-      },
-      { field: "email", label: "Correo", sortable: false, defaultVisible: false },
-      { field: "phone", label: "Teléfono", sortable: false, defaultVisible: false },
-      { field: "companyName", label: "Empresa", sortable: false, defaultVisible: false },
-      { field: "source", label: "Fuente", sortable: false, defaultVisible: false },
-      { field: "assignedToName", label: "Asignado a", sortable: false, defaultVisible: false },
-      { field: "createdAt", label: "Entrada", type: "date", sortable: true },
-    ],
-    filters: [
-      { key: "status", label: "Estado", type: "select", options: LEAD_STATUS_OPTIONS },
-      { key: "priority", label: "Prioridad", type: "select", options: LEAD_PRIORITY_OPTIONS },
-    ],
-    emptyState: { message: "No hay leads registrados." },
-  },
-};
+// Each counter is one value of the "Estado" filter, matching what the summary counts.
+const COUNTERS = [
+  { value: "all", status: "", key: "total", label: "Total" },
+  { value: "new", status: "new", key: "new", label: "Nuevos", color: "#0ea5e9" },
+  { value: "follow_up", status: "follow_up", key: "followUp", label: "En seguimiento", color: "#d97706" },
+  { value: "converted", status: "converted", key: "converted", label: "Convertidos", color: "#10b981" },
+];
 
 export default function GrowthLeadsScreen() {
   const navigate = useNavigate();
@@ -97,6 +55,23 @@ export default function GrowthLeadsScreen() {
     queryFn: () => runly.growth.getLeadSummary(token),
     enabled: Boolean(token && canRead),
   });
+
+  // Mirrors the table's "Estado" filter; null until the table reports it.
+  const [applied, setApplied] = useState(null);
+  const filters = applied?.companyId === activeCompanyId ? applied.filters : null;
+  const syncFilters = useCallback(({ filters: next }) => {
+    const status = next.status ?? "";
+    setApplied((current) =>
+      current?.companyId === activeCompanyId && current.filters.status === status
+        ? current
+        : { companyId: activeCompanyId, filters: { status } },
+    );
+  }, [activeCompanyId]);
+  const activeCounter = COUNTERS.find((c) => c.status === (filters?.status ?? ""))?.value ?? null;
+  const selectCounter = (value) => {
+    const status = value === activeCounter ? "" : COUNTERS.find((c) => c.value === value).status;
+    setApplied({ companyId: activeCompanyId, filters: { status } });
+  };
 
   const createMutation = useMutation({
     mutationFn: (payload) => runly.growth.createLead(payload, token),
@@ -130,47 +105,34 @@ export default function GrowthLeadsScreen() {
         actions={
           canCreate ? (
             <Button onClick={() => setCreateOpen(true)}>
-              <UserPlus className="mr-2 h-4 w-4" />
+              <UserPlus className="h-4 w-4" />
               Nuevo lead
             </Button>
           ) : null
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total"
-          value={summary.total ?? 0}
-          icon={UsersRound}
-          loading={summaryQuery.isLoading}
+      {(summaryQuery.isLoading || summaryQuery.data) && (
+        <StatusCounters
+          items={COUNTERS.map(({ value, label, color, key }) => ({ value, label, color, count: summary[key] ?? 0 }))}
+          active={activeCounter}
+          onSelect={selectCounter}
+          isLoading={summaryQuery.isLoading}
         />
-        <StatCard
-          label="Nuevos"
-          value={summary.new ?? 0}
-          icon={UserRoundSearch}
-          loading={summaryQuery.isLoading}
-        />
-        <StatCard
-          label="En seguimiento"
-          value={summary.followUp ?? 0}
-          icon={Clock3}
-          loading={summaryQuery.isLoading}
-        />
-        <StatCard
-          label="Convertidos"
-          value={summary.converted ?? 0}
-          icon={CircleCheckBig}
-          loading={summaryQuery.isLoading}
-        />
-      </div>
+      )}
 
       <RunlyTable
+        key={activeCompanyId}
         blueprint={blueprint}
         token={token}
         companyId={activeCompanyId}
         apiBaseUrl={API_BASE_URL}
         componentRegistry={componentRegistry}
         onView={(row) => navigate(`/app/m/runly.growth/leads/${row.id}`)}
+        rowHref={(row) => `/app/m/runly.growth/leads/${row.id}`}
+        externalFilters={filters}
+        onContextChange={syncFilters}
+        onEmptyCreate={canCreate ? () => setCreateOpen(true) : undefined}
         refreshSignal={refreshSignal}
       />
 

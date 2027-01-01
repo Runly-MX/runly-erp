@@ -26,7 +26,7 @@ export function EmptyState({
   }
 
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-4 surface-card rounded-2xl px-6 py-16 text-center', className)}>
+    <div data-empty-state="" className={cn('flex flex-col items-center justify-center gap-4 surface-card rounded-2xl px-6 py-16 text-center', className)}>
       {Icon && (
         <div className="media-placeholder flex h-20 w-20 items-center justify-center rounded-2xl">
           <Icon className="h-9 w-9" strokeWidth={1.4} aria-hidden="true" />

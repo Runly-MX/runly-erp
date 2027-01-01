@@ -181,7 +181,7 @@ export default function AttendanceReports() {
   return (
     <PageShell>
       <ScreenHeader title="Reportes" description="Asistencia diaria y horas extra, horas trabajadas, cumplimiento de cuotas y presencia en vivo." />
-      <ChipTabs tabs={TABS} value={tab} onChange={setTab} tone="blue" ariaLabel="Reportes de asistencia" />
+      <ChipTabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="Reportes de asistencia" />
       <ChipTabPanel value="days" active={tab === 'days'}><DailyHoursReport lookups={lookups} /></ChipTabPanel>
       <ChipTabPanel value="hours" active={tab === 'hours'}><HoursTab lookups={lookups} /></ChipTabPanel>
       <ChipTabPanel value="compliance" active={tab === 'compliance'}><ComplianceTab lookups={lookups} /></ChipTabPanel>

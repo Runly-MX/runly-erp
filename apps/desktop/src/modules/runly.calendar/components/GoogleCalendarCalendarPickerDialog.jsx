@@ -221,7 +221,7 @@ function IntegrationInfoBar({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 mb-2">
           <Zap className="h-3.5 w-3.5 text-[hsl(var(--muted-foreground))]" />
-          <p className="text-xs font-medium text-[hsl(var(--muted-foreground))] uppercase tracking-wide">
+          <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
             Que hace
           </p>
         </div>
