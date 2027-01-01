@@ -132,7 +132,6 @@ export default function ProductSaleTab({ product, token, access, saver, productI
               ? `Se vende por ${UNIT_NAME[form.quantity_unit]}. Cantidades válidas: ${examples.join(', ')}. ${measured ? 'La caja siempre pide la cantidad; no cobra uno por defecto.' : ''}`
               : 'Define un mínimo y un incremento para ver ejemplos.'}
           </p>
-          {measured && <p className="mt-1 text-sm text-amber-900 dark:text-amber-300">Los artículos medidos solo se cobran con conexión a la instancia; la caja sin conexión aún no los admite.</p>}
         </SectionCard>
         {!readOnly && <SaveBar dirty={changed.length > 0} saving={saver.saving} onDiscard={() => { setForm(base); setErrors({}) }} label="Guardar precio y códigos" />}
       </form>

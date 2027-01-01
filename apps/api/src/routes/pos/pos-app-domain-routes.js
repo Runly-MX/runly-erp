@@ -37,16 +37,17 @@ export function createPosAppDomainAdminRoutes({ domains, requirePermission }) {
 }
 
 // Public: which POS host is this? The answer comes only from the host the guard resolved (never from a parameter).
-// Unknown, pending, released or ambiguous hosts all answer the same 404.
+// Any other host (unknown, pending, released, ambiguous, disabled company) answers the same `data: null`: every ERP page asks
+// this on load, so "not a POS host" is a normal answer and not an error in the browser console.
 export function createPosHostPublicRoutes({ prisma }) {
   const app = new Hono();
   app.get("/public/pos/host", run(async (c) => {
     const host = c.get("posHost");
-    if (!host) return c.json({ error: "Recurso no encontrado." }, 404);
     c.header("Cache-Control", "no-store");
+    if (!host) return c.json({ data: null });
     if (!host.companyId) return c.json({ data: { kind: host.kind, hostname: host.hostname, company: null } });
     const company = await prisma.company.findFirst({ where: { id: host.companyId, enabled: true }, select: { id: true, name: true, slug: true } });
-    if (!company) return c.json({ error: "Recurso no encontrado." }, 404);
+    if (!company) return c.json({ data: null });
     return c.json({ data: { kind: host.kind, hostname: host.hostname, company } });
   }));
   return app;

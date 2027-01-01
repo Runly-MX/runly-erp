@@ -2,7 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { Hono } from 'hono'
 import { createPosHostGuard, posApiPathAllowed, posShellStaticAllowed } from '../pos-host-guard.js'
-import { posShellGateDecision } from '../../routes/pos/pos-app-domain-routes.js'
+import { createPosHostPublicRoutes, posShellGateDecision } from '../../routes/pos/pos-app-domain-routes.js'
 
 const HOSTS = {
   'caja.empresa-a.test': { kind: 'custom', hostname: 'caja.empresa-a.test', companyId: 'A', companySlug: 'empresa-a' },
@@ -63,6 +63,19 @@ describe('POS host guard (F06a)', () => {
     assert.equal(plain.posHost, null)
     assert.equal((await call('/identity/users', { origin: 'not a url' })).status, 200)
     assert.equal((await call('/identity/users', { origin: 'https://caja.empresa-a.test', method: 'OPTIONS' })).status, 200)
+  })
+
+  it('an ordinary ERP host and a disabled company get the same normal answer, not an error', async () => {
+    const ask = async (host, company) => {
+      const app = new Hono()
+      app.use('*', createPosHostGuard({ domains, gateway }))
+      app.route('/', createPosHostPublicRoutes({ prisma: { company: { findFirst: async () => company } } }))
+      const r = await app.request(`http://${host}/public/pos/host`, { headers: { host } })
+      return [r.status, await r.json()]
+    }
+    assert.deepEqual(await ask('api.runly.test', null), [200, { data: null }])
+    assert.deepEqual(await ask('caja.empresa-a.test', null), [200, { data: null }])
+    assert.equal((await ask('caja.empresa-a.test', { id: 'A', name: 'A', slug: 'a' }))[1].data.company.id, 'A')
   })
 
   it('same-origin: the request authority also selects the POS surface', async () => {
