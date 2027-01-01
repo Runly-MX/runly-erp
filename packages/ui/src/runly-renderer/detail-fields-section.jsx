@@ -39,10 +39,11 @@ export function DetailFieldsSection({
               className={
                 isMarkdown
                   ? "col-span-full min-w-0 py-1.5 text-sm"
-                  : "grid min-w-0 grid-cols-[minmax(110px,38%)_minmax(0,1fr)] items-baseline gap-3 py-1.5 text-sm"
+                  : // A value that does not fit beside its label goes below it, unbroken.
+                    "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5 text-sm"
               }
             >
-              <dt className={muted}>
+              <dt className={`${muted}${isMarkdown ? "" : " w-[38%] min-w-[110px]"}`}>
                 {selectMode ? (
                   <label className="inline-flex cursor-pointer items-center gap-2">
                     <Checkbox
@@ -56,7 +57,7 @@ export function DetailFieldsSection({
                   field.label
                 )}
               </dt>
-              <dd className={`min-w-0 font-medium text-[hsl(var(--foreground))]${canFilter || action ? " flex items-center gap-2" : ""}`}>
+              <dd className={`font-medium text-[hsl(var(--foreground))] ${isMarkdown ? "min-w-0" : "min-w-fit flex-1"}${canFilter || action ? " flex items-center gap-1 [&_button]:-my-1" : ""}`}>
                 {strValue == null && field.emptyLabel && field.type !== "document-link" ? (
                   <span className={`font-normal ${muted}`}>{field.emptyLabel}</span>
                 ) : isMarkdown ? (
@@ -87,7 +88,6 @@ export function DetailFieldsSection({
                 {action ? (typeof action === "function" ? action(data) : action) : null}
                 {canFilter ? (
                   <FilterByValueButton
-                    className="ml-auto"
                     label={field.label}
                     value={strValue}
                     onClick={(event) =>

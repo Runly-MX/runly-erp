@@ -13,6 +13,11 @@ const COLUMNS = {
   empty: "@3xl:grid-cols-[200px_minmax(0,1fr)]",
 };
 
+// Key facts line up in columns (two, or three when there is room). A value that
+// does not fit its column takes more width and the next fact moves down, so
+// serials and folios are not broken at a hyphen.
+const FACT_WIDTH = "min-w-fit grow-0 basis-[calc((100%-(var(--cols)-1)*1.5rem)/var(--cols)-1px)]";
+
 const ALERT_TONES = {
   bad: "bg-red-500/12 text-red-800 dark:text-red-300",
   warn: "bg-amber-500/12 text-amber-900 dark:text-amber-300",
@@ -38,7 +43,7 @@ function Fact({ fact, data, renderValue, copyOnDoubleClick, filterBy, onFilterBy
   const canFilter = onFilterByValue && !fact.empty && filterValue !== undefined && filterValue !== null && filterValue !== "";
   const shownText = String(fact.text ?? fact.rawValue ?? "");
   return (
-    <div className="min-w-0">
+    <div className={FACT_WIDTH}>
       <dt className="text-xs text-[hsl(var(--muted-foreground))]">{fact.label}</dt>
       <dd className="mt-0.5 flex min-w-0 items-center gap-1 text-[15px] font-semibold tabular-nums text-[hsl(var(--foreground))] [overflow-wrap:anywhere]">
         {value}
@@ -127,7 +132,7 @@ export function RecordHero({
             {actions ? <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div> : null}
           </div>
           {facts.length ? (
-            <dl className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-4 gap-y-3">
+            <dl className="flex flex-wrap gap-x-6 gap-y-3 [--cols:2] @2xl:[--cols:3]">
               {facts.map((fact) => (
                 <Fact key={fact.key} fact={fact} data={data} renderValue={renderValue} copyOnDoubleClick={copyOnDoubleClick} filterBy={filters?.[fact.key]} onFilterByValue={onFilterByValue} />
               ))}
