@@ -749,7 +749,6 @@ export function RunlyForm({
             <CostsSummaryPanel
               laborCost={formValues.labor_cost ?? 0}
               partsCost={formValues.parts_cost ?? 0}
-              totalCost={formValues.total_cost ?? 0}
             />
           </div>
         );

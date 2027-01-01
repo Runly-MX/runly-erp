@@ -754,7 +754,7 @@ For the visual identity rules (glass tiers, radius/z-index scales, brand-token u
 | `RunlyTimelineView` | TIMELINE renderer: records on a vertical line grouped by day |
 | `RunlyReportView` | REPORT renderer: grouped rows with 1-6 measures, relative bar and totals footer |
 | `BulkActionBar` | Multi-select action toolbar |
-| `CostsSummaryPanel` | Costs summary panel |
+| `CostsSummaryPanel` | Labour vs parts proportion bar for a costs section (the amounts stay as fields); renders nothing at zero |
 | `normalizeSpanishLabel` | Label normalization helper |
 | `shouldUsePageMode` | Layout mode helper |
 

@@ -115,7 +115,6 @@ export function DetailFieldsSection({
         <CostsSummaryPanel
           laborCost={data.labor_cost ?? 0}
           partsCost={data.parts_cost ?? 0}
-          totalCost={data.total_cost ?? 0}
         />
       ) : null}
     </div>

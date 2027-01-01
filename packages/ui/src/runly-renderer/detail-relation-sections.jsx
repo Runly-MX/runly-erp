@@ -397,7 +397,7 @@ export function RelationListSection({ section, data, apiBaseUrl, token, companyI
   }
 
   return (
-    <div className="space-y-2">
+    <div className="divide-y divide-[hsl(var(--border))]">
       {items.map((item, index) => {
         const itemId = getByPath(item, relationList.idField);
         const rawTitle = relationList.titleField
@@ -462,7 +462,7 @@ export function RelationListSection({ section, data, apiBaseUrl, token, companyI
           : [];
 
         const content = (
-          <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-3 transition-colors hover:border-[hsl(var(--ring))]">
+          <div className="py-3">
             <div className="flex items-start gap-3">
               <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
                 <Icon size={16} />
@@ -472,18 +472,18 @@ export function RelationListSection({ section, data, apiBaseUrl, token, companyI
                   {title}
                 </p>
                 {hasLabeledGrid && labeledPairs.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                  <div className="flex flex-wrap gap-x-5 gap-y-0.5">
                     {labeledPairs.map((pair, i) => (
                       <div
                         key={i}
                         className="flex items-baseline gap-1 text-xs"
                       >
                         {pair.label && (
-                          <span className="shrink-0 font-medium text-[hsl(var(--foreground))]/60">
+                          <span className="shrink-0 text-[hsl(var(--muted-foreground))]">
                             {pair.label}
                           </span>
                         )}
-                        <span className="truncate text-[hsl(var(--muted-foreground))]">
+                        <span className="font-medium tabular-nums text-[hsl(var(--foreground))]">
                           {pair.value}
                         </span>
                       </div>
@@ -502,7 +502,11 @@ export function RelationListSection({ section, data, apiBaseUrl, token, companyI
         if (!href) return <div key={`${section.id}-${index}`}>{content}</div>;
 
         return (
-          <a key={`${section.id}-${index}`} href={href} className="block">
+          <a
+            key={`${section.id}-${index}`}
+            href={href}
+            className="-mx-2 block rounded-md px-2 transition-colors hover:bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+          >
             {content}
           </a>
         );

@@ -1,3 +1,4 @@
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "../components/Button.jsx";
 import { TextField, TextareaField } from "../components/FormFields.jsx";
 
@@ -87,30 +88,32 @@ export function ReportPartsEditor({
         {label ? (
           <h5 className="text-sm font-semibold text-[hsl(var(--foreground))]">{label}</h5>
         ) : <div />}
-        {!readonly ? (
+        {!readonly && safeParts.length > 0 ? (
           <Button type="button" variant="outline" size="sm" onClick={addPart}>
+            <Plus aria-hidden />
             Agregar
           </Button>
         ) : null}
       </div>
 
       {safeParts.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--muted))]/25 px-4 py-6 text-center text-sm text-[hsl(var(--muted-foreground))]">
+        <div className="px-4 py-4 text-center text-sm text-[hsl(var(--muted-foreground))]">
           <p>No hay refacciones agregadas.</p>
           {!readonly ? (
             <div className="mt-3">
               <Button type="button" variant="outline" size="sm" onClick={addPart}>
-                Agregar primera refaccion
+                <Plus aria-hidden />
+                Agregar primera refacción
               </Button>
             </div>
           ) : null}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-[hsl(var(--border))]">
           {safeParts.map((item, index) => (
             <div
               key={`part-${index}`}
-              className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-3 space-y-3"
+              className="space-y-3 py-4 first:pt-0"
             >
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_8rem_10rem_auto]">
                 <TextField
@@ -140,14 +143,23 @@ export function ReportPartsEditor({
                   onChange={(event) => updatePart(index, { unit_cost: event.target.value })}
                   onBlur={() => finalizePart(index)}
                 />
-                <div className="flex flex-col justify-end gap-1">
-                  <p className="text-xs text-[hsl(var(--muted-foreground))] font-medium">Subtotal</p>
-                  <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 px-3 py-2 text-sm font-semibold text-right">
-                    {formatMoney(item.subtotal)}
+                <div className="flex items-end justify-between gap-2">
+                  <div className="lg:min-w-24 lg:text-right">
+                    <p className="text-xs text-[hsl(var(--muted-foreground))]">Subtotal</p>
+                    <p className="flex h-9 items-center text-sm font-semibold tabular-nums lg:justify-end">
+                      {formatMoney(item.subtotal)}
+                    </p>
                   </div>
                   {!readonly ? (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => removePart(index)}>
-                      Eliminar
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removePart(index)}
+                      title="Quitar refacción"
+                      aria-label={`Quitar ${item.name || "refacción"}`}
+                    >
+                      <Trash2 aria-hidden />
                     </Button>
                   ) : null}
                 </div>
@@ -165,12 +177,12 @@ export function ReportPartsEditor({
         </div>
       )}
 
-      <div className="flex items-center justify-end border-t border-[hsl(var(--border))] pt-3">
-        <p className="text-sm font-semibold text-[hsl(var(--foreground))]">
-          Total refacciones:{" "}
-          <span className="text-[var(--brand-primary)]">{formatMoney(partsTotal)}</span>
+      {safeParts.length > 0 ? (
+        <p className="flex items-baseline justify-end gap-2 border-t border-[hsl(var(--border))] pt-3 text-sm text-[hsl(var(--muted-foreground))]">
+          Total de refacciones
+          <span className="text-base font-semibold tabular-nums text-[hsl(var(--foreground))]">{formatMoney(partsTotal)}</span>
         </p>
-      </div>
+      ) : null}
     </div>
   );
 }
