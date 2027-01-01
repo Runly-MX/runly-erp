@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, useEffect, useRef } from 'react'
+import { useContext, useState, useEffect, useRef } from 'react'
 import { cancelTrackedMiraiTurns } from '../lib/miraiTurns.js'
+import { AuthContext } from '../app/contexts.js'
 import { supabase } from '../lib/supabase'
 import { runly } from '../lib/runly'
 import { bindWorkSession, resetWorkSession, workSessionId } from '../lib/universal/workSession.js'
@@ -13,7 +14,6 @@ import { useChatFloatStore } from '../modules/runly.chat/store/chatFloatStore.js
 import { setActiveCompanyId, getActiveCompanyId } from '../lib/runly'
 
 // Exported so a register opened by link can provide its cashier session.
-export const AuthContext = createContext(null)
 
 // hydrateSession() and onAuthStateChange(SIGNED_IN) fire together on page load and ask for the
 // same profile: share the in-flight request. Only concurrent callers share it, nothing is cached.

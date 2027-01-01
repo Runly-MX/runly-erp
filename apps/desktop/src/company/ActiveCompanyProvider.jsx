@@ -1,6 +1,7 @@
 import { useChatFloatStore } from '../modules/runly.chat/store/chatFloatStore.js'
-import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ActiveCompanyContext } from '../app/contexts.js'
 import { useAuth } from '../auth/AuthProvider'
 import { runly, setActiveCompanyId as setSdkActiveCompanyId, getActiveCompanyId as getSdkActiveCompanyId } from '../lib/runly'
 import { getSupabaseClient } from '../lib/supabase'
@@ -33,7 +34,6 @@ function writeStoredCompanyId(id) {
 }
 
 // Exported so a register opened by link can provide its company.
-export const ActiveCompanyContext = createContext(null)
 
 export function ActiveCompanyProvider({ children }) {
   const { session, refreshProfile } = useAuth()

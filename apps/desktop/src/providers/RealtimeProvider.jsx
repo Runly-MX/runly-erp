@@ -1,7 +1,8 @@
 import { invalidateRealtimeQuery } from '../lib/realtimeInvalidation.js'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { RealtimeContext } from '../app/contexts.js'
 import { useAuth } from '../auth/AuthProvider'
 import { useActiveCompany } from '../company/ActiveCompanyProvider'
 import { getSupabaseClient } from '../lib/supabase'
@@ -18,7 +19,6 @@ import { getStoredWebPushSubscriptionId } from '../lib/webPush'
 import { runly } from '../lib/runly'
 import { isCommentsQuery } from '../lib/createCommentHooks'
 
-const RealtimeContext = createContext(null)
 const FILES_QUERY_KEYS = ['files-list', 'files-folders', 'file-invitations']
 
 // Open in a floating chat window, on its inbox route, or as the visible MirAI

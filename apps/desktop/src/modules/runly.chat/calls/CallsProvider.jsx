@@ -1,5 +1,4 @@
 import {
-  createContext,
   lazy,
   Suspense,
   useCallback,
@@ -12,6 +11,7 @@ import {
 import { toast } from "sonner";
 import { useNavigate } from 'react-router-dom';
 import { native } from '../../../native/index.js';
+import { CallsContext } from "../../../app/contexts.js";
 import { useAuth } from "../../../auth/AuthProvider";
 import { runly } from "../../../lib/runly";
 import {
@@ -35,7 +35,6 @@ const CallRoom = lazy(() =>
   import("./CallRoom").then((module) => ({ default: module.CallRoom })),
 );
 
-const CallsContext = createContext(null);
 
 function unwrap(response) {
   return response?.data ?? response;
