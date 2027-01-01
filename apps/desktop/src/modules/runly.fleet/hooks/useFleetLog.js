@@ -33,8 +33,13 @@ export const useSaveLogEntry = () => useLogMutation(({ id, data }, token) => (id
 export const useFinishTrip = () => useLogMutation(({ id, data }, token) => runly.fleet.log.finish(id, data, token));
 export const useRemoveLogEntry = () => useLogMutation((id, token) => runly.fleet.log.remove(id, token));
 
+export const useLedgerLink = (enabled) => useLogQuery(["ledger"], (token) => runly.fleet.log.ledger(token).then((r) => r.data), enabled);
+export const useSaveLedgerLink = () => useLogMutation((data, token) => runly.fleet.log.saveLedger(data, token));
+export const useSyncLedgerLink = () => useLogMutation((_input, token) => runly.fleet.log.syncLedger(token).then((r) => r.data));
+
 export function useLogPermissions() {
   const { userProfile } = useAuth();
   const can = (action) => Boolean(userProfile?.isAdmin || userProfile?.permissions?.includes(`fleet.log.${action}`));
-  return { read: can("read"), create: can("create"), update: can("update"), remove: can("delete") };
+  return { read: can("read"), create: can("create"), update: can("update"), remove: can("delete"),
+    ledger: Boolean(userProfile?.isAdmin || userProfile?.permissions?.includes("ledger.transactions.create")) };
 }

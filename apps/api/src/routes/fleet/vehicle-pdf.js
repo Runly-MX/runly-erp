@@ -208,6 +208,7 @@ async function toPdfBuffer({ vehicle, branding }) {
       { label: "Tipo", value: vehicle.vehicle_type_name },
       { label: "Color", value: vehicle.color, swatch: /^#[0-9a-f]{3,8}$/i.test(String(vehicle.color ?? "")) ? vehicle.color : null },
       { label: "Estado", value: statusText, color: statusColor },
+      { label: "Capacidad del tanque", value: vehicle.tank_capacity_liters != null ? `${Number(vehicle.tank_capacity_liters).toLocaleString("es-MX")} L` : null },
     ],
     y,
   );

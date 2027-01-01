@@ -25,6 +25,7 @@ export const createVehicleSchema = z.object({
   year: z.number().int().min(1900).max(2100).optional(),
   status: vehicleStatusSchema.default('active'),
   color: z.string().min(1).max(100).optional(),
+  tank_capacity_liters: z.number().positive().max(5000).nullable().optional(),
   driver_id: z.string().uuid().nullable().optional(),
   notes: z.string().max(5000).optional(),
   economic_group_number: z.string().regex(ECON_NUM_REGEX, 'Maximo 4 digitos numericos.').nullable().optional(),
@@ -65,6 +66,7 @@ export const updateVehicleSchema = z.object({
   year: z.number().int().min(1900).max(2100).optional(),
   status: vehicleStatusSchema.optional(),
   color: z.string().min(1).max(100).optional(),
+  tank_capacity_liters: z.number().positive().max(5000).nullable().optional(),
   driver_id: z.string().uuid().nullable().optional(),
   notes: z.string().max(5000).optional(),
   economic_group_number: z.string().regex(ECON_NUM_REGEX, 'Maximo 4 digitos numericos.').nullable().optional(),
@@ -353,6 +355,8 @@ export const logEntrySchema = z.discriminatedUnion('kind', [
     end_odometer_km: odometerSchema.nullish(),
   }),
   z.object({ ...logBase, kind: z.literal('reading') }),
+  // odometer_km is the last reading of the old odometer.
+  z.object({ ...logBase, kind: z.literal('replacement'), new_odometer_km: odometerSchema }),
 ]).superRefine((v, ctx) => {
   if (v.kind !== 'trip') return
   if ((v.ended_at == null) !== (v.end_odometer_km == null)) {
@@ -374,6 +378,13 @@ export const logQuerySchema = z.object({
   to: isoDateSchema,
   vehicle_id: z.string().uuid().optional(),
   driver_id: z.string().uuid().optional(),
-  kind: z.enum(['fuel', 'trip', 'reading']).optional(),
+  kind: z.enum(['fuel', 'trip', 'reading', 'replacement']).optional(),
 }).refine((v) => v.from <= v.to, { message: 'El periodo termina antes de empezar.' })
   .refine((v) => new Date(v.to) - new Date(v.from) <= 731 * 86_400_000, { message: 'El periodo puede ser de hasta dos años.' })
+
+// accountId null stops sending fuel loads to Ledger.
+export const logLedgerSchema = z.object({
+  accountId: z.string().uuid().nullable(),
+  categoryId: z.string().uuid().nullish(),
+  since: isoDateSchema,
+})

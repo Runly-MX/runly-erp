@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import {
   Button, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuTrigger, EmptyState, ErrorState, PageFooter, SegmentedControl, Skeleton, cn, fetchFileAssetUrl,
 } from "@runly/ui";
-import { Fuel, Gauge, KeyRound, MoreHorizontal, Pencil, Receipt, Trash2 } from "lucide-react";
+import { BookOpen, Fuel, Gauge, KeyRound, MoreHorizontal, Pencil, Receipt, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../../company/ActiveCompanyProvider";
@@ -12,7 +13,7 @@ import { getApiUrl } from "../../../../lib/runtimeConfig.js";
 import { useLogEntries, useLogPermissions, useRemoveLogEntry } from "../../hooks/useFleetLog.js";
 import { LOG_KINDS, formatKm, formatLiters, formatMoment, formatMoney } from "../../lib/fleet-log.js";
 
-const ICONS = { fuel: Fuel, trip: KeyRound, reading: Gauge };
+const ICONS = { fuel: Fuel, trip: KeyRound, reading: Gauge, replacement: Gauge };
 const KIND_FILTER = [{ value: "", label: "Todo" }, { value: "fuel", label: "Cargas" }, { value: "trip", label: "Viajes" }, { value: "reading", label: "Lecturas" }];
 const PAGE_SIZE = 10;
 
@@ -50,12 +51,18 @@ function describe(entry) {
   if (entry.kind === "trip") {
     return { main: entry.ended_at ? formatKm(entry.end_odometer_km - entry.odometer_km) : "En uso", side: null, detail: entry.destination };
   }
+  if (entry.kind === "replacement") {
+    return { main: formatKm(entry.new_odometer_km), side: null, detail: `El anterior quedó en ${formatKm(entry.odometer_km)}` };
+  }
   return { main: formatKm(entry.odometer_km), side: null, detail: entry.notes };
 }
 
 // The same data as the road, as a list: every entry with its actions.
 export function LogEntries({ filters, showVehicle = true, onEdit }) {
   const can = useLogPermissions();
+  const { userProfile } = useAuth();
+  const navigate = useNavigate();
+  const canLedger = Boolean(userProfile?.isAdmin || userProfile?.permissions?.includes("ledger.transactions.read"));
   const remove = useRemoveLogEntry();
   const [kind, setKind] = useState("");
   const [deleting, setDeleting] = useState(null);
@@ -98,7 +105,8 @@ export function LogEntries({ filters, showVehicle = true, onEdit }) {
           {rows.map((entry) => {
             const Icon = ICONS[entry.kind];
             const { main, side, detail } = describe(entry);
-            const actions = can.update || can.remove || entry.receipt_file_asset_id;
+            const inLedger = canLedger && Boolean(entry.ledger_account_id);
+            const actions = can.update || can.remove || entry.receipt_file_asset_id || inLedger;
             return (
               <li key={entry.id} className="flex min-h-16 items-center gap-3 py-2.5">
                 <span className="media-placeholder flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"><Icon className="h-4 w-4" aria-hidden="true" /></span>
@@ -108,7 +116,8 @@ export function LogEntries({ filters, showVehicle = true, onEdit }) {
                     {entry.driver_name ? <span className="font-normal text-[hsl(var(--muted-foreground))]"> de {entry.driver_name}</span> : null}
                   </p>
                   <p className="text-xs text-[hsl(var(--muted-foreground))] sm:truncate">
-                    {formatMoment(entry.occurred_at)} en el km {entry.odometer_km.toLocaleString("es-MX")}{detail ? `. ${detail}` : ""}
+                    {formatMoment(entry.occurred_at)}{entry.kind === "replacement" ? "" : ` en el km ${entry.odometer_km.toLocaleString("es-MX")}`}{detail ? `. ${detail}` : ""}
+                    {entry.over_tank ? <span className="text-amber-700 dark:text-amber-400">. Más litros que el tanque</span> : null}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -122,6 +131,7 @@ export function LogEntries({ filters, showVehicle = true, onEdit }) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       {entry.receipt_file_asset_id ? <DropdownMenuItem onSelect={() => setReceipt(entry)}><Receipt />Ver ticket</DropdownMenuItem> : null}
+                      {inLedger ? <DropdownMenuItem onSelect={() => navigate(`/app/m/runly.ledger/accounts/${entry.ledger_account_id}`)}><BookOpen />Ver en Ledger</DropdownMenuItem> : null}
                       {can.update ? <DropdownMenuItem onSelect={() => onEdit(entry)}><Pencil />Corregir</DropdownMenuItem> : null}
                       {can.remove ? <DropdownMenuItem onSelect={() => setDeleting(entry)}><Trash2 />Eliminar</DropdownMenuItem> : null}
                     </DropdownMenuContent>

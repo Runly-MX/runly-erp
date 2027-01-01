@@ -15,6 +15,7 @@ const COPY = {
   fuel: { icon: Fuel, title: "Registrar carga", edit: "Corregir carga", description: "Combustible cargado y odómetro al momento de cargar.", save: "Registrar carga", done: "Carga registrada" },
   trip: { icon: KeyRound, title: "Dar salida", edit: "Corregir viaje", description: "Quién se lleva el vehículo y con qué kilometraje sale.", save: "Dar salida", done: "Salida registrada" },
   reading: { icon: Gauge, title: "Anotar odómetro", edit: "Corregir lectura", description: "Una lectura suelta, sin carga ni viaje.", save: "Anotar odómetro", done: "Odómetro anotado" },
+  replacement: { icon: Gauge, title: "Anotar odómetro", edit: "Corregir cambio de odómetro", description: "Lo que marcaba el odómetro anterior y dónde empieza el nuevo.", save: "Registrar cambio", done: "Cambio de odómetro registrado" },
 };
 
 function initialForm(entry, vehicleId) {
@@ -23,6 +24,8 @@ function initialForm(entry, vehicleId) {
     driver_id: entry?.driver_id ?? null,
     occurred_at: toLocalInput(entry?.occurred_at),
     odometer_km: entry?.odometer_km ?? "",
+    replaced: false,
+    new_odometer_km: entry?.new_odometer_km ?? 0,
     liters: entry?.liters ?? "",
     total_cost: entry?.total_cost ?? 0,
     full_tank: entry?.full_tank ?? true,
@@ -49,7 +52,8 @@ export function LogEntryDialog({ open, onOpenChange, kind, entry = null, vehicle
   const [form, setForm] = useState(() => initialForm(entry, vehicleId));
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState("");
-  const copy = COPY[kind] ?? COPY.fuel;
+  const isReplacement = kind === "replacement" || (kind === "reading" && !entry && form.replaced);
+  const copy = COPY[isReplacement ? "replacement" : kind] ?? COPY.fuel;
   const set = (patch) => setForm((current) => ({ ...current, ...patch }));
   const typed = (key) => (event) => set({ [key]: event.target.value });
 
@@ -82,12 +86,16 @@ export function LogEntryDialog({ open, onOpenChange, kind, entry = null, vehicle
   const pricePerLiter = Number(form.total_cost) > 0 && Number(form.liters) > 0 ? form.total_cost / form.liters : null;
   const tripKm = form.finished && isNumber(form.end_odometer_km) && isNumber(form.odometer_km) ? form.end_odometer_km - form.odometer_km : null;
   const alreadyOut = kind === "trip" && !entry && holder && !form.finished;
+  const capacity = Number(vehicle?.tank_capacity_liters) || 0;
+  // Same 5% tolerance the API uses to mark a load.
+  const overTank = kind === "fuel" && capacity > 0 && Number(form.liters) > capacity * 1.05;
 
   function validate() {
     const next = {};
     if (!form.vehicle_id) next.vehicle_id = "Elige un vehículo.";
     if (!form.occurred_at) next.occurred_at = "Indica la fecha y hora.";
     if (!isNumber(form.odometer_km)) next.odometer_km = "Escribe el odómetro.";
+    if (isReplacement && !(isNumber(form.new_odometer_km) && Number(form.new_odometer_km) >= 0)) next.new_odometer_km = "Escribe en cuánto empieza el odómetro nuevo.";
     if (kind === "fuel" && !(Number(form.liters) > 0)) next.liters = "Escribe los litros cargados.";
     if (kind === "trip" && !form.driver_id) next.driver_id = "Elige quién se lo lleva.";
     if (kind === "trip" && form.finished && !isNumber(form.end_odometer_km)) next.end_odometer_km = "Escribe el odómetro de llegada.";
@@ -100,7 +108,8 @@ export function LogEntryDialog({ open, onOpenChange, kind, entry = null, vehicle
     setFailure("");
     if (!validate()) return;
     const data = {
-      kind, vehicle_id: form.vehicle_id, occurred_at: iso(form.occurred_at), odometer_km: Number(form.odometer_km), notes: form.notes,
+      kind: isReplacement ? "replacement" : kind, vehicle_id: form.vehicle_id, occurred_at: iso(form.occurred_at), odometer_km: Number(form.odometer_km), notes: form.notes,
+      ...(isReplacement ? { new_odometer_km: Number(form.new_odometer_km) } : {}),
       ...(kind === "fuel" ? {
         driver_id: form.driver_id, liters: Number(form.liters), total_cost: Number(form.total_cost) > 0 ? Number(form.total_cost) : null,
         full_tank: form.full_tank, missed_previous: form.missed_previous, station: form.station, receipt_file_asset_id: form.receipt_file_asset_id,
@@ -111,8 +120,9 @@ export function LogEntryDialog({ open, onOpenChange, kind, entry = null, vehicle
       } : {}),
     };
     try {
-      await save.mutateAsync({ id: entry?.id, data });
+      const saved = await save.mutateAsync({ id: entry?.id, data });
       toast.success(entry ? "Registro corregido" : copy.done);
+      if (saved?.data?.ledger_status === "failed") toast.warning("La carga quedó guardada, pero no pasó a Ledger. Revisa la cuenta en Bitácora, botón Ledger.");
       onOpenChange(false);
     } catch (err) {
       setFailure(err?.message || "No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
@@ -128,26 +138,43 @@ export function LogEntryDialog({ open, onOpenChange, kind, entry = null, vehicle
         </DialogHeader>
         <div className="-mx-1 grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2">
           <ComboboxField
-            label="Vehículo" required value={form.vehicle_id} loading={options.isLoading} error={errors.vehicle_id} disabled={Boolean(vehicleId)}
+            label="Vehículo" required value={form.vehicle_id} loading={options.isLoading} error={errors.vehicle_id} disabled={Boolean(vehicleId) || (Boolean(entry) && kind === "replacement")}
             options={vehicles.map((v) => ({ value: v.id, label: [v.plate, v.model].filter(Boolean).join(" ") }))}
-            onChange={(id) => set({ vehicle_id: id, receipt_file_asset_id: null })} placeholder="Buscar vehículo..."
+            onChange={(id) => set({ vehicle_id: id, receipt_file_asset_id: null, ...(form.replaced ? { replaced: false, odometer_km: "" } : {}) })} placeholder="Buscar vehículo..."
             hint={alreadyOut ? `Lo tiene ${holder.driver_name}. Recíbelo antes de darle otra salida.` : undefined}
           />
-          {kind !== "reading" ? (
+          {kind === "fuel" || kind === "trip" ? (
             <ComboboxField
               label="Chofer" required={kind === "trip"} clearable={kind === "fuel"} value={form.driver_id} options={driverOptions} loading={options.isLoading}
               onChange={(id) => set({ driver_id: id })} error={errors.driver_id} placeholder="Buscar chofer..."
             />
           ) : null}
+          {kind === "reading" && !entry && vehicle && vehicle.odometer_km !== null ? (
+            <div className="sm:col-span-2">
+              <SwitchField
+                id="log-replaced" label="Se cambió el odómetro" checked={form.replaced} description="Actívalo si le pusieron un tablero nuevo."
+                onChange={(checked) => set({ replaced: checked, odometer_km: checked ? vehicle.odometer_km : "" })}
+              />
+            </div>
+          ) : null}
           <DateTimeField label={kind === "trip" ? "Salida" : "Fecha y hora"} required value={form.occurred_at} onChange={typed("occurred_at")} error={errors.occurred_at} />
           <NumberField
-            label={kind === "trip" ? "Odómetro de salida" : "Odómetro"} required suffix="km" allowDecimal={false} min={0} value={form.odometer_km}
+            label={isReplacement ? "Última lectura del odómetro anterior" : kind === "trip" ? "Odómetro de salida" : "Odómetro"} required suffix="km" allowDecimal={false} min={0} value={form.odometer_km}
             onChange={typed("odometer_km")} error={errors.odometer_km} hint={vehicle ? lastReading : undefined}
           />
+          {isReplacement ? (
+            <NumberField
+              label="El odómetro nuevo empieza en" required suffix="km" allowDecimal={false} min={0} value={form.new_odometer_km}
+              onChange={typed("new_odometer_km")} error={errors.new_odometer_km}
+            />
+          ) : null}
 
           {kind === "fuel" ? (
             <>
-              <NumberField label="Litros" required suffix="L" min={0} value={form.liters} onChange={typed("liters")} error={errors.liters} />
+              <div>
+                <NumberField label="Litros" required suffix="L" min={0} value={form.liters} onChange={typed("liters")} error={errors.liters} />
+                {overTank ? <p role="status" className="mt-1 text-xs text-amber-700 dark:text-amber-400">Al tanque le caben {capacity.toLocaleString("es-MX")} L. Revisa los litros.</p> : null}
+              </div>
               <CurrencyField label="Importe" value={form.total_cost} onChange={(value) => set({ total_cost: value })} hint={pricePerLiter ? `${formatMoney(pricePerLiter)} por litro` : undefined} />
               <div className="sm:col-span-2">
                 <SwitchField

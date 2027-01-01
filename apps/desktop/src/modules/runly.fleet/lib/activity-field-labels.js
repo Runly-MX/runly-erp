@@ -19,6 +19,7 @@ export const FLEET_VEHICLE_ACTIVITY_FIELD_LABELS = {
   vehicle_type_name: { label: 'Tipo', type: 'text' },
   year: { label: 'Año', type: 'text' },
   color: { label: 'Color', type: 'text' },
+  tank_capacity_liters: { label: 'Capacidad del tanque (L)', type: 'text' },
   status: { label: 'Estado', type: 'select', options: STATUS_OPTIONS },
   driver_name: { label: 'Conductor asignado', type: 'text' },
   economic_group_number: { label: 'Número económico (grupo)', type: 'text' },

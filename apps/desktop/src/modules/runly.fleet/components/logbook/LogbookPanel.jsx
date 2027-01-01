@@ -4,15 +4,16 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, Responsiv
 import {
   Button, ComboboxField, DateRangeFilter, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, ErrorState, Skeleton, cn,
 } from "@runly/ui";
-import { Download, FileSpreadsheet, FileText, LogIn, Route } from "lucide-react";
+import { BookOpen, Download, FileSpreadsheet, FileText, LogIn, Route } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../../../auth/AuthProvider";
 import { runly } from "../../../../lib/runly";
 import { saveBlob } from "../../../runly.attendance/lib/attendanceRequest.js";
 import { ChartTooltip, VIZ_VARS } from "../../../runly.inventory/components/dashboard/dashboard-theme.jsx";
-import { useLogOptions, useLogPermissions, useLogSummary } from "../../hooks/useFleetLog.js";
+import { useLedgerLink, useLogOptions, useLogPermissions, useLogSummary } from "../../hooks/useFleetLog.js";
 import { driverColors, formatDuration, formatKm, formatLiters, formatMoment, formatMoney, formatYield } from "../../lib/fleet-log.js";
 import { FinishTripDialog } from "./FinishTripDialog.jsx";
+import { LedgerLinkDialog } from "./LedgerLinkDialog.jsx";
 import { LogEntries } from "./LogEntries.jsx";
 import { RoadStrip } from "./RoadStrip.jsx";
 
@@ -126,6 +127,9 @@ export function LogbookPanel({ vehicleId = null, initialRange, onEdit }) {
   const [driverId, setDriverId] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [finishing, setFinishing] = useState(null);
+  const [linking, setLinking] = useState(false);
+  const ledger = useLedgerLink(can.update && can.ledger);
+  const canLink = can.update && can.ledger && ledger.data?.available;
 
   const period = { from: range.from || initialRange.from, to: range.to || initialRange.to };
   const unit = vehicleId ?? pickedVehicle;
@@ -184,7 +188,10 @@ export function LogbookPanel({ vehicleId = null, initialRange, onEdit }) {
           {...FILTER_FIELD} clearable value={driverId} onChange={(id) => setDriverId(id || null)} placeholder="Todos los choferes"
           options={(options.data?.drivers ?? []).map((d) => ({ value: d.id, label: d.name }))}
         />
-        <div className="sm:ml-auto max-sm:[&>button]:w-full"><DownloadMenu filters={filters} /></div>
+        <div className="flex gap-2 sm:ml-auto max-sm:flex-col max-sm:[&>button]:w-full">
+          {canLink ? <Button variant="outline" onClick={() => setLinking(true)}><BookOpen className="mr-2 h-4 w-4" />Ledger</Button> : null}
+          <DownloadMenu filters={filters} />
+        </div>
       </div>
 
       {summary.isError ? (
@@ -256,6 +263,7 @@ export function LogbookPanel({ vehicleId = null, initialRange, onEdit }) {
       )}
 
       <LogEntries filters={filters} showVehicle={!unit} onEdit={onEdit} />
+      {canLink ? <LedgerLinkDialog open={linking} onOpenChange={setLinking} link={ledger.data} /> : null}
       <FinishTripDialog trip={finishing} onOpenChange={(next) => { if (!next) setFinishing(null); }} />
     </div>
   );

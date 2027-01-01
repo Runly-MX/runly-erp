@@ -24,6 +24,7 @@ export const NEW_ACTIONS = Object.freeze([
 export const EXISTING_STAGED = Object.freeze([
   "calendar.event.create", "calendar.event.update", "notes.note.create", "notes.note.rename_move", "notes.note.append",
   "fleet.vehicle.create", "fleet.vehicle.update", "fleet.insurance.create", "fleet.insurance.update", "projects.time.log",
+  "fleet.log.fuel", "fleet.log.trip_start", "fleet.log.trip_finish", "fleet.log.reading", // logbook: panel with confirmation; OFF in the Home until enabled
   "purchases.receipt.create", // lab-verified in the Purchases lab (partial + complete, no effect before confirm, duplicate refused); still OFF until enabled
 ]);
 // Read modules beyond the published pilot (DEFAULT_READ_MODULES): verified in the enterprise lab, enabled only by naming them in MIRAI_READ_MODULES.

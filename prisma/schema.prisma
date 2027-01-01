@@ -2415,6 +2415,7 @@ model FleetVehicle {
   economicGroupNumber      String?   @map("economic_group_number")
   economicIndividualNumber String?   @map("economic_individual_number")
   color                    String?
+  tankCapacityLiters       Decimal?  @db.Decimal(7, 2) @map("tank_capacity_liters")
   status                   String    @default("active")
   driverId                 String?   @db.Uuid @map("driver_id")
   photoAssetId             String?   @db.Uuid @map("photo_asset_id")
@@ -2591,6 +2592,8 @@ model FleetLogEntry {
   totalCost           Decimal?  @db.Decimal(12, 2) @map("total_cost")
   station             String?
   receiptFileAssetId  String?   @db.Uuid @map("receipt_file_asset_id")
+  newOdometerKm       Int?      @map("new_odometer_km")
+  ledgerTransactionId String?   @db.Uuid @map("ledger_transaction_id")
   notes               String?
   createdByProfileId  String?   @db.Uuid @map("created_by_profile_id")
   enabled             Boolean   @default(true)

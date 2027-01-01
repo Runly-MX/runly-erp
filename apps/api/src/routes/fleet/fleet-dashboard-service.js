@@ -1,8 +1,8 @@
 // Aggregates for the Flota landing page: status mix, insurance and licence
 // expirations, upcoming maintenance, spend and a ranked list of rule-based
 // insights ("alertas inteligentes"). Pure reads, scoped to one company.
-import { createFleetLogService } from "./log-service.js";
-import { fuelStretches } from "./log-stats.js";
+import { TANK_TOLERANCE, createFleetLogService } from "./log-service.js";
+import { fuelStretches, withTotalKm } from "./log-stats.js";
 import { isTableNotFoundError } from "./service-helpers.js";
 
 const SOON_DAYS = 30;
@@ -55,6 +55,14 @@ export function buildInsights(d) {
       title: plural(kmDue.length, "servicio pendiente por kilometraje", "servicios pendientes por kilometraje"),
       detail: kmDue.slice(0, 3).map((m) => (m.kmLeft < 0 ? `${m.plate} (pasado por ${money(-m.kmLeft)} km)` : `${m.plate} (faltan ${money(m.kmLeft)} km)`)).join(", "),
       href: vehicleHref(kmDue[0].vehicleId),
+    });
+  }
+  if (d.overTank?.length) {
+    out.push({
+      id: "over-tank", severity: "warning", icon: "Fuel",
+      title: `${plural(d.overTank.length, "carga supera", "cargas superan")} la capacidad del tanque`,
+      detail: `En los últimos 30 días: ${d.overTank.slice(0, 3).map((e) => `${e.plate} (${e.liters} L)`).join(", ")}. Revisa los litros o el ticket.`,
+      href: "/app/m/runly.fleet/logbook",
     });
   }
   for (const v of d.highConsumption ?? []) {
@@ -153,31 +161,31 @@ export function createFleetDashboardService({ prisma }) {
   // From the logbook: services whose next odometer is near or past, and units
   // whose latest measured consumption is well below their own average.
   async function logbookAlerts(companyId) {
-    const [odometers, services, fuel] = await Promise.all([
-      createFleetLogService({ prisma }).currentOdometers(companyId),
+    const log = createFleetLogService({ prisma });
+    const [odometers, services, replacements, fuel] = await Promise.all([
+      log.currentOdometers(companyId),
+      log.nextServices(companyId),
+      log.replacementsOf(companyId),
       prisma.$queryRaw`
-        SELECT DISTINCT ON (r.vehicle_id) r.vehicle_id::text AS "vehicleId", fv.plate, r.next_service_odometer AS "nextKm"
-        FROM fleet_report r
-        JOIN fleet_vehicle fv ON fv.id = r.vehicle_id AND fv.company_id = r.company_id AND fv.enabled = true AND fv.status <> 'retired'
-        WHERE r.company_id = ${companyId}::uuid AND r.enabled = true AND r.next_service_odometer IS NOT NULL
-        ORDER BY r.vehicle_id, r.report_date DESC, r.created_at DESC`,
-      prisma.$queryRaw`
-        SELECT e.id::text, e.vehicle_id::text, fv.plate, e.occurred_at, e.odometer_km, e.liters::float8 AS liters, e.full_tank, e.missed_previous
+        SELECT e.id::text, e.vehicle_id::text, fv.plate, e.occurred_at, e.odometer_km, e.liters::float8 AS liters, e.full_tank, e.missed_previous,
+               (e.liters > fv.tank_capacity_liters * ${TANK_TOLERANCE}::numeric AND e.occurred_at >= now() - interval '30 days') AS over_tank
         FROM fleet_log_entry e
         JOIN fleet_vehicle fv ON fv.id = e.vehicle_id AND fv.company_id = e.company_id AND fv.enabled = true AND fv.status <> 'retired'
         WHERE e.company_id = ${companyId}::uuid AND e.enabled AND e.kind = 'fuel' AND e.occurred_at >= now() - interval '12 months'`,
     ]);
-    const kmOf = new Map(odometers.map((o) => [o.vehicle_id, o.odometer_km]));
+    const kmOf = new Map(odometers.map((o) => [o.vehicle_id, o.total_km]));
+    const replacedOf = Map.groupBy(replacements, (r) => r.vehicle_id);
     return {
       serviceKmDue: services
         .filter((r) => kmOf.has(r.vehicleId))
-        .map((r) => ({ ...r, kmLeft: r.nextKm - kmOf.get(r.vehicleId) }))
+        .map((r) => ({ ...r, kmLeft: r.nextTotalKm - kmOf.get(r.vehicleId) }))
         .filter((r) => r.kmLeft <= SERVICE_SOON_KM)
         .sort((a, b) => a.kmLeft - b.kmLeft),
       highConsumption: [...Map.groupBy(fuel, (e) => e.vehicle_id)]
-        .map(([vehicleId, loads]) => ({ vehicleId, plate: loads[0].plate, ...fuelStretches(loads).at(-1) }))
+        .map(([vehicleId, loads]) => ({ vehicleId, plate: loads[0].plate, ...fuelStretches(withTotalKm(loads, replacedOf.get(vehicleId) ?? [])).at(-1) }))
         .filter((v) => v.high)
         .slice(0, 3),
+      overTank: fuel.filter((e) => e.over_tank).map((e) => ({ plate: e.plate, liters: e.liters })),
     };
   }
 
@@ -290,7 +298,7 @@ export function createFleetDashboardService({ prisma }) {
         FROM fleet_report WHERE company_id = ${companyId}::uuid AND enabled = true`, [{ drafts: 0, openRepairs: 0 }]),
     ]);
 
-    const logbook = await safe(logbookAlerts(companyId), { serviceKmDue: [], highConsumption: [] });
+    const logbook = await safe(logbookAlerts(companyId), { serviceKmDue: [], highConsumption: [], overTank: [] });
 
     const byStatus = Object.fromEntries(statusRows.map((r) => [r.status, r.count]));
     const vehiclesTotal = statusRows.reduce((sum, r) => sum + r.count, 0);

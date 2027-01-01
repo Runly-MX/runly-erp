@@ -3,8 +3,9 @@ import { resolveCompanyBranding } from "../../services/pdf-branding-service.js";
 import { MAX_EXPORT_ROWS } from "./export-request.js";
 import { FleetServiceError } from "./fleet-service.js";
 import { buildLogExcelBuffer, buildLogPdfBuffer } from "./log-export.js";
+import { createFleetLedgerBridge } from "./log-ledger-bridge.js";
 import { createFleetLogService } from "./log-service.js";
-import { finishTripSchema, logEntrySchema, logQuerySchema } from "./validators.js";
+import { finishTripSchema, logEntrySchema, logLedgerSchema, logQuerySchema } from "./validators.js";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -17,7 +18,8 @@ function parse(schema, value) {
 
 export function createFleetLogRouter({ prisma, requirePermission }) {
   const app = new Hono();
-  const service = createFleetLogService({ prisma });
+  const ledger = createFleetLedgerBridge({ prisma });
+  const service = createFleetLogService({ prisma, ledger });
 
   const handle = (fallback, run) => async (c) => {
     try {
@@ -62,6 +64,22 @@ export function createFleetLogRouter({ prisma, requirePermission }) {
       },
     });
   }));
+
+  // Sending fuel loads to Ledger: fleet rights plus the Ledger ones.
+  const post = [requirePermission("fleet.log.update"), requirePermission("ledger.transactions.create")];
+
+  app.get("/fleet/log/ledger", requirePermission("fleet.log.update"), requirePermission("ledger.accounts.read"), handle("No se pudo cargar la conexión con Ledger.", async (_c, context) => ({
+    data: await ledger.getStatus(context),
+  })));
+
+  app.put("/fleet/log/ledger", ...post, handle("No se pudo guardar la conexión con Ledger.", async (c, context) => {
+    await ledger.setConfig({ ...context, ...(await body(c, logLedgerSchema)) });
+    return { data: { ok: true } };
+  }));
+
+  app.post("/fleet/log/ledger/sync", ...post, handle("No se pudieron pasar las cargas a Ledger.", async (_c, { companyId }) => ({
+    data: await ledger.syncPending({ companyId }),
+  })));
 
   app.get("/fleet/log/:id", requirePermission("fleet.log.read"), handle("No se pudo abrir el registro.", async (_c, context) => ({
     data: await service.getEntry(context),

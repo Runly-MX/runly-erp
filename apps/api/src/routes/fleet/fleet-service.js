@@ -58,6 +58,7 @@ function normalizeVehiclePayload(data = {}) {
         ? undefined
         : String(data.model_name).trim(),
     color: normalizeOptionalString(data.color),
+    tank_capacity_liters: normalizeOptionalNumber(data.tank_capacity_liters),
     notes: normalizeOptionalString(data.notes),
     economic_group_number: normalizeEconomicNumberPart(
       data.economic_group_number,
@@ -114,6 +115,11 @@ function normalizeRecordId(id, notFoundMessage) {
   return value.toLowerCase();
 }
 
+// A DECIMAL column would reach JSON as a string.
+function withTankNumber(row) {
+  return row?.tank_capacity_liters == null ? row : { ...row, tank_capacity_liters: Number(row.tank_capacity_liters) };
+}
+
 // Payload of every fleet.vehicle.* event. Keep in sync with VEHICLE_FIELDS in
 // packages/module-engine/src/event-catalog.js (the fleet has no odometer column).
 export function vehicleEventPayload(row) {
@@ -125,6 +131,7 @@ export function vehicleEventPayload(row) {
     model: row.vehicle_model_name ?? row.model_name ?? null,
     year: row.year ?? null,
     color: row.color ?? null,
+    tankCapacityLiters: row.tank_capacity_liters == null ? null : Number(row.tank_capacity_liters),
   };
 }
 
@@ -190,6 +197,7 @@ export function createFleetService({ prisma, activityBridge }) {
       vehicle_type_name: row.vehicle_type_name ?? null,
       year: row.year ?? null,
       color: row.color ?? null,
+      tank_capacity_liters: row.tank_capacity_liters != null ? Number(row.tank_capacity_liters) : null,
       status: row.status ?? null,
       driver_name: row.driver_name ?? null,
       economic_group_number: row.economic_group_number ?? null,
@@ -409,7 +417,7 @@ export function createFleetService({ prisma, activityBridge }) {
 
     const { counts, total } = groupedCounts(totalRows, normalizedStatus);
     return {
-      data: rows,
+      data: rows.map(withTankNumber),
       counts,
       pagination: { page: pagination.page, pageSize: pagination.pageSize, total },
     };
@@ -519,7 +527,7 @@ export function createFleetService({ prisma, activityBridge }) {
     });
 
     if (!row) throw new FleetServiceError("Vehiculo no encontrado.", 404);
-    return row;
+    return withTankNumber(row);
   }
 
   async function createVehicle({ companyId, data, actorId }) {
@@ -536,6 +544,7 @@ export function createFleetService({ prisma, activityBridge }) {
             model_name,
             year,
             color,
+            tank_capacity_liters,
             status,
             driver_id,
             notes,
@@ -559,6 +568,7 @@ export function createFleetService({ prisma, activityBridge }) {
             ${payload.model_name ?? null},
             ${payload.year ?? null},
             ${payload.color ?? null},
+            ${payload.tank_capacity_liters ?? null}::numeric,
             ${payload.status ?? "active"},
             ${payload.driver_id ?? null},
             ${payload.notes ?? null},
@@ -591,7 +601,7 @@ export function createFleetService({ prisma, activityBridge }) {
       });
       if (row?.id) await publishDomainEvent(prisma, { companyId: safeCompanyId, event: "fleet.vehicle.created", payload: vehicleEventPayload(row) });
 
-      return row;
+      return withTankNumber(row);
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new FleetServiceError(
@@ -615,6 +625,8 @@ export function createFleetService({ prisma, activityBridge }) {
     const hasYear = hasOwn(payload, "year") && payload.year !== undefined;
     const hasStatus = hasOwn(payload, "status") && payload.status !== undefined;
     const hasColor = hasOwn(payload, "color") && payload.color !== undefined;
+    const hasTankCapacity =
+      hasOwn(payload, "tank_capacity_liters") && payload.tank_capacity_liters !== undefined;
     const hasDriverId =
       hasOwn(payload, "driver_id") && payload.driver_id !== undefined;
     const hasNotes = hasOwn(payload, "notes") && payload.notes !== undefined;
@@ -661,6 +673,7 @@ export function createFleetService({ prisma, activityBridge }) {
       hasYear ||
       hasStatus ||
       hasColor ||
+      hasTankCapacity ||
       hasDriverId ||
       hasNotes ||
       hasEconomicGroupNumber ||
@@ -695,6 +708,7 @@ export function createFleetService({ prisma, activityBridge }) {
               year = CASE WHEN ${hasYear} THEN ${payload.year ?? null} ELSE year END,
               status = CASE WHEN ${hasStatus} THEN ${payload.status ?? null} ELSE status END,
               color = CASE WHEN ${hasColor} THEN ${payload.color ?? null} ELSE color END,
+              tank_capacity_liters = CASE WHEN ${hasTankCapacity} THEN ${payload.tank_capacity_liters ?? null}::numeric ELSE tank_capacity_liters END,
               driver_id = CASE WHEN ${hasDriverId} THEN ${payload.driver_id ?? null} ELSE driver_id END,
               notes = CASE WHEN ${hasNotes} THEN ${payload.notes ?? null} ELSE notes END,
               economic_group_number = CASE WHEN ${hasEconomicGroupNumber} THEN ${payload.economic_group_number ?? null} ELSE economic_group_number END,
@@ -737,7 +751,7 @@ export function createFleetService({ prisma, activityBridge }) {
       });
       await publishDomainEvent(prisma, { companyId: safeCompanyId, event: "fleet.vehicle.updated", payload: vehicleEventPayload({ ...updated, ...(after ?? {}), id: updated.id }) });
 
-      return updated;
+      return withTankNumber(updated);
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new FleetServiceError(

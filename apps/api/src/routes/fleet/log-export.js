@@ -5,12 +5,13 @@ import { drawPdfFooter, drawPdfHeader, normalizeHexColor, resolvePdfDocumentCtor
 import { applyAutoFilter, applyHeaderStyle, applyWorkbookIdentity } from "./fleet-export-service.js";
 import { FleetServiceError } from "./fleet-service.js";
 
-const KIND_LABELS = { fuel: "Carga", trip: "Viaje", reading: "Lectura" };
+const KIND_LABELS = { fuel: "Carga", trip: "Viaje", reading: "Lectura", replacement: "Cambio de odómetro" };
 const isBlank = (value) => value === null || value === undefined;
 const number = (value, digits = 0) => (isBlank(value) ? "" : Number(value).toLocaleString("es-MX", { minimumFractionDigits: digits, maximumFractionDigits: digits }));
 const money = (value) => (isBlank(value) ? "" : `$${number(value, 2)}`);
 const round = (value, digits) => (isBlank(value) ? null : Number(Number(value).toFixed(digits)));
 const dayEs = (iso) => iso.split("-").reverse().join("/");
+const newOdometer = (e) => (e.kind === "replacement" ? `Nuevo odómetro: ${number(e.new_odometer_km)} km` : null);
 const driversOf = ({ summary, filters }) => summary.drivers.filter((d) => !filters.driver_id || d.driverId === filters.driver_id);
 
 function moment(value) {
@@ -35,7 +36,7 @@ export async function buildLogExcelBuffer(report) {
   };
 
   addSheet("Por vehículo", [
-    ["Matrícula", "plate", 14], ["Odómetro inicial", "fromKm", 16, "#,##0"], ["Odómetro final", "toKm", 16, "#,##0"],
+    ["Matrícula", "plate", 14], ["Odómetro inicial", "fromOdometer", 16, "#,##0"], ["Odómetro final", "toOdometer", 16, "#,##0"],
     ["Km recorridos", "km", 14, "#,##0"], ["Km sin viaje", "untrackedKm", 14, "#,##0"], ["Viajes", "trips", 9],
     ["Cargas", "fuelLoads", 9], ["Litros", "liters", 11, "#,##0.00"], ["Gasto", "cost", 13, '"$"#,##0.00'],
     ["Km por litro", "kmPerLiter", 12, "0.00"], ["Costo por km", "costPerKm", 13, '"$"0.00'],
@@ -47,7 +48,7 @@ export async function buildLogExcelBuffer(report) {
   ], driversOf(report).map((d) => ({ ...d, liters: round(d.liters, 3), cost: round(d.cost, 2), hours: round(d.minutes / 60, 1) })));
 
   const log = addSheet("Registros", [
-    ["Fecha", "at", 18], ["Matrícula", "plate", 14], ["Tipo", "kindLabel", 10], ["Chofer", "driver_name", 28],
+    ["Fecha", "at", 18], ["Matrícula", "plate", 14], ["Tipo", "kindLabel", 20], ["Chofer", "driver_name", 28],
     ["Odómetro", "odometer_km", 12, "#,##0"], ["Llegada", "endAt", 18], ["Odómetro llegada", "end_odometer_km", 17, "#,##0"],
     ["Km del viaje", "tripKm", 13, "#,##0"], ["Destino", "destination", 30], ["Litros", "liters", 10, "#,##0.00"],
     ["Importe", "total_cost", 13, '"$"#,##0.00'], ["Tanque lleno", "full", 13], ["Estación", "station", 22],
@@ -57,6 +58,7 @@ export async function buildLogExcelBuffer(report) {
     at: moment(e.occurred_at),
     endAt: moment(e.ended_at),
     kindLabel: KIND_LABELS[e.kind],
+    destination: newOdometer(e) ?? e.destination,
     tripKm: e.ended_at ? e.end_odometer_km - e.odometer_km : null,
     full: e.kind === "fuel" ? (e.full_tank ? "Sí" : "No") : "",
     receipt: e.receipt_file_asset_id ? "Sí" : "",
@@ -145,8 +147,8 @@ export async function buildLogPdfBuffer(report) {
 
   table("Por vehículo", [
     ["Matrícula", 1.3, "left", (v) => v.plate],
-    ["Inicial", 1, "right", (v) => number(v.fromKm)],
-    ["Final", 1, "right", (v) => number(v.toKm)],
+    ["Inicial", 1, "right", (v) => number(v.fromOdometer)],
+    ["Final", 1, "right", (v) => number(v.toOdometer)],
     ["Km", 1, "right", (v) => number(v.km)],
     ["Sin viaje", 1, "right", (v) => number(v.untrackedKm)],
     ["Viajes", 0.8, "right", (v) => v.trips],
@@ -166,14 +168,14 @@ export async function buildLogPdfBuffer(report) {
   table("Registros", [
     ["Fecha", 1.5, "left", (e) => moment(e.occurred_at)],
     ["Matrícula", 1.1, "left", (e) => e.plate],
-    ["Tipo", 0.8, "left", (e) => KIND_LABELS[e.kind]],
+    ["Tipo", 1.5, "left", (e) => KIND_LABELS[e.kind]],
     ["Chofer", 2, "left", (e) => e.driver_name],
     ["Odómetro", 1, "right", (e) => number(e.odometer_km)],
     ["Llegada", 1.5, "left", (e) => (e.kind === "trip" ? moment(e.ended_at) || "En uso" : "")],
     ["Km", 0.8, "right", (e) => (e.ended_at ? number(e.end_odometer_km - e.odometer_km) : "")],
     ["Litros", 0.8, "right", (e) => number(e.liters, 1)],
     ["Importe", 1.1, "right", (e) => money(e.total_cost)],
-    ["Destino o estación", 2, "left", (e) => e.destination ?? e.station],
+    ["Destino o estación", 2, "left", (e) => newOdometer(e) ?? e.destination ?? e.station],
   ], entries, "Sin registros en el periodo.");
   if (totalEntries > entries.length) {
     breakPage(16);

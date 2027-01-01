@@ -2860,6 +2860,12 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
           request(`/fleet/log/${encodeURIComponent(id)}`, { method: "DELETE", headers: withAuthHeaders(token) }),
         export: (params, token) =>
           requestBlob(`/fleet/log/export${toQueryString(params)}`, { headers: withAuthHeaders(token) }),
+        ledger: (token) =>
+          request("/fleet/log/ledger", { headers: withAuthHeaders(token) }),
+        saveLedger: (data, token) =>
+          request("/fleet/log/ledger", { method: "PUT", headers: withAuthHeaders(token), body: JSON.stringify(data) }),
+        syncLedger: (token) =>
+          request("/fleet/log/ledger/sync", { method: "POST", headers: withAuthHeaders(token) }),
       },
     },
     purchases: (() => {

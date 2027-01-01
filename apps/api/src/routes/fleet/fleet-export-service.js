@@ -151,6 +151,7 @@ export async function buildVehiclesExcelBuffer({ rows, companyName = "" }) {
     { header: "Tipo", key: "vehicle_type_name", width: 18 },
     { header: "Año", key: "vehicle_model_year", width: 8 },
     { header: "Color", key: "color", width: 14 },
+    { header: "Capacidad del tanque (L)", key: "tank_capacity_liters", width: 24 },
     { header: "Estado", key: "status_label", width: 18 },
     { header: "Póliza", key: "insurance_status_label", width: 14 },
     { header: "Chofer", key: "driver_name", width: 24 },
@@ -184,6 +185,7 @@ export async function buildVehiclesExcelBuffer({ rows, companyName = "" }) {
       vehicle_model_year:
         r.vehicle_model_year != null ? Number(r.vehicle_model_year) : "",
       color: r.color ?? "",
+      tank_capacity_liters: r.tank_capacity_liters != null ? Number(r.tank_capacity_liters) : "",
       status_label: STATUS_VEHICLE[r.status] ?? r.status ?? "",
       insurance_status_label:
         STATUS_INSURANCE[r.insurance_status] ?? r.insurance_status ?? "Sin póliza",

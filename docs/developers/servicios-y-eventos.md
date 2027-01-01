@@ -323,9 +323,9 @@ Desde un evento solo funcionan los servicios que no necesitan a una persona: not
 | `calendar.event.cancelled` | `{ id, title, startAt, endAt, location, sourceModule, sourceEntityId }` |
 | `files.file.created` | `{ id, name, mimeType, sizeBytes }` (solo archivos subidos a Archivos, no adjuntos de registros) |
 | `files.file.deleted` | `{ id, name, mimeType, sizeBytes }` (solo archivos de Archivos) |
-| `fleet.vehicle.created` | `{ id, plate, status, brand, model, year, color }` |
-| `fleet.vehicle.updated` | `{ id, plate, status, brand, model, year, color }` |
-| `fleet.vehicle.deactivated` | `{ id, plate, status, brand, model, year, color }` |
+| `fleet.vehicle.created` | `{ id, plate, status, brand, model, year, color, tankCapacityLiters }` |
+| `fleet.vehicle.updated` | `{ id, plate, status, brand, model, year, color, tankCapacityLiters }` |
+| `fleet.vehicle.deactivated` | `{ id, plate, status, brand, model, year, color, tankCapacityLiters }` |
 | `hr.employee.created` | `{ id, firstName, lastName, employeeCode, workEmail, jobTitle, department, status }` |
 | `hr.employee.updated` | `{ id, firstName, lastName, employeeCode, workEmail, jobTitle, department, status }` |
 | `hr.employee.deactivated` | `{ id, firstName, lastName, employeeCode, workEmail, jobTitle, department, status }` |

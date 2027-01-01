@@ -8,7 +8,11 @@
 // separate brand/model/driver filter in the service, so those are folded
 // into the same `search` string rather than invented here.
 import { z } from "zod";
+import { formatLocalDateTime, toLocalIso } from "@runly/core";
+import { normalizeSearchText, tokenizeSearch } from "../../lib/search-tokens.js";
 import { createPublicLookup } from "../../services/ai/public-lookup.js";
+import { createFleetLogService } from "./log-service.js";
+import { logQuerySchema } from "./validators.js";
 
 const LIST_MAX = 30;
 const VEHICLE_STATUS_LABEL = { active: "activo", maintenance: "en mantenimiento", inactive: "inactivo", retired: "retirado" };
@@ -29,7 +33,35 @@ function toVehicleSearchRow(row) {
   };
 }
 
-export function createFleetMiraiQueries({ prisma, fleetService, driverService, publicLookup = createPublicLookup({ env: process.env }) }) {
+// Every token of `text` appears in the joined parts, ignoring accents and case.
+export function matchesText(text, ...parts) {
+  const haystack = normalizeSearchText(parts.filter(Boolean).join(" "));
+  const tokens = tokenizeSearch(text);
+  return tokens.length > 0 && tokens.every((token) => haystack.includes(token));
+}
+
+// One vehicle of logService.getOptions by id, or by plate / model text: exact plate first.
+export function pickVehicle(vehicles, { vehicleId, vehicle }) {
+  if (vehicleId) {
+    const row = vehicles.find((v) => v.id === vehicleId);
+    return row ? { vehicle: row } : { error: "No encontre ese vehiculo, o no pertenece a esta empresa. Usa fleet_vehicles_in_use para obtener su vehicleId." };
+  }
+  if (!vehicle) return { error: "Indica el vehicleId o la matricula o modelo del vehiculo." };
+  const wanted = normalizeSearchText(vehicle).trim();
+  const exact = vehicles.filter((v) => normalizeSearchText(v.plate) === wanted);
+  const matches = exact.length ? exact : vehicles.filter((v) => matchesText(vehicle, v.plate, v.model));
+  if (matches.length === 1) return { vehicle: matches[0] };
+  if (!matches.length) return { error: `No encontre ningun vehiculo que coincida con "${vehicle}".` };
+  return { error: `Hay varios vehiculos que coinciden con "${vehicle}": ${matches.map((v) => v.plate).join(", ")}.` };
+}
+
+const round = (value, digits = 2) => (value === null || value === undefined ? null : Number(Number(value).toFixed(digits)));
+const consumption = (row) => ({
+  litros: round(row.liters), gasto: round(row.cost), kmPorLitro: round(row.kmPerLiter), costoPorKm: round(row.costPerKm),
+  kmSinViaje: row.untrackedKm, cargas: row.fuelLoads, viajes: row.trips,
+});
+
+export function createFleetMiraiQueries({ prisma, fleetService, driverService, publicLookup = createPublicLookup({ env: process.env }), logService = createFleetLogService({ prisma }) }) {
   const fleet_vehicles_search = {
     name: "fleet_vehicles_search",
     permission: "fleet.vehicles.read",
@@ -193,5 +225,88 @@ export function createFleetMiraiQueries({ prisma, fleetService, driverService, p
     },
   };
 
-  return [fleet_vehicles_search, fleet_vehicle_detail, fleet_summary, fleet_drivers_search, fleet_public_vehicle_info];
+  const fleet_vehicles_in_use = {
+    name: "fleet_vehicles_in_use",
+    permission: "fleet.log.read",
+    definition: {
+      description: "Bitacora: quien trae cada vehiculo ahora y su odometro. Responde \"quien trae/tiene la Hilux\", \"que vehiculos estan fuera\" (onlyInUse) y \"cuantos kilometros tiene X\". Devuelve hasta 30 con vehicleId, tripId y el total real.",
+      parameters: {
+        type: "object",
+        properties: {
+          search: { type: "string", description: "Matricula, modelo o nombre del chofer." },
+          onlyInUse: { type: "boolean", description: "Solo los que estan fuera." },
+        },
+      },
+    },
+    async run(args, actx) {
+      const { vehicles, drivers } = await logService.getOptions({ companyId: actx.companyId });
+      const nameOf = new Map(drivers.map((d) => [d.id, d.name]));
+      const search = String(args?.search ?? "").trim();
+      const rows = vehicles.filter((v) =>
+        (!args?.onlyInUse || v.open_trip) && (!search || matchesText(search, v.plate, v.model, v.open_trip?.driver_name, nameOf.get(v.driver_id))));
+      return {
+        total: rows.length,
+        enUso: rows.filter((v) => v.open_trip).length,
+        vehiculos: rows.slice(0, LIST_MAX).map((v) => ({
+          vehicleId: v.id,
+          placa: v.plate,
+          modelo: v.model ?? null,
+          odometroKm: v.odometer_km,
+          ultimaLectura: v.odometer_day,
+          loTrae: v.open_trip?.driver_name ?? null,
+          desde: v.open_trip ? formatLocalDateTime(v.open_trip.occurred_at) : null,
+          destino: v.open_trip?.destination ?? null,
+          tripId: v.open_trip?.id ?? null,
+        })),
+      };
+    },
+  };
+
+  const fleet_log_summary = {
+    name: "fleet_log_summary",
+    permission: "fleet.log.read",
+    definition: {
+      description: "Bitacora de un periodo (por defecto los ultimos 30 dias): kilometros, litros, gasto en combustible, km por litro, costo por km, km sin viaje, cargas y viajes; total, por vehiculo y por chofer. Cifras exactas.",
+      parameters: {
+        type: "object",
+        properties: {
+          from: { type: "string", description: "YYYY-MM-DD" },
+          to: { type: "string", description: "YYYY-MM-DD" },
+          vehicleId: { type: "string" },
+          plate: { type: "string", description: "Matricula o modelo, si no se tiene el vehicleId." },
+        },
+      },
+    },
+    async run(args, actx) {
+      let vehicleId = args?.vehicleId || undefined;
+      if (!vehicleId && args?.plate) {
+        const { vehicles } = await logService.getOptions({ companyId: actx.companyId });
+        const found = pickVehicle(vehicles, { vehicle: String(args.plate) });
+        if (found.error) return { error: found.error };
+        vehicleId = found.vehicle.id;
+      }
+      const parsed = logQuerySchema.safeParse({
+        from: args?.from || toLocalIso(new Date(Date.now() - 29 * 86_400_000)),
+        to: args?.to || toLocalIso(),
+        vehicle_id: vehicleId,
+      });
+      if (!parsed.success) return { error: "Periodo o vehiculo invalido: usa fechas YYYY-MM-DD de hasta dos años." };
+      const { totals, vehicles, drivers } = await logService.getSummary({ companyId: actx.companyId, filters: parsed.data });
+      return {
+        desde: parsed.data.from,
+        hasta: parsed.data.to,
+        totales: { km: totals.km, ...consumption(totals) },
+        totalVehiculos: vehicles.length,
+        vehiculos: vehicles.slice(0, LIST_MAX).map((v) => ({
+          vehicleId: v.vehicleId, placa: v.plate, km: v.km, odometroInicial: v.fromOdometer, odometroFinal: v.toOdometer, ...consumption(v),
+        })),
+        totalChoferes: drivers.length,
+        choferes: drivers.slice(0, LIST_MAX).map((d) => ({
+          driverId: d.driverId, nombre: d.name, viajes: d.trips, km: d.km, horas: round(d.minutes / 60, 1), litros: round(d.liters), gasto: round(d.cost),
+        })),
+      };
+    },
+  };
+
+  return [fleet_vehicles_search, fleet_vehicle_detail, fleet_summary, fleet_drivers_search, fleet_public_vehicle_info, fleet_vehicles_in_use, fleet_log_summary];
 }

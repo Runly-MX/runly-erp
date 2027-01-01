@@ -25,6 +25,7 @@ const VEHICLE_FIELDS = [
   field('model', 'Modelo', 'text', 'Modelo del vehículo.', 'NP300'),
   field('year', 'Año', 'number', 'Año del modelo.', '2022'),
   field('color', 'Color', 'text', 'Color del vehículo.', 'Blanco'),
+  field('tankCapacityLiters', 'Capacidad del tanque (L)', 'number', 'Litros que caben en el tanque.', '60'),
 ]
 const PURCHASE_FIELDS = [
   field('economicMode', 'Modalidad económica', 'text', 'FINANCIAL o DOCUMENTARY. Los importes documentales son desconocidos (null).', 'DOCUMENTARY'),

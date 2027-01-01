@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findConflict, fuelStretches, roadPieces, summarizeDrivers, summarizeVehicle } from "../log-stats.js";
+import { dialKm, findConflict, fuelStretches, laterThan, odometerDials, roadPieces, summarizeDrivers, summarizeVehicle, withTotalKm } from "../log-stats.js";
 
 const day = (n) => new Date(Date.UTC(2026, 11, n, 12));
 const fuel = (id, km, liters, extra = {}) => ({ id, kind: "fuel", occurred_at: day(Number(id)), odometer_km: km, liters, full_tank: true, missed_previous: false, total_cost: liters * 24, driver_id: null, ...extra });
@@ -53,8 +53,8 @@ test("the odometer never goes down, in either direction of time", () => {
   assert.equal(findConflict(others, fuel("15", 2100, 40)).reason, "above");
   assert.equal(findConflict(others, fuel("21", 1999, 40)).other.km, 2000);
   const now = [fuel("15", 1500, 40)];
-  assert.equal(findConflict(now, fuel("15", 900, 40), { isNew: true }).reason, "below");
-  assert.equal(findConflict(now, fuel("15", 1600, 40), { isNew: true }), null);
+  assert.equal(findConflict(now, fuel("15", 900, 40)).reason, "below");
+  assert.equal(findConflict(now, fuel("15", 1600, 40)), null);
 });
 
 test("a vehicle cannot make two trips at the same time, but one may start when the other ends", () => {
@@ -63,4 +63,45 @@ test("a vehicle cannot make two trips at the same time, but one may start when t
   assert.equal(findConflict([first], next(2, 200)).reason, "overlap");
   assert.equal(findConflict([first], next(3, 200)), null);
   assert.equal(findConflict([{ ...first, ended_at: null, end_odometer_km: null }], next(5, 300)).reason, "overlap");
+});
+
+const swap = (id, old, fresh) => ({ id, kind: "replacement", occurred_at: day(Number(id)), odometer_km: old, new_odometer_km: fresh });
+
+test("a replaced odometer starts over and the vehicle keeps its total", () => {
+  const replaced = swap("12", 120000, 0);
+  const loads = [fuel("10", 119500, 40), replaced, fuel("14", 100, 50)];
+  const totals = withTotalKm(loads, [replaced]);
+  assert.deepEqual(totals.map((e) => e.odometer_km), [119500, 120000, 120100]);
+  assert.equal(fuelStretches(totals.filter((e) => e.kind === "fuel"))[0].km, 600);
+  const dials = odometerDials([replaced, swap("20", 500, 10)]);
+  assert.deepEqual(dials.map((d) => d.fromKm), [0, 120000, 120500]);
+  assert.deepEqual([119500, 120100, 120500, 120600].map((t) => dialKm(dials, t)), [119500, 100, 10, 110]);
+  assert.equal(dialKm(dials, 120000, { closing: true }), 120000);
+});
+
+test("after a replacement lower readings are valid, but still cannot go down", () => {
+  const others = [fuel("10", 119500, 40), swap("12", 120000, 0), fuel("14", 100, 50)];
+  assert.equal(findConflict(others, fuel("15", 150, 40)), null);
+  assert.deepEqual([findConflict(others, fuel("15", 90, 40)).reason, findConflict(others, fuel("15", 90, 40)).other.km], ["below", 100]);
+  assert.equal(findConflict(others, fuel("11", 119900, 40)), null);
+  assert.equal(findConflict(others, fuel("11", 120500, 40)).reason, "above");
+});
+
+test("a replacement is the newest entry of a vehicle that is not on a trip", () => {
+  const others = [fuel("10", 119500, 40)];
+  const create = (at, old = 120000) => ({ ...swap(String(at), old, 0), id: undefined });
+  assert.equal(findConflict(others, create(12)), null);
+  assert.equal(findConflict(others, create(10)), null);
+  assert.equal(findConflict(others, create(12, 100)).reason, "below");
+  assert.equal(findConflict(others, create(9)).reason, "not-latest");
+  assert.equal(findConflict([{ ...trip("t", 100, null), occurred_at: day(11) }], create(12)).reason, "replaced-in-trip");
+  assert.equal(findConflict([swap("12", 300, 0)], { ...trip("t", 200, 400), occurred_at: day(11), ended_at: day(13) }).reason, "replaced-in-trip");
+});
+
+test("a replacement with later readings can be corrected but not moved past them", () => {
+  const replaced = swap("12", 120000, 0);
+  const others = [fuel("10", 119500, 40), fuel("14", 100, 50)];
+  assert.equal(laterThan(others, replaced).length, 1);
+  assert.equal(findConflict(others, { ...replaced, odometer_km: 120010, new_odometer_km: 5 }, { before: replaced }), null);
+  assert.equal(findConflict(others, { ...replaced, occurred_at: day(15) }, { before: replaced }).reason, "not-latest");
 });

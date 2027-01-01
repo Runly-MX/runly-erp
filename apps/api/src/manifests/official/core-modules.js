@@ -845,6 +845,7 @@ export const runlyFleetManifest = createModuleManifest({
           { name: "modelName",     label: "Modelo",       type: "text" },
           { name: "year",          label: "Anio",         type: "number" },
           { name: "color",         label: "Color",        type: "color" },
+          { name: "tankCapacityLiters", label: "Capacidad del tanque (L)", type: "number" },
           { name: "status",        label: "Estado",       type: "select", options: ["active", "inactive", "maintenance"] },
           { name: "economicGroupNumber",      label: "No. economico grupo",      type: "text" },
           { name: "economicIndividualNumber", label: "No. economico individual", type: "text" },

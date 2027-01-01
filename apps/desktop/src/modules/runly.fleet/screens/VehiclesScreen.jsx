@@ -232,6 +232,12 @@ const VEHICLE_FORM = {
             hint: "Color exterior principal del vehículo",
           },
           {
+            field: "tank_capacity_liters",
+            label: "Capacidad del tanque (L)",
+            type: "decimal",
+            hint: "Para avisar si se cargan más litros de los que caben.",
+          },
+          {
             field: "status",
             label: "Estado operativo",
             type: "select",
@@ -453,6 +459,7 @@ const VEHICLE_DETAIL = {
           { field: "vehicle_brand_name", label: "Marca", icon: "Tag" },
           { field: "vehicle_model_name", label: "Modelo", icon: "Truck" },
           { field: "vehicle_model_year", label: "Año", icon: "CalendarDays" },
+          { field: "tank_capacity_liters", label: "Capacidad del tanque (L)", type: "number", icon: "Fuel" },
         ],
       },
       {

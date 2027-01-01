@@ -16,11 +16,14 @@
 //   POST  /fleet/insurance             -> insuranceService.createPolicy()   perm fleet.insurance.create
 //   PATCH /fleet/insurance/:id         -> insuranceService.updatePolicy()   perm fleet.insurance.update
 //
+//   POST  /fleet/log                   -> logService.saveEntry()             perm fleet.log.create
+//   POST  /fleet/log/:id/finish        -> logService.finishTrip()            perm fleet.log.create
+//
+// A vehicle's odometer is not a column: it comes from the logbook (log-service.js)
+// and from maintenance reports; "mileage" is recorded as a logbook reading.
+//
 // Omitted (documented, not wired to MirAI):
-//   - Vehicle "mileage" update: FleetVehicle has no odometer/mileage column —
-//     odometer_km only exists per maintenance report (fleet_report), a
-//     separate entity this capability doesn't touch. A bare "update vehicle
-//     mileage" action isn't modeled by the service.
+//   - Odometer replacement and logbook edits/deletes stay on the Fleet screen.
 //   - Vehicle brand/model/type via catalog relation ids, and financing
 //     fields: create/update only use the vehicle's own plain text
 //     brand/model_name/color/status/driver/notes fields, matching what a
@@ -30,7 +33,13 @@
 //     service exposes a simple path" — it does for both, but not for
 //     disable, which isn't requested and is left to the Fleet screen.
 import { z } from "zod";
+import { formatLocalDateTime, zonedLocalToDate } from "@runly/core";
+import { normalizeSearchText, tokenizeSearch } from "../../lib/search-tokens.js";
+import { matchesText, pickVehicle } from "./fleet-mirai-queries.js";
+import { TANK_TOLERANCE } from "./log-service.js";
+import { finishTripSchema, logEntrySchema } from "./validators.js";
 
+const LOG_LINK = "/app/m/runly.fleet/logbook";
 const LINK = (id) => `/app/m/runly.fleet/vehicles/${id}`;
 const VEHICLE_STATUS_LABEL = { active: "activo", maintenance: "en mantenimiento", inactive: "inactivo", retired: "retirado" };
 
@@ -104,7 +113,233 @@ const insuranceUpdateArgs = z.object({
   notes: z.string().trim().max(3000).optional(),
 });
 
-export function createFleetMiraiActions({ fleetService, driverService, insuranceService }) {
+const logTargetArgs = {
+  vehicleId: z.string().min(1).optional(),
+  vehicle: z.string().trim().min(1).max(100).optional(),
+  occurredAt: z.string().trim().min(1).optional(),
+};
+const logTargetParams = {
+  vehicleId: { type: "string" },
+  vehicle: { type: "string", description: "Matricula o modelo, por ejemplo Hilux." },
+  occurredAt: { type: "string", description: "Fecha y hora local YYYY-MM-DDTHH:mm; omite si es ahora." },
+};
+const km = (n) => `${Number(n).toLocaleString("es-MX")} km`;
+
+// A time without offset is the instance's local time; none means now.
+function moment(value) {
+  if (!value) return new Date().toISOString();
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(value)) return value;
+  return zonedLocalToDate(value)?.toISOString() ?? value;
+}
+
+function validate(schema, value) {
+  const parsed = schema.safeParse(value);
+  if (parsed.success) return { data: parsed.data };
+  const issue = parsed.error.issues[0];
+  return { error: issue.code === "custom" ? issue.message : `Revisa el dato ${issue.path.join(".") || "enviado"}: ${issue.message}` };
+}
+
+function pickDriver(drivers, name) {
+  const active = drivers.filter((d) => d.status === "active");
+  const exact = active.filter((d) => d.name.toLowerCase() === name.toLowerCase());
+  // Whole words first: "Ana" is Ana Ruiz, not Mariana.
+  const tokens = tokenizeSearch(name);
+  const byWord = active.filter((d) => {
+    const words = normalizeSearchText(d.name).split(/\s+/);
+    return tokens.length > 0 && tokens.every((token) => words.includes(token));
+  });
+  const matches = [exact, byWord].find((found) => found.length) ?? active.filter((d) => matchesText(name, d.name));
+  if (matches.length === 1) return { driver: matches[0] };
+  if (!matches.length) return { error: `No encontre ningun chofer activo llamado "${name}".` };
+  return { error: `Hay varios choferes que coinciden con "${name}": ${matches.map((d) => d.name).join(", ")}.` };
+}
+
+// `build` turns the parsed args and the resolved vehicle into { input, fields } without writing.
+function logAction({ logService, key, label, description, properties, required, shape, missing, build, operation = "create" }) {
+  const schema = z.object({ ...logTargetArgs, ...shape });
+  return {
+    key,
+    moduleKey: "runly.fleet",
+    operation,
+    label,
+    permission: "fleet.log.create",
+    description,
+    parameters: { type: "object", properties: { ...logTargetParams, ...properties }, required },
+    async prepare(args, actx) {
+      const parsed = schema.safeParse(args);
+      if (!parsed.success) return { error: missing };
+      const a = parsed.data;
+      const options = await logService.getOptions({ companyId: actx.companyId });
+      const found = pickVehicle(options.vehicles, a);
+      if (found.error) return { error: found.error };
+      const built = build(a, found.vehicle, options);
+      if (built.error) return { error: built.error };
+      const { plate, model } = found.vehicle;
+      const fields = [{ label: "Vehiculo", value: model ? `${plate} (${model})` : plate }, ...built.fields];
+      if (a.occurredAt) fields.push({ label: "Fecha", value: formatLocalDateTime(moment(a.occurredAt)) });
+      return { input: built.input, targetId: built.targetId, preview: { title: label, fields } };
+    },
+  };
+}
+
+// Execute for the actions that add a logbook row.
+const saveAction = (logService, summary) => async (input, actx) => {
+  const row = await logService.saveEntry({ companyId: actx.companyId, actorId: actx.actorProfileId, id: null, data: logEntrySchema.parse(input) });
+  return { id: row.id, summary: summary(row), link: LOG_LINK };
+};
+
+// The odometer can only be compared with the current one for something happening now.
+const below = (a, vehicle, odometerKm) => !a.occurredAt && vehicle.odometer_km !== null && odometerKm < vehicle.odometer_km
+  ? `El odometro no puede bajar: la ultima lectura de ${vehicle.plate} es ${km(vehicle.odometer_km)}.`
+  : null;
+const askOdometer = (vehicle) => `Indica el odometro de ${vehicle.plate}${vehicle.odometer_km === null ? "" : ` (la ultima lectura es ${km(vehicle.odometer_km)})`}.`;
+
+function createLogActions(logService) {
+  const fuel = {
+    ...logAction({
+      logService,
+      key: "fleet.log.fuel",
+      label: "Registrar carga de combustible",
+      description: "Anota en la bitacora una carga de combustible (litros, importe, odometro). Sin chofer se usa quien trae el vehiculo o su chofer habitual.",
+      properties: {
+        liters: { type: "number" }, totalCost: { type: "number" }, odometerKm: { type: "number" }, driver: { type: "string" },
+        fullTank: { type: "boolean", description: "Tanque lleno (por defecto si)." }, station: { type: "string" }, notes: { type: "string" },
+      },
+      required: ["liters"],
+      shape: {
+        liters: z.number().positive(), totalCost: z.number().min(0).optional(), odometerKm: z.number().int().min(0).optional(),
+        driver: z.string().trim().min(1).max(200).optional(), fullTank: z.boolean().optional(), station: z.string().optional(), notes: z.string().optional(),
+      },
+      missing: "Indica el vehiculo y los litros cargados.",
+      build(a, vehicle, { drivers }) {
+        if (a.odometerKm === undefined) return { error: askOdometer(vehicle) };
+        const low = below(a, vehicle, a.odometerKm);
+        if (low) return { error: low };
+        let driver = drivers.find((d) => d.id === (vehicle.open_trip?.driver_id ?? vehicle.driver_id)) ?? null;
+        if (a.driver) {
+          const found = pickDriver(drivers, a.driver);
+          if (found.error) return found;
+          driver = found.driver;
+        }
+        const { data, error } = validate(logEntrySchema, {
+          kind: "fuel", vehicle_id: vehicle.id, driver_id: driver?.id ?? null, occurred_at: moment(a.occurredAt), odometer_km: a.odometerKm,
+          liters: a.liters, total_cost: a.totalCost ?? null, full_tank: a.fullTank ?? true, station: a.station, notes: a.notes,
+        });
+        if (error) return { error };
+        const capacity = vehicle.tank_capacity_liters;
+        return {
+          input: data,
+          fields: [
+            { label: "Litros", value: `${data.liters} L` },
+            { label: "Importe", value: data.total_cost ?? "(sin importe)" },
+            { label: "Odometro", value: km(data.odometer_km) },
+            { label: "Chofer", value: driver?.name ?? "(sin chofer)" },
+            { label: "Tanque lleno", value: data.full_tank ? "Si" : "No" },
+            ...(capacity && data.liters > capacity * TANK_TOLERANCE ? [{ label: "Revisa", value: `Al tanque le caben ${capacity} L` }] : []),
+          ],
+        };
+      },
+    }),
+    execute: saveAction(logService, (row) => `Carga registrada: ${row.plate}, ${row.liters} L${row.ledger_status === "failed" ? " (no paso a Ledger)" : ""}`),
+  };
+
+  const tripStart = {
+    ...logAction({
+      logService,
+      key: "fleet.log.trip_start",
+      label: "Dar salida a un vehiculo",
+      description: "Entrega un vehiculo a un chofer (abre un viaje en la bitacora).",
+      properties: { driver: { type: "string" }, destination: { type: "string" }, odometerKm: { type: "number" }, notes: { type: "string" } },
+      required: ["driver"],
+      shape: { driver: z.string().trim().min(1).max(200), destination: z.string().optional(), odometerKm: z.number().int().min(0).optional(), notes: z.string().optional() },
+      missing: "Indica el vehiculo y el chofer que se lo lleva.",
+      build(a, vehicle, { drivers }) {
+        if (vehicle.open_trip) return { error: `${vehicle.plate} ya esta en uso: lo trae ${vehicle.open_trip.driver_name}. Recibelo antes de darle otra salida.` };
+        const found = pickDriver(drivers, a.driver);
+        if (found.error) return found;
+        const odometerKm = a.odometerKm ?? vehicle.odometer_km;
+        if (odometerKm === null) return { error: askOdometer(vehicle) };
+        const low = below(a, vehicle, odometerKm);
+        if (low) return { error: low };
+        const { data, error } = validate(logEntrySchema, {
+          kind: "trip", vehicle_id: vehicle.id, driver_id: found.driver.id, destination: a.destination, occurred_at: moment(a.occurredAt), odometer_km: odometerKm, notes: a.notes,
+        });
+        if (error) return { error };
+        return {
+          input: data,
+          fields: [
+            { label: "Chofer", value: found.driver.name },
+            { label: "Destino", value: data.destination ?? "(sin destino)" },
+            { label: "Odometro", value: km(data.odometer_km) },
+          ],
+        };
+      },
+    }),
+    execute: saveAction(logService, (row) => `Salida registrada: ${row.plate}, ${row.driver_name}`),
+  };
+
+  const tripFinish = {
+    ...logAction({
+      logService,
+      key: "fleet.log.trip_finish",
+      operation: "update",
+      label: "Recibir un vehiculo",
+      description: "Recibe un vehiculo que esta fuera (cierra el viaje con el odometro de llegada).",
+      properties: { odometerKm: { type: "number" }, notes: { type: "string" } },
+      required: ["odometerKm"],
+      shape: { odometerKm: z.number().int().min(0), notes: z.string().optional() },
+      missing: "Indica el vehiculo y el odometro de llegada.",
+      build(a, vehicle) {
+        const trip = vehicle.open_trip;
+        if (!trip) return { error: `${vehicle.plate} no esta fuera: no hay un viaje abierto.` };
+        if (a.odometerKm < trip.odometer_km) return { error: `El odometro de llegada no puede ser menor que el de salida (${km(trip.odometer_km)}).` };
+        const { data, error } = validate(finishTripSchema, { ended_at: moment(a.occurredAt), end_odometer_km: a.odometerKm, notes: a.notes });
+        if (error) return { error };
+        return {
+          input: { tripId: trip.id, data },
+          targetId: trip.id,
+          fields: [
+            { label: "Chofer", value: trip.driver_name },
+            { label: "Odometro", before: km(trip.odometer_km), value: km(a.odometerKm) },
+            { label: "Recorrido", value: km(a.odometerKm - trip.odometer_km) },
+          ],
+        };
+      },
+    }),
+    async execute(input, actx) {
+      const row = await logService.finishTrip({ companyId: actx.companyId, actorId: actx.actorProfileId, id: input.tripId, data: finishTripSchema.parse(input.data) });
+      return { id: row.id, summary: `Vehiculo recibido: ${row.plate}`, link: LOG_LINK };
+    },
+  };
+
+  const reading = {
+    ...logAction({
+      logService,
+      key: "fleet.log.reading",
+      label: "Anotar odometro",
+      description: "Anota una lectura de odometro (kilometraje) de un vehiculo en la bitacora.",
+      properties: { odometerKm: { type: "number" }, notes: { type: "string" } },
+      required: ["odometerKm"],
+      shape: { odometerKm: z.number().int().min(0), notes: z.string().optional() },
+      missing: "Indica el vehiculo y el odometro.",
+      build(a, vehicle) {
+        const low = below(a, vehicle, a.odometerKm);
+        if (low) return { error: low };
+        const { data, error } = validate(logEntrySchema, { kind: "reading", vehicle_id: vehicle.id, occurred_at: moment(a.occurredAt), odometer_km: a.odometerKm, notes: a.notes });
+        if (error) return { error };
+        return {
+          input: data,
+          fields: [{ label: "Odometro", before: vehicle.odometer_km === null ? "(sin lectura)" : km(vehicle.odometer_km), value: km(data.odometer_km) }],
+        };
+      },
+    }),
+    execute: saveAction(logService, (row) => `Odometro anotado: ${row.plate}, ${km(row.odometer_km)}`),
+  };
+
+  return [fuel, tripStart, tripFinish, reading];
+}
+
+export function createFleetMiraiActions({ fleetService, driverService, insuranceService, logService }) {
   const createVehicle = {
     key: "fleet.vehicle.create",
     moduleKey: "runly.fleet",
@@ -345,5 +580,5 @@ export function createFleetMiraiActions({ fleetService, driverService, insurance
     },
   };
 
-  return [createVehicle, updateVehicle, deactivateVehicle, createInsurancePolicy, updateInsurancePolicy];
+  return [createVehicle, updateVehicle, deactivateVehicle, createInsurancePolicy, updateInsurancePolicy, ...createLogActions(logService)];
 }
