@@ -90,6 +90,7 @@ export default function HrEmployeeDetail({ employeeId }) {
           { label: fullName || 'Colaborador' },
         ]}
         title={fullName || 'Colaborador'}
+        share={{ title: fullName || 'Colaborador' }}
         actions={[
           { key: 'back', label: 'Volver', icon: <ArrowLeft className="h-4 w-4" />, placement: 'collapse', onClick: () => navigate(listPath) },
           {

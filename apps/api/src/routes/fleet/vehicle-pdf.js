@@ -25,7 +25,7 @@ const STATUS_COLORS = {
 };
 
 const COVERAGE_LABELS = {
-  basic: "Basica",
+  basic: "Básica",
   comprehensive: "Integral",
   third_party: "Terceros",
   other: "Otra",

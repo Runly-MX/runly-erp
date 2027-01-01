@@ -32,6 +32,7 @@ import { normalizePath } from '../lib/pathUtils'
 import { ComposedPageScreen } from "./ComposedPageScreen.jsx";
 import { matchPagePath } from "@runly/ui/preview";
 import { useRecordShareAction } from "./useRecordShareAction.jsx";
+import { useCrudNavigate } from "../hooks/useCrudRoute.js";
 import { CustomViewHost } from "./CustomViewHost.jsx";
 
 const API_BASE_URL = getApiUrl();
@@ -186,7 +187,7 @@ export function BlueprintCrudScreen() {
     [moduleRows, routeInfo],
   );
 
-  const { extraDetailActions, shareDialog } = useRecordShareAction({
+  const { shareContent } = useRecordShareAction({
     moduleKey,
     entity: selection?.detailBlueprint?.schema?.entity ?? selection?.tableBlueprint?.schema?.entity ?? null,
     token,
@@ -319,26 +320,23 @@ export function BlueprintCrudScreen() {
     navigate(groupedTabs.defaultPath, { replace: true });
   }, [groupedTabs?.defaultPath, groupedTabs?.shouldRedirect, navigate]);
 
-  const locationPathnameRef = useRef(location.pathname);
-  locationPathnameRef.current = location.pathname;
+  const goToRecordPath = useCrudNavigate();
 
   const handleNavigate = useCallback(
     ({ mode, recordId }) => {
-      const targetPath = navigationTarget({ moduleKey, routeInfo, mode, recordId, isSheetMode });
-      if (!targetPath) return;
-
-      if (targetPath !== locationPathnameRef.current) {
-        navigate(targetPath, { replace: true });
-      }
+      // A sheet sits over its list: no history entry, so Back never reopens a closed one.
+      goToRecordPath(navigationTarget({ moduleKey, routeInfo, mode, recordId, isSheetMode }), { replace: isSheetMode });
     },
     [
+      goToRecordPath,
       isSheetMode,
       moduleKey,
-      navigate,
       routeInfo.collectionPath,
       routeInfo.moduleRoutePath,
     ],
   );
+
+  const recordHref = (id) => navigationTarget({ moduleKey, routeInfo, mode: "detail", recordId: id });
 
   const handleCreateSuccess = useCallback(() => {
     toast.success("Registro creado correctamente.");
@@ -677,15 +675,16 @@ export function BlueprintCrudScreen() {
           initialMode={routeInfo.initialMode}
           recordId={routeInfo.recordId}
           onNavigate={handleNavigate}
+          recordHref={recordHref}
+          shareContent={shareContent}
           onCreateSuccess={handleCreateSuccess}
           onEditSuccess={handleEditSuccess}
           onDeleteSuccess={handleDeleteSuccess}
-          extraDetailActions={[...extraDetailActions, ...entityActions.detailActions]}
+          extraDetailActions={entityActions.detailActions}
           extraRowActions={entityActions.extraRowActions}
           bulkActions={entityActions.bulkActions}
           refreshSignal={actionsRefresh}
         />
-        {shareDialog}
         {entityActions.dialogs}
       </div>
     </div>

@@ -154,7 +154,7 @@ export function createInsuranceService({ prisma }) {
             ELSE 'active'
           END AS status,
           CASE fip.coverage_type
-            WHEN 'basic' THEN 'Basica'
+            WHEN 'basic' THEN 'Básica'
             WHEN 'comprehensive' THEN 'Integral'
             WHEN 'third_party' THEN 'Terceros'
             WHEN 'other' THEN 'Otro'
@@ -289,7 +289,7 @@ export function createInsuranceService({ prisma }) {
             ELSE 'active'
           END AS status,
           CASE fip.coverage_type
-            WHEN 'basic' THEN 'Basica'
+            WHEN 'basic' THEN 'Básica'
             WHEN 'comprehensive' THEN 'Integral'
             WHEN 'third_party' THEN 'Terceros'
             WHEN 'other' THEN 'Otro'
@@ -466,7 +466,7 @@ export function createInsuranceService({ prisma }) {
           ELSE 'active'
         END AS status,
         CASE fip.coverage_type
-          WHEN 'basic' THEN 'Basica'
+          WHEN 'basic' THEN 'Básica'
           WHEN 'comprehensive' THEN 'Integral'
           WHEN 'third_party' THEN 'Terceros'
           WHEN 'other' THEN 'Otro'
@@ -497,7 +497,7 @@ export function createInsuranceService({ prisma }) {
           CONCAT(fip.insurer_name, ' - ', fip.policy_number) AS name,
           'active' AS status,
           CASE fip.coverage_type
-            WHEN 'basic' THEN 'Basica'
+            WHEN 'basic' THEN 'Básica'
             WHEN 'comprehensive' THEN 'Integral'
             WHEN 'third_party' THEN 'Terceros'
             WHEN 'other' THEN 'Otro'

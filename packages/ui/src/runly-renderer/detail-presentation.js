@@ -1,6 +1,7 @@
 // Pure view-model helpers for the opt-in RunlyDetail presentation layer
 // (hero + KPI strip + two-column body). No React, no fetching, no side effects.
 import { resolveColorHex } from "./runly-form-utils.js";
+import { formatTableDate } from "../lib/utils.js";
 
 export function getByPath(value, path) {
   if (!path || typeof path !== "string") return undefined;
@@ -56,7 +57,9 @@ export function buildChipList(chipDefs, record, fieldMap = null) {
       const chip = {
         key: def.field,
         label: def.label ? String(def.label) : null,
-        value: resolveDisplayLabel(fieldMap, def.field, raw),
+        value: def.type === "date" || def.type === "datetime"
+          ? formatTableDate(raw, def.type === "datetime")
+          : resolveDisplayLabel(fieldMap, def.field, raw),
         type: def.type ?? "text",
         icon:
           typeof def.icon === "string" && def.icon.trim() ? def.icon.trim() : null,

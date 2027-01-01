@@ -28,24 +28,35 @@ export function getByPath(input, path) {
 // an image-asset column holds a file id, not something to read.
 // `statusField` (schema.statusField) picks the badge column explicitly;
 // otherwise a column named status/estado/published is used.
-export function pickCardColumns(columns, subtitleField = null, statusField = null) {
+// `card` (schema.card) picks facts and footer among `allColumns`, hidden or not.
+export function pickCardColumns(columns, subtitleField = null, statusField = null, { card = null, allColumns = columns } = {}) {
   const image = columns.find(isImageColumn) ?? null;
   const color = columns.find((c) => c.type === "color") ?? null;
   const status = statusField
     ? (columns.find((c) => c.field === statusField) ?? null)
     : (columns.find((c) => /^(status|estado|published)$/i.test(c.field)) ?? null);
-  const reserved = new Set([image, color, status].filter(Boolean));
+  // Alerts have their own place, never title or facts.
+  const reserved = new Set([image, color, status, ...columns.filter((c) => c.type === "alerts")].filter(Boolean));
   const primary =
     columns.find((c) => c.isLink && !reserved.has(c)) ??
     columns.find((c) => !reserved.has(c)) ??
     null;
   if (primary) reserved.add(primary);
-  const subtitle = subtitleField
+  const subtitleFields = card?.subtitleFields?.length ? card.subtitleFields : null;
+  const subtitle = !subtitleFields && subtitleField
     ? (columns.find((c) => c.field === subtitleField && !reserved.has(c)) ?? null)
     : null;
   if (subtitle) reserved.add(subtitle);
-  const details = columns.filter((c) => !reserved.has(c));
-  return { primary, subtitle, status, color, image, details };
+  const byField = (field) => (field ? (allColumns.find((c) => c.field === field) ?? null) : null);
+  const footerStart = byField(card?.footer?.start);
+  const footerEnd = byField(card?.footer?.end);
+  const used = new Set(
+    [...reserved, footerStart, footerEnd].filter(Boolean).map((c) => c.field).concat(subtitleFields ?? []),
+  );
+  const details = card?.facts
+    ? card.facts.map(byField).filter((c) => c && c.type !== "alerts" && !used.has(c.field)).slice(0, 4)
+    : columns.filter((c) => !used.has(c.field));
+  return { primary, subtitle, status, color, image, details, footerStart, footerEnd };
 }
 
 function renderValue(value) {

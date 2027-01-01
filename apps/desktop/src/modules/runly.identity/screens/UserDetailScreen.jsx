@@ -100,6 +100,7 @@ export default function UserDetailScreen() {
           { label: userQuery.isLoading ? "Cargando..." : userLabel },
         ]}
         title={userQuery.isLoading ? "Usuario" : userLabel}
+        share={{ title: userQuery.isLoading ? "Usuario" : userLabel }}
         actions={[
           { key: "back", label: "Volver a usuarios", icon: <ArrowLeft className="h-4 w-4" />, placement: "collapse", onClick: () => navigate(listPath) },
           {

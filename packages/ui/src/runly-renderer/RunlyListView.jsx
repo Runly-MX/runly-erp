@@ -4,11 +4,15 @@ import { ActionMenu } from "../components/ActionMenu.jsx";
 import { resolveColorHex } from "./runly-form-utils.js";
 import { ImageAssetCell } from "./ImageAssetCell.jsx";
 import { rowOpenProps } from "./row-open.js";
+import { RecordTitleLink } from "./RecordTitleLink.jsx";
+import { StatusPill } from "../components/StatusPill.jsx";
+import { AlertPills } from "../components/AlertPills.jsx";
+import { joinFields, resolveAlerts, statusColor } from "./record-summary.js";
 import { formatCellText, getByPath, pickCardColumns } from "./table-card-columns.js";
 
 export function RunlyListSkeleton() {
   return (
-    <div className="rounded-2xl glass-shell-flat overflow-clip">
+    <div className="rounded-md glass-shell-flat overflow-clip">
       {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={`sk-list-${i}`}
@@ -39,6 +43,9 @@ export function RunlyListSkeleton() {
 // label/value grid of the remaining visible columns.
 export function RunlyListView({
   columns,
+  allColumns = columns,
+  alerts = null,
+  card = null,
   rows,
   subtitleField = null,
   statusField = null,
@@ -54,15 +61,20 @@ export function RunlyListView({
   apiBaseUrl,
   companyId,
 }) {
-  const { primary, subtitle, status, color, image, details } = pickCardColumns(columns, subtitleField, statusField);
+  const { primary, subtitle, status, color, image, details, footerStart, footerEnd } =
+    pickCardColumns(columns, subtitleField, statusField, { card, allColumns });
+  // Rows have no footer band: its fields follow the facts.
+  const facts = [...details, footerStart, footerEnd].filter(Boolean);
 
   return (
-    <div className="rounded-2xl glass-shell-flat overflow-clip">
+    <div className="rounded-md glass-shell-flat overflow-clip">
       {rows.map((row, rowIndex) => {
         const id = getRowId(row, rowIndex);
         const isSelected = selectedIds.has(id);
         const title = primary ? formatCellText(primary, row) : `Registro ${rowIndex + 1}`;
-        const subtitleText = subtitle ? formatCellText(subtitle, row) : "—";
+        const subtitleText = card?.subtitleFields?.length
+          ? joinFields(row, card.subtitleFields) || "—"
+          : subtitle ? formatCellText(subtitle, row) : "—";
         const statusText = status ? formatCellText(status, row) : "—";
         const itemColor = color ? resolveColorHex(getByPath(row, color.field)) || null : null;
         const tint = itemColor ?? accentColor;
@@ -109,7 +121,7 @@ export function RunlyListView({
           <div
             key={id}
             {...rowOpenProps(onRowOpen, row, rowHref?.(row))}
-            className={`flex items-center gap-3 px-4 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))] border-b border-[hsl(var(--border))] last:border-0 hover:bg-[hsl(var(--muted))]/30 transition-colors${isSelected ? " bg-indigo-500/5" : ""}`}
+            className={`flex items-center gap-3 px-4 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))] border-b border-[hsl(var(--border))] last:border-0 hover:bg-[hsl(var(--muted))]/30 transition-colors${isSelected ? " bg-primary/5" : ""}`}
           >
             <Checkbox
               checked={isSelected}
@@ -119,33 +131,37 @@ export function RunlyListView({
             />
             {media}
 
-            <div className="w-40 shrink-0 min-w-0 sm:w-48">
-              <button
-                type="button"
-                onClick={onView ? () => onView(row) : undefined}
+            <div className="min-w-0 flex-1 space-y-1.5 sm:w-48 sm:flex-none lg:flex lg:w-[28rem] lg:items-center lg:gap-4 lg:space-y-0">
+              <div className="min-w-0 lg:w-52 lg:shrink-0">
+              <RecordTitleLink
+                row={row}
+                href={rowHref?.(row)}
+                onView={onView}
                 className="block w-full truncate text-left text-sm font-semibold text-[hsl(var(--foreground))] hover:underline focus:outline-none focus-visible:underline"
                 title={title}
               >
                 {title}
-              </button>
+              </RecordTitleLink>
               {subtitleText !== "—" && (
-                <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{subtitleText}</p>
+                <p className="truncate text-xs text-[hsl(var(--muted-foreground))]" title={subtitleText}>{subtitleText}</p>
               )}
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
               {statusText !== "—" && (
-                <span className="mt-1 inline-block rounded-full bg-[hsl(var(--muted))] px-2.5 py-0.5 text-xs font-medium text-[hsl(var(--foreground))]">
-                  {statusText}
-                </span>
+                <StatusPill label={statusText} color={statusColor(status, getByPath(row, status.field))} />
               )}
+              <AlertPills alerts={resolveAlerts(alerts, row)} />
+              </div>
             </div>
 
-            {details.length > 0 && (
+            {facts.length > 0 && (
               <div className="hidden min-w-0 flex-1 gap-x-6 gap-y-1.5 sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {details.map((col) => {
+                {facts.map((col) => {
                   const text = formatCellText(col, row);
                   if (text === "—") return null;
                   return (
                     <div key={col.key} className="min-w-0">
-                      <p className="truncate text-[10px] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]/70">
+                      <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">
                         {col.label}
                       </p>
                       <p className="truncate text-xs text-[hsl(var(--foreground))]" title={text}>{text}</p>

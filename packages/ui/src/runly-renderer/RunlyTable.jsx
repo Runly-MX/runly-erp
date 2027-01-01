@@ -30,12 +30,10 @@ import { ColumnResizeHandle } from "../components/ColumnResizeHandle.jsx";
 import {
   normalizeToFilterMenuSpecs,
   normalizeSpanishLabel,
-  stripMarkdown,
 } from "./renderer-adapters.js";
 import { resolveColorHex } from "./runly-form-utils.js";
-import { accentFor } from "./records-view-format.js";
-import { isNewTabClick, rowOpenProps } from "./row-open.js";
-import { ImageUrlCell } from "./ImageUrlCell.jsx";
+import { rowOpenProps } from "./row-open.js";
+import { RunlyTableCell } from "./RunlyTableCell.jsx";
 import { loadTableViewState, saveTableViewState } from "./table-view-state.js";
 import { clearAllPatch, isFilterActive } from "../components/filter-menu-helpers.js";
 import { toggleWithRange } from "./selection-range.js";
@@ -43,38 +41,18 @@ import { toggleWithRange } from "./selection-range.js";
 // Rows before the first load: the selection effect skips it so a restored selection survives until real rows arrive.
 const INITIAL_ROWS = [];
 
-// Select value as a tinted pill: stable color per option (or option.color).
-function SelectBadge({ label, color }) {
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium"
-      style={{ color, backgroundColor: `${color}1f` }}
-    >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} aria-hidden />
-      {String(label)}
-    </span>
-  );
-}
-import { formatTableDate } from "../lib/utils.js";
 import { buildApiHeaders } from "../lib/apiHeaders.js";
 import { ALL_ROWS_LIMIT, PAGE_SIZE_ALL, SERVER_MAX_PAGE_SIZE, isAllPageSize } from "../lib/page-size.js";
-import { ImageAssetCell } from "./ImageAssetCell.jsx";
-import { UserAvatarCell } from "./UserAvatarCell.jsx";
 import {
-  ColorCell,
   DEFAULT_PAGE_SIZE,
   getByPath,
   getRowId,
-  hasUnresolvedPathToken,
   inferRowActionKind,
   isBlank,
   joinUrl,
   normalizeColumns,
   normalizeFilters,
   readPagination,
-  renderValue,
-  formatTableCurrency,
-  replacePathTokens,
   withUniqueRowKeys,
 } from "./runly-table-helpers.jsx";
 
@@ -627,7 +605,7 @@ export function RunlyTable({
 
     if (loading) {
       return (
-        <div className="rounded-2xl glass-shell-flat overflow-clip">
+        <div className="rounded-md glass-shell-flat overflow-clip">
           <Table>
             <TableHeader>
               <TableRow className="bg-[hsl(var(--muted))]/40 hover:bg-[hsl(var(--muted))]/40">
@@ -664,7 +642,7 @@ export function RunlyTable({
     if (statusView) return statusView;
 
     return (
-      <div className="rounded-2xl glass-shell-flat overflow-clip">
+      <div className="rounded-md glass-shell-flat overflow-clip">
         <Table {...resize.tableProps(visibleColumns.map((c) => c.key), 88)}>
           <TableHeader>
             <TableRow className="bg-[hsl(var(--muted))]/40 hover:bg-[hsl(var(--muted))]/40">
@@ -727,127 +705,21 @@ export function RunlyTable({
                       aria-label="Seleccionar fila"
                     />
                   </TableCell>
-                  {visibleColumns.map((col) => {
-                    const value = getByPath(row, col.field);
-                    const colHref = col.hrefTemplate
-                      ? replacePathTokens(col.hrefTemplate, row)
-                      : null;
-                    const hasColumnHref =
-                      Boolean(colHref) && !hasUnresolvedPathToken(colHref);
-                    let cellContent;
-                    if (col.component && componentRegistry) {
-                      const Comp = componentRegistry.resolve(col.component);
-                      cellContent = Comp ? (
-                        <Comp
-                          {...{
-                            [col.field]: value,
-                            value,
-                            row,
-                            token,
-                            apiBaseUrl,
-                          }}
-                        />
-                      ) : (
-                        renderValue(value)
-                      );
-                    } else if (col.type === "color") {
-                      cellContent = <ColorCell value={value} />;
-                    } else if (hasColumnHref && !col.component) {
-                      cellContent = (
-                        <a
-                          href={colHref}
-                          className="text-left font-medium hover:underline focus:outline-none focus-visible:underline"
-                        >
-                          {renderValue(value)}
-                        </a>
-                      );
-                    } else if (col.isLink && onView && !col.component) {
-                      cellContent = (
-                        <a
-                          href={rowHref?.(row) ?? "#"}
-                          onClick={(event) => {
-                            if (isNewTabClick(event) && rowHref) return;
-                            event.preventDefault();
-                            onView(row);
-                          }}
-                          className="text-left font-medium hover:underline focus:outline-none focus-visible:underline"
-                        >
-                          {renderValue(value)}
-                        </a>
-                      );
-                    } else if (col.type === "select" && col.options) {
-                      const str = String(value ?? "");
-                      const opt = col.options.find(
-                        (o) => String(o?.value ?? o) === str,
-                      );
-                      cellContent = str ? (
-                        <SelectBadge label={opt?.label ?? opt ?? str} color={resolveColorHex(opt?.color) ?? accentFor(col, value)} />
-                      ) : renderValue(value);
-                    } else if (col.type === "image" && (col.avatarUserField || col.avatarSignedUrlPath || col.avatarLabelField)) {
-                      cellContent = (
-                        <UserAvatarCell
-                          value={value}
-                          row={row}
-                          column={col}
-                          token={token}
-                          apiBaseUrl={apiBaseUrl}
-                          companyId={companyId}
-                        />
-                      );
-                    } else if (col.type === "image") {
-                      cellContent = value ? (
-                        <ImageUrlCell src={value} />
-                      ) : (
-                        <span className="text-xs text-[hsl(var(--muted-foreground))]">—</span>
-                      );
-                    } else if (col.type === "image-asset") {
-                      cellContent = (
-                        <ImageAssetCell
-                          value={value}
-                          row={row}
-                          token={token}
-                          apiBaseUrl={apiBaseUrl}
-                          companyId={companyId}
-                          column={col}
-                        />
-                      );
-                    } else if (col.type === "markdown") {
-                      cellContent = stripMarkdown(value);
-                    } else if (col.type === "date") {
-                      cellContent = formatTableDate(value, false);
-                    } else if (col.type === "datetime") {
-                      cellContent = formatTableDate(value, true);
-                    } else if (
-                      col.type === "currency" ||
-                      col.type === "decimal"
-                    ) {
-                      cellContent = formatTableCurrency(value, row.currency);
-                    } else {
-                      cellContent = renderValue(value);
-                    }
-                    const truncateCell = !col.component && col.type !== "color" && col.type !== "image" && col.type !== "image-asset";
-                    return (
-                      <TableCell
-                        key={`${col.key}-${rowIndex}`}
-                        className={truncateCell && !resize.resized ? "max-w-50" : undefined}
-                      >
-                        {truncateCell ? (
-                          <div
-                            className="truncate"
-                            title={
-                              typeof cellContent === "string"
-                                ? cellContent
-                                : undefined
-                            }
-                          >
-                            {cellContent}
-                          </div>
-                        ) : (
-                          cellContent
-                        )}
-                      </TableCell>
-                    );
-                  })}
+                  {visibleColumns.map((col) => (
+                    <RunlyTableCell
+                      key={`${col.key}-${rowIndex}`}
+                      col={col}
+                      row={row}
+                      componentRegistry={componentRegistry}
+                      token={token}
+                      apiBaseUrl={apiBaseUrl}
+                      companyId={companyId}
+                      onView={onView}
+                      rowHref={rowHref}
+                      alerts={schema.alerts}
+                      resized={resize.resized}
+                    />
+                  ))}
                   <TableCell>
                     <ActionMenu
                       items={rowMenuItems(row)}
@@ -870,6 +742,9 @@ export function RunlyTable({
     return renderStatusView() ?? (
       <RunlyListView
         columns={visibleColumns}
+        allColumns={allColumns}
+        alerts={schema.alerts}
+        card={schema.card}
         rows={rows}
         subtitleField={schema.subtitleField ?? null}
         statusField={schema.statusField ?? null}
@@ -897,7 +772,7 @@ export function RunlyTable({
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={`sk-card-${i}`}
-              className="rounded-2xl border border-[hsl(var(--border))] p-4 space-y-3"
+              className="rounded-xl border border-[hsl(var(--border))] p-4 space-y-3"
             >
               <div className="flex items-start gap-3">
                 <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
@@ -927,6 +802,9 @@ export function RunlyTable({
     return (
       <RunlyCardView
         columns={visibleColumns}
+        allColumns={allColumns}
+        alerts={schema.alerts}
+        card={schema.card}
         rows={rows}
         selectedIds={selectedIds}
         onToggleSelect={handleToggleRow}

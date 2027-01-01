@@ -5,17 +5,21 @@ import { Checkbox } from "../components/Checkbox.jsx";
 import { ActionMenu } from "../components/ActionMenu.jsx";
 import { ImageAssetCell } from "./ImageAssetCell.jsx";
 import { rowOpenProps } from "./row-open.js";
+import { RecordTitleLink } from "./RecordTitleLink.jsx";
+import { StatusPill } from "../components/StatusPill.jsx";
+import { AlertPills } from "../components/AlertPills.jsx";
+import { joinFields, resolveAlerts, statusColor } from "./record-summary.js";
 import { ImageUrlCell } from "./ImageUrlCell.jsx";
 import { formatCellText, getByPath, pickCardColumns } from "./table-card-columns.js";
 
 function CardAvatar({ url, title, tint }) {
   const [failed, setFailed] = useState(false);
   if (url && !failed) {
-    return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-11 w-11 shrink-0 rounded-xl border border-[hsl(var(--border))] object-cover" />;
+    return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-11 w-11 shrink-0 rounded-md border border-[hsl(var(--border))] object-cover" />;
   }
   return (
     <div
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-semibold"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-sm font-semibold"
       style={{ backgroundColor: tint ? `${tint}26` : "hsl(var(--muted))", color: tint ?? "hsl(var(--muted-foreground))" }}
     >
       {title && title !== "—" ? initialsFromName(title) : "#"}
@@ -28,6 +32,9 @@ function CardAvatar({ url, title, tint }) {
 // photo column's file id.
 export function RunlyCardView({
   columns = [],
+  allColumns = columns,
+  alerts = null,
+  card = null,
   rows = [],
   subtitleField = null,
   statusField = null,
@@ -52,7 +59,8 @@ export function RunlyCardView({
   apiBaseUrl,
   companyId,
 }) {
-  const { primary, subtitle, status, image: imageColumn, details } = pickCardColumns(columns, subtitleField, statusField);
+  const { primary, subtitle, status, image: imageColumn, details, footerStart, footerEnd } =
+    pickCardColumns(columns, subtitleField, statusField, { card, allColumns });
   const avatarMode = cardMedia === "avatar" && Boolean(imageColumn);
   const image = avatarMode ? null : imageColumn;
 
@@ -62,7 +70,9 @@ export function RunlyCardView({
         const id = getRowId ? getRowId(row, rowIndex) : (row?.id != null ? String(row.id) : `card-${rowIndex}`);
         const isSelected = selectedIds.has(id);
         const title = primary ? formatCellText(primary, row) : `Registro ${rowIndex + 1}`;
-        const subtitleText = subtitle ? formatCellText(subtitle, row) : "—";
+        const subtitleText = card?.subtitleFields?.length
+          ? joinFields(row, card.subtitleFields) || "—"
+          : subtitle ? formatCellText(subtitle, row) : "—";
         const statusText = status ? formatCellText(status, row) : "—";
         const effectiveColor = (resolveItemColor ? resolveItemColor(row) : null) || accentColor;
         const imageUrl = image?.type === "image" ? (getByPath(row, image.field) || null) : null;
@@ -70,6 +80,18 @@ export function RunlyCardView({
         const imageCount = Number(row.image_count ?? 0);
         const docCount = Number(row.doc_count ?? 0);
         const otherCount = Math.max(0, docCount - imageCount);
+        const statusPill = statusText !== "—" ? (
+          <StatusPill label={statusText} color={statusColor(status, getByPath(row, status.field))} />
+        ) : null;
+        const photoCounter = imageCount > 0 ? (
+          <span className="flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]" aria-label={`Fotos: ${imageCount}`} role="img">
+            <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {imageCount}
+          </span>
+        ) : null;
+        const startText = footerStart ? formatCellText(footerStart, row) : "—";
+        const endText = footerEnd ? formatCellText(footerEnd, row) : "—";
+        const showFooter = startText !== "—" || endText !== "—" || otherCount > 0 || (!image && photoCounter);
 
         const menuItems = rowMenuItems
           ? rowMenuItems(row)
@@ -93,9 +115,9 @@ export function RunlyCardView({
           <div
             key={id}
             {...rowOpenProps(onRowOpen, row, rowHref?.(row))}
-            className={`surface-card group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] flex flex-col overflow-hidden rounded-xl border transition-all sm:rounded-2xl duration-150 hover:bg-[hsl(var(--muted))]/20${
+            className={`surface-card group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] flex flex-col overflow-hidden rounded-md border transition-[border-color,background-color] duration-150 hover:bg-[hsl(var(--muted))]/20${
               isSelected
-                ? " border-indigo-500/60 bg-indigo-500/5"
+                ? " border-primary bg-primary/5"
                 : " border-[hsl(var(--border))] hover:border-[hsl(var(--border))]/60"
             }`}
           >
@@ -119,6 +141,12 @@ export function RunlyCardView({
                   </div>
                 )}
                 {selectBox && <div className="absolute left-3 top-3">{selectBox}</div>}
+                {statusPill && (
+                  <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[70%] rounded-sm bg-[hsl(var(--card))]">{statusPill}</div>
+                )}
+                {photoCounter && (
+                  <div className="pointer-events-none absolute bottom-2 right-2 rounded-sm bg-[hsl(var(--card))] px-1.5 py-0.5">{photoCounter}</div>
+                )}
               </div>
             ) : effectiveColor ? (
               <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: effectiveColor }} />
@@ -135,35 +163,33 @@ export function RunlyCardView({
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={onView ? () => onView(row) : undefined}
-                    className="block w-full truncate text-left text-sm font-semibold text-[hsl(var(--foreground))] hover:underline focus:outline-none focus-visible:underline"
+                  <RecordTitleLink
+                    row={row}
+                    href={rowHref?.(row)}
+                    onView={onView}
+                    className="block w-full truncate text-left text-[15px] font-semibold text-[hsl(var(--foreground))] hover:underline focus:outline-none focus-visible:underline"
                     title={title}
                   >
                     {title}
-                  </button>
+                  </RecordTitleLink>
                   {subtitleText !== "—" && (
-                    <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{subtitleText}</p>
+                    <p className="truncate text-xs text-[hsl(var(--muted-foreground))]" title={subtitleText}>{subtitleText}</p>
                   )}
                 </div>
                 {menu}
               </div>
 
-              {statusText !== "—" && (
-                <span className="w-fit rounded-full bg-[hsl(var(--muted))] px-2.5 py-0.5 text-xs font-medium text-[hsl(var(--foreground))]">
-                  {statusText}
-                </span>
-              )}
+              {!image && statusPill && <div className="flex">{statusPill}</div>}
+              <AlertPills alerts={resolveAlerts(alerts, row)} max={2} />
 
-              {details.length > 0 && (
+              {details.some((col) => formatCellText(col, row) !== "—") && (
                 <dl className="grid grid-cols-1 gap-x-3 gap-y-1.5 border-t sm:grid-cols-2 sm:gap-y-2 border-[hsl(var(--border))]/50 pt-3">
                   {details.map((col) => {
                     const text = formatCellText(col, row);
                     if (text === "—") return null;
                     return (
                       <div key={col.key} className="min-w-0">
-                        <dt className="truncate text-[10px] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]/70">
+                        <dt className="truncate text-xs text-[hsl(var(--muted-foreground))]">
                           {col.label}
                         </dt>
                         <dd className="truncate text-xs text-[hsl(var(--foreground))]" title={text}>{text}</dd>
@@ -173,20 +199,21 @@ export function RunlyCardView({
                 </dl>
               )}
 
-              {docCount > 0 && (
-                <div className="flex items-center gap-3 border-t border-[hsl(var(--border))]/50 pt-2.5">
-                  {imageCount > 0 && (
-                    <span className="flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]">
-                      <ImageIcon className="h-3.5 w-3.5 shrink-0" />
-                      {imageCount}
-                    </span>
-                  )}
-                  {otherCount > 0 && (
-                    <span className="flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]">
-                      <FileText className="h-3.5 w-3.5 shrink-0" />
-                      {otherCount}
-                    </span>
-                  )}
+              {showFooter && (
+                <div className="mt-auto flex items-center justify-between gap-3 border-t border-[hsl(var(--border))]/50 pt-2.5 text-xs text-[hsl(var(--muted-foreground))]">
+                  <span className="min-w-0 truncate" title={startText !== "—" ? startText : undefined}>
+                    {startText !== "—" ? startText : null}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-3">
+                    {!image && photoCounter}
+                    {otherCount > 0 && (
+                      <span className="flex items-center gap-1" aria-label={`Archivos: ${otherCount}`} role="img">
+                        <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {otherCount}
+                      </span>
+                    )}
+                    {endText !== "—" && <span className="tabular-nums">{endText}</span>}
+                  </span>
                 </div>
               )}
             </div>

@@ -158,7 +158,7 @@ test("insurance create: resolves the vehicle by plate and validates the date ran
 });
 
 test("insurance update: no-op change is rejected", async () => {
-  const byId = new Map([["pol1", { id: "pol1", insurer_name: "GNP", policy_number: "P-1", expiry_date: "2026-12-01", premium: 100, coverage_type: "basic", coverage_type_label: "Basica", notes: null }]]);
+  const byId = new Map([["pol1", { id: "pol1", insurer_name: "GNP", policy_number: "P-1", expiry_date: "2026-12-01", premium: 100, coverage_type: "basic", coverage_type_label: "Básica", notes: null }]]);
   const actions = Object.fromEntries(createFleetMiraiActions({ fleetService: fakeFleetService(), driverService: fakeDriverService(), insuranceService: fakeInsuranceService({ byId }) }).map((a) => [a.key, a]));
   const out = await actions["fleet.insurance.update"].prepare({ policyId: "pol1", expiryDate: "2026-12-01" }, actx);
   assert.ok(out.error);

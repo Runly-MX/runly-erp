@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { RunlyCrudView, Button, PageHeader } from "@runly/ui";
@@ -12,16 +12,17 @@ import { useMiraiRecordContext } from "../../runly.chat/lib/miraiPageContext";
 import { FLEET_VEHICLE_MODEL_FORM_BLUEPRINT, FLEET_CATALOG_INLINE_BLUEPRINTS } from "./CatalogsScreen.jsx";
 import { DRIVER_QUICK_FORM_BLUEPRINT } from "./DriversScreen.jsx";
 import { useFleetLive } from "../hooks/useFleetLive.js";
+import { useCrudRoute } from '../../../hooks/useCrudRoute.js'
 import { RecordTasks } from '../../../components/RecordTasks.jsx'
 
 const API_BASE = getApiUrl();
 const BASE_PATH = "/app/m/runly.fleet/vehicles";
 
 const VEHICLE_STATUS_OPTIONS = [
-  { value: "active", label: "Activo" },
-  { value: "maintenance", label: "En mantenimiento" },
-  { value: "inactive", label: "Inactivo" },
-  { value: "retired", label: "Retirado" },
+  { value: "active", label: "Activo", color: "#059669" },
+  { value: "maintenance", label: "En mantenimiento", color: "#b45309" },
+  { value: "inactive", label: "Inactivo", color: "#64748b" },
+  { value: "retired", label: "Retirado", color: "#dc2626" },
 ];
 
 const VEHICLE_TABLE = {
@@ -35,7 +36,17 @@ const VEHICLE_TABLE = {
     defaultViewMode: "grid",
     statusField: "status",
     searchable: true,
-    searchPlaceholder: "Buscar vehiculo...",
+    searchPlaceholder: "Buscar vehículo...",
+    alerts: [
+      { field: "insurance_status", equals: "expired", label: "Póliza vencida", tone: "bad" },
+      { field: "insurance_status", equals: "none", label: "Sin póliza", tone: "warn" },
+      { field: "driver_id", blank: true, label: "Sin conductor", tone: "info" },
+    ],
+    card: {
+      subtitleFields: ["vehicle_brand_name", "vehicle_model_name", "vehicle_model_year"],
+      facts: ["vehicle_type_name", "full_economic_number"],
+      footer: { start: "driver_name" },
+    },
     columns: [
       {
         field: "cover_image_file_asset_id",
@@ -44,24 +55,31 @@ const VEHICLE_TABLE = {
         type: "image-asset",
         imagesApiPath: "/fleet/vehicles/:id/documents",
       },
-      { field: "plate", label: "Matricula", sortable: true, link: true },
-      { field: "vehicle_brand_name", label: "Marca", sortable: false },
-      { field: "vehicle_model_name", label: "Modelo", sortable: false },
+      {
+        field: "plate",
+        label: "Matrícula",
+        sortable: true,
+        link: true,
+        subtitleFields: ["vehicle_brand_name", "vehicle_model_name", "vehicle_model_year"],
+      },
+      { field: "vehicle_brand_name", label: "Marca", sortable: false, defaultVisible: false },
+      { field: "vehicle_model_name", label: "Modelo", sortable: false, defaultVisible: false },
       {
         field: "vehicle_model_year",
-        label: "Anio",
+        label: "Año",
         sortable: false,
         type: "number",
+        defaultVisible: false,
       },
-      { field: "color", label: "Color", sortable: false, type: "color" },
+      { field: "color", label: "Color", sortable: false, type: "color", defaultVisible: false },
       {
         field: "status",
         label: "Estado",
         sortable: true,
         type: "select",
         options: VEHICLE_STATUS_OPTIONS,
-        component: "runly.fleet:VehicleStatusBadge",
       },
+      { field: "alerts", label: "Por resolver", type: "alerts", sortable: false },
       {
         field: "is_financed",
         label: "Financiado",
@@ -127,10 +145,10 @@ const VEHICLE_FORM = {
         fields: [
           {
             field: "plate",
-            label: "Matricula",
+            label: "Matrícula",
             type: "text",
             required: true,
-            hint: "Placa oficial de circulacion (ej. ABC-1234)",
+            hint: "Placa oficial de circulación (ej. ABC-1234)",
           },
           {
             field: "vehicle_model_id",
@@ -232,13 +250,13 @@ const VEHICLE_FORM = {
             label: "Vehículo financiado",
             type: "boolean",
             fullWidth: true,
-            hint: "Activa esta opción si la unidad se adquirio mediante financiamiento",
+            hint: "Activa esta opción si la unidad se adquirió mediante financiamiento",
           },
           {
             field: "financing_institution",
             label: "Financiera",
             type: "text",
-            hint: "Nombre de la institucion financiera (opcional)",
+            hint: "Nombre de la institución financiera (opcional)",
             visibleWhen: { field: "is_financed", truthy: true },
           },
           {
@@ -255,7 +273,7 @@ const VEHICLE_FORM = {
           },
           {
             field: "financing_end_date",
-            label: "Fecha de termino",
+            label: "Fecha de término",
             type: "date",
             visibleWhen: { field: "is_financed", truthy: true },
           },
@@ -329,7 +347,7 @@ const VEHICLE_FORM = {
         },
       },
     ],
-    submitLabel: "Guardar vehiculo",
+    submitLabel: "Guardar vehículo",
     cancelLabel: "Cancelar",
   },
 };
@@ -350,12 +368,7 @@ const VEHICLE_DETAIL = {
         "vehicle_model_year",
       ],
       statusField: "status",
-      statusOptions: [
-        { value: "active", label: "Activo", color: "#059669" },
-        { value: "maintenance", label: "En mantenimiento", color: "#d97706" },
-        { value: "inactive", label: "Inactivo", color: "#64748b" },
-        { value: "retired", label: "Retirado", color: "#dc2626" },
-      ],
+      statusOptions: VEHICLE_STATUS_OPTIONS,
       imageField: "cover_image_file_asset_id",
       imageDocsPath: "/fleet/vehicles/:id/documents",
       fallbackIcon: "Truck",
@@ -366,7 +379,6 @@ const VEHICLE_DETAIL = {
       ],
     },
     kpis: [
-      { label: "Matricula", field: "plate", icon: "Hash" },
       { label: "No. Económico", field: "full_economic_number", icon: "Hash" },
       { label: "Tipo", field: "vehicle_type_name", icon: "Layers" },
       { label: "Financiado", field: "is_financed", type: "boolean", icon: "Landmark" },
@@ -378,8 +390,13 @@ const VEHICLE_DETAIL = {
       },
       {
         label: "Póliza",
-        field: "active_insurance_policy.expiry_date",
-        type: "date",
+        field: "insurance_status",
+        type: "select",
+        options: [
+          { value: "active", label: "Vigente", color: "#059669" },
+          { value: "expired", label: "Vencida", color: "#dc2626" },
+          { value: "none", label: "Sin póliza", color: "#b45309" },
+        ],
         icon: "ShieldCheck",
       },
     ],
@@ -389,7 +406,7 @@ const VEHICLE_DETAIL = {
         column: "main",
         columns: 2,
         fields: [
-          { field: "plate", label: "Matricula", icon: "Hash" },
+          { field: "plate", label: "Matrícula", icon: "Hash" },
           {
             field: "full_economic_number",
             label: "Número económico",
@@ -410,7 +427,7 @@ const VEHICLE_DETAIL = {
         column: "main",
         columns: 2,
         fields: [
-          { field: "status", label: "Estado operativo", icon: "Activity" },
+          { field: "status", label: "Estado operativo", type: "select", options: VEHICLE_STATUS_OPTIONS, icon: "Activity" },
           {
             field: "color",
             label: "Color del vehículo",
@@ -451,7 +468,7 @@ const VEHICLE_DETAIL = {
           },
           {
             field: "financing_end_date",
-            label: "Termino",
+            label: "Término",
             type: "date",
             icon: "CalendarDays",
             visibleWhen: { field: "is_financed", truthy: true },
@@ -504,7 +521,7 @@ const VEHICLE_DETAIL = {
             "active_insurance_policy.expiry_date",
           ],
           subtitleTypes: ["text", "text", "date"],
-          fallbackTitle: "Sin poliza de seguro activa",
+          fallbackTitle: "Sin póliza de seguro activa",
           hrefTemplate: "/app/m/runly.fleet/insurance/:id",
           icon: "ShieldCheck",
         },
@@ -512,7 +529,7 @@ const VEHICLE_DETAIL = {
       {
         id: "insurance_history",
         type: "relation-list",
-        label: "Historial de polizas",
+        label: "Historial de pólizas",
         column: "aside",
         relationList: {
           apiPath: "/fleet/vehicles/:id/insurance",
@@ -526,7 +543,7 @@ const VEHICLE_DETAIL = {
           subtitleLabels: ["No.", "Cobertura:", "Vence:"],
           subtitleTypes: ["text", "text", "date"],
           hrefTemplate: "/app/m/runly.fleet/insurance/:id",
-          emptyMessage: "Este vehiculo no tiene polizas registradas.",
+          emptyMessage: "Este vehículo no tiene pólizas registradas.",
         },
       },
       {
@@ -644,20 +661,7 @@ export default function VehiclesScreen() {
     label: miraiVehicleQuery.data?.data?.plate,
   });
 
-  const handleNavigate = useCallback(
-    ({ mode, recordId }) => {
-      const path =
-        mode === "create"
-          ? `${BASE_PATH}/new`
-          : mode === "detail" && recordId
-            ? `${BASE_PATH}/${recordId}`
-            : mode === "edit" && recordId
-              ? `${BASE_PATH}/${recordId}/edit`
-              : BASE_PATH;
-      navigate(path, { replace: true });
-    },
-    [navigate],
-  );
+  const { handleNavigate, recordHref } = useCrudRoute(BASE_PATH);
 
   return (
     <div className="p-4 md:p-6 space-y-6 min-h-dvh">
@@ -670,7 +674,7 @@ export default function VehiclesScreen() {
             canCreate && (
               <Button onClick={() => navigate(`${BASE_PATH}/new`)}>
                 <Plus className="mr-2 h-4 w-4" />
-                Nuevo vehiculo
+                Nuevo vehículo
               </Button>
             )
           }
@@ -686,6 +690,7 @@ export default function VehiclesScreen() {
         initialMode={initialMode}
         recordId={recordId}
         onNavigate={handleNavigate}
+        recordHref={recordHref}
         refreshSignal={liveSignal}
         componentRegistry={componentRegistry}
         blueprints={[FLEET_VEHICLE_MODEL_FORM_BLUEPRINT, DRIVER_QUICK_FORM_BLUEPRINT, ...FLEET_CATALOG_INLINE_BLUEPRINTS]}

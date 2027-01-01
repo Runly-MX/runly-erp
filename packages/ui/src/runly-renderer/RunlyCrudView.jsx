@@ -2,12 +2,14 @@ import { useRuntimeFetch } from '../lib/module-runtime/RuntimeAdapters.jsx';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { resolveRecordLabel } from "./record-label.js";
 import { withDetailFieldTypes, withSelectColumnOptions } from "./table-select-columns.js";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Share2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "../components/Alert.jsx";
 import { Button } from "../components/Button.jsx";
 import { DetailActionBar } from "../components/DetailActionBar.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { RecordHeader } from "../components/RecordHeader.jsx";
+import { RecordShareDialog } from "../components/RecordShareDialog.jsx";
+import { recordShareUrl } from "../lib/record-share.js";
 import { FormSkeleton } from "../components/Skeleton.jsx";
 import { ConfirmDialog } from "../components/ConfirmDialog.jsx";
 import {
@@ -110,6 +112,10 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
   // Page-mode create / detail / edit use the sticky RecordHeader (breadcrumb,
   // title and actions). false keeps the plain compact PageHeader.
   recordHeader = true,
+  // (id) => URL of a record: real links in the list and the "Compartir" link.
+  recordHref = null,
+  // (record) => node with the record's links without an account, or null.
+  shareContent = null,
 }, ref) {
   const runtimeFetch = useRuntimeFetch();
   const tableApiPath = getApiPath(tableBlueprint);
@@ -151,6 +157,7 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [pendingDeleteRow, setPendingDeleteRow] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const shouldOpenSheet =
     !pageMode && (mode === "create" || mode === "detail" || mode === "edit");
@@ -445,6 +452,16 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
     );
   }
 
+  // "Compartir" for the views without a RecordHeader share action.
+  const publicShare = recordData ? (shareContent?.(recordData) ?? null) : null;
+  const canShare =
+    Boolean(recordData) &&
+    (pageMode || Boolean(recordHref) || Boolean(publicShare)) &&
+    !extraDetailActions.some((action) => action.key === "share" && (!action.isVisible || action.isVisible(recordData)));
+  const shareUrl = () => {
+    const href = recordHref ? recordHref(activeRecordId) : pageMode ? window.location.href : null;
+    return recordShareUrl(href, window.location.origin);
+  };
   const deleteLabel = pendingDeleteRow ? (resolveRowLabel(pendingDeleteRow) ?? "este registro") : "";
 
   return (
@@ -521,6 +538,9 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                     icon: <ArrowLeft className="h-4 w-4" />,
                     onClick: goToList,
                   },
+                  ...(canShare
+                    ? [{ label: "Compartir", icon: <Share2 className="h-4 w-4" />, onClick: () => setShareOpen(true) }]
+                    : []),
                   ...extraDetailActions.filter((action) => !action.isVisible || action.isVisible(recordData)).map((action) => ({
                     label: action.label,
                     icon: action.icon,
@@ -577,6 +597,11 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                     title={detailTitle}
                     subtitle={heroEnabled ? null : (currentDetailBlueprint?.schema?.title ?? currentDetailBlueprint?.title ?? null)}
                     actions={recordActions}
+                    share={recordData ? {
+                      title: detailTitle,
+                      url: recordHref ? recordHref(activeRecordId) : undefined,
+                      content: publicShare,
+                    } : undefined}
                   />
                 ) : null}
                 {!recordHeader && !heroEnabled && (
@@ -686,6 +711,10 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
             }
             onEmptyCreate={showEmptyCreate && currentFormBlueprint ? openCreate : undefined}
             onView={currentDetailBlueprint ? openDetail : undefined}
+            rowHref={recordHref ? (row) => {
+              const id = resolveIdFromRow(row);
+              return id ? recordHref(id) : null;
+            } : null}
             onEdit={currentFormBlueprint ? openEdit : undefined}
             onDelete={requestDelete}
             extraRowActions={extraRowActions}
@@ -742,8 +771,14 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                       Información del registro seleccionado.
                     </SheetDescription>
                   </SheetHeader>
-                  {extraDetailActions.length > 0 && recordData ? (
+                  {(extraDetailActions.length > 0 && recordData) || canShare ? (
                     <div className="flex shrink-0 flex-wrap gap-2">
+                      {canShare ? (
+                        <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
+                          <Share2 className="h-4 w-4" />
+                          Compartir
+                        </Button>
+                      ) : null}
                       {extraDetailActions.filter((action) => !action.isVisible || action.isVisible(recordData)).map((action) => (
                         <Button key={action.key ?? action.label} variant="outline" size="sm" onClick={() => action.onClick(recordData)}>
                           {action.icon}
@@ -810,6 +845,17 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
           </Sheet>
         </>
       )}
+
+      {shareOpen && canShare ? (
+        <RecordShareDialog
+          open
+          onOpenChange={setShareOpen}
+          title={resolveRowLabel(recordData) ?? currentDetailBlueprint?.title ?? "Registro"}
+          url={shareUrl()}
+        >
+          {publicShare}
+        </RecordShareDialog>
+      ) : null}
 
       <ConfirmDialog
         open={deleteConfirmOpen}

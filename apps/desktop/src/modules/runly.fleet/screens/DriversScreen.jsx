@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { RunlyCrudView, Button, PageHeader } from '@runly/ui'
 import { Plus } from 'lucide-react'
@@ -7,9 +7,24 @@ import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { componentRegistry } from '../../../lib/moduleComponentRegistry'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
 import { useFleetLive } from '../hooks/useFleetLive.js'
+import { useCrudRoute } from '../../../hooks/useCrudRoute.js'
 
 const API_BASE = getApiUrl()
 const BASE_PATH = '/app/m/runly.fleet/drivers'
+
+const DRIVER_STATUS_OPTIONS = [
+  { value: 'active', label: 'Activo', color: '#059669' },
+  { value: 'inactive', label: 'Inactivo', color: '#64748b' },
+  { value: 'suspended', label: 'Suspendido', color: '#dc2626' },
+]
+
+// license_status is computed by driver-service.js.
+const LICENSE_STATUS_OPTIONS = [
+  { value: 'valid', label: 'Vigente', color: '#059669' },
+  { value: 'expiring', label: 'Por vencer', color: '#b45309' },
+  { value: 'expired', label: 'Vencida', color: '#dc2626' },
+  { value: 'unknown', label: 'Sin fecha', color: '#64748b' },
+]
 
 const DRIVER_TABLE = {
   key: 'fleet.driver.table',
@@ -21,17 +36,26 @@ const DRIVER_TABLE = {
     primaryField: 'full_name',
     searchable: true,
     searchPlaceholder: 'Buscar chofer...',
+    alerts: [
+      { field: 'license_status', equals: 'expired', label: 'Licencia vencida', tone: 'bad' },
+      { field: 'license_status', equals: 'expiring', label: 'Licencia por vencer', tone: 'warn' },
+    ],
+    card: {
+      facts: ['license_number', 'license_expiry_date'],
+      footer: { start: 'assigned_plate', end: 'phone' },
+    },
     columns: [
       { field: 'photo_asset_id_resolved', label: 'Foto', sortable: false, component: 'runly.fleet:DriverAvatarCell' },
-      { field: 'full_name', label: 'Nombre completo', sortable: true, link: true },
+      { field: 'full_name', label: 'Nombre completo', sortable: true, link: true, subtitleFields: ['license_number'] },
       { field: 'phone', label: 'Teléfono', sortable: false },
-      { field: 'license_number', label: 'No. Licencia', sortable: true },
+      { field: 'license_number', label: 'No. Licencia', sortable: true, defaultVisible: false },
       { field: 'license_type', label: 'Tipo licencia', sortable: false, defaultVisible: false },
       { field: 'license_expiry_date', label: 'Vencimiento', sortable: true, type: 'date' },
-      { field: 'license_status', label: 'Licencia', sortable: false, component: 'runly.fleet:DriverLicenseBadge' },
+      { field: 'license_status', label: 'Licencia', sortable: false, component: 'runly.fleet:DriverLicenseBadge', defaultVisible: false },
       { field: 'assigned_plate', label: 'Vehículo', sortable: false, component: 'runly.fleet:DriverAssignedVehicleCell' },
       { field: 'hr_employee_name', label: 'Colaborador RH', sortable: false, defaultVisible: false },
-      { field: 'status', label: 'Estado', sortable: true, component: 'runly.fleet:DriverStatusBadge' },
+      { field: 'status', label: 'Estado', sortable: true, type: 'select', options: DRIVER_STATUS_OPTIONS },
+      { field: 'alerts', label: 'Por resolver', type: 'alerts', sortable: false },
     ],
     actions: [{ label: 'Crear chofer', permission: 'fleet.drivers.create', variant: 'primary' }],
     rowActions: [
@@ -85,11 +109,7 @@ export const DRIVER_FORM = {
         fields: [
           {
             field: 'status', label: 'Estado', type: 'select',
-            options: [
-              { value: 'active', label: 'Activo' },
-              { value: 'inactive', label: 'Inactivo' },
-              { value: 'suspended', label: 'Suspendido' },
-            ],
+            options: DRIVER_STATUS_OPTIONS,
           },
           { field: 'notes', label: 'Notas', type: 'markdown', fullWidth: true },
         ],
@@ -135,15 +155,10 @@ const DRIVER_DETAIL = {
     apiPath: '/fleet/drivers',
     hero: {
       titleField: 'full_name',
-      subtitleFields: ['license_type'],
       statusField: 'status',
+      statusOptions: DRIVER_STATUS_OPTIONS,
       imageField: 'photo_asset_id_resolved',
       fallbackIcon: 'UserRound',
-      metaChips: [
-        { field: 'phone', label: 'Tel', icon: 'Phone' },
-        { field: 'license_number', label: 'Lic.', icon: 'Hash' },
-        { field: 'license_expiry_date', label: 'Vence', type: 'date', icon: 'CalendarDays' },
-      ],
     },
     kpis: [
       { label: 'Teléfono', field: 'phone', icon: 'Phone' },
@@ -162,8 +177,8 @@ const DRIVER_DETAIL = {
           { field: 'license_number', label: 'No. Licencia', icon: 'Hash' },
           { field: 'license_type', label: 'Tipo licencia', icon: 'Tag' },
           { field: 'license_expiry_date', label: 'Vencimiento', type: 'date', icon: 'CalendarDays' },
-          { field: 'license_status', label: 'Estado licencia', icon: 'ShieldAlert', component: 'runly.fleet:DriverLicenseBadge' },
-          { field: 'status', label: 'Estado', icon: 'Activity' },
+          { field: 'license_status', label: 'Estado licencia', type: 'select', options: LICENSE_STATUS_OPTIONS, icon: 'ShieldAlert' },
+          { field: 'status', label: 'Estado', type: 'select', options: DRIVER_STATUS_OPTIONS, icon: 'Activity' },
         ],
       },
       {
@@ -227,14 +242,7 @@ export default function DriversScreen() {
 
   const { initialMode, recordId } = useMemo(() => parseModeAndId(wildcard), [wildcard])
 
-  const handleNavigate = useCallback(({ mode, recordId }) => {
-    const path =
-      mode === 'create' ? `${BASE_PATH}/new` :
-      mode === 'detail' && recordId ? `${BASE_PATH}/${recordId}` :
-      mode === 'edit' && recordId ? `${BASE_PATH}/${recordId}/edit` :
-      BASE_PATH
-    navigate(path, { replace: true })
-  }, [navigate])
+  const { handleNavigate, recordHref } = useCrudRoute(BASE_PATH)
 
   return (
     <div className="p-4 md:p-6 space-y-6 min-h-dvh">
@@ -263,6 +271,7 @@ export default function DriversScreen() {
         initialMode={initialMode}
         recordId={recordId}
         onNavigate={handleNavigate}
+        recordHref={recordHref}
         refreshSignal={liveSignal}
         componentRegistry={componentRegistry}
         suppressToolbarCreate

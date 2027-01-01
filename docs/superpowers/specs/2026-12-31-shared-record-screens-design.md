@@ -135,7 +135,7 @@ None for internal links. Public links keep their existing records.
 - Record with no alerts: no "0" and no empty space.
 - Alert on a field the API did not send (`undefined`): no alert. Only `null` or an empty string count as blank.
 - Row whose id is missing: no link, same as today.
-- Sheet-mode records have no URL of their own: only public links are offered.
+- Records that open in a side sheet also have a URL: link and QR work the same, and opening one adds no history entry.
 - Clipboard blocked: the link stays selectable and an error is shown.
 - Long names wrap or truncate with the full text in `title`.
 

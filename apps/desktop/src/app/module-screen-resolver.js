@@ -107,7 +107,7 @@ export function resolveScreen(screenMap, requestedModuleKey, subPath, blueprintS
     if (subPath.startsWith("/insurance/")) return screenMap["runly.fleet:/insurance/:id"] ?? null;
     if (/^\/reports\/(maintenance|service|repair|other)\/new$/.test(subPath)) return screenMap["runly.fleet:/reports/:type/new"] ?? null;
     if (/^\/reports\/(maintenance|service|repair|other)\/[^/]+\/edit$/.test(subPath)) return screenMap["runly.fleet:/reports/:type/new"] ?? null;
-    if (/^\/reports\/(maintenance|service|repair|other)$/.test(subPath)) return screenMap["runly.fleet:/reports/:type"] ?? null;
+    if (/^\/reports\/(maintenance|service|repair|other)$/.test(subPath) || subPath === "/reports") return screenMap["runly.fleet:/reports/:type"] ?? null;
     if (/^\/reports\/[^/]+$/.test(subPath)) return screenMap["runly.fleet:/reports/:id"] ?? null;
     if (/^\/catalogs\/(vehicle-types|vehicle-brands|vehicle-models)$/.test(subPath)) return screenMap["runly.fleet:/catalogs/:section"] ?? null;
     if (subPath === "/catalogs") return screenMap["runly.fleet:/catalogs/:section"] ?? null;

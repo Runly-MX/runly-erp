@@ -452,7 +452,7 @@ export function createFleetService({ prisma, activityBridge }) {
             'policy_number', fip.policy_number,
             'coverage_type', fip.coverage_type,
             'coverage_type_label', CASE fip.coverage_type
-              WHEN 'basic' THEN 'Basica'
+              WHEN 'basic' THEN 'Básica'
               WHEN 'comprehensive' THEN 'Integral'
               WHEN 'third_party' THEN 'Terceros'
               WHEN 'other' THEN 'Otro'
@@ -465,6 +465,13 @@ export function createFleetService({ prisma, activityBridge }) {
              AND fip.enabled = true AND fip.expiry_date::date >= CURRENT_DATE
            ORDER BY fip.start_date DESC
            LIMIT 1) AS active_insurance_policy,
+          (SELECT CASE
+            WHEN COUNT(*) FILTER (WHERE fip.enabled = true AND fip.expiry_date::date >= CURRENT_DATE) > 0 THEN 'active'
+            WHEN COUNT(*) FILTER (WHERE fip.enabled = true AND fip.expiry_date::date < CURRENT_DATE) > 0 THEN 'expired'
+            ELSE 'none'
+           END
+           FROM fleet_insurance_policy fip
+           WHERE fip.vehicle_id = fv.id AND fip.company_id = fv.company_id) AS insurance_status,
           TRIM(CONCAT(
             fv.plate,
             CASE WHEN COALESCE(vb_m.name, vb.name) IS NOT NULL THEN ' · ' || COALESCE(vb_m.name, vb.name) ELSE '' END,

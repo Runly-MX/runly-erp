@@ -141,7 +141,8 @@ export function normalizeColumns(schema) {
           typeof entry.hrefTemplate === "string" && entry.hrefTemplate.trim()
             ? entry.hrefTemplate.trim()
             : null,
-        sortable: Boolean(entry.sortable),
+        sortable: entry.type !== "alerts" && Boolean(entry.sortable),
+        ...(Array.isArray(entry.subtitleFields) ? { subtitleFields: entry.subtitleFields } : {}),
         defaultVisible: entry.defaultVisible !== false,
         isLink,
         // type: "image-asset" (ImageAssetCell) options — see its own doc

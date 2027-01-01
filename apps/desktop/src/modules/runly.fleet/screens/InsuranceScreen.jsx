@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { RunlyCrudView, Button, PageHeader } from '@runly/ui'
 import { Plus } from 'lucide-react'
@@ -7,9 +7,17 @@ import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { componentRegistry } from '../../../lib/moduleComponentRegistry'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
 import { useFleetLive } from '../hooks/useFleetLive.js'
+import { useCrudRoute } from '../../../hooks/useCrudRoute.js'
 
 const API_BASE = getApiUrl()
 const BASE_PATH = '/app/m/runly.fleet/insurance'
+
+// status is computed by insurance-service.js.
+const INSURANCE_STATUS_OPTIONS = [
+  { value: 'active', label: 'Vigente', color: '#059669' },
+  { value: 'expired', label: 'Vencida', color: '#dc2626' },
+  { value: 'disabled', label: 'Inactiva', color: '#64748b' },
+]
 
 const INSURANCE_TABLE = {
   key: 'fleet.insurance_policy.table',
@@ -21,13 +29,13 @@ const INSURANCE_TABLE = {
     primaryField: 'policy_number',
     searchable: false,
     columns: [
-      { field: 'vehicle_plate', label: 'Matricula', sortable: false },
+      { field: 'vehicle_plate', label: 'Matrícula', sortable: false },
       { field: 'insurer_name', label: 'Aseguradora', sortable: true },
       { field: 'policy_number', label: 'No. Póliza', sortable: true, link: true },
       { field: 'coverage_type', label: 'Cobertura', sortable: false, component: 'runly.fleet:CoverageTypeBadge' },
       { field: 'start_date', label: 'Inicio vigencia', sortable: true, type: 'date', defaultVisible: false },
       { field: 'expiry_date', label: 'Fin vigencia', sortable: true, type: 'date' },
-      { field: 'is_active', label: 'Estado', sortable: false, type: 'boolean' },
+      { field: 'status', label: 'Estado', sortable: false, type: 'select', options: INSURANCE_STATUS_OPTIONS },
     ],
     actions: [{ label: 'Nueva póliza', permission: 'fleet.insurance.create', variant: 'primary' }],
     rowActions: [
@@ -71,8 +79,8 @@ const INSURANCE_FORM = {
               disabledField: 'enabled',
             },
           },
-          { field: 'insurer_name', label: 'Aseguradora', type: 'text', required: true, hint: 'Nombre de la compania aseguradora' },
-          { field: 'policy_number', label: 'Número de póliza', type: 'text', required: true, hint: 'Identificador unico de la póliza' },
+          { field: 'insurer_name', label: 'Aseguradora', type: 'text', required: true, hint: 'Nombre de la compañía aseguradora' },
+          { field: 'policy_number', label: 'Número de póliza', type: 'text', required: true, hint: 'Identificador único de la póliza' },
           {
             field: 'coverage_type',
             label: 'Tipo de cobertura',
@@ -102,7 +110,7 @@ const INSURANCE_FORM = {
         ],
       },
     ],
-    submitLabel: 'Guardar poliza',
+    submitLabel: 'Guardar póliza',
     cancelLabel: 'Cancelar',
   },
 }
@@ -118,12 +126,11 @@ const INSURANCE_DETAIL = {
       titleField: 'insurer_name',
       subtitleFields: ['policy_number'],
       statusField: 'status',
-      statusMap: { active: 'Vigente', expired: 'Vencida', disabled: 'Inactiva' },
+      statusOptions: INSURANCE_STATUS_OPTIONS,
       fallbackIcon: 'ShieldCheck',
       metaChips: [
         { field: 'vehicle_plate', label: 'Vehículo', icon: 'Truck' },
         { field: 'coverage_type_label', label: 'Cobertura', icon: 'Shield' },
-        { field: 'expiry_date', label: 'Vence', type: 'date', icon: 'CalendarDays' },
       ],
     },
     kpis: [
@@ -137,11 +144,11 @@ const INSURANCE_DETAIL = {
         label: 'Datos de la póliza',
         columns: 2,
         fields: [
-          { field: 'vehicle_plate', label: 'Vehículo (matricula)', icon: 'Truck' },
+          { field: 'vehicle_plate', label: 'Vehículo (matrícula)', icon: 'Truck' },
           { field: 'insurer_name', label: 'Aseguradora', icon: 'ShieldCheck' },
           { field: 'policy_number', label: 'Número de póliza', icon: 'Hash' },
           { field: 'coverage_type', label: 'Tipo de cobertura', icon: 'Shield' },
-          { field: 'is_active', label: 'Estado', type: 'boolean', icon: 'Activity' },
+          { field: 'status', label: 'Estado', type: 'select', options: INSURANCE_STATUS_OPTIONS, icon: 'Activity' },
         ],
       },
       {
@@ -195,14 +202,7 @@ export default function InsuranceScreen() {
 
   const { initialMode, recordId } = useMemo(() => parseModeAndId(wildcard), [wildcard])
 
-  const handleNavigate = useCallback(({ mode, recordId }) => {
-    const path =
-      mode === 'create' ? `${BASE_PATH}/new` :
-      mode === 'detail' && recordId ? `${BASE_PATH}/${recordId}` :
-      mode === 'edit' && recordId ? `${BASE_PATH}/${recordId}/edit` :
-      BASE_PATH
-    navigate(path, { replace: true })
-  }, [navigate])
+  const { handleNavigate, recordHref } = useCrudRoute(BASE_PATH)
 
   return (
     <div className="p-4 md:p-6 space-y-6 min-h-dvh">
@@ -210,12 +210,12 @@ export default function InsuranceScreen() {
         <PageHeader
           eyebrow="Runly Fleet"
           title="Seguros"
-          description="Polizas de seguro vigentes y vencidas de la flota."
+          description="Pólizas de seguro vigentes y vencidas de la flota."
           actions={
             canCreate && (
               <Button onClick={() => navigate(`${BASE_PATH}/new`)}>
                 <Plus className="mr-2 h-4 w-4" />
-                Nueva poliza
+                Nueva póliza
               </Button>
             )
           }
@@ -232,6 +232,7 @@ export default function InsuranceScreen() {
         initialMode={initialMode}
         recordId={recordId}
         onNavigate={handleNavigate}
+        recordHref={recordHref}
         componentRegistry={componentRegistry}
         suppressToolbarCreate
         showEmptyCreate={canCreate}

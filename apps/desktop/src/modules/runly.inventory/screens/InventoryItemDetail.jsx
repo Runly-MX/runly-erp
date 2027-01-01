@@ -131,6 +131,7 @@ export default function InventoryItemDetail() {
           { label: itemLabel(item) },
         ]}
         title={itemLabel(item)}
+        share={{ title: itemLabel(item) }}
         actions={[
           { key: 'back', label: 'Volver', icon: <ArrowLeft className="h-4 w-4" />, placement: 'collapse', onClick: () => navigate('/app/m/runly.inventory/inventory') },
           { key: 'ai', label: 'Consultar con IA', icon: <Sparkles className="h-4 w-4" />, placement: 'menu', onClick: () => openMiraiSidebar() },

@@ -8,6 +8,7 @@ import { componentRegistry } from '../../../lib/moduleComponentRegistry'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
 import { useFleetLive } from '../hooks/useFleetLive.js'
 
+const REPORT_STATUS_OPTIONS = [{ value: 'draft', label: 'Borrador', color: '#b45309' }, { value: 'finalized', label: 'Finalizado', color: '#059669' }]
 const API_BASE = getApiUrl()
 
 const REPORT_TABS = [
@@ -32,7 +33,7 @@ const REPORT_TABLES = {
         { field: 'folio', label: 'Folio', sortable: true, defaultVisible: false },
         { field: 'title', label: 'Título', sortable: true, link: true },
         { field: 'vehicle_plate', label: 'Vehículo' },
-        { field: 'status', label: 'Estado', sortable: true, component: 'runly.fleet:ReportStatusBadge' },
+        { field: 'status', label: 'Estado', sortable: true, type: 'select', options: REPORT_STATUS_OPTIONS },
         { field: 'report_date', label: 'Fecha', type: 'date', sortable: true },
         { field: 'total_cost', label: 'Total', type: 'currency', sortable: true, defaultVisible: false },
       ],
@@ -57,7 +58,7 @@ const REPORT_TABLES = {
         { field: 'folio', label: 'Folio', sortable: true, defaultVisible: false },
         { field: 'title', label: 'Título', sortable: true, link: true },
         { field: 'vehicle_plate', label: 'Vehículo' },
-        { field: 'status', label: 'Estado', sortable: true, component: 'runly.fleet:ReportStatusBadge' },
+        { field: 'status', label: 'Estado', sortable: true, type: 'select', options: REPORT_STATUS_OPTIONS },
         { field: 'report_date', label: 'Fecha', type: 'date', sortable: true },
         { field: 'total_cost', label: 'Total', type: 'currency', sortable: true, defaultVisible: false },
       ],
@@ -77,13 +78,13 @@ const REPORT_TABLES = {
       apiPath: '/fleet/reports/repair',
       primaryField: 'title',
       searchable: true,
-      searchPlaceholder: 'Buscar reportes de reparacion...',
+      searchPlaceholder: 'Buscar reportes de reparación...',
       columns: [
         { field: 'folio', label: 'Folio', sortable: true, defaultVisible: false },
         { field: 'title', label: 'Título', sortable: true, link: true },
         { field: 'vehicle_plate', label: 'Vehículo' },
         { field: 'repair_priority', label: 'Prioridad' },
-        { field: 'status', label: 'Estado', sortable: true, component: 'runly.fleet:ReportStatusBadge' },
+        { field: 'status', label: 'Estado', sortable: true, type: 'select', options: REPORT_STATUS_OPTIONS },
         { field: 'report_date', label: 'Fecha', type: 'date', sortable: true },
         { field: 'total_cost', label: 'Total', type: 'currency', sortable: true, defaultVisible: false },
       ],
@@ -109,7 +110,7 @@ const REPORT_TABLES = {
         { field: 'title', label: 'Título', sortable: true, link: true },
         { field: 'other_category_label', label: 'Categoría', defaultVisible: false },
         { field: 'vehicle_plate', label: 'Vehículo' },
-        { field: 'status', label: 'Estado', sortable: true, component: 'runly.fleet:ReportStatusBadge' },
+        { field: 'status', label: 'Estado', sortable: true, type: 'select', options: REPORT_STATUS_OPTIONS },
         { field: 'report_date', label: 'Fecha', type: 'date', sortable: true },
         { field: 'total_cost', label: 'Total', type: 'currency', sortable: true, defaultVisible: false },
       ],
@@ -181,7 +182,7 @@ export default function ReportsScreen() {
       <PageHeader
         eyebrow="Runly Fleet"
         title="Reportes de Flota"
-        description="Reportes de mantenimiento, servicio y reparacion de la flota."
+        description="Reportes de mantenimiento, servicio y reparación de la flota."
         actions={
           <Button onClick={handleCreate}>
             <Plus className="mr-2 h-4 w-4" />
@@ -205,6 +206,7 @@ export default function ReportsScreen() {
         componentRegistry={componentRegistry}
         onView={handleView}
         onEdit={handleEdit}
+        rowHref={(row) => (row.id ? `/app/m/runly.fleet/reports/${row.id}` : null)}
         onEmptyCreate={canCreate ? handleCreate : undefined}
       />
     </div>

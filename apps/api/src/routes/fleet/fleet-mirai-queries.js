@@ -12,7 +12,7 @@ import { createPublicLookup } from "../../services/ai/public-lookup.js";
 
 const LIST_MAX = 30;
 const VEHICLE_STATUS_LABEL = { active: "activo", maintenance: "en mantenimiento", inactive: "inactivo", retired: "retirado" };
-const COVERAGE_LABEL = { basic: "Basica", comprehensive: "Integral", third_party: "Terceros", other: "Otro" };
+const COVERAGE_LABEL = { basic: "Básica", comprehensive: "Integral", third_party: "Terceros", other: "Otro" };
 
 function toVehicleSearchRow(row) {
   return {

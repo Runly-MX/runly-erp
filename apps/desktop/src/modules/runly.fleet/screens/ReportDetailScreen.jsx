@@ -34,21 +34,21 @@ const TYPE_ICONS = { maintenance: 'Wrench', service: 'ClipboardCheck', repair: '
 
 const MAINTENANCE_SUBTYPES = [
   { label: 'Preventivo', value: 'preventive' }, { label: 'Correctivo', value: 'corrective' },
-  { label: 'Inspeccion', value: 'inspection' }, { label: 'Alineacion', value: 'alignment' },
+  { label: 'Inspección', value: 'inspection' }, { label: 'Alineación', value: 'alignment' },
   { label: 'Cambio de aceite', value: 'oil_change' }, { label: 'Llantas', value: 'tire_service' },
   { label: 'Otro', value: 'other' },
 ]
 const SERVICE_SUBTYPES = [
-  { label: 'General', value: 'general' }, { label: 'Diagnostico', value: 'diagnostic' },
-  { label: 'Limpieza', value: 'cleaning' }, { label: 'Electrico', value: 'electrical' }, { label: 'Otro', value: 'other' },
+  { label: 'General', value: 'general' }, { label: 'Diagnóstico', value: 'diagnostic' },
+  { label: 'Limpieza', value: 'cleaning' }, { label: 'Eléctrico', value: 'electrical' }, { label: 'Otro', value: 'other' },
 ]
 const REPAIR_PRIORITIES = [
   { label: 'Baja', value: 'low' }, { label: 'Normal', value: 'normal' },
   { label: 'Alta', value: 'high' }, { label: 'Urgente', value: 'urgent' },
 ]
 const REPAIR_DAMAGE = [
-  { label: 'Mecanico', value: 'mechanical' }, { label: 'Electrico', value: 'electrical' },
-  { label: 'Carroceria', value: 'body' }, { label: 'Interior', value: 'interior' }, { label: 'Otro', value: 'other' },
+  { label: 'Mecánico', value: 'mechanical' }, { label: 'Eléctrico', value: 'electrical' },
+  { label: 'Carrocería', value: 'body' }, { label: 'Interior', value: 'interior' }, { label: 'Otro', value: 'other' },
 ]
 
 const costFields = [
@@ -97,7 +97,7 @@ const vehicleSection = {
     idField: 'vehicle_id',
     titleField: 'vehicle_plate',
     subtitleFields: ['vehicle_brand_name', 'vehicle_model_name'],
-    fallbackTitle: 'Vehiculo no disponible',
+    fallbackTitle: 'Vehículo no disponible',
     hrefTemplate: '/app/m/runly.fleet/vehicles/:id',
     icon: 'Truck',
   },
@@ -136,14 +136,14 @@ const headerActions = [
 // actions) is shared so the four reports look and behave the same.
 const TYPE_CONFIG = {
   maintenance: {
-    kpiExtra: { label: 'Proximo servicio', field: 'next_service_date', type: 'date', icon: 'CalendarClock' },
+    kpiExtra: { label: 'Próximo servicio', field: 'next_service_date', type: 'date', icon: 'CalendarClock' },
     chips: [],
     general: [
       { field: 'maintenance_subtype', label: 'Subtipo', icon: 'Wrench', type: 'select', options: MAINTENANCE_SUBTYPES },
     ],
     extraSections: [
       {
-        label: 'Proximo servicio',
+        label: 'Próximo servicio',
         column: 'main',
         columns: 2,
         fields: [
@@ -166,7 +166,7 @@ const TYPE_CONFIG = {
     chips: [],
     general: [
       { field: 'repair_priority', label: 'Prioridad', icon: 'Flag', type: 'select', options: REPAIR_PRIORITIES },
-      { field: 'repair_damage_type', label: 'Tipo de dano', icon: 'Wrench', type: 'select', options: REPAIR_DAMAGE },
+      { field: 'repair_damage_type', label: 'Tipo de daño', icon: 'Wrench', type: 'select', options: REPAIR_DAMAGE },
       { field: 'repair_start_date', label: 'Inicio', type: 'date', icon: 'CalendarDays' },
       { field: 'repair_completion_date', label: 'Fin', type: 'date', icon: 'CalendarCheck' },
     ],
@@ -291,6 +291,7 @@ export default function ReportDetailScreen() {
         initialMode="detail"
         recordId={recordId}
         onNavigate={handleNavigate}
+        recordHref={(id) => `/app/m/runly.fleet/reports/${id}`}
         componentRegistry={componentRegistry}
       />
     </div>

@@ -1,7 +1,10 @@
-import { ChevronRight, Loader2, MoreHorizontal } from "lucide-react";
+import { useState } from "react";
+import { ChevronRight, Loader2, MoreHorizontal, Share2 } from "lucide-react";
 import { cn } from "../lib/utils.js";
 import { useScrollCollapse } from "../hooks/useScrollCollapse.js";
 import { Button } from "./Button.jsx";
+import { RecordShareDialog } from "./RecordShareDialog.jsx";
+import { recordShareUrl } from "../lib/record-share.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +23,8 @@ import {
 //   placement "bar" (default): button always visible.
 //             "collapse": ghost button from `sm` up, inside "Más acciones" below it.
 //             "menu": always inside "Más acciones" (destructive ones go last).
+// share    { title, url?, content? } adds "Compartir". url undefined: the current
+//   page; null: no internal link. content: the module's links without an account.
 // collapseOnScroll  default on (with sticky): once the content scrolls, the
 //   breadcrumb and subtitle fold away and the header becomes one thin row.
 //   Pass false to keep the full header.
@@ -29,6 +34,7 @@ export function RecordHeader({
   subtitle = null,
   badge = null,
   actions = [],
+  share = null,
   sticky = true,
   bleed = false,
   collapseOnScroll = true,
@@ -40,7 +46,11 @@ export function RecordHeader({
     "overflow-hidden transition-[max-height,opacity] duration-200 ease-out motion-reduce:transition-none",
     collapsed ? "max-h-0 opacity-0" : "max-h-24 opacity-100",
   );
-  const visible = actions.filter((action) => action && !action.hidden);
+  const [shareOpen, setShareOpen] = useState(false);
+  const allActions = share && !actions.some((action) => action?.key === "share")
+    ? [...actions, { key: "share", label: "Compartir", icon: <Share2 className="h-4 w-4" />, placement: "collapse", onClick: () => setShareOpen(true) }]
+    : actions;
+  const visible = allActions.filter((action) => action && !action.hidden);
   const bar = visible.filter((a) => (a.placement ?? "bar") === "bar");
   const collapse = visible.filter((a) => a.placement === "collapse");
   const menu = visible.filter((a) => a.placement === "menu");
@@ -182,6 +192,16 @@ export function RecordHeader({
         </div>
       </div>
     </header>
+    {share && shareOpen ? (
+      <RecordShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        title={share.title}
+        url={share.url === null ? null : recordShareUrl(share.url ?? window.location.href, window.location.origin)}
+      >
+        {share.content}
+      </RecordShareDialog>
+    ) : null}
     </>
   );
 }

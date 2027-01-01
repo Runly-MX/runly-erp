@@ -16,7 +16,28 @@ const TONES = {
     "border-[hsl(var(--border))] bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]",
 };
 
-export function StatusPill({ tone = "neutral", icon: Icon = null, children, className, title, size = "md" }) {
+// `label` + `color` is the record status form: coloured dot and text in any
+// declared colour, mixed toward the foreground to stay readable in light and dark.
+export function StatusPill({ tone = "neutral", icon: Icon = null, children, className, title, size = "md", label, color }) {
+  if (label != null) {
+    return (
+      <span
+        title={title ?? String(label)}
+        className={cn(
+          "inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium",
+          !color && "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]",
+          className,
+        )}
+        style={color ? {
+          color: `color-mix(in srgb, ${color} 45%, hsl(var(--foreground)))`,
+          backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`,
+        } : undefined}
+      >
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color ?? "currentColor" }} aria-hidden="true" />
+        <span className="truncate">{label}</span>
+      </span>
+    );
+  }
   return (
     <span
       title={title}

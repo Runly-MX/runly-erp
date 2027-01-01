@@ -125,7 +125,7 @@ export default function VehicleImageCell({ value, row, token, apiBaseUrl }) {
         {thumbLoading || viewerLoading ? (
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
         ) : thumbUrl ? (
-          <img src={thumbUrl} alt={row?.plate ? `Imagen de ${row.plate}` : "Imagen de vehiculo"} className="h-full w-full object-cover" />
+          <img src={thumbUrl} alt={row?.plate ? `Imagen de ${row.plate}` : "Imagen de vehículo"} className="h-full w-full object-cover" />
         ) : (
           <span className="text-xs font-semibold">IMG</span>
         )}

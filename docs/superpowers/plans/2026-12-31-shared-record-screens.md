@@ -27,19 +27,23 @@ Move every module to one shared set of record screens, starting with Fleet, with
 
 ## Phase 1 — Lists, links and sharing
 
-- [ ] Split `RunlyTable.jsx` (cell rendering to `RunlyTableCell.jsx`) below 1000 lines, no behaviour change.
-- [ ] `record-summary.js` (alert rules, card roles) with tests; `StatusPill` and `AlertPills`.
-- [ ] Cards and list use them; titles are real links.
-- [ ] `RunlyCrudView` `recordHref`; Fleet screens and generated page-mode modules pass it; Back returns to the list.
-- [ ] `RecordShareDialog` and `RecordHeader` `share`; public links move inside it.
-- [ ] Fleet declarations, status colours, policy status, driver record values, accents.
-- [ ] `docs/ai-context/rme3-runtime-capabilities.md`.
+Verified: 2026-12-31 (unit tests, lint, web build, and a browser run on Fleet: new tab in the three views, Back, share link, decoded QR, 390 px)
+
+- [x] Split `RunlyTable.jsx` (cell rendering to `RunlyTableCell.jsx`) below 1000 lines, no behaviour change.
+- [x] `record-summary.js` (alert rules, card roles) with tests; `StatusPill` and `AlertPills`.
+- [x] Cards and list use them; titles are real links.
+- [x] `RunlyCrudView` `recordHref`; Fleet screens and generated page-mode modules pass it; Back returns to the list.
+- [x] `RecordShareDialog` and `RecordHeader` `share`; public links move inside it.
+- [x] Fleet declarations, status colours, policy status, driver record values, accents.
+- [x] `docs/ai-context/rme3-runtime-capabilities.md`.
 
 ## Phase 2 — Record page
 
-Gallery hero, key facts with copy, alerts with an action, tabs, collapsed empty sections, related strip. Fleet first, then Inventory and HR.
+Gallery hero, placeholder by record type when there is no photo, key facts with copy, alerts with an action, tabs, collapsed empty sections, related strip. Fleet first, then Inventory and HR.
 
 ## Phase 3 — Split view, module sidebar and one-line page header
+
+Includes corner radii and button shapes from the approved proposal, and the floating chat button that covers row actions.
 
 ## Phase 4 — Inventory features to shared components
 
@@ -51,4 +55,4 @@ Each phase is a small set of commits; revert them. No migrations.
 
 ## Verification Gate
 
-`node --test packages/ui/src`, `pnpm lint`, `pnpm build:web`, and screenshots of Fleet and Inventory (light, dark, 390 px) per phase.
+`node --test packages/ui/src`, `pnpm lint`, `pnpm build:web` (in apps/desktop), and screenshots of Fleet and Inventory (light, dark, 390 px) per phase.
