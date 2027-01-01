@@ -24,7 +24,9 @@
     d.append(form); d.onclose = () => d.remove()
     document.getElementById('app').append(d); d.showModal(); (form.querySelector('input,select') ?? ok).focus()
   }
-  const account = () => ({ user: field('Correo del administrador', { type: 'text', autocomplete: 'username', required: true }), pass: field('Contraseña', { type: 'password', autocomplete: 'current-password', required: true }, 'Solo se usa esta vez; no se guarda en la caja.') })
+  // type=text on purpose: a user name is valid too, and type=email would refuse it. inputMode gives phones the e-mail keyboard.
+  const IDENTIFIER = { type: 'text', inputMode: 'email', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, attrs: { autocorrect: 'off' } }
+  const account = () => ({ user: field('Correo o usuario del administrador', { ...IDENTIFIER, required: true }), pass: field('Contraseña', { type: 'password', autocomplete: 'current-password', required: true }, 'Solo se usa esta vez; no se guarda en la caja.') })
   const done = (after) => { window.runly.refresh(); after?.() }
 
   function renew(after) {
@@ -53,5 +55,5 @@
   }
   /** Same rule as the runtime (identity::valid_pin): saying it early is kindness, Rust is who refuses. */
   window.runlyPin = { valid: (p) => /^\d{6,12}$/.test(p) && !/^(\d)\1+$/.test(p) }
-  window.runlyAccount = { renew, pin, dialog: open, field, account }
+  window.runlyAccount = { IDENTIFIER, renew, pin, dialog: open, field, account }
 })()

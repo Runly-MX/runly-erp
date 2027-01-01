@@ -16,7 +16,7 @@
   for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon, Number(e.dataset.size ?? 20)))
   for (const b of document.querySelectorAll('#nav button')) b.prepend(h('i', {}, b.firstChild)) // the rail's icon sits in its pill
   $('navMark').append(window.runlyLogin.mark(28))
-  for (const e of document.querySelectorAll('[data-mark]')) e.prepend(window.runlyLogin.mark(28))
+  for (const e of document.querySelectorAll('[data-mark]')) e.prepend(window.runlyLogin.mark(Number(e.dataset.mark) || 28))
   const dark = matchMedia('(prefers-color-scheme: dark)')
   function applyPrefs() {
     const t = pref('theme') ?? 'system'
@@ -202,7 +202,7 @@
   let fund = ''
   function renderOpening() {
     if (opening.childElementCount) return
-    const input = h('input', { id: 'openFund', inputMode: 'decimal', autocomplete: 'off', placeholder: '0.00', value: fund, attrs: { 'aria-label': 'Fondo inicial (ej. 500.00)' } })
+    const input = h('input', { id: 'openFund', inputMode: matchMedia('(pointer: coarse)').matches ? 'none' : 'decimal', autocomplete: 'off', placeholder: '0.00', value: fund, attrs: { 'aria-label': 'Fondo inicial (ej. 500.00)' } })
     const msg = h('p.sub', { attrs: { role: 'status', 'aria-live': 'polite' } })
     const submit = async () => { const v = (input.value.trim() || '0') ; if (!/^\d{1,12}(\.\d{1,2})?$/.test(v)) { msg.textContent = 'Escribe un importe con hasta dos decimales, por ejemplo 500.00'; msg.className = 'sub bad'; return } ok.disabled = true; const done = await window.runlyTill.open(v.includes('.') ? v : `${v}.00`); ok.disabled = false; if (done) { fund = ''; opening.replaceChildren() } else { msg.textContent = $('posmsg').textContent || 'No se pudo abrir la caja'; msg.className = 'sub bad' } }
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); submit() } }

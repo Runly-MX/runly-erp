@@ -60,7 +60,7 @@ const SHOTS = resolve('.artifacts/pos-redesign/people'); mkdirSync(SHOTS, { recu
 const shot = async (n) => { for (const [k, width, height] of [['pc', 1280, 800], ['tel', 390, 844]]) { await page.setViewportSize({ width, height }); await sleep(250); await page.screenshot({ path: join(SHOTS, `${n}-${k}.png`) }) } await page.setViewportSize({ width: 1280, height: 800 }) }
 const dlg = () => page.locator('dialog[open]').last()
 const click = (name) => dlg().getByRole('button', { name, exact: true }).last().click()
-const account = async (password = 'lab-pass') => { await dlg().getByLabel('Correo del administrador').fill('admin@example.test'); await dlg().getByLabel('Contraseña').fill(password) }
+const account = async (password = 'lab-pass') => { await dlg().getByLabel('Correo o usuario del administrador').fill('admin@example.test'); await dlg().getByLabel('Contraseña').fill(password) }
 
 claimLabRoot(ROOT, { owner: OWNER, purpose: 'cashiers lab' })
 const B = await startRealBackend({ products: 8 })

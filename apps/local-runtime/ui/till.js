@@ -105,7 +105,8 @@
     window.runlySheet.close() // charging leaves the tool that was open: it must not be waiting behind the finished sale
     const box = $('chargebox'); box.hidden = false; box.textContent = ''; delete box.dataset.done
     const dueC = () => cents(charging.total) - charging.tenders.reduce((n, x) => n + cents(x.amount), 0)
-    const cash = h('input.cash', { inputMode: 'decimal', placeholder: '0.00', autocomplete: 'off', attrs: { 'aria-label': 'Efectivo recibido' } })
+    const own = matchMedia('(pointer: coarse)').matches ? 'none' : 'decimal' // on touch the charge has its own keypad: the system keyboard would cover half of it
+    const cash = h('input.cash', { inputMode: own, placeholder: '0.00', autocomplete: 'off', attrs: { 'aria-label': 'Efectivo recibido' } })
     const change = h('div.change', {}, h('span', {}, 'Cambio'), h('strong', {}, '-'))
     const ok = h('button.btn.btn-pay', { type: 'button', onclick: () => (toTerminal() ? terminalStart() : confirm(dueC() > 0 ? cash.value.trim() : null, ok)) }, `Confirmar cobro${P.key('Enter')}`)
     // Preview only (integer cents): the change of record is the one Rust returns after the commit.
@@ -123,7 +124,7 @@
       if (e.key === 'Escape') { e.preventDefault(); cancel() }
     }
     // Card form: amount (default what is due), approval code and optional last four digits; never the card number.
-    const cAmt = h('input', { inputMode: 'decimal', autocomplete: 'off', attrs: { 'aria-label': 'Importe con tarjeta' } })
+    const cAmt = h('input', { inputMode: own, autocomplete: 'off', attrs: { 'aria-label': 'Importe con tarjeta' } })
     const cCode = h('input', { id: 'cardCode', autocomplete: 'off', maxLength: 12, attrs: { 'aria-label': 'Número de autorización', autocapitalize: 'characters' } })
     const cLast = h('input', { id: 'cardLast4', inputMode: 'numeric', autocomplete: 'off', maxLength: 4, attrs: { 'aria-label': 'Últimos 4 dígitos (opcional)' } })
     const record = h('button.btn.btn-primary', { type: 'button', id: 'cardRecord', onclick: () => recordCard() }, 'Registrar tarjeta')

@@ -233,7 +233,9 @@ export function LoginScreen({ returnTo = '/app' }) {
                   label="Correo o usuario"
                   type="text"
                   autoComplete="username"
+                  inputMode="email"
                   autoCapitalize="none"
+                  autoCorrect="off"
                   spellCheck={false}
                   value={identifier}
                   onChange={e => setIdentifier(e.target.value)}

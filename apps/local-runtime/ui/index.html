@@ -9,6 +9,7 @@
 </head>
 <body>
 <div class="app" id="app" data-screen="boot" data-theme="light">
+  <div class="boot" id="boot" role="status"><span data-mark="72"></span><p id="bootMsg">Abriendo Runly POS…</p></div>
   <!-- lab:start -->
   <div id="prep" class="labbar" hidden>Runly POS - laboratorio: ventas en efectivo sin conexión con datos sintéticos. No usar en un establecimiento real.</div>
   <!-- lab:end -->
@@ -55,7 +56,7 @@
       </div>
       <div class="panel" id="commercebar" hidden aria-label="Sincronizacion comercial">
         <div class="row"><strong id="commerceTitle">Ventas enviadas a Runly</strong><span id="commercePill" class="pill">-</span></div>
-        <div class="row"><input id="instanceUrl" placeholder="https://tu-tienda.com" aria-label="Dirección de tu Runly" style="flex:1; min-width:220px" />
+        <div class="row"><input id="instanceUrl" placeholder="tu-tienda.com" aria-label="Dirección de tu Runly" style="flex:1; min-width:220px" />
           <button type="button" id="commerceSync" class="secondary">Sincronizar ahora</button></div>
         <div class="sub ok" id="edgeInfo" hidden></div>
         <div class="note" id="commerceReview" hidden></div>
@@ -198,6 +199,7 @@
   <script src="scan-engine.js"></script>
   <script src="scan.js"></script>
   <script src="pos.js"></script>
+  <script src="scan-area.js"></script>
   <script src="scan-camera.js"></script>
   <script src="pos-quantity.js"></script>
   <script src="customer-pick.js"></script>

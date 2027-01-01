@@ -94,7 +94,7 @@ try {
   await press('Ir a la caja'); await until(() => page.isVisible('#lockPin, .lg-pin')); await shot('5-entrar')
   await page.click('#lockForgot'); await until(() => page.isVisible('dialog[open]')); await shot('6-cambiar-pin')
   const d = page.locator('dialog[open]')
-  await d.getByLabel('PIN nuevo').fill('593824'); await d.getByLabel('Repite el PIN').fill('593825'); await d.getByLabel('Correo del administrador').fill('admin@example.test'); await d.getByLabel('Contraseña').fill('lab-pass')
+  await d.getByLabel('PIN nuevo').fill('593824'); await d.getByLabel('Repite el PIN').fill('593825'); await d.getByLabel('Correo o usuario del administrador').fill('admin@example.test'); await d.getByLabel('Contraseña').fill('lab-pass')
   await press('Guardar PIN', 'dialog[open]'); const diff = await until(async () => { const t = await d.locator('[role=status]').textContent(); return /no son iguales/.test(t) && t })
   const enrolled = (await inv('identity_status')).v.grant.users.find((u) => u.enrolled); await d.locator('select').selectOption(enrolled.userId)
   await d.getByLabel('Repite el PIN').fill('593824'); await press('Guardar PIN', 'dialog[open]')
@@ -108,7 +108,7 @@ try {
   const soon = (await inv('identity_status')).v
   await page.evaluate((s) => window.runlyLogin.render(s), { ...soon, grant: { ...soon.grant, exp: Date.now() + 30 * 3_600_000 } }); await shot('7-por-vencer')
   const notice = await page.textContent('#lockRenew').catch(() => '')
-  await page.click('#lockRenew button'); await d.getByLabel('Correo del administrador').fill('admin@example.test'); await d.getByLabel('Contraseña').fill('lab-pass'); await shot('8-renovar')
+  await page.click('#lockRenew button'); await d.getByLabel('Correo o usuario del administrador').fill('admin@example.test'); await d.getByLabel('Contraseña').fill('lab-pass'); await shot('8-renovar')
   await press('Renovar', 'dialog[open]'); const renewed = await until(async () => (await inv('identity_status')).v?.grant?.exp > soon.grant.exp && (await page.locator('dialog[open]').count()) === 0)
   step('S9. before the authorization runs out the sign-in screen offers to renew it, and renewing works', /vence en 2 días/.test(notice) && !!renewed && !!(await until(async () => !(await page.isVisible('#lockRenew')))), notice)
   // Drawn and read in one go: the next background refresh puts the real state back.
@@ -139,7 +139,7 @@ try {
 
   await inv('identity_logout'); await page.evaluate(() => window.runly.refresh()); await until(() => page.isVisible('#lockConfig')); await page.click('#lockConfig'); await until(() => page.isVisible('.config-list'))
   await press('Empezar de cero', 'dialog[open]'); await until(() => page.isVisible('#resetSure')); await shot('14-empezar-de-cero')
-  await d.getByLabel('Correo del administrador').fill('admin@example.test'); await d.getByLabel('Contraseña').fill('otra'); await press('Empezar de cero', 'dialog[open]')
+  await d.getByLabel('Correo o usuario del administrador').fill('admin@example.test'); await d.getByLabel('Contraseña').fill('otra'); await press('Empezar de cero', 'dialog[open]')
   const unsure = await until(async () => { const t = await d.locator('[role=status]').textContent(); return /Marca la casilla/.test(t) && t })
   await page.check('#resetSure'); await press('Empezar de cero', 'dialog[open]'); const denied = await until(async () => { const t = await d.locator('[role=status]').textContent(); return /no coinciden/.test(t) && t })
   const intact = (await inv('identity_status')).v?.provisioned

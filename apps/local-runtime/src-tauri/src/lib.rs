@@ -76,8 +76,13 @@ pub fn run() {
                 None => app.path().app_local_data_dir()?.join("local-identity"),
             };
             let rt = runtime::Runtime::new(dir)?;
-            if let Some(w) = app.get_webview_window("main") { shell_cmd::restore(&w, rt.dir()); shell_cmd::watch_close(&w); show_main(&w); }
+            let dir = rt.dir().to_path_buf();
             app.manage(std::sync::Mutex::new(rt));
+            // The window is created only now ("create": false): on Android the page calls the runtime from its own thread and, on a
+            // slow first start (new key and database), asked before the runtime was managed, got an error and stayed blank.
+            let main = app.config().app.windows.iter().find(|w| w.label == "main").ok_or("main window missing in the configuration")?.clone();
+            let w = tauri::WebviewWindowBuilder::from_config(app.handle(), &main)?.build()?;
+            shell_cmd::restore(&w, &dir); shell_cmd::watch_close(&w); show_main(&w);
             Ok(())
         })
         // F04-D: the customer display never outlives the POS window (it would also keep the process alive).

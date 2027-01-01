@@ -6,12 +6,14 @@ import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:net'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { createPosCardTerminalService } from '../../api/src/routes/pos/pos-card-terminal-service.js'
 import { SIM_READER, SIM_TOKEN, serveMercadoPagoSim } from '../../../scripts/fixtures/mercado-pago-sim.mjs'
 
+const QRCode = createRequire(new URL('../../api/package.json', import.meta.url))('qrcode')
 const SDK = join(process.env.LOCALAPPDATA, 'Android/Sdk')
 const ADB = join(SDK, 'platform-tools/adb.exe')
 const SERIAL = process.env.ADB_SERIAL ?? 'emulator-5590'
@@ -42,6 +44,14 @@ const page = {
     return r.result.value
   },
   async waitForFunction(fn, _a, { timeout = 30000 } = {}) { const v = await until(() => this.evaluate(fn), timeout); if (!v) throw new Error('waitForFunction timeout') },
+}
+
+// Codes as rectangles in modules, for the drawn camera scene.
+const qrRects = (text) => { const { modules: m } = QRCode.create(text, { errorCorrectionLevel: 'M' }); return { w: m.size, h: m.size, r: [...m.data].flatMap((on, i) => (on ? [[i % m.size, Math.floor(i / m.size), 1, 1]] : [])) } }
+function eanRects(code) {
+  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], inv = (s) => [...s].map((b) => 1 - b).join(''), P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][code[0]]
+  const bits = `101${[...code.slice(1, 7)].map((d, i) => (P[i] === 'L' ? L[d] : [...inv(L[d])].reverse().join(''))).join('')}01010${[...code.slice(7)].map((d) => inv(L[d])).join('')}101`
+  return { w: 95, h: 55, r: [...bits].flatMap((b, i) => (b === '1' ? [[i, 0, 1, 55]] : [])) }
 }
 
 async function launch() {
@@ -140,10 +150,35 @@ try {
   await page.evaluate(() => [...document.querySelectorAll('[aria-label="Escanear con la cámara"] button')].find((b) => /Cerrar/.test(b.textContent))?.click())
   // Barcode decoding is a platform feature (Play Services): where the image has none the app says so instead of failing silently.
   step('A10. the camera scanner opens a live preview, or states clearly that this device cannot decode codes (real decoding: F08 physical check)', hasBtn && (!!live || /no puede leer códigos/i.test(said)), `button=${hasBtn} live=${!!live} msg=${said.slice(0, 80)} ${JSON.stringify(diag)} gum=${JSON.stringify(gum)}`)
+  // A22. Real decoding with three codes in view at once: the camera is replaced by a drawn 1080x1920 scene, everything after it is the product's.
+  const qrSku = (await B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[4] } })).sku // not the product of A11
+  const codes = { ean: eanRects('7501234567893'), other: eanRects('7509876543213'), qr: qrRects(qrSku) }
+  const scan = (centre, above, below, name) => page.evaluate(async ([list, ms]) => {
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d')
+    const draw = () => { x.fillStyle = '#c9b79c'; x.fillRect(0, 0, 1080, 1920); for (const [k, i] of list.map((v, i) => [v, i])) { const px = k.w > 60 ? 4 : 11, w = k.w * px, h = k.h * px, cy = [960, 330, 1590][i]; x.fillStyle = '#fff'; x.fillRect(540 - w / 2 - 50, cy - h / 2 - 50, w + 100, h + 100); x.fillStyle = '#000'; for (const [a, b, rw, rh] of k.r) x.fillRect(540 - w / 2 + a * px, cy - h / 2 + b * px, rw * px, rh * px) } }
+    draw(); const t = setInterval(draw, 60), md = navigator.mediaDevices, real = md.getUserMedia.bind(md), got = []
+    md.getUserMedia = async () => c.captureStream(15)
+    const off = window.runlyScan.onResult((ev, r) => got.push([ev?.raw, r.status]))
+    document.getElementById('scanCamera').click(); await new Promise((r) => setTimeout(r, ms))
+    window.__camEnd = () => { clearInterval(t); off(); md.getUserMedia = real; [...document.querySelectorAll('.cam button')].find((b) => /Cerrar/.test(b.textContent))?.click(); return got }
+  }, [[codes[centre], codes[above], codes[below]], 2200]).then(async () => { shot(`scan-${name}`); await sleep(3000); const got = await page.evaluate(() => window.__camEnd()); await sleep(400); return got }).catch((e) => [['error', String(e).slice(0, 160)]])
+  const bar = await scan('ean', 'qr', 'other', 'barcode'), qr = await scan('qr', 'ean', 'other', 'qr')
+  step('A22. three codes in view: only the one inside the frame is read, once while it stays there; a bar code and a QR', bar.length === 1 && bar[0][0] === '7501234567893' && qr.length === 1 && qr[0][0] === qrSku && qr[0][1] === 'ADDED', JSON.stringify({ bar, qr }))
   const lines0 = await page.evaluate(() => document.querySelectorAll('#lines li').length)
   await page.evaluate((code) => window.runlyScan.engine.submit({ raw: code, origin: 'CAMERA', transport: 'CAMERA' }), sku)
   const added = await until(() => page.evaluate((n) => document.querySelectorAll('#lines li').length > n, lines0), 8000)
   step('A11. a CAMERA-origin read goes through the same scan engine and adds the product to the sale', !!added, `lines before=${lines0}`)
+  // A23. Real touches: the system keyboard opens only when the person taps the search field; never by itself after adding a product or to charge.
+  const tap = async (q) => { const p = await page.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.checkVisibility()); if (!e) return null; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }, q); if (!p) return false
+    await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(1500); return true }
+  const keyboard = () => /mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'))
+  const kb = { tapped: [] }
+  kb.tapped.push(await tap('#grid button')); kb.added = keyboard()
+  kb.tapped.push(await tap('#scan')); kb.search = keyboard()
+  kb.tapped.push(await tap('#grid button')); kb.again = keyboard()
+  kb.tapped.push(await tap('#cartbar .btn-pay')); kb.charge = keyboard(); shot('charge')
+  kb.tapped.push(await tap('#chargebox .ch-head .btn-ghost'))
+  step('A23. the system keyboard opens only from a tap on the search field, not after adding a product nor to charge in cash', kb.tapped.every(Boolean) && kb.search && !kb.added && !kb.again && !kb.charge, JSON.stringify(kb))
   const small = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, over: document.documentElement.scrollWidth > innerWidth + 1 }))
   step('A9. the phone layout does not overflow horizontally', !small.over, JSON.stringify(small))
   shot('till')

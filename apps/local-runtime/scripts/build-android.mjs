@@ -64,6 +64,22 @@ if (!m.includes('android.permission.ACCESS_NETWORK_STATE')) { m = m.replace('<us
 // Paired Bluetooth ticket printers (bt_android.rs): the old permission up to Android 11, the runtime one from Android 12.
 if (!m.includes('android.permission.BLUETOOTH_CONNECT')) { m = m.replace('<uses-permission android:name="android.permission.CAMERA" />', '<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />'); writeFileSync(manifest, m) }
 
+// Runly icon (the same set as the Runly mobile app; tauri's init leaves its own) and a start window with the mark on the app's
+// background, so a slow first start shows Runly instead of an empty screen. The mark is the one of ui/login.js.
+const res = join(gen, 'app/src/main/res')
+cpSync(join(REPO, 'apps/desktop/public/runly/android/res'), res, { recursive: true })
+const markPaths = [...readFileSync(join(ROOT, 'ui/login.js'), 'utf8').matchAll(/'(M[\d][^']+Z)'/g)].map((x) => x[1])
+if (markPaths.length !== 2) { console.error('[build-android] the Runly mark was not found in ui/login.js'); process.exit(1) }
+const color = (bg, mark) => `<resources>\n    <color name="runly_bg">${bg}</color>\n    <color name="runly_mark">${mark}</color>\n</resources>\n`
+mkdirSync(join(res, 'values-night'), { recursive: true })
+writeFileSync(join(res, 'values/runly.xml'), color('#F4F6F8', '#2563EB')); writeFileSync(join(res, 'values-night/runly.xml'), color('#10151C', '#79A5FF'))
+writeFileSync(join(res, 'drawable/runly_mark.xml'), `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="72dp" android:height="72dp" android:viewportWidth="920" android:viewportHeight="900">\n    <group android:translateX="-180" android:translateY="-200">\n${markPaths.map((d) => `        <path android:fillColor="@color/runly_mark" android:pathData="${d}" />`).join('\n')}\n    </group>\n</vector>\n`)
+writeFileSync(join(res, 'drawable/runly_start.xml'), '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n    <item android:drawable="@color/runly_bg" />\n    <item android:drawable="@drawable/runly_mark" android:gravity="center" />\n</layer-list>\n')
+for (const f of ['values/themes.xml', 'values-night/themes.xml'].map((x) => join(res, x)).filter(existsSync)) {
+  const x = readFileSync(f, 'utf8')
+  if (!x.includes('@drawable/runly_start')) writeFileSync(f, x.replace('</style>', '    <item name="android:windowBackground">@drawable/runly_start</item>\n    </style>'))
+}
+
 // rc.4: with edge-to-edge on, the WebView reports no safe areas, so the status bar covered the search field. The activity
 // pads its content by the system bars, the display cutout and the keyboard (portrait and landscape).
 const activity = join(gen, 'app/src/main/java/mx/runly/pos/MainActivity.kt')

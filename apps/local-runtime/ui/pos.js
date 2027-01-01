@@ -115,7 +115,10 @@
 
   async function reload() { if (current) { const r = await run('get', { cartId: current.cartId }); if (r) render(r) } }
   async function ensureCart() { if (current && current.state === 'DRAFT') return current; const r = await run('create', {}); if (r) render(r); return r }
-  const focusScan = () => { const a = document.activeElement; if (!a || a === document.body || a.id === 'scan' || a.classList?.contains('pick') || a.tagName === 'BUTTON') $('scan').focus() }
+  // On touch the search field takes the focus by itself (so a reader always types into the sale) without opening the keyboard: only a tap on it does.
+  const touch = matchMedia('(pointer: coarse)').matches, quiet = () => { if (touch) $('scan').inputMode = 'none' }
+  quiet(); $('scan').addEventListener('pointerdown', () => { $('scan').inputMode = 'search' }); $('scan').addEventListener('blur', quiet)
+  const focusScan = () => { quiet(); const a = document.activeElement; if (!a || a === document.body || a.id === 'scan' || a.classList?.contains('pick') || a.tagName === 'BUTTON') $('scan').focus() }
 
   // F03-A: the add in flight. F8 pressed right after a scan used to be ignored while the add was still rendering.
   // Acceptance 2026-12-19: every add (tile, pick, read) runs in ONE chain, so two adds never race to create two carts.

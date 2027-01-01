@@ -32,20 +32,20 @@
 
   function stepConnect() {
     creds = null
-    const url = h('input', { id: 'setupUrl', value: draft.url, autocomplete: 'off', spellcheck: false, inputMode: 'url', placeholder: 'https://tu-tienda.com' })
+    const url = h('input', { id: 'setupUrl', value: draft.url, autocomplete: 'off', autocapitalize: 'none', spellcheck: false, inputMode: 'url', placeholder: 'tu-tienda.com', attrs: { autocorrect: 'off' } })
     // F03-A: only for a Runly Edge (local server of the outlet). Hidden for everybody else: they never need it.
     const fp = h('input', { id: 'setupFingerprint', value: draft.fp, autocomplete: 'off', spellcheck: false })
-    const user = h('input', { id: 'setupUser', value: draft.user, autocomplete: 'username', placeholder: 'correo@empresa.mx' })
+    const user = h('input', { id: 'setupUser', value: draft.user, ...window.runlyAccount.IDENTIFIER })
     const pass = h('input', { id: 'setupPass', value: draft.pass, type: 'password', autocomplete: 'current-password' })
     const go = submitBtn('Conectar')
     const form = h('form.setup-grid', { noValidate: true },
-      field('Dirección de tu Runly', url, 'La que ves en el navegador cuando entras a Runly.'),
+      field('Dirección de tu Runly', url, 'La que ves en el navegador cuando entras a Runly, con o sin https.'),
       h('details.su-more', { open: !!draft.fp }, h('summary', {}, 'Mi tienda tiene su propio servidor local'), field('Huella del servidor', fp, 'Aparece en la administración del servidor local. Si no sabes qué es, déjala vacía.')),
-      field('Correo del administrador', user), field('Contraseña', pass, 'Solo se usa para conectar la caja; no se guarda aquí.'), h('div.row', {}, go))
+      field('Correo o usuario del administrador', user), field('Contraseña', pass, 'Solo se usa para conectar la caja; no se guarda aquí.'), h('div.row', {}, go))
     form.onsubmit = async (e) => {
       e.preventDefault()
       Object.assign(draft, { url: url.value.trim(), fp: fp.value.trim(), user: user.value.trim(), pass: pass.value })
-      if (!draft.url || !draft.user || !draft.pass) return status('Escribe la dirección, tu correo y tu contraseña.', 'bad')
+      if (!draft.url || !draft.user || !draft.pass) return status('Escribe la dirección, tu correo o usuario y tu contraseña.', 'bad')
       go.disabled = true; status('Conectando con tu Runly…')
       const input = { apiUrl: draft.url.replace(/\/+$/, ''), identifier: draft.user, password: draft.pass, edgeFingerprint: draft.fp || null }
       try {

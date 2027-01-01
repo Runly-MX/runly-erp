@@ -11,6 +11,21 @@
 .app:is([data-screen=boot], [data-screen=login], [data-screen=setup], [data-screen=diag], [data-screen=dev]) { grid-template-columns: minmax(0, 1fr); }
 .app:not([data-screen=sale]) #pos { display: none !important; }
 .app[data-screen=boot] main > * { display: none; }
+.boot { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: 18px; padding: 24px; color: var(--primary); text-align: center; } .app[data-screen=boot] > .boot { display: grid; }
+.boot p { color: var(--ink-2); font-size: 16px; max-width: 34ch; animation: boot-msg .3s .6s both; } @keyframes boot-msg { from { opacity: 0; } }
+
+/* Camera scanner (scan-camera.js): the camera fills the window; only the frame is read, so everything outside it is dimmed. */
+.cam { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #0b1016; color: #fff; }
+.cam > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; } .cam > video[data-live] { opacity: 1; } /* Android paints a play icon until the first image */
+.cam-aim { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
+.cam-frame { --c: #fff; position: relative; width: min(86vw, 440px, 72vh); aspect-ratio: 4 / 3; border-radius: 24px; box-shadow: 0 0 0 200vmax rgba(8, 12, 18, .68); }
+.cam-frame i { position: absolute; width: 44px; height: 44px; border: 4px solid var(--c); transition: border-color .15s; }
+.cam-frame i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 24px; } .cam-frame i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 24px; }
+.cam-frame i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 24px; } .cam-frame i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 24px; }
+.cam-frame[data-read] { outline: 4px solid var(--c); outline-offset: -4px; } .cam-frame[data-read=ok] { --c: #43cbb1; } .cam-frame[data-read=bad] { --c: #ff9f96; outline-style: dashed; }
+.cam-hint { position: absolute; top: calc(50% + min(86vw, 440px, 72vh) * .375 + 18px); width: min(86vw, 440px); text-align: center; font-size: 17px; font-weight: 600; text-wrap: balance; }
+.cam-top { position: absolute; inset: calc(14px + var(--sat)) 14px auto; display: flex; justify-content: space-between; gap: 10px; }
+.cam-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border: 0; border-radius: 99px; background: rgba(8, 12, 18, .72); color: #fff; font: 650 16px/1 var(--font); cursor: pointer; } .cam-btn[aria-pressed=true] { background: #fff; color: #14232f; } .cam-btn:focus-visible { outline: 3px solid #79a5ff; outline-offset: 2px; }
 .app[data-screen=dev] { overflow: auto; } .app[data-screen=dev] main { height: auto; }
 #devmain { max-width: 980px; margin: 0 auto; height: auto; overflow: visible; }
 .labbar { position: absolute; bottom: 0; left: 50%; translate: -50% 0; z-index: 80; padding: 3px 12px; border-radius: 10px 10px 0 0; background: var(--warn-soft); color: var(--warn); font-size: 12.5px; font-weight: 650; pointer-events: none; max-width: 90vw; text-align: center; }

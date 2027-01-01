@@ -17,7 +17,7 @@ export function ServerSetup({ defaultUrl = '', initialError = '' }) {
     setIsConnecting(true)
 
     try {
-      await connectToAtlasServer(serverUrl)
+      await connectToAtlasServer(serverUrl.includes('://') ? serverUrl : `https://${serverUrl.trim()}`)
       window.location.reload()
     } catch (connectError) {
       setError(getServerConnectionErrorMessage(connectError))
@@ -42,10 +42,14 @@ export function ServerSetup({ defaultUrl = '', initialError = '' }) {
                 <TextField
                   label="URL del servidor"
                   icon={Server}
-                  type="url"
+                  type="text"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={serverUrl}
                   onChange={(event) => setServerUrl(event.target.value)}
-                  placeholder="https://mi-empresa.com"
+                  placeholder="mi-empresa.com"
                   autoComplete="url"
                   required
                 />

@@ -8,6 +8,7 @@ const pill = (id, text, cls = '') => { const e = $(id); e.textContent = text; e.
 const when = (t) => (t ? fmtWhen(t) : 'nunca')
 const newOpId = () => crypto.randomUUID()
 let isPos = false
+let bootTries = 0
 // Product builds ship without the development section (scripts/build-pos.mjs strips it): every dev element is optional.
 const dev = !!$('devmain')
 const out = (text) => { if (dev) $('out').textContent = text }
@@ -59,6 +60,8 @@ async function refresh() {
     for (const f of window.runlyRefreshed) f(s)
   } catch (err) {
     out(`Error: ${err}`)
+    // Nothing else repaints the start screen: without this retry one early failure left it there until the app was reopened.
+    if ($('app').dataset.screen === 'boot') { if (++bootTries === 10) $('bootMsg').textContent = 'Está tardando más de lo normal. Si no abre, cierra la aplicación y vuelve a abrirla.'; setTimeout(refresh, 1000) }
   }
 }
 
