@@ -46,7 +46,7 @@ export function createPurchaseSuppliersService({ prisma, broadcaster, supabaseAd
   }
 
   // All company contacts (so the list doubles as supplier picker); suppliers
-  // with activity first. scope=suppliers keeps only profiled/active suppliers.
+  // with activity first. scope=suppliers keeps contacts typed as supplier, profiled or already bought from.
   async function list(companyId, query = {}) {
     const { page, pageSize, skip } = pagination(query, { defaultSize: 25, max: 100 })
     const search = cleanText(query.search, 120)
@@ -55,7 +55,7 @@ export function createPurchaseSuppliersService({ prisma, broadcaster, supabaseAd
         companyId, enabled: true,
         ...(search ? { OR: [{ name: { contains: search, mode: 'insensitive' } }, { legalName: { contains: search, mode: 'insensitive' } }, { taxId: { contains: search, mode: 'insensitive' } }] } : {}),
       },
-      select: SUPPLIER_SELECT,
+      select: { ...SUPPLIER_SELECT, type: true },
       orderBy: { name: 'asc' },
       take: 1000,
     })
@@ -71,7 +71,7 @@ export function createPurchaseSuppliersService({ prisma, broadcaster, supabaseAd
         ...contact,
         profile: profile ? plain(profile) : null,
         supplier: profile ? { supplierCode: profile.supplierCode, paymentTerms: profile.paymentTerms } : null,
-        isSupplier: Boolean(profile) || stat.orders + stat.invoices > 0,
+        isSupplier: contact.type === 'supplier' || Boolean(profile) || stat.orders + stat.invoices > 0,
         documents: stat.orders + stat.invoices,
         spend: stat.invoiced || stat.ordered,
         stats: stat,

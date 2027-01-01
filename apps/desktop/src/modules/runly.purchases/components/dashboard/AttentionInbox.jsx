@@ -60,7 +60,7 @@ export function AttentionInbox({ queues, className }) {
                 <EmptyState variant="compact" icon={CheckCircle2} title="Todo al día" description="No hay documentos en esta cola." />
               ) : (
                 <>
-                  <div aria-hidden className={cn('hidden px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]', GRID)}>
+                  <div aria-hidden className={cn('hidden px-3 pb-1 text-xs font-medium text-[hsl(var(--muted-foreground))]', GRID)}>
                     <span>Documento</span><span>Proveedor</span><span className="text-right">Importe</span><span>Plazo</span><span className="w-14" />
                   </div>
                   <ul className="divide-y divide-[hsl(var(--border))]" aria-label={`Cola ${q.label}`}>

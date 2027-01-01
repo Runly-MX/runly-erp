@@ -107,16 +107,6 @@ export function useUpdatePurchasesSettings() {
   })
 }
 
-export function useDocumentList(kind, params = {}, { enabled = true } = {}) {
-  const token = useToken()
-  return useQuery({
-    queryKey: ['purchases', kind, 'list', params],
-    queryFn: () => runly.purchases.list(kind, params, token),
-    enabled: Boolean(token && kind && enabled),
-    placeholderData: keepPreviousData,
-  })
-}
-
 // { [view]: total } for a list's saved views under the same search/supplier,
 // one pageSize=1 request each (parallel); undefined while loading.
 export function useViewCounts(kind, views = [], baseParams = {}, { enabled = true } = {}) {

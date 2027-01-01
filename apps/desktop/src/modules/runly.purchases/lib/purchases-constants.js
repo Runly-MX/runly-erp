@@ -20,16 +20,8 @@ export const TONES = {
   violet: '#7c3aed',
 }
 
-// tone -> pill classes (light + dark)
-export const TONE_PILL = {
-  slate: 'bg-slate-500/10 text-slate-700 ring-slate-500/25 dark:text-slate-300',
-  teal: 'bg-(--brand-primary)/10 text-(--brand-primary-computed) ring-(--brand-primary)/30 dark:text-(--brand-primary-computed)',
-  sky: 'bg-sky-500/10 text-sky-700 ring-sky-500/30 dark:text-sky-300',
-  violet: 'bg-violet-500/10 text-violet-700 ring-violet-500/30 dark:text-violet-300',
-  amber: 'bg-amber-500/12 text-amber-800 ring-amber-500/35 dark:text-amber-300',
-  emerald: 'bg-emerald-500/12 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300',
-  rose: 'bg-rose-500/10 text-rose-700 ring-rose-500/30 dark:text-rose-300',
-}
+// Hex for a tone: blueprint options accept no CSS variables, so brand teal is fixed.
+export const toneColor = (tone) => (tone === 'teal' || tone === 'deep' ? '#0f766e' : TONES[tone] ?? TONES.slate)
 
 const S = (label, tone) => ({ label, tone })
 export const STATUS = {

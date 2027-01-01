@@ -14,7 +14,7 @@ import { ofTotal, withUnit } from '../../lib/units.js'
 // Side-column card: title + body, same surface as the hero.
 export function AsideCard({ title, children, footer }) {
   return (
-    <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4" aria-label={title}>
+    <section className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4" aria-label={title}>
       <h2 className="mb-3 text-sm font-semibold">{title}</h2>
       {children}
       {footer ? <p className="mt-3 text-xs text-[hsl(var(--muted-foreground))]">{footer}</p> : null}
@@ -31,7 +31,7 @@ export function ReceiptsPanel({ order }) {
     return <EmptyState icon={PackageCheck} title="Sin recepciones" description="Cada entrega que registres contra esta orden aparece aquí, con lo que llegó de cada partida." />
   }
   return (
-    <ul className="divide-y divide-[hsl(var(--border))] rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]" aria-label="Recepciones de la orden">
+    <ul className="divide-y divide-[hsl(var(--border))] rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))]" aria-label="Recepciones de la orden">
       {receipts.map((receipt) => (
         <li key={receipt.id}>
           <Link to={`${ROOT}/receipts/${receipt.id}`} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-[hsl(var(--muted))]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--brand-primary)/50">
@@ -58,7 +58,7 @@ export function OrderProgressCard({ order }) {
   const cancelled = (order.invoices ?? []).length - invoices.length
   return (
     <AsideCard title="Avance">
-      <h3 className="text-xs font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Recepción</h3>
+      <h3 className="text-xs font-medium text-[hsl(var(--muted-foreground))]">Recepción</h3>
       <p className="mt-1 text-sm font-medium">{order.receipt?.label ?? 'Sin datos de recepción'}</p>
       {goods.length ? (
         <ul className="mt-1 space-y-0.5 text-sm text-[hsl(var(--muted-foreground))]">
@@ -67,7 +67,7 @@ export function OrderProgressCard({ order }) {
       ) : null}
       <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{(order.receipts ?? []).length === 1 ? '1 recepción' : `${(order.receipts ?? []).length} recepciones`}{goods.length > 1 ? ' · avance por partida; unidades distintas no se suman' : ''}</p>
 
-      <h3 className="mt-4 text-xs font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Facturación</h3>
+      <h3 className="mt-4 text-xs font-medium text-[hsl(var(--muted-foreground))]">Facturación</h3>
       {invoices.length ? (
         <ul className="mt-1 space-y-1.5">
           {invoices.map((invoice) => {

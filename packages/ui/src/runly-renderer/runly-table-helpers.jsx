@@ -133,6 +133,8 @@ export function normalizeColumns(schema) {
         label: normalizeSpanishLabel(entry.label ?? entry.title ?? fieldStr),
         component: entry.component ?? null,
         type: entry.type ?? null,
+        // (row) => string: what cards, the list, the side pane and CSV show.
+        ...(typeof entry.text === 'function' ? { text: entry.text } : {}),
         ...(typeof entry.resolveThumbnail === 'function' ? { resolveThumbnail: entry.resolveThumbnail } : {}),
         ...(typeof entry.revisionField === 'string' ? { revisionField: entry.revisionField } : {}),
         ...(typeof entry.signedUrlPath === 'string' ? { signedUrlPath: entry.signedUrlPath } : {}),
@@ -260,7 +262,8 @@ const STATUS_LABELS = {
 
 
 export function formatTableCurrency(value, currencyCode = "MXN") {
-  const amount = Number(value ?? 0);
+  if (value === undefined || value === null || value === "") return "—";
+  const amount = Number(value);
   if (!Number.isFinite(amount)) return "—";
   const code = currencyCode && /^[A-Z]{3}$/.test(String(currencyCode).toUpperCase())
     ? String(currencyCode).toUpperCase()

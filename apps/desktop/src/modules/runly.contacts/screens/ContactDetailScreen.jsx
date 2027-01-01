@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AuditTrail,
   AttachmentsPanel,
+  Button,
   ConfirmDialog,
   ErrorState,
   PageHeader,
@@ -31,9 +32,12 @@ import { ContactActivityTab } from "../components/detail/ContactActivityTab";
 import { CONTACT_ATTACHMENTS_CONFIG } from "../lib/attachments";
 import { CONTACT_ACTIVITY_FIELD_LABELS } from "../lib/activity-field-labels.js";
 import { ConnectionSections } from "../../../shell/connections/ConnectionSections.jsx";
+import { RecordScreenSplit } from "../../../components/RecordScreenSplit.jsx";
+import { buildContactsBlueprint } from "../lib/contacts-list-blueprint.js";
 
 const LIST_PATH = "/app/m/runly.contacts/contacts";
 const TABS = ["resumen", "actividad", "personas", "archivos", "historial"];
+const LIST_BLUEPRINT = buildContactsBlueprint();
 
 
 function useContactId() {
@@ -60,6 +64,17 @@ function DetailSkeleton() {
 
 export default function ContactDetailScreen() {
   const contactId = useContactId();
+  const [listSignal, setListSignal] = useState(0);
+  return (
+    <RecordScreenSplit blueprint={LIST_BLUEPRINT} storageKey="contacts" listPath={LIST_PATH} activeId={contactId} refreshSignal={listSignal}>
+      {(showListAction) => (
+        <ContactRecord key={contactId} contactId={contactId} showListAction={showListAction} onChanged={() => setListSignal((n) => n + 1)} />
+      )}
+    </RecordScreenSplit>
+  );
+}
+
+function ContactRecord({ contactId, showListAction, onChanged }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -103,6 +118,7 @@ export default function ContactDetailScreen() {
     mutationFn: () => runly.contacts.setEnabled(contactId, false, token),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["contacts"] });
+      onChanged();
       toast.success("Contacto desactivado", { description: "Puedes reactivarlo o eliminarlo definitivamente en Desactivados." });
       navigate(LIST_PATH);
     },
@@ -156,20 +172,29 @@ export default function ContactDetailScreen() {
   return (
     <div className="min-h-dvh space-y-5 px-4 pb-6 md:px-6">
       <PageHeader
+        compact
         onBack={backToList}
         backLabel="Contactos"
         eyebrow="Contacto"
         title={<ContactAvatarTitle contact={contact} />}
         description={<ContactHeaderMeta contact={contact} />}
         actions={(
-          <ContactHeaderActions
-            canUpdate={canUpdate}
-            canDelete={canDelete}
-            onEdit={() => navigate(`${LIST_PATH}/${contactId}/edit`)}
-            onDelete={() => setConfirmDelete(true)}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            {showListAction && (
+              <Button variant="outline" onClick={showListAction.onClick}>
+                {showListAction.icon}
+                {showListAction.label}
+              </Button>
+            )}
+            <ContactHeaderActions
+              canUpdate={canUpdate}
+              canDelete={canDelete}
+              onEdit={() => navigate(`${LIST_PATH}/${contactId}/edit`)}
+              onDelete={() => setConfirmDelete(true)}
+            />
+          </div>
         )}
-        className="pb-0"
+        className="pb-0 pt-5"
       />
       <ContactKpiStrip activity={activityQuery.data?.data} />
 
@@ -191,7 +216,7 @@ export default function ContactDetailScreen() {
 
         <TabsContent value="resumen" className="mt-5">
           <div className="space-y-5">
-            <ContactSummaryTab contact={contact} />
+            <ContactSummaryTab contact={contact} onEdit={canUpdate ? () => navigate(`${LIST_PATH}/${contactId}/edit`) : undefined} />
             <ConnectionSections targetType="contact" targetId={contact.id} />
           </div>
         </TabsContent>

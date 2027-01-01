@@ -246,7 +246,7 @@ export default function InventoryScreen() {
           {canReviewProposals ? (
             <Button variant="outline" onClick={() => setProposalsOpen(true)}>
               <GitPullRequestArrow className="mr-2 h-4 w-4" />Propuestas
-              {pendingProposals > 0 ? <Badge className="ml-2 px-1.5 py-0">{pendingProposals}</Badge> : null}
+              {pendingProposals > 0 ? <Badge className="ml-2 rounded-full px-1.5 py-0">{pendingProposals}</Badge> : null}
             </Button>
           ) : null}
           <Button variant="outline" onClick={() => setExportOpen(true)}><Download className="mr-2 h-4 w-4" />Exportar</Button>

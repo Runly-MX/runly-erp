@@ -260,7 +260,11 @@ function RunlyTableView({
   // The list's last page / search / filters / sort are restored on mount; a deep
   // link (initialFilters / initialSearch) wins over them.
   const viewScope = tableKey && !adapters?.sessionId ? `${companyId ?? ""}::${tableKey}` : null;
-  const hasDeepLink = Boolean(initialSearch) || Object.values(initialFilters ?? {}).some(Boolean);
+  // schema.defaultFilters: the view a list opens on when nothing is remembered. With it,
+  // any non-null initialFilters is a deep link (an all-blank one means "everything").
+  const defaultFilters = schema.defaultFilters ?? null;
+  const hasDeepLink = Boolean(initialSearch) || Object.values(initialFilters ?? {}).some(Boolean)
+    || Boolean(defaultFilters && initialFilters);
   const [{ view: restored, fromUrl }] = useState(() => resolveInitialView(
     loadTableViewState(viewScope),
     urlSync ? readUrlView(window.location.search, filterBarFilters) : null,
@@ -283,9 +287,11 @@ function RunlyTableView({
   // Restore only filters the user can see and clear: a saved deep-link filter
   // (e.g. ?serialNumber=) whose control is gone would silently narrow the list.
   const [filterValues, setFilterValues] = useState(() => {
-    const known = { ...clearAllPatch(filterBarFilters), ...(counters ? { [counters.param]: "" } : {}), ...(externalFilters ?? {}) };
-    const kept = Object.entries(restoredQuery?.filters ?? {}).filter(([key]) => key in known);
-    return { ...Object.fromEntries(kept), ...(initialFilters ?? {}) };
+    const known = { ...clearAllPatch(filterBarFilters), ...(counters ? { [counters.param]: "" } : {}), ...(defaultFilters ?? {}), ...(externalFilters ?? {}) };
+    const kept = restoredQuery?.filters
+      ? Object.fromEntries(Object.entries(restoredQuery.filters).filter(([key]) => key in known))
+      : defaultFilters;
+    return { ...(kept ?? {}), ...(initialFilters ?? {}) };
   });
   const filterValuesRef = useRef(filterValues);
   filterValuesRef.current = filterValues;
@@ -295,12 +301,13 @@ function RunlyTableView({
     return filterBarFilters.filter((f) => !f.column || visibleKeys.has(f.column) || isFilterActive(f, filterValues));
   }, [filterBarFilters, visibleColumns, filterValues]);
   const externalFiltersKey = externalFilters ? JSON.stringify(externalFilters) : "";
-  const externalFiltersSeenRef = useRef(false);
+  // The last applied content, so a repeated run (StrictMode) is not a change.
+  const externalFiltersSeenRef = useRef(null);
   useEffect(() => {
-    if (!externalFiltersKey) return;
+    if (!externalFiltersKey || externalFiltersSeenRef.current === externalFiltersKey) return;
     // First run: a restored view keeps its own values; the parent re-syncs from onContextChange.
-    const firstRun = !externalFiltersSeenRef.current;
-    externalFiltersSeenRef.current = true;
+    const firstRun = externalFiltersSeenRef.current === null;
+    externalFiltersSeenRef.current = externalFiltersKey;
     if (firstRun && restored) return;
     const incoming = JSON.parse(externalFiltersKey);
     const changed = Object.entries(incoming).some(
@@ -325,7 +332,8 @@ function RunlyTableView({
   const [listCounts, setListCounts] = useState(undefined);
   const storageKey = adapters?.sessionId ? null : `runly.renderer.${apiPath.replace(/\//g, ".")}`;
   const [view, setView] = useState(() =>
-    getStoredViewMode(storageKey, schema.defaultViewMode ?? "table"),
+    // A table needs sideways scrolling on a phone; the stacked list does not.
+    getStoredViewMode(storageKey, schema.defaultViewMode ?? (window.matchMedia?.("(max-width: 639px)").matches ? "cards" : "table")),
   );
   // A reload keeps the selection: it is restored once, for the rows of the first load.
   const pendingSelectionRef = useRef(Array.isArray(restored?.selectedIds) ? restored.selectedIds : null);
@@ -459,7 +467,8 @@ function RunlyTableView({
     anchorRef.current = null;
   }, [rows]);
 
-  const filtersActiveCount = Object.values(filterValues).filter(Boolean).length;
+  // The default view is not "filtered": its empty state is the list's own.
+  const filtersActiveCount = Object.entries(filterValues).filter(([key, value]) => value && value !== defaultFilters?.[key]).length;
 
   if (!apiPath) {
     return (

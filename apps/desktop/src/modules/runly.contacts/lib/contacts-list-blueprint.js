@@ -1,4 +1,6 @@
-import { TYPE_OPTIONS } from "../constants.js";
+import { TYPE_COLOR, TYPE_OPTIONS } from "../constants.js";
+
+const TYPE_BADGES = TYPE_OPTIONS.map((o) => ({ ...o, color: TYPE_COLOR[o.value] }));
 
 // Deep links (and the KPI tiles) open the list pre-filtered via these params.
 export const CONTACTS_URL_FILTERS = ["type", "enabled", "tag", "createdFrom", "createdTo"];
@@ -31,11 +33,11 @@ export function buildContactsBlueprint({ tagOptions = [] } = {}) {
           avatarSignedUrlPath: "/contacts/:id/avatar/signed-url",
         },
         { field: "name", label: "Nombre", sortable: true, link: true },
-        { field: "type", label: "Tipo", sortable: true, type: "select", options: TYPE_OPTIONS },
-        { field: "primaryPersonName", label: "Contacto principal", sortable: false },
+        { field: "type", label: "Tipo", sortable: true, type: "select", options: TYPE_BADGES },
+        { field: "primaryPersonName", label: "Contacto principal", sortable: false, defaultVisible: false },
         { field: "email", label: "Correo", sortable: true },
         { field: "phone", label: "Teléfono", sortable: true },
-        { field: "location", label: "Ubicación", sortable: false },
+        { field: "location", label: "Ubicación", sortable: false, defaultVisible: false },
         { field: "taxId", label: "RFC / ID fiscal", sortable: true },
         { field: "tags", label: "Etiquetas", sortable: false },
         { field: "legalName", label: "Razón social", sortable: true, defaultVisible: false },

@@ -184,7 +184,11 @@ export function createPurchaseListing({ prisma }) {
       }
       if (kind === 'orders') Object.assign(out, progress.get(row.id))
       if (kind === 'invoices') out.orderNumber = invoiceOrders.get(row.id) ?? null
-      if (kind === 'invoices') out.balance = Math.max(0, Math.round((num(row.total) - num(row.paidAmount)) * 100) / 100)
+      if (kind === 'invoices') {
+        out.balance = row.status === 'CANCELLED' ? 0 : Math.max(0, Math.round((num(row.total) - num(row.paidAmount)) * 100) / 100)
+        // Same rule as the ?overdue=true filter.
+        out.overdue = ['PENDING', 'PARTIALLY_PAID'].includes(row.status) && row.dueDate != null && dateKey(row.dueDate) < toLocalIso()
+      }
       return out
     })
     return { data: ['orders', 'invoices'].includes(kind) ? await economics.projectMany(companyId, data) : data, total, page, pageSize, pagination: { page, pageSize, total } }

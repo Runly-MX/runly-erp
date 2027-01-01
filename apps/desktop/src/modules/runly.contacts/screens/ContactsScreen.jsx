@@ -213,6 +213,7 @@ export default function ContactsScreen() {
         apiBaseUrl={API_BASE_URL}
         onCreate={canCreateContacts ? openCreate : undefined}
         onView={openDetail}
+        rowHref={(row) => `${basePath}/${row.id}`}
         onEdit={canUpdateContacts ? openEdit : undefined}
         onToggleEnabled={canUpdateContacts ? (row) =>
           toggleEnabledMutation.mutate({ id: row.id, enabled: !row.enabled }) : undefined}
@@ -231,8 +232,8 @@ export default function ContactsScreen() {
         }
         description={
           bulkState?.enabled
-            ? "Se activaran los contactos seleccionados."
-            : "Dejaran de mostrarse; puedes reactivarlos o eliminarlos definitivamente en Desactivados."
+            ? "Se activarán los contactos seleccionados."
+            : "Dejarán de mostrarse; puedes reactivarlos o eliminarlos definitivamente en Desactivados."
         }
         detail={`${bulkState?.rows?.length ?? 0} contactos seleccionados`}
         confirmLabel="Confirmar"

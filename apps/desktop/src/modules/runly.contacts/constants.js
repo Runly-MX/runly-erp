@@ -5,13 +5,6 @@ export const TYPE_OPTIONS = [
   { value: "company", label: "Empresa" },
 ];
 
-export const TYPE_VARIANT = {
-  customer: "success",
-  supplier: "glass",
-  person: "secondary",
-  company: "outline",
-};
-
 export const TYPE_LABEL = {
   customer: "Cliente",
   supplier: "Proveedor",
@@ -60,8 +53,8 @@ export const CONTACTS_BLUEPRINT_FALLBACK = {
       },
       { name: "name", label: "Nombre", type: "text", required: true },
       { name: "legalName", label: "Nombre legal", type: "text" },
-      { name: "email", label: "Correo electronico", type: "email" },
-      { name: "phone", label: "Telefono", type: "phone" },
+      { name: "email", label: "Correo electrónico", type: "email" },
+      { name: "phone", label: "Teléfono", type: "phone" },
       { name: "taxId", label: "RFC / Identificador fiscal", type: "text" },
       {
         name: "notesMarkdown",

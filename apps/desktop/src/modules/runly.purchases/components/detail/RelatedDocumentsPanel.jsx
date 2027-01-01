@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Link2, Unlink } from 'lucide-react'
-import { Button, EmptyState } from '@runly/ui'
+import { Button, EmptyState, cn } from '@runly/ui'
 import { PurchaseStatusBadge } from '../PurchaseStatusBadge.jsx'
 import { MoneyText } from '../MoneyText.jsx'
 import { KINDS, docPath, kindOf, toAppPath } from '../../lib/purchases-constants.js'
@@ -31,7 +31,8 @@ export function collectRelated(doc) {
   return GROUP_ORDER.map((kind) => ({ kind, rows: [...map.values()].filter((r) => r.kind === kind) })).filter((g) => g.rows.length)
 }
 
-export function RelatedDocumentsPanel({ doc, canManage = false }) {
+// `flat`: inside a card, so the groups draw no box of their own.
+export function RelatedDocumentsPanel({ doc, canManage = false, flat = false }) {
   const groups = collectRelated(doc)
   const [unlink, setUnlink] = useState(null)
   if (!groups.length) {
@@ -44,14 +45,14 @@ export function RelatedDocumentsPanel({ doc, canManage = false }) {
         return (
           <section key={group.kind}>
             <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Icon className="h-4 w-4 text-(--brand-primary-computed)" />{KINDS[group.kind]?.plural ?? group.kind}</h3>
-            <ul className="divide-y divide-[hsl(var(--border))] rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
+            <ul className={cn('divide-y divide-[hsl(var(--border))]', !flat && 'rounded-md border border-[hsl(var(--border))]')}>
               {group.rows.map((row) => {
                 const path = toAppPath(row.path) ?? docPath(group.kind, row.id)
                 const canUnlink = canManage && row.relationId && !PROTECTED.has(row.relationType)
                 return (
                   <li key={row.id} className="flex items-center">
                     <Link to={path ?? '#'} onClick={(e) => { if (!path) e.preventDefault() }}
-                      className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[hsl(var(--muted))]/40">
+                      className={cn('flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left transition-colors hover:bg-[hsl(var(--muted))]/40', !flat && 'px-3')}>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold tabular-nums">{row.number ?? row.label ?? row.reference ?? 'Documento'}</span>
                         <span className="block truncate text-xs text-[hsl(var(--muted-foreground))]">
@@ -62,7 +63,7 @@ export function RelatedDocumentsPanel({ doc, canManage = false }) {
                       {row.status ? <PurchaseStatusBadge kind={group.kind} status={row.status} /> : null}
                     </Link>
                     {canUnlink ? (
-                      <Button variant="ghost" size="icon-sm" className="mr-2" aria-label={`Quitar relación con ${row.number ?? 'el documento'}`} title="Quitar relación"
+                      <Button variant="ghost" size="icon-sm" className={flat ? undefined : 'mr-2'} aria-label={`Quitar relación con ${row.number ?? 'el documento'}`} title="Quitar relación"
                         onClick={() => setUnlink({ id: row.relationId, label: row.number ?? row.label })}><Unlink className="h-4 w-4" /></Button>
                     ) : null}
                   </li>

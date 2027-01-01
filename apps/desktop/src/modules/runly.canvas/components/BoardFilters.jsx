@@ -47,7 +47,7 @@ export function BoardFilters({ filters, onChange, onClear }) {
     return (
       <>
         <Button type="button" variant="outline" onClick={() => setOpen(true)} className="shrink-0">
-          <ListFilter className="h-4 w-4" />Filtros{count > 0 ? <Badge variant="secondary" className="ml-1">{count}</Badge> : null}
+          <ListFilter className="h-4 w-4" />Filtros{count > 0 ? <Badge variant="secondary" className="ml-1 rounded-full">{count}</Badge> : null}
         </Button>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent side="right" className="gap-0 p-0">

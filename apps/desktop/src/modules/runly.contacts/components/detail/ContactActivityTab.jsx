@@ -72,7 +72,7 @@ export function ContactActivityTab({ activity, isLoading, isError }) {
 
       {groups.map(([day, dayItems]) => (
         <section key={day}>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--muted-foreground))]">{day}</h3>
+          <h3 className="mb-2 text-xs font-medium text-[hsl(var(--muted-foreground))]">{day}</h3>
           <ol className="relative space-y-2 border-l border-[hsl(var(--border))] pl-5">
             {dayItems.map((item) => {
               const meta = MODULE_META[item.module] ?? { label: item.module, icon: History };

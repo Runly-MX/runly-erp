@@ -172,7 +172,7 @@ export default function InventoryPurchaseSection({ data: item }) {
           <ul className="space-y-2" aria-label="Documentos de compra vigentes">
             {current.map((doc) => (
               <li key={`${doc.type}-${doc.id}`}>
-                <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">{TYPE_LABEL[doc.type] ?? 'Documento'}</p>
+                <p className="mb-1 text-xs font-medium text-[hsl(var(--muted-foreground))]">{TYPE_LABEL[doc.type] ?? 'Documento'}</p>
                 <InventoryPurchaseDocCard doc={doc} onOpen={(href) => navigate(href)} onUnlink={unlinkable && doc.relationId ? setUnlinkDoc : null} />
               </li>
             ))}
@@ -198,7 +198,7 @@ export default function InventoryPurchaseSection({ data: item }) {
           <ul className="space-y-2" aria-label="Relaciones históricas">
             {historical.map((doc) => (
               <li key={`${doc.type}-${doc.id}`}>
-                <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">{TYPE_LABEL[doc.type] ?? 'Documento'} cancelada</p>
+                <p className="mb-1 text-xs font-medium text-[hsl(var(--muted-foreground))]">{TYPE_LABEL[doc.type] ?? 'Documento'} cancelada</p>
                 <InventoryPurchaseDocCard doc={doc} onOpen={(href) => navigate(href)} onUnlink={unlinkable && doc.relationId ? setUnlinkDoc : null} />
               </li>
             ))}

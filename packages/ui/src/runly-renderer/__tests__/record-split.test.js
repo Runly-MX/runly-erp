@@ -32,3 +32,11 @@ test("list row takes title, subtitle, status and first alert from the blueprint"
   assert.equal(row.alert.label, "Sin conductor");
   assert.equal(row.moreAlerts, 1);
 });
+
+test("a column text function wins and an unknown amount is not zero", async () => {
+  const { formatCellText } = await import("../table-card-columns.js");
+  assert.equal(formatCellText({ field: "items", text: (row) => row.items.join(", ") }, { items: ["A", "B"] }), "A, B");
+  assert.equal(formatCellText({ field: "items", text: () => "" }, {}), "—");
+  assert.equal(formatCellText({ field: "total", type: "currency" }, { total: null }), "—");
+  assert.match(formatCellText({ field: "total", type: "currency" }, { total: 0 }), /0\.00/);
+});

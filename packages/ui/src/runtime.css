@@ -586,26 +586,25 @@ body,
   }
 }
 
-/* ── Badge variant overrides (light mode: solid; dark mode: glass) ──────────
+/* ── Badge variant overrides (light mode: soft tint; dark mode: glass) ──────
    These are defined here — not in the ui package — to guarantee Tailwind
    always emits the rules regardless of package-boundary scanning. */
 
-/* Light mode: solid pill, white text. Shades chosen for >= 4.5:1 with white at
-   12px (WCAG 1.4.3): emerald-700 5.5:1, amber-700 5.0:1, red-600 4.8:1. */
+/* Light mode: soft tint with dark text of the same hue (same tones as StatusPill). */
 .badge-success {
-  background: #047857;
-  border-color: transparent;
-  color: #fff;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
 }
 .badge-warning {
-  background: #b45309;
-  border-color: transparent;
-  color: #fff;
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #78350f;
 }
 .badge-destructive {
-  background: #dc2626;
-  border-color: transparent;
-  color: #fff;
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
 }
 
 /* Dark mode: glass tinted pill — neon look */

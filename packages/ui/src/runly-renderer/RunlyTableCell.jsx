@@ -63,7 +63,7 @@ export function RunlyTableCell({
     );
   } else if (col.isLink && onView && !col.component) {
     cellContent = (
-      <RecordTitleLink row={row} href={rowHref?.(row)} onView={onView} className={linkClass}>
+      <RecordTitleLink row={row} href={rowHref?.(row)} onView={onView} className={`${linkClass} block max-w-full truncate`}>
         {renderValue(value)}
       </RecordTitleLink>
     );
@@ -116,7 +116,7 @@ export function RunlyTableCell({
   const truncateCell = !col.component && !["color", "image", "image-asset", "alerts"].includes(col.type);
   const second = col.subtitleFields ? joinFields(row, col.subtitleFields) : "";
   return (
-    <TableCell className={truncateCell && !resized ? "max-w-50" : undefined}>
+    <TableCell className={truncateCell && !resized ? (col.isLink ? "min-w-48 max-w-96" : "max-w-50") : undefined}>
       {truncateCell ? (
         <div className="truncate" title={typeof cellContent === "string" ? cellContent : undefined}>
           {cellContent}

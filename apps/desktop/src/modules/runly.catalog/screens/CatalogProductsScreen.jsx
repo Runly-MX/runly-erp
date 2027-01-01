@@ -1,15 +1,14 @@
 // apps/desktop/src/modules/runly.catalog/screens/CatalogProductsScreen.jsx
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, ConfirmDialog, PageHeader, RunlyTable, createUrlBatcher } from '@runly/ui'
-import { Boxes, CircleCheck, Eye, EyeOff, FileClock, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { Button, ConfirmDialog, PageHeader, RunlyTable, StatusCounters, createUrlBatcher } from '@runly/ui'
+import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { runly } from '../../../lib/runly.js'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
 import { companyFetch } from '../../../lib/companyFetch.js'
-import { CatalogStatStrip } from '../components/CatalogStatCard.jsx'
 import { productCellRegistry } from '../components/ProductListCells.jsx'
 import ProductQuickCreateDialog from '../components/ProductQuickCreateDialog.jsx'
 import CatalogImportDialog from '../components/CatalogImportDialog.jsx'
@@ -18,6 +17,15 @@ import { classifyCommerceError } from '../lib/commerceCommand.js'
 import { buildProductsBlueprint } from '../lib/products-list-blueprint.js'
 
 const API_BASE_URL = getApiUrl()
+
+// Each counter is a value of the "Web" or "Existencias" filter.
+const COUNTER_FILTERS = {
+  all: {},
+  published: { published: 'true' },
+  draft: { published: 'false' },
+  low: { stockStatus: 'low' },
+  out: { stockStatus: 'out' },
+}
 
 export default function CatalogProductsScreen() {
   const { token, canCreate, canUpdate, canDelete, canAdjustStock, canCost } = useCatalogAccess()
@@ -48,7 +56,24 @@ export default function CatalogProductsScreen() {
     outletOptions: outlets.map((o) => ({ value: o.id, label: o.name })),
   }), [categories, outlets, resolveThumbnail])
 
-  const { data: statsData } = useQuery({
+  // Mirrors the table's "Web" and "Existencias" filters; null until it reports them.
+  const [channel, setChannel] = useState(null)
+  const filters = channel?.companyId === activeCompanyId ? channel.filters : null
+  const syncChannel = useCallback(({ filters: applied }) => {
+    const next = { published: applied.published ?? '', stockStatus: applied.stockStatus ?? '' }
+    setChannel((current) => (current?.companyId === activeCompanyId && current.filters.published === next.published && current.filters.stockStatus === next.stockStatus
+      ? current : { companyId: activeCompanyId, filters: next }))
+  }, [activeCompanyId])
+  const activeCounter = Object.keys(COUNTER_FILTERS).find((key) => {
+    const { published = '', stockStatus = '' } = COUNTER_FILTERS[key]
+    return published === (filters?.published ?? '') && stockStatus === (filters?.stockStatus ?? '')
+  }) ?? null
+  const selectCounter = (value) => {
+    const patch = value === activeCounter ? {} : COUNTER_FILTERS[value]
+    setChannel({ companyId: activeCompanyId, filters: { published: '', stockStatus: '', ...patch } })
+  }
+
+  const { data: statsData, isLoading: statsLoading } = useQuery({
     queryKey: ['catalog-product-stats', token],
     queryFn: () => runly.catalog.getProductStats(token),
     enabled: Boolean(token),
@@ -91,12 +116,13 @@ export default function CatalogProductsScreen() {
     canDelete && { label: 'Eliminar', icon: Trash2, variant: 'destructive', onClick: (rows) => setConfirmBulkDelete(rows.map((r) => r.id)) },
   ].filter(Boolean), [canUpdate, canDelete, bulkMutation])
 
-  const statItems = stats && [
-    { key: 'total', label: 'Productos activos', value: stats.total, icon: Boxes, tone: 'brand' },
-    { key: 'published', label: 'Publicados en web', value: stats.published, icon: CircleCheck, tone: 'success' },
-    { key: 'draft', label: 'Borradores web', value: stats.draft, icon: FileClock, tone: 'amber' },
-    (stats.lowStock + stats.outOfStock) > 0 && { key: 'critical', label: 'Existencias bajas o agotadas', value: stats.lowStock + stats.outOfStock, icon: TriangleAlert, tone: 'destructive' },
-  ].filter(Boolean)
+  const counterItems = stats ? [
+    { value: 'all', label: 'Activos', count: stats.total },
+    { value: 'published', label: 'Publicados en web', count: stats.published, color: '#10b981' },
+    { value: 'draft', label: 'Borradores web', count: stats.draft, color: '#64748b' },
+    { value: 'low', label: 'Existencias bajas', count: stats.lowStock, color: '#d97706' },
+    { value: 'out', label: 'Agotados', count: stats.outOfStock, color: '#dc2626' },
+  ] : []
 
   const openProduct = (product) => navigate(`/app/m/runly.catalog/${product.id}`)
 
@@ -121,7 +147,9 @@ export default function CatalogProductsScreen() {
 
       <CatalogImportDialog open={importOpen} onOpenChange={setImportOpen} token={token} canCost={canCost} />
 
-      {statItems && statItems.length > 0 && <CatalogStatStrip items={statItems} />}
+      {(statsLoading || stats) && (
+        <StatusCounters items={counterItems} active={activeCounter} onSelect={selectCounter} isLoading={statsLoading} skeletonCount={5} />
+      )}
 
       <RunlyTable
         key={activeCompanyId}
@@ -131,6 +159,9 @@ export default function CatalogProductsScreen() {
         apiBaseUrl={API_BASE_URL}
         componentRegistry={productCellRegistry}
         onView={openProduct}
+        rowHref={(row) => `/app/m/runly.catalog/${row.id}`}
+        externalFilters={filters}
+        onContextChange={syncChannel}
         onEdit={canUpdate ? openProduct : undefined}
         onDelete={canDelete ? setConfirmDelete : undefined}
         onEmptyCreate={canCreate ? () => setCreateOpen(true) : undefined}

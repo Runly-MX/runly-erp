@@ -9,8 +9,9 @@ import { formatCurrency } from '../../lib/formatCurrency.js'
 import { classifyCommerceError } from '../../lib/commerceCommand.js'
 import { findIdentifierDuplicates, missingCombinations, variantLabel } from '../../lib/catalogRules.js'
 import VariantCreateDialog from './VariantCreateDialog.jsx'
+import { useLeaveGuard } from '../../../../components/form-page/FormPage.jsx'
 
-const th = 'px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]'
+const th = 'px-3 py-2.5 text-left text-xs font-medium text-[hsl(var(--muted-foreground))]'
 
 function rowState(v, edit) {
   return {
@@ -36,6 +37,7 @@ export default function VariantGrid({ product, productId, token, canUpdate, disa
   const [confirm, setConfirm] = useState(null)
   const [createMode, setCreateMode] = useState(null)
   const [warnings, setWarnings] = useState({})
+  const { dialog: leaveDialog } = useLeaveGuard(Object.keys(edits).length > 0)
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['catalog-product', productId] })
     queryClient.invalidateQueries({ queryKey: ['catalog-products'] })
@@ -254,6 +256,7 @@ export default function VariantGrid({ product, productId, token, canUpdate, disa
           onDone={refresh}
         />
       )}
+      {leaveDialog}
     </SectionCard>
   )
 }

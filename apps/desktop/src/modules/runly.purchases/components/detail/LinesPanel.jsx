@@ -69,13 +69,13 @@ export function LinesPanel({ kind, doc, canCreateItems, onCreateItems }) {
     ...(canCreateItems ? [{
       id: 'inventory', header: '',
       cell: ({ row: { original: l } }) => (l.itemKind !== 'SERVICE' && l.id ? (
-        <Button variant="ghost" size="sm" onClick={() => onCreateItems(l)} title="Dar de alta en Inventario"><PackagePlus className="h-4 w-4" />Crear activos</Button>
+        <Button variant="ghost" size="sm" onClick={() => onCreateItems(l)} aria-label="Crear activos" title="Dar de alta en Inventario"><PackagePlus className="h-4 w-4" /><span className="hidden @3xl:inline">Crear activos</span></Button>
       ) : null),
     }] : []),
   ], [priced, showReceived, canCreateItems, doc.currency, onCreateItems])
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       <DataTable columns={columns} data={lines} manualPagination showToolbar={false} showPagination={false} pageSize={Math.max(10, lines.length)}
         emptyIcon={Rows3} emptyTitle="Sin conceptos" emptyDescription="Este documento no tiene conceptos capturados." getRowId={(l, i) => l.id ?? String(i)} />
       {lines.length && priced ? (

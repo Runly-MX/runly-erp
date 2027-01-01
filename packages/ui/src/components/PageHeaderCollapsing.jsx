@@ -29,7 +29,7 @@ export function PageHeaderCollapsing({
     cn(
       "min-w-0 overflow-hidden transition-[max-height,opacity]",
       EASE,
-      collapsed ? "max-h-0 max-w-0 basis-0 opacity-0" : "max-h-40 basis-full opacity-100",
+      collapsed ? "max-h-0 max-w-0 basis-0 opacity-0" : "max-h-60 basis-full opacity-100",
       extra,
     );
 

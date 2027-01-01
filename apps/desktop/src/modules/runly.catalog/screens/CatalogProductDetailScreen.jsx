@@ -19,6 +19,11 @@ import ProductWebTab from '../components/product/ProductWebTab.jsx'
 import { useCatalogAccess } from '../lib/catalogData.js'
 import { classifyCommerceError } from '../lib/commerceCommand.js'
 import { FIELD_LABELS, useProductSave } from '../lib/useProductSave.js'
+import { buildProductsBlueprint } from '../lib/products-list-blueprint.js'
+import { RecordScreenSplit } from '../../../components/RecordScreenSplit.jsx'
+import { guardNavigation } from '../../../lib/navigation-guard.js'
+
+const LIST_BLUEPRINT = buildProductsBlueprint()
 
 const TABS = [
   { value: 'general', label: 'General', icon: FileEdit, description: 'Nombre, categoría, imágenes y descripción.' },
@@ -30,6 +35,17 @@ const TABS = [
 
 export default function CatalogProductDetailScreen() {
   const { '*': id } = useParams()
+  const [listSignal, setListSignal] = useState(0)
+  return (
+    <RecordScreenSplit blueprint={LIST_BLUEPRINT} storageKey="catalog-products" listPath="/app/m/runly.catalog" activeId={id} refreshSignal={listSignal}>
+      {(showListAction) => (
+        <ProductRecord key={id} id={id} showListAction={showListAction} onChanged={() => setListSignal((n) => n + 1)} />
+      )}
+    </RecordScreenSplit>
+  )
+}
+
+function ProductRecord({ id, showListAction, onChanged }) {
   const access = useCatalogAccess()
   const { token, canUpdate } = access
   const navigate = useNavigate()
@@ -46,7 +62,7 @@ export default function CatalogProductDetailScreen() {
     staleTime: 30_000,
     retry: (count, error) => error?.status !== 404 && count < 2,
   })
-  const saver = useProductSave({ productId: id, token })
+  const saver = useProductSave({ productId: id, token, onChanged })
 
   const typeMutation = useMutation({
     mutationFn: (type) => runly.catalog.updateProduct(id, { product_type: type }, token),
@@ -54,6 +70,7 @@ export default function CatalogProductDetailScreen() {
       toast.success('Tipo de producto actualizado')
       queryClient.invalidateQueries({ queryKey: ['catalog-product', id] })
       queryClient.invalidateQueries({ queryKey: ['catalog-products'] })
+      onChanged()
     },
     onError: (err) => toast.error(classifyCommerceError(err).message),
   })
@@ -108,7 +125,7 @@ export default function CatalogProductDetailScreen() {
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className="inline-flex h-7 items-center gap-1 rounded-full border border-[hsl(var(--border))] px-2.5 text-xs font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-[hsl(var(--border))] px-2.5 text-xs font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
                     aria-label={`Tipo de producto: ${isVariable ? 'con variantes' : 'simple'}. Cambiar`}
                   >
                     {isVariable ? 'Con variantes' : 'Simple'}
@@ -121,7 +138,7 @@ export default function CatalogProductDetailScreen() {
                       key={value}
                       type="button"
                       onClick={() => requestType(value)}
-                      className={cn('flex min-h-11 w-full flex-col items-start gap-0.5 rounded-lg p-2 text-left', product.product_type === value ? 'bg-[hsl(var(--muted))]' : 'hover:bg-[hsl(var(--muted))]')}
+                      className={cn('flex min-h-11 w-full flex-col items-start gap-0.5 rounded-md p-2 text-left', product.product_type === value ? 'bg-[hsl(var(--muted))]' : 'hover:bg-[hsl(var(--muted))]')}
                     >
                       <span className="text-sm font-semibold text-[hsl(var(--foreground))]">{label}</span>
                       <span className="text-xs text-[hsl(var(--muted-foreground))]">{hint}</span>
@@ -136,6 +153,12 @@ export default function CatalogProductDetailScreen() {
             {product.sku && <span className="font-mono text-xs text-[hsl(var(--muted-foreground))]">SKU {product.sku}</span>}
           </span>
         )}
+        actions={showListAction && (
+          <Button type="button" variant="outline" onClick={showListAction.onClick}>
+            {showListAction.icon}
+            {showListAction.label}
+          </Button>
+        )}
         className="px-4 pb-0 pt-5 md:px-6"
       />
 
@@ -144,7 +167,7 @@ export default function CatalogProductDetailScreen() {
           ariaLabel="Secciones del producto"
           tabs={visibleTabs.map(({ value, label, icon, description }) => ({ value, label, icon, description }))}
           value={activeTab}
-          onChange={setTab}
+          onChange={(next) => { if (next !== activeTab) guardNavigation(() => setTab(next)) }}
         />
       </div>
 

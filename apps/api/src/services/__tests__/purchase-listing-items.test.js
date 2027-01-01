@@ -36,3 +36,13 @@ test('buscar por número de activo encuentra la orden', async () => {
   await list('orders', 'c', { search: 'AF-1' })
   assert.ok(where.OR.some(clause => clause.id?.in?.includes('o1')))
 })
+
+test('una factura por pagar con fecha pasada viene marcada como vencida', async () => {
+  const prisma = fakePrisma()
+  const row = (id, status, dueDate) => ({ id, companyId: 'c', supplierId: null, status, dueDate, total: 10, paidAmount: 0, createdAt: new Date() })
+  const rows = [row('a', 'PENDING', new Date('2000-01-01')), row('b', 'PAID', new Date('2000-01-01')), row('c', 'PENDING', new Date('2999-01-01')), row('d', 'CANCELLED', null)]
+  prisma.purchaseInvoice = { findMany: async () => rows, count: async () => rows.length }
+  const { data } = await createPurchaseListing({ prisma }).list('invoices', 'c', {})
+  assert.deepEqual(data.map(r => r.overdue), [true, false, false, false])
+  assert.deepEqual(data.map(r => r.balance), [10, 10, 10, 0])
+})

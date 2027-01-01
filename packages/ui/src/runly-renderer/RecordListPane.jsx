@@ -76,7 +76,7 @@ export function RecordListPane({
     const fetchPage = async (page) => {
       const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
       if (!isBlank(query.search)) params.set("search", query.search.trim());
-      for (const [key, value] of Object.entries(saved.filters ?? {})) {
+      for (const [key, value] of Object.entries(saved.filters ?? schema.defaultFilters ?? {})) {
         if (!isBlank(value)) params.set(key, String(value).trim());
       }
       if (saved.sortBy) {
@@ -104,7 +104,7 @@ export function RecordListPane({
       }
     })();
     return () => controller.abort();
-  }, [runtimeFetch, apiBaseUrl, apiPath, token, companyId, query, saved, refreshSignal]);
+  }, [runtimeFetch, apiBaseUrl, apiPath, token, companyId, query, saved, schema.defaultFilters, refreshSignal]);
 
   const handleKeyDown = (event) => {
     const links = [...event.currentTarget.querySelectorAll("[data-record-link]")];

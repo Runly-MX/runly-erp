@@ -42,7 +42,7 @@ export function StatusPill({ tone = "neutral", icon: Icon = null, children, clas
     <span
       title={title}
       className={cn(
-        "inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border font-semibold",
+        "inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-sm border font-semibold",
         size === "sm" ? "h-5 px-2 text-[11px]" : "h-6 px-2.5 text-xs",
         TONES[tone] ?? TONES.neutral,
         className,

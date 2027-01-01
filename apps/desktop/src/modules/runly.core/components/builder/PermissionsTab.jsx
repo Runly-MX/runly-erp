@@ -143,7 +143,7 @@ export function PermissionsTab({ definition, published }) {
       {custom.length > 0 && (
         <section aria-label="Permisos propios" className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
           <div className="flex items-center gap-3 border-b border-[hsl(var(--border))] px-4 py-3">
-            <KeyRound className="h-4 w-4" aria-hidden="true" /><span className="flex-1 font-semibold">Permisos propios del módulo</span><Badge variant="outline">{custom.length}</Badge>
+            <KeyRound className="h-4 w-4" aria-hidden="true" /><span className="flex-1 font-semibold">Permisos propios del módulo</span><Badge variant="outline" className="rounded-full">{custom.length}</Badge>
           </div>
           <ul className="divide-y divide-[hsl(var(--border))]">
             {custom.map((permission) => (

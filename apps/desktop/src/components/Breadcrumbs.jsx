@@ -55,12 +55,15 @@ function buildCrumbs(pathname, moduleMap, siteName) {
 
   const subPath = `/${rawSub}`;
   const navItems = mod.navigation ?? [];
-  const navItem = navItems.find(
-    (n) =>
-      n.path === subPath ||
-      n.path === rawSub ||
-      (n.path !== "/" && subPath.startsWith(`${n.path}/`)),
-  );
+  // The longest match: "/purchases" is the home of "/purchases/orders".
+  const navItem = navItems
+    .filter(
+      (n) =>
+        n.path === subPath ||
+        n.path === rawSub ||
+        (n.path !== "/" && subPath.startsWith(`${n.path}/`)),
+    )
+    .sort((a, b) => b.path.length - a.path.length)[0];
 
   let subLabel;
   if (navItem) {

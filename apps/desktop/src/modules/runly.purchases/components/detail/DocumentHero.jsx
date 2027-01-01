@@ -1,18 +1,13 @@
 import { Link } from 'react-router-dom'
-import { cn } from '@runly/ui'
+import { StatusPill, cn } from '@runly/ui'
 import { StageTrack } from './StageTrack.jsx'
 import { PurchaseStatusBadge } from '../PurchaseStatusBadge.jsx'
-import { KINDS, ROOT, docPath } from '../../lib/purchases-constants.js'
+import { KINDS, ROOT, TONES, docPath } from '../../lib/purchases-constants.js'
 import { daysUntil, formatDate, formatMoney, toNumber } from '../../lib/format.js'
 import { isDocumentaryDoc, missingDocumentaryData } from '../../lib/documentary.js'
 
-const CHIP = 'inline-flex items-center rounded-md bg-[hsl(var(--muted))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--foreground))]'
-const TONE_CHIP = {
-  neutral: CHIP,
-  warning: 'inline-flex items-center rounded-md bg-amber-500/12 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300',
-  danger: 'inline-flex items-center rounded-md bg-rose-500/12 px-2 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-300',
-  done: 'inline-flex items-center rounded-md bg-emerald-500/12 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300',
-}
+const CHIP = 'inline-flex items-center rounded-sm bg-[hsl(var(--muted))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--foreground))]'
+const CHIP_COLOR = { warning: TONES.amber, danger: TONES.rose, done: '#059669' }
 const OPEN_INVOICE = new Set(['PENDING', 'PARTIALLY_PAID'])
 const RECEIPT_CHIP = { PENDING: ['Por recibir', 'warning'], CLOSED_SHORT: ['Cerrada con faltantes', 'warning'], NOT_APPLICABLE: ['Solo servicios', 'neutral'] }
 
@@ -97,12 +92,12 @@ export function DocumentHero({ kind, doc, facts = [], onOpenRef }) {
   const documentary = isDocumentaryDoc(doc)
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]" aria-label={`Resumen de ${meta.singular.toLowerCase()}`}>
+    <section className="overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))]" aria-label={`Resumen de ${meta.singular.toLowerCase()}`}>
       <div className="flex flex-col gap-4 p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <PurchaseStatusBadge kind={kind} status={doc.status} />
-            {derivedChips(kind, doc).map(([text, tone]) => <span key={text} className={TONE_CHIP[tone]}>{text}</span>)}
+            {derivedChips(kind, doc).map(([text, tone]) => <StatusPill key={text} label={text} color={CHIP_COLOR[tone]} />)}
             {!workbench && supplier?.name ? (
               supplier.id ? <Link to={`${ROOT}/suppliers/${supplier.id}`} className={`${CHIP} hover:bg-(--brand-primary)/15`}>{supplier.name}</Link> : <span className={CHIP}>{supplier.name}</span>
             ) : null}

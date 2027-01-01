@@ -1,4 +1,4 @@
-import { Badge, CopyableValue, EmptyState, MarkdownViewer, SectionCard, cn } from "@runly/ui";
+import { Badge, Button, CopyableValue, EmptyState, MarkdownViewer, SectionCard, cn } from "@runly/ui";
 import {
   REGIMEN_FISCAL,
   USO_CFDI,
@@ -20,15 +20,6 @@ import {
 
 const PERSON_TYPE_LABEL = { moral: "Persona moral", fisica: "Persona física" };
 
-function CardTitle({ icon: Icon, children }) {
-  return (
-    <span className="flex items-center gap-2">
-      <Icon className="h-4 w-4 text-[var(--brand-primary)]" />
-      {children}
-    </span>
-  );
-}
-
 function formatDate(value) {
   return value ? new Date(value).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }) : null;
 }
@@ -38,7 +29,7 @@ export function ChannelList({ channels = [] }) {
     return <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin medios de contacto.</p>;
   }
   return (
-    <ul className="space-y-2">
+    <ul className="divide-y divide-[hsl(var(--border))]">
       {channels.map((channel, index) => {
         const isPhone = channel.kind === "phone";
         const Icon = isPhone ? Phone : Mail;
@@ -46,7 +37,7 @@ export function ChannelList({ channels = [] }) {
         return (
           <li
             key={channel.id ?? `${channel.kind}-${index}`}
-            className="flex items-center gap-3 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/20 px-3 py-2.5"
+            className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
           >
             <Icon className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
             <div className="min-w-0 flex-1">
@@ -91,10 +82,10 @@ export function PeopleList({ persons = [], emptyText = "Sin personas registradas
     return <p className="text-sm text-[hsl(var(--muted-foreground))]">{emptyText}</p>;
   }
   return (
-    <ul className="space-y-2">
+    <ul className="divide-y divide-[hsl(var(--border))]">
       {persons.map((person) => (
-        <li key={person.id} className="flex items-start gap-3 rounded-xl border border-[hsl(var(--border))] px-3 py-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary)]/10 text-xs font-semibold text-[var(--brand-primary)]">
+        <li key={person.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[var(--brand-primary)]/10 text-xs font-semibold text-[var(--brand-primary)]">
             {initials(person.name)}
           </span>
           <div className="min-w-0 flex-1">
@@ -122,11 +113,11 @@ export function PeopleList({ persons = [], emptyText = "Sin personas registradas
   );
 }
 
-function AddressCard({ address }) {
+function AddressRow({ address }) {
   const lines = formatAddressLines(address);
   const href = mapsHref(address);
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/20 p-4">
+    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant={address.kind === "fiscal" ? "glass" : "outline"}>{ADDRESS_KIND_LABELS[address.kind] ?? "Otra"}</Badge>
         {address.label && <span className="text-xs text-[hsl(var(--muted-foreground))]">{address.label}</span>}
@@ -140,75 +131,117 @@ function AddressCard({ address }) {
           <ExternalLink className="h-3 w-3" /> Ver en mapa
         </a>
       )}
-    </div>
+    </li>
   );
 }
 
-export function ContactSummaryTab({ contact }) {
+// Fields with a value are shown; the missing ones are named in one quiet line.
+function FieldList({ fields }) {
+  const missing = fields.filter((field) => !field.value).map((field) => field.label);
+  return (
+    <>
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        {fields.filter((field) => field.value).map((field) => <CopyableValue key={field.label} {...field} />)}
+      </dl>
+      {missing.length > 0 && (
+        <p className="mt-4 text-xs text-[hsl(var(--muted-foreground))]">Falta: {missing.join(", ")}</p>
+      )}
+    </>
+  );
+}
+
+export function ContactSummaryTab({ contact, onEdit }) {
   const personType = rfcPersonType(contact.taxId);
+  const general = [
+    { label: "Tipo", value: TYPE_LABEL[contact.type] ?? contact.type, copyable: false },
+    { label: "Giro", value: contact.industry, copyable: false },
+    {
+      label: "Sitio web",
+      value: contact.website,
+      display: contact.website && (
+        <a href={contact.website} target="_blank" rel="noreferrer" className="text-[var(--brand-primary)] hover:underline">
+          {contact.website.replace(/^https?:\/\//, "")}
+        </a>
+      ),
+    },
+    { label: "Razón social", value: contact.legalName },
+  ];
+  const fiscal = [
+    { label: "RFC", value: contact.taxId, mono: true },
+    { label: "Régimen fiscal", value: contact.taxRegime && formatCatalogEntry(REGIMEN_FISCAL, contact.taxRegime) },
+    { label: "Código postal fiscal", value: contact.fiscalPostalCode, mono: true },
+    { label: "Uso de CFDI", value: contact.cfdiUse && formatCatalogEntry(USO_CFDI, contact.cfdiUse) },
+  ];
+  const hasFiscal = fiscal.some((field) => field.value);
+  const hasAddresses = Boolean(contact.addresses?.length);
+  const hasNotes = Boolean(contact.notesMarkdown?.trim());
+  const hasChannels = Boolean(contact.channels?.length);
+  const showPeople = contact.type !== "person";
+  const hasPeople = Boolean(contact.persons?.length);
+  const empty = [
+    !hasFiscal && "Datos fiscales",
+    !hasAddresses && "Direcciones",
+    !hasNotes && "Notas",
+    !hasChannels && "Medios de contacto",
+    showPeople && !hasPeople && "Personas clave",
+  ].filter(Boolean);
+
+  const hasSide = hasChannels || (showPeople && hasPeople);
 
   return (
-    <div className="grid gap-5 xl:grid-cols-3">
-      <div className="space-y-5 xl:col-span-2">
-        <SectionCard title={<CardTitle icon={Building2}>Datos generales</CardTitle>}>
-          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <CopyableValue label="Tipo" value={TYPE_LABEL[contact.type] ?? contact.type} copyable={false} />
-            <CopyableValue label="Giro" value={contact.industry} copyable={false} />
-            <CopyableValue
-              label="Sitio web"
-              value={contact.website}
-              display={
-                contact.website && (
-                  <a href={contact.website} target="_blank" rel="noreferrer" className="text-[var(--brand-primary)] hover:underline">
-                    {contact.website.replace(/^https?:\/\//, "")}
-                  </a>
-                )
-              }
-            />
-            <CopyableValue label="Razón social" value={contact.legalName} />
-          </dl>
+    <div className={cn("grid gap-5", hasSide && "xl:grid-cols-3")}>
+      <div className={cn("space-y-5", hasSide && "xl:col-span-2")}>
+        <SectionCard title="Datos generales" icon={Building2}>
+          <FieldList fields={general} />
         </SectionCard>
 
-        <SectionCard
-          title={<CardTitle icon={Landmark}>Datos fiscales</CardTitle>}
-          action={personType && <Badge variant="outline">{PERSON_TYPE_LABEL[personType]}</Badge>}
-        >
-          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <CopyableValue label="RFC" value={contact.taxId} mono />
-            <CopyableValue label="Régimen fiscal" value={contact.taxRegime && formatCatalogEntry(REGIMEN_FISCAL, contact.taxRegime)} />
-            <CopyableValue label="Código postal fiscal" value={contact.fiscalPostalCode} mono />
-            <CopyableValue label="Uso de CFDI" value={contact.cfdiUse && formatCatalogEntry(USO_CFDI, contact.cfdiUse)} />
-          </dl>
-        </SectionCard>
-
-        <SectionCard title={<CardTitle icon={MapPin}>Direcciones</CardTitle>}>
-          {contact.addresses?.length ? (
-            <div className="grid gap-3 md:grid-cols-2">
-              {contact.addresses.map((address) => <AddressCard key={address.id} address={address} />)}
-            </div>
-          ) : (
-            <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin direcciones registradas.</p>
-          )}
-        </SectionCard>
-
-        <SectionCard title={<CardTitle icon={StickyNote}>Notas</CardTitle>}>
-          <MarkdownViewer value={contact.notesMarkdown} emptyText="Sin notas." />
-        </SectionCard>
-      </div>
-
-      <div className="space-y-5">
-        <SectionCard title={<CardTitle icon={Phone}>Medios de contacto</CardTitle>}>
-          <ChannelList channels={contact.channels} />
-        </SectionCard>
-        {contact.type !== "person" && (
-          <SectionCard title={<CardTitle icon={Users}>Personas clave</CardTitle>}>
-            <PeopleList persons={contact.persons} />
+        {hasFiscal && (
+          <SectionCard
+            title="Datos fiscales"
+            icon={Landmark}
+            action={personType && <Badge variant="outline">{PERSON_TYPE_LABEL[personType]}</Badge>}
+          >
+            <FieldList fields={fiscal} />
           </SectionCard>
         )}
-        <p className={cn("px-1 text-xs text-[hsl(var(--muted-foreground))]")}>
+
+        {hasAddresses && (
+          <SectionCard title="Direcciones" icon={MapPin}>
+            <ul className="divide-y divide-[hsl(var(--border))]">
+              {contact.addresses.map((address) => <AddressRow key={address.id} address={address} />)}
+            </ul>
+          </SectionCard>
+        )}
+
+        {hasNotes && (
+          <SectionCard title="Notas" icon={StickyNote}>
+            <MarkdownViewer value={contact.notesMarkdown} />
+          </SectionCard>
+        )}
+
+        {empty.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-[hsl(var(--border))] px-3 py-2 text-xs text-[hsl(var(--muted-foreground))]">
+            <span className="min-w-0 flex-1">Sin capturar: {empty.join(", ")}</span>
+            {onEdit && <Button variant="outline" size="sm" onClick={onEdit}>Completar</Button>}
+          </div>
+        )}
+        <p className="px-1 text-xs text-[hsl(var(--muted-foreground))]">
           Creado {formatDate(contact.createdAt)} · Actualizado {formatDate(contact.updatedAt)}
         </p>
       </div>
+
+      {hasSide && <div className="space-y-5">
+        {hasChannels && (
+          <SectionCard title="Medios de contacto" icon={Phone}>
+            <ChannelList channels={contact.channels} />
+          </SectionCard>
+        )}
+        {showPeople && hasPeople && (
+          <SectionCard title="Personas clave" icon={Users}>
+            <PeopleList persons={contact.persons} />
+          </SectionCard>
+        )}
+      </div>}
     </div>
   );
 }
@@ -217,5 +250,9 @@ export function ContactPeopleTab({ contact }) {
   if (!contact.persons?.length) {
     return <EmptyState title="Sin personas clave" description="Agrega personas de contacto desde Editar contacto." />;
   }
-  return <PeopleList persons={contact.persons} />;
+  return (
+    <SectionCard>
+      <PeopleList persons={contact.persons} />
+    </SectionCard>
+  );
 }

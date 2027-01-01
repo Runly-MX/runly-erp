@@ -9,7 +9,7 @@ import { variantLabel } from '../../lib/catalogRules.js'
 import { StockAdjustDialog, StockAllocateDialog, StockWasteDialog, UNALLOCATED } from './StockDialogs.jsx'
 import StockMovementsList from './StockMovementsList.jsx'
 
-const th = 'px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]'
+const th = 'px-3 py-2.5 text-xs font-medium text-[hsl(var(--muted-foreground))]'
 
 function Quantity({ value }) {
   if (value < 0) return <span className="inline-flex items-center gap-1 font-bold text-red-700 dark:text-red-300"><TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />{value}<span className="sr-only"> (saldo negativo)</span></span>

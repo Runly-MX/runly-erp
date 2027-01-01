@@ -15,7 +15,7 @@ export const FIELD_LABELS = {
 }
 
 // Field conflict UX plus an atomic server revision check closes the read/write gap.
-export function useProductSave({ productId, token }) {
+export function useProductSave({ productId, token, onChanged }) {
   const queryClient = useQueryClient()
   const [conflict, setConflict] = useState(null)
   const mutation = useMutation({
@@ -33,6 +33,7 @@ export function useProductSave({ productId, token }) {
       queryClient.invalidateQueries({ queryKey: ['catalog-product', productId] })
       queryClient.invalidateQueries({ queryKey: ['catalog-products'] })
       variables.onSaved?.(row)
+      onChanged?.()
       toast.success(variables.successMessage ?? 'Cambios guardados')
     },
     onError: (error, variables) => {

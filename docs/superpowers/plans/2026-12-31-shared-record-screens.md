@@ -83,6 +83,12 @@ Verified: 2026-12-31 (ui, desktop, module-compiler, fleet, inventory, HR and fil
 
 ## Phase 5 — Remaining modules, retire duplicated components
 
+- [x] Catalog, Contacts and Purchases on the shared list, status counters and list-beside-record; duplicated stat card, document card and document columns removed. Verified: 2027-01-01 (browser at 1680, 1366 and 390 px, Purchases in both economic modes, unit tests, lint, web build).
+- [x] Badges and status pills use soft tints everywhere; round counters stay round; lists open stacked on phones; `schema.defaultFilters` and column `text`. Verified: 2027-01-01 (unit tests, browser).
+- [x] Breadcrumb picks the longest matching section (browser); contacts typed as supplier appear in Purchases suppliers (live API). Verified: 2027-01-01.
+- [ ] Ledger, Projects, Calendar, Chat external inbox, Identity, Growth, Attendance and the nested boxes in Fleet reports.
+- [ ] Related strip ("Del mismo tipo") and touch checks on a real device.
+
 ## Rollback Notes
 
 Each phase is a small set of commits; revert them. Phase 4 adds `20270317000000_fleet_document_order` (new columns only); deploys must run it before the new API starts, and a code revert can leave it in place.

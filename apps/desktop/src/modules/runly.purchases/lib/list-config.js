@@ -2,11 +2,22 @@ import { STATUS } from './purchases-constants.js'
 
 const chips = (kind, keys) => [{ value: 'ALL', label: 'Todos' }, ...keys.map((key) => ({ value: key, label: STATUS[kind][key].label }))]
 
-// Saved views shown as a segmented control with counts (orders, invoices):
-// each is a status set the API filters on; the default leaves cancelled out.
+// Saved views shown as counters above the list: each is a status set the API filters on; the default leaves cancelled out.
 // `needs`: capability of the counterpart; the view is hidden without it.
 const view = (value, label, params, needs) => ({ value, label, params, ...(needs ? { needs } : {}) })
 export const visibleViews = (views, has) => views.filter((v) => !v.needs || has(v.needs))
+
+// API params of a view. A view without its own params is a single status.
+export const viewParams = (chip) => chip?.params ?? (chip && chip.value !== 'ALL' ? { status: chip.value } : {})
+const paramKeys = (chips) => [...new Set([...chips.flatMap((chip) => Object.keys(viewParams(chip))), 'supplierId'])]
+// Every param any view of the section uses, blank when absent, so switching views clears the rest.
+export const viewFilters = (chips, source = {}) => Object.fromEntries(paramKeys(chips).map((key) => [key, source[key] ?? '']))
+export const filtersForView = (chips, value, supplierId = '') => viewFilters(chips, { ...viewParams(chips.find((c) => c.value === value)), supplierId })
+// The view those filters describe, or null (e.g. after clearing the filters).
+export function activeView(chips, filters = {}) {
+  const keys = paramKeys(chips).filter((key) => key !== 'supplierId')
+  return chips.find((chip) => keys.every((key) => (filters[key] ?? '') === (viewParams(chip)[key] ?? '')))?.value ?? null
+}
 
 // Control documental (company mode DOCUMENTARY): references instead of
 // financial states. Historic financial documents still appear (Todas) with
@@ -21,9 +32,7 @@ export const DOCUMENTARY_SECTIONS = {
       view('CANCELLED', 'Canceladas', { status: 'CANCELLED' }),
       view('ALL', 'Todas', {}),
     ],
-    defaultStatus: 'LIVE', cardsBelow: false,
-    columns: ['reference', 'supplier', 'docDate', 'related', 'itemsCount', 'status'],
-    compactColumns: ['reference', 'docDate', 'related', 'itemsCount'],
+    defaultStatus: 'LIVE',
     emptyTitle: 'Aún no hay órdenes', emptyDescription: 'Registra una orden con solo su referencia; lo demás puede esperar.',
   },
   invoices: {
@@ -36,19 +45,16 @@ export const DOCUMENTARY_SECTIONS = {
       view('ALL', 'Todas', {}),
     ],
     defaultStatus: 'LIVE',
-    columns: ['reference', 'supplier', 'docDate', 'related', 'itemsCount', 'status'],
-    compactColumns: ['reference', 'docDate', 'related', 'itemsCount'],
     emptyTitle: 'Aún no hay facturas', emptyDescription: 'Registra una factura con solo su referencia; no necesita orden.',
   },
 }
 
-// One list screen, many sections. `kind` is the API collection; `columns`
-// names the column builders in components/DocumentColumns.jsx.
+// One list screen, many sections. `kind` is the API collection; the columns
+// are declared in blueprints/document-tables.blueprint.js.
 export const LIST_SECTIONS = {
   orders: {
     kind: 'orders', title: 'Órdenes de compra', capability: 'purchaseOrders',
     description: 'Compromisos con tus proveedores, de la emisión a la recepción.',
-    views: true,
     chips: [
       view('OPEN', 'Abiertas', { status: 'DRAFT,PENDING_APPROVAL,APPROVED,ISSUED,PARTIALLY_RECEIVED,RECEIVED' }),
       view('NO_INVOICE', 'Sin factura', { withoutInvoice: 'true', status: 'PENDING_APPROVAL,APPROVED,ISSUED,PARTIALLY_RECEIVED,RECEIVED,CLOSED' }, 'invoices'),
@@ -59,16 +65,11 @@ export const LIST_SECTIONS = {
       view('ALL', 'Todas', {}),
     ],
     defaultStatus: 'OPEN',
-    columns: ['orderFolio', 'supplier', 'issueDate', 'reception', 'billing', 'status', 'total'],
-    // Reception and billing need room: below 1280 px (sidebar + content) the
-    // orders list shows cards, which carry the same summaries.
-    cardsBelow: true,
     supplierFilter: true, emptyTitle: 'Aún no hay órdenes', emptyDescription: 'Crea una orden para formalizar una compra con tu proveedor.',
   },
   invoices: {
     kind: 'invoices', title: 'Facturas de proveedor', capability: 'invoices',
     description: 'Comprobantes recibidos, su saldo y las órdenes que cubren.',
-    views: true,
     chips: [
       view('ACTIVE', 'Vigentes', { status: 'DRAFT,PENDING_APPROVAL,PENDING,PARTIALLY_PAID,PAID' }),
       view('NO_ORDER', 'Sin orden', { withoutOrder: 'true', status: 'DRAFT,PENDING_APPROVAL,PENDING,PARTIALLY_PAID,PAID' }, 'purchaseOrders'),
@@ -80,29 +81,24 @@ export const LIST_SECTIONS = {
       view('ALL', 'Todas', {}),
     ],
     defaultStatus: 'ACTIVE',
-    columns: ['invoiceFolio', 'supplier', 'order', 'dueDate', 'status', 'total', 'balance'],
-    compactColumns: ['invoiceFolioCompact', 'dueDate', 'status', 'total', 'balance'],
     supplierFilter: true, emptyTitle: 'Aún no hay facturas', emptyDescription: 'Registra la factura de un proveedor para darle seguimiento.',
   },
   requests: {
     kind: 'requests', title: 'Solicitudes de compra', capability: 'requests',
     description: 'Lo que las áreas necesitan, antes de convertirse en orden.',
     chips: chips('requests', ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'ORDERED']),
-    columns: ['request', 'neededBy', 'priority', 'status', 'estimatedTotal'],
     supplierFilter: false, emptyTitle: 'Aún no hay solicitudes', emptyDescription: 'Una solicitud describe qué se necesita y para cuándo.',
   },
   receipts: {
     kind: 'receipts', title: 'Recepciones', capability: 'receipts',
     description: 'Mercancía recibida contra órdenes, incluso en entregas parciales.',
     chips: chips('receipts', ['DRAFT', 'COMPLETED', 'CANCELLED']),
-    columns: ['folio', 'order', 'receivedAt', 'items', 'status'],
     supplierFilter: true, emptyTitle: 'Aún no hay recepciones', emptyDescription: 'Registra una recepción desde el detalle de una orden emitida.',
   },
   cases: {
     kind: 'cases', title: 'Expedientes', capability: null,
     description: 'Cada compra de principio a fin: solicitud, cotizaciones, orden, factura y pago.',
     chips: chips('cases', ['OPEN', 'IN_PROGRESS', 'CLOSED', 'CANCELLED']),
-    columns: ['caseTitle', 'createdAt', 'status', 'estimatedTotal'],
     supplierFilter: true, emptyTitle: 'Aún no hay expedientes', emptyDescription: 'Los expedientes se crean solos al registrar documentos, o puedes abrir uno.',
   },
   payments: {
@@ -115,7 +111,6 @@ export const LIST_SECTIONS = {
       { value: 'ALL', label: 'Todas', params: { status: 'PENDING,PARTIALLY_PAID,PAID' } },
     ],
     defaultStatus: 'OPEN',
-    columns: ['folio', 'order', 'dueDate', 'status', 'total', 'paid', 'balance'],
     supplierFilter: true, emptyTitle: 'Nada en esta vista', emptyDescription: 'Las facturas aparecen aquí cuando quedan por pagar.',
   },
 }

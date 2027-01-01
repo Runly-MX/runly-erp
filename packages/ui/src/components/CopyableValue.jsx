@@ -22,7 +22,7 @@ export function CopyableValue({ label, value, display, emptyText = "Sin capturar
   return (
     <div className={cn("group min-w-0", className)}>
       {label && (
-        <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--muted-foreground))]">
+        <dt className="text-xs text-[hsl(var(--muted-foreground))]">
           {label}
         </dt>
       )}

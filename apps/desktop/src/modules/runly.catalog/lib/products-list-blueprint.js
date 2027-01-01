@@ -15,14 +15,16 @@ export function buildProductsBlueprint({ categoryOptions = [], outletOptions = [
       subtitleField: 'sku',
       statusField: 'product_type',
       searchable: true,
+      urlFilters: true,
+      card: { subtitleFields: ['sku'], icon: 'Package' },
       searchPlaceholder: 'Buscar por nombre, SKU o código de barras',
       // Category tree beside the list; drives the same param as the "Categoría" filter.
       folders: { param: 'categoryId', apiPath: '/catalog/categories?flat=true', title: 'Categorías', parentField: 'parent_id' },
       columns: [
         { field: 'cover_asset_id', label: 'Imagen', type: 'image-asset', signedUrlPath: '/catalog/products/image-urls/:id', revisionField: 'cover_content_revision', resolveThumbnail, sortable: false },
-        { field: 'name', label: 'Producto', sortable: false, link: true },
+        { field: 'name', label: 'Producto', sortable: false, link: true, subtitleFields: ['sku'] },
         { field: 'product_type', label: 'Tipo', sortable: false, type: 'select', options: TYPE_OPTIONS, defaultVisible: false },
-        { field: 'sku', label: 'SKU', sortable: false },
+        { field: 'sku', label: 'SKU', sortable: false, defaultVisible: false },
         { field: 'barcode', label: 'Código de barras', sortable: false, defaultVisible: false },
         { field: 'category_name', label: 'Categoría', sortable: false },
         { field: 'price', label: 'Precio', type: 'currency', sortable: false },

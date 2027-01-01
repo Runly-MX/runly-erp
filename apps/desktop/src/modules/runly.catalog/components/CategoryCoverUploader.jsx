@@ -39,7 +39,7 @@ export default function CategoryCoverUploader({ token, coverId, onChange }) {
 
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-widest text-[hsl(var(--muted-foreground))] mb-2">
+      <p className="text-xs font-medium text-[hsl(var(--muted-foreground))] mb-2">
         Imagen de portada (opcional)
       </p>
       <div className="flex items-center gap-3">

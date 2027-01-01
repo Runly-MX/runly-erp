@@ -252,7 +252,7 @@ export function ModuleSidebar({
                     >
                       <span className="truncate">{child.label}</span>
                       {navBadges[child.fullPath] > 0 && (
-                        <Badge variant="destructive" className="ml-auto h-4 min-w-4 shrink-0 justify-center rounded-full px-1 text-[10px] leading-none">
+                        <Badge className="ml-auto bg-[#dc2626] h-4 min-w-4 shrink-0 justify-center rounded-full px-1 text-[10px] leading-none">
                           {navBadges[child.fullPath]}
                         </Badge>
                       )}

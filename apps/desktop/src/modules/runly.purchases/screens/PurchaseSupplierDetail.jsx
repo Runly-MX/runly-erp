@@ -10,12 +10,22 @@ import { formatDate, formatMoney, formatMoneyCompact, initials, monthLabel } fro
 import { AXIS, ChartTooltip, Panel } from '../components/dashboard/dashboard-theme.jsx'
 import { PurchaseStatusBadge } from '../components/PurchaseStatusBadge.jsx'
 import { SupplierProfileDialog } from '../components/SupplierProfileDialog.jsx'
+import { RecordScreenSplit } from '../../../components/RecordScreenSplit.jsx'
+import { SUPPLIER_TABLE } from '../blueprints/supplier-table.blueprint.js'
 
 // Supplier profile: who they are (contact), how we buy from them (profile,
 // spend by month) and the documents we have with them.
 export default function PurchaseSupplierDetail() {
-  const navigate = useNavigate()
   const { id } = usePurchaseRoute()
+  return (
+    <RecordScreenSplit blueprint={SUPPLIER_TABLE} storageKey="purchases" listPath={`${ROOT}/suppliers`} activeId={id}>
+      {(showListAction) => <SupplierRecord key={id} id={id} showListAction={showListAction} />}
+    </RecordScreenSplit>
+  )
+}
+
+function SupplierRecord({ id, showListAction }) {
+  const navigate = useNavigate()
   const can = usePurchasesCan()
   const query = useSupplier(id)
   const [editing, setEditing] = useState(false)
@@ -32,27 +42,25 @@ export default function PurchaseSupplierDetail() {
   const recent = data.recent ?? []
 
   return (
-    <div className="min-h-dvh space-y-5 p-4 pb-24 md:p-6 md:pb-24">
-      <PageHeader compact eyebrow="Compras" title="Proveedores" onBack={() => navigate(`${ROOT}/suppliers`)} backLabel="Volver a proveedores" />
-
-      <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6">
-        <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
+    <div className="@container min-h-dvh space-y-5 p-4 pb-24 md:p-6 md:pb-24">
+      <PageHeader compact eyebrow="Compras · Proveedores" onBack={() => navigate(`${ROOT}/suppliers`)} backLabel="Volver a proveedores"
+        title={(
+          <span className="flex min-w-0 items-center gap-3">
             {s.avatarUrl
-              ? <img src={s.avatarUrl} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-1 ring-[hsl(var(--border))]" />
-              : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-(--brand-primary)/10 text-xl font-semibold text-(--brand-primary-computed)">{initials(s.name)}</span>}
-            <div className="min-w-0">
-              <h1 className="truncate text-2xl font-semibold tracking-tight">{s.name}</h1>
-              <p className="truncate text-sm text-[hsl(var(--muted-foreground))]">{[profile.supplierCode, s.taxId, s.email, s.phone].filter(Boolean).join(', ') || 'Sin datos de contacto'}</p>
-              {profile.paymentTerms ? <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">Condiciones: {profile.paymentTerms}</p> : null}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
+              ? <img src={s.avatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
+              : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[hsl(var(--muted))] text-sm font-semibold text-[hsl(var(--muted-foreground))]">{initials(s.name)}</span>}
+            <span className="min-w-0 truncate">{s.name}</span>
+          </span>
+        )}
+        description={[profile.supplierCode, s.taxId, s.email, s.phone, profile.paymentTerms && `Condiciones: ${profile.paymentTerms}`].filter(Boolean).join(' · ') || 'Sin datos de contacto'}
+        actions={(
+          <>
+            {showListAction ? <Button variant="ghost" size="icon-sm" aria-label={showListAction.label} title={showListAction.label} onClick={showListAction.onClick}>{showListAction.icon}</Button> : null}
             <Button variant="outline" onClick={() => navigate(`/app/m/runly.contacts/contacts/${s.id ?? id}`)}><ContactRound className="h-4 w-4" />Ver contacto</Button>
             {can('purchases.supplier.manage') ? <Button onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />Perfil de compras</Button> : null}
-          </div>
-        </div>
-      </section>
+          </>
+        )}
+      />
 
       <StatStrip items={[
         { key: 'spend', label: 'Comprado', value: formatMoney(stats.invoiced || stats.ordered || 0), icon: 'Wallet' },
@@ -61,8 +69,8 @@ export default function PurchaseSupplierDetail() {
         stats.payable != null && { key: 'payable', label: 'Por pagar', value: formatMoney(stats.payable), icon: 'Clock' },
       ]} />
 
-      <div className="grid gap-4 xl:grid-cols-5">
-        <Panel title="Compra por mes" subtitle="Últimos 12 meses" icon={BarChart3} className="xl:col-span-3">
+      <div className="grid gap-4 @5xl:grid-cols-5">
+        <Panel title="Compra por mes" subtitle="Últimos 12 meses" icon={BarChart3} className="@5xl:col-span-3">
           {!hasMonthly ? <EmptyState variant="compact" icon={BarChart3} title="Sin compras registradas" /> : (
             <div className="h-60 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 1, height: 1 }}>
@@ -78,7 +86,7 @@ export default function PurchaseSupplierDetail() {
             </div>
           )}
         </Panel>
-        <Panel title="Documentos recientes" icon={History} tone={TONES.slate} className="xl:col-span-2">
+        <Panel title="Documentos recientes" icon={History} tone={TONES.slate} className="@5xl:col-span-2">
           {!recent.length ? <EmptyState variant="compact" icon={History} title="Aún no hay documentos con este proveedor" /> : (
             <ul className="divide-y divide-[hsl(var(--border))]">
               {recent.map((d) => {
@@ -103,7 +111,7 @@ export default function PurchaseSupplierDetail() {
         </Panel>
       </div>
 
-      {profile.notes ? <p className="rounded-2xl border border-dashed border-[hsl(var(--border))] px-4 py-3 text-sm text-[hsl(var(--muted-foreground))]">{profile.notes}</p> : null}
+      {profile.notes ? <p className="rounded-md border border-dashed border-[hsl(var(--border))] px-4 py-3 text-sm text-[hsl(var(--muted-foreground))]">{profile.notes}</p> : null}
       <SupplierProfileDialog contactId={s.id ?? id} name={s.name} profile={profile} open={editing} onOpenChange={setEditing} />
     </div>
   )

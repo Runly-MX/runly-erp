@@ -4,8 +4,8 @@ import { Button, cn } from '@runly/ui'
 import { ROOT } from '../../lib/purchases-constants.js'
 
 const TONE = {
-  action: { box: 'border-2 border-(--brand-primary)/70', heading: 'text-(--brand-primary-computed)', icon: ArrowRight },
-  urgent: { box: 'border-2 border-rose-500/70', heading: 'text-rose-700 dark:text-rose-300', icon: AlertTriangle },
+  action: { box: 'border border-(--brand-primary)/50', heading: 'text-(--brand-primary-computed)', icon: ArrowRight },
+  urgent: { box: 'border border-rose-500/70', heading: 'text-rose-700 dark:text-rose-300', icon: AlertTriangle },
   blocked: { box: 'border border-rose-500/40 bg-rose-500/[0.06]', heading: 'text-rose-700 dark:text-rose-300', icon: ShieldAlert },
   waiting: { box: 'border border-[hsl(var(--border))]', heading: 'text-[hsl(var(--muted-foreground))]', icon: Clock },
   done: { box: 'border border-emerald-500/40', heading: 'text-emerald-700 dark:text-emerald-300', icon: CheckCircle2 },
@@ -25,8 +25,8 @@ export function NextStepPanel({ step, actions, runner }) {
   const blockedCta = step.blockedCta ? find(step.blockedCta) : null
 
   return (
-    <section aria-labelledby="next-step-heading" className={cn('rounded-2xl bg-[hsl(var(--card))] p-4', tone.box)} data-next-step={step.tone}>
-      <h2 id="next-step-heading" className={cn('flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider', tone.heading)}>
+    <section aria-labelledby="next-step-heading" className={cn('rounded-md bg-[hsl(var(--card))] p-4', tone.box)} data-next-step={step.tone}>
+      <h2 id="next-step-heading" className={cn('flex items-center gap-1.5 text-xs font-medium', tone.heading)}>
         <Icon className="h-3.5 w-3.5" aria-hidden />Siguiente paso
       </h2>
       <p className="mt-1.5 text-base font-semibold leading-snug">{step.title}</p>

@@ -15,7 +15,8 @@ const LINK = 'rounded-md font-semibold tabular-nums hover:underline focus-visibl
 
 // "Relaciones por revisar": nothing is related without the confirmation.
 // `limit` (Inicio) shows the first rows and a link to the "Sin orden" view.
-export function RelationSuggestions({ limit }) {
+// `onDone` lets a list that does not use react-query reload after the dialog.
+export function RelationSuggestions({ limit, onDone }) {
   const caps = useCapabilities()
   const can = usePurchasesCan()
   const { activeCompanyId } = useActiveCompany()
@@ -75,7 +76,7 @@ export function RelationSuggestions({ limit }) {
           Ver todas<ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
       ) : null}
-      <RelateInvoiceOrderConfirm pair={pair} onClose={() => setPair(null)} />
+      <RelateInvoiceOrderConfirm pair={pair} onClose={() => { setPair(null); onDone?.() }} />
     </Panel>
   )
 }

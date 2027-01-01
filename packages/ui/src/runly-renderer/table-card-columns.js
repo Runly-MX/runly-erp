@@ -70,7 +70,8 @@ function renderValue(value) {
 }
 
 function formatCurrency(value, currencyCode = "MXN") {
-  const amount = Number(value ?? 0);
+  if (value === undefined || value === null || value === "") return "—";
+  const amount = Number(value);
   if (!Number.isFinite(amount)) return "—";
   const code = currencyCode && /^[A-Z]{3}$/.test(String(currencyCode).toUpperCase())
     ? String(currencyCode).toUpperCase()
@@ -81,6 +82,7 @@ function formatCurrency(value, currencyCode = "MXN") {
 export function formatCellText(col, row) {
   const value = getByPath(row, col?.field);
   if (!col) return "—";
+  if (typeof col.text === "function") return col.text(row) || "—";
   if (col.type === "date") return formatTableDate(value, false);
   if (col.type === "datetime") return formatTableDate(value, true);
   if (col.type === "currency" || col.type === "decimal") return formatCurrency(value, row?.currency);

@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { AttachmentsPanel, EmptyState, ErrorState, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger, DetailSkeleton, useIsMobile } from '@runly/ui'
+import { AttachmentsPanel, Button, EmptyState, ErrorState, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger, DetailSkeleton, useIsMobile } from '@runly/ui'
 import { FileX, Lock } from 'lucide-react'
 import { useAuth } from '../../../auth/AuthProvider.jsx'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider.jsx'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
 import { RecordTasks } from '../../../components/RecordTasks.jsx'
+import { RecordScreenSplit } from '../../../components/RecordScreenSplit.jsx'
+import { documentTableBlueprint } from '../blueprints/document-tables.blueprint.js'
 import { useMiraiRecordContext } from '../../runly.chat/lib/miraiPageContext.js'
 import { useCapabilities, useDocument, useFilesCount, usePurchasesCan } from '../hooks/usePurchases.js'
 import { usePurchaseRoute } from '../hooks/usePurchaseRoute.js'
@@ -75,9 +77,30 @@ function HeaderLine({ kind, doc }) {
 // Tabs for disabled capabilities or missing permissions are not rendered;
 // a disabled capability with history keeps its tab, read-only.
 export default function PurchaseDocumentDetail() {
-  const navigate = useNavigate()
   const { section, id, searchParams } = usePurchaseRoute()
   const kind = DETAIL_KINDS.includes(section) ? section : 'orders'
+  const caps = useCapabilities()
+  const can = usePurchasesCan()
+  const canReadInvoices = can(KINDS.invoices.read)
+  const blueprint = useMemo(
+    () => documentTableBlueprint(kind, { documentary: caps.documentary, canReadInvoices, has: caps.has }),
+    [kind, caps.documentary, canReadInvoices, caps.has],
+  )
+  const [listSignal, setListSignal] = useState(0)
+  const refreshList = useCallback(() => setListSignal((n) => n + 1), [])
+  // The list beside the record needs the company's blueprint (documentary or not).
+  if (caps.isLoading) return <div className="min-h-dvh p-4 md:p-6"><DetailSkeleton kpis={4} mainCards={2} asideCards={1} /></div>
+  return (
+    <RecordScreenSplit blueprint={blueprint} storageKey="purchases" listPath={`${ROOT}/${kind}`} activeId={id} refreshSignal={listSignal}>
+      {(showListAction) => (
+        <DocumentRecord key={`${kind}:${id}`} kind={kind} id={id} searchParams={searchParams} showListAction={showListAction} onChanged={refreshList} />
+      )}
+    </RecordScreenSplit>
+  )
+}
+
+function DocumentRecord({ kind, id, searchParams, showListAction, onChanged }) {
+  const navigate = useNavigate()
   const meta = KINDS[kind]
   const { session } = useAuth()
   const { activeCompanyId } = useActiveCompany()
@@ -91,6 +114,15 @@ export default function PurchaseDocumentDetail() {
   const phone = useIsMobile(640)
   const doc = query.data
   const runner = useActionRunner(kind, doc, setDialog)
+
+  // Reload the list beside the record when this document changes.
+  const stamp = doc ? `${doc.version}:${doc.status}` : null
+  const seenStamp = useRef(null)
+  useEffect(() => {
+    if (!stamp) return
+    if (seenStamp.current && seenStamp.current !== stamp) onChanged()
+    seenStamp.current = stamp
+  }, [stamp, onChanged])
 
   useMiraiRecordContext({ recordType: 'document', recordId: doc?.id, label: doc?.number ?? doc?.title })
 
@@ -106,7 +138,7 @@ export default function PurchaseDocumentDetail() {
     if (actions.some((a) => a.key === 'correct')) setDialog('correct')
   }, [wantsCorrection, doc, actions])
   const shell = (node) => <div className="min-h-dvh p-4 md:p-6">{node}</div>
-  if (query.isLoading || caps.isLoading) return shell(<DetailSkeleton kpis={4} mainCards={2} asideCards={1} />)
+  if (query.isLoading) return shell(<DetailSkeleton kpis={4} mainCards={2} asideCards={1} />)
   if (query.isError) {
     return shell(query.error?.status === 404
       ? <EmptyState icon={FileX} title={`${meta.short} no encontrada`} description="Puede que se haya eliminado o pertenezca a otra empresa." />
@@ -188,7 +220,7 @@ export default function PurchaseDocumentDetail() {
   )
 
   const notes = doc.notes || doc.justification || doc.description ? (
-    <p className="rounded-2xl border border-dashed border-[hsl(var(--border))] px-4 py-3 text-sm text-[hsl(var(--muted-foreground))]">{doc.justification ?? doc.description ?? doc.notes}</p>
+    <p className="rounded-md border border-dashed border-[hsl(var(--border))] px-4 py-3 text-sm text-[hsl(var(--muted-foreground))]">{doc.justification ?? doc.description ?? doc.notes}</p>
   ) : null
 
   return (
@@ -200,7 +232,12 @@ export default function PurchaseDocumentDetail() {
         // Phones keep the full header (title on its own line, actions below):
         // the collapsed single row has no room for folio and actions at 390px.
         collapsed={phone ? false : undefined} sticky={phone ? false : undefined}
-        actions={actions.length ? <DocumentActionBar actions={actions} runner={runner} phone={phone} /> : null}
+        actions={actions.length || showListAction ? (
+          <>
+            {showListAction ? <Button variant="ghost" size="icon-sm" aria-label={showListAction.label} title={showListAction.label} onClick={showListAction.onClick}>{showListAction.icon}</Button> : null}
+            <DocumentActionBar actions={actions} runner={runner} phone={phone} />
+          </>
+        ) : null}
       />
 
       <DocumentHero kind={kind} doc={doc} facts={workbench ? [] : factsFor(kind, doc).filter((f) => f.value)}
@@ -209,25 +246,27 @@ export default function PurchaseDocumentDetail() {
       {readOnly ? <ReadOnlyNotice subject={`La sección ${meta.plural}`} /> : null}
 
       {workbench ? (
-        // Phones and tablets: next step, then tabs, then the rest of the side column.
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr]">
-          <div className="space-y-4 xl:col-start-2 xl:row-start-1">
+        // Narrow (phones, tablets, beside the list): next step, then tabs, then the rest of the side column.
+        <div className="@container">
+        <div className="grid items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_22rem] @5xl:grid-rows-[auto_1fr]">
+          <div className="space-y-4 @5xl:col-start-2 @5xl:row-start-1">
             <NextStepPanel step={step} actions={actions} runner={runner} />
             <PolicyAlerts policyCheck={doc.policyCheck} />
           </div>
-          <div className="min-w-0 space-y-5 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+          <div className="min-w-0 space-y-5 @5xl:col-start-1 @5xl:row-span-2 @5xl:row-start-1">
             {notes}
             {tabsBlock}
           </div>
-          <div className="space-y-4 xl:col-start-2 xl:row-start-2">
+          <div className="space-y-4 @5xl:col-start-2 @5xl:row-start-2">
             {kind === 'orders' && !documentary ? <OrderProgressCard order={doc} /> : null}
             {kind !== 'cases' ? (
               <AsideCard title="Documentos relacionados" footer={kind === 'invoices' ? 'Una factura factura una sola orden; una orden puede tener varias facturas.' : null}>
-                <RelatedDocumentsPanel doc={doc} canManage={canManageRelations} />
+                <RelatedDocumentsPanel doc={doc} canManage={canManageRelations} flat />
               </AsideCard>
             ) : null}
             {kind !== 'cases' ? <CorrectionRulesCard plan={doc.correction} documentary={documentary} /> : null}
           </div>
+        </div>
         </div>
       ) : (
         <>

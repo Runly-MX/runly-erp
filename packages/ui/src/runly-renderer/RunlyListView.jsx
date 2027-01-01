@@ -2,6 +2,7 @@ import { Checkbox } from "../components/Checkbox.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
 import { ActionMenu } from "../components/ActionMenu.jsx";
 import { resolveColorHex } from "./runly-form-utils.js";
+import { lucideByName } from "./field-icons.js";
 import { ImageAssetCell } from "./ImageAssetCell.jsx";
 import { rowOpenProps } from "./row-open.js";
 import { RecordTitleLink } from "./RecordTitleLink.jsx";
@@ -104,17 +105,19 @@ export function RunlyListView({
             />
           );
         } else {
+          const iconName = resolveRecordIcon(card?.icon, row);
+          const Icon = iconName ? lucideByName(iconName) : null;
           media = (
             <div
               className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
               style={{ backgroundColor: tint ? `${tint}26` : "hsl(var(--muted))" }}
             >
-              <span
+              {Icon ? <Icon className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" /> : <span
                 className="text-sm font-semibold"
                 style={{ color: tint ?? "hsl(var(--muted-foreground))" }}
               >
                 {title !== "—" ? title.charAt(0).toUpperCase() : "#"}
-              </span>
+              </span>}
             </div>
           );
         }
@@ -174,6 +177,18 @@ export function RunlyListView({
                 })}
               </div>
             )}
+
+            {/* Phones hide the facts; the card footer (date, amount) still matters there. */}
+            {footerStart || footerEnd ? (
+              <div className="shrink-0 text-right text-xs tabular-nums sm:hidden">
+                {[footerEnd, footerStart].filter(Boolean).map((col, i) => {
+                  const text = formatCellText(col, row);
+                  return text === "—" ? null : (
+                    <p key={col.key} className={i === 0 && footerEnd ? "text-sm font-semibold" : "text-[hsl(var(--muted-foreground))]"}>{text}</p>
+                  );
+                })}
+              </div>
+            ) : null}
 
             {menuItems.length > 0 && (
               <div className="ml-auto">

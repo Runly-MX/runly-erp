@@ -35,8 +35,9 @@ function exportCsv(rows, columns) {
   const body = rows.map((row) =>
     columns
       .map((col) => {
-        const v = getByPath(row, col.field) ?? "";
-        const formatted = formatCsvValue(v, col);
+        const formatted = col.text
+          ? String(col.text(row) ?? "")
+          : formatCsvValue(getByPath(row, col.field) ?? "", col);
         return `"${formatted.replace(/"/g, '""')}"`;
       })
       .join(","),
