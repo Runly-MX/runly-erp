@@ -16,6 +16,8 @@ export function buildProductsBlueprint({ categoryOptions = [], outletOptions = [
       statusField: 'product_type',
       searchable: true,
       searchPlaceholder: 'Buscar por nombre, SKU o código de barras',
+      // Category tree beside the list; drives the same param as the "Categoría" filter.
+      folders: { param: 'categoryId', apiPath: '/catalog/categories?flat=true', title: 'Categorías', parentField: 'parent_id' },
       columns: [
         { field: 'cover_asset_id', label: 'Imagen', type: 'image-asset', signedUrlPath: '/catalog/products/image-urls/:id', revisionField: 'cover_content_revision', resolveThumbnail, sortable: false },
         { field: 'name', label: 'Producto', sortable: false, link: true },

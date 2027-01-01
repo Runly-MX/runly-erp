@@ -1,21 +1,53 @@
-// Pure helpers for the keyboard-navigable area folder tree.
-import { AREA_NONE } from './area-tree.js'
-
-// Filter value of the "Todas" entry (no areaId filter).
+// Pure helpers for a folder tree: items are flat [{ id, parentId, name, count? }].
+export const FOLDER_NONE = '__none__'
+// Filter value of the "all" entry (no folder filter).
 export const TREE_ALL = ''
 
-// Flat list of the rows currently visible: Todas, General, then the folders
-// whose ancestors are all expanded. `value` is the areaId filter the row sets.
+// Flat items -> sorted forest with `children` and `depth`.
+// A folder whose parent is not in the list (not visible to the user) becomes a root.
+export function buildFolderTree(items = []) {
+  const ids = new Set(items.map((a) => a.id))
+  const byParent = new Map()
+  for (const item of items) {
+    const key = item.parentId && ids.has(item.parentId) ? item.parentId : null
+    byParent.set(key, [...(byParent.get(key) ?? []), item])
+  }
+  const build = (parentId, depth) => (byParent.get(parentId) ?? [])
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+    .map((item) => ({ ...item, depth, children: build(item.id, depth + 1) }))
+  return build(null, 0)
+}
+
+// Depth-first flat list (parents before children) for tables and pickers.
+export function flattenFolderTree(tree) {
+  return tree.flatMap((node) => [node, ...flattenFolderTree(node.children)])
+}
+
+// "Padre / Hijo" label.
+export function folderPathLabel(items, id) {
+  const byId = new Map(items.map((a) => [a.id, a]))
+  const parts = []
+  const seen = new Set()
+  for (let cur = byId.get(id); cur && !seen.has(cur.id); cur = byId.get(cur.parentId)) {
+    seen.add(cur.id)
+    parts.unshift(cur.name)
+  }
+  return parts.join(' / ')
+}
+
+// Flat list of the rows currently visible: all, the optional "none" entry, then the folders
+// whose ancestors are all expanded. `value` is the filter value the row sets. `noneValue` null omits the "none" row.
 // Folder rows also carry what the tree guide lines need:
 //  - isLast: no later sibling, so the elbow stops at the row.
 //  - guides: one boolean per indent column (length === depth). The last column
 //    is the row's own elbow (true = the vertical line continues below it); the
 //    others tell whether an ancestor's vertical line passes through this row.
-export function visibleTreeRows(tree, expanded) {
+export function visibleTreeRows(tree, expanded, noneValue = FOLDER_NONE) {
   const shortcut = { depth: 0, parentValue: null, hasChildren: false, isExpanded: false, isLast: true, guides: [] }
   const rows = [
     { ...shortcut, value: TREE_ALL, kind: 'all' },
-    { ...shortcut, value: AREA_NONE, kind: 'none' },
+    ...(noneValue == null ? [] : [{ ...shortcut, value: noneValue, kind: 'none' }]),
   ]
   // `ancestorsOpen[k]` = the ancestor at depth k + 1 still has later siblings.
   const walk = (nodes, parentValue, ancestorsOpen) => {
@@ -24,7 +56,7 @@ export function visibleTreeRows(tree, expanded) {
       const isExpanded = hasChildren && expanded.has(node.id)
       const isLast = index === nodes.length - 1
       const guides = node.depth > 0 ? [...ancestorsOpen.slice(0, node.depth - 1), !isLast] : []
-      rows.push({ value: node.id, kind: 'area', depth: node.depth, parentValue, hasChildren, isExpanded, isLast, guides, node })
+      rows.push({ value: node.id, kind: 'folder', depth: node.depth, parentValue, hasChildren, isExpanded, isLast, guides, node })
       if (isExpanded) walk(node.children, node.id, node.depth > 0 ? guides : [])
     })
   }
@@ -32,12 +64,12 @@ export function visibleTreeRows(tree, expanded) {
   return rows
 }
 
-// Ids of the ancestors of an area (nearest first), so a selection can be revealed.
-export function ancestorAreaIds(areas, areaId) {
-  const byId = new Map(areas.map((a) => [a.id, a]))
+// Ids of the ancestors of a folder (nearest first), so a selection can be revealed.
+export function ancestorFolderIds(items, id) {
+  const byId = new Map(items.map((a) => [a.id, a]))
   const out = []
-  const seen = new Set([areaId])
-  for (let cur = byId.get(byId.get(areaId)?.parentId); cur && !seen.has(cur.id); cur = byId.get(cur.parentId)) {
+  const seen = new Set([id])
+  for (let cur = byId.get(byId.get(id)?.parentId); cur && !seen.has(cur.id); cur = byId.get(cur.parentId)) {
     seen.add(cur.id)
     out.push(cur.id)
   }

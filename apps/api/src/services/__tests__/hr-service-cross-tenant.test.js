@@ -47,3 +47,22 @@ describe('assertUserLinkEligibility (via createEmployee) — company scoping', (
     assert.equal(capturedLinkedWhere.userProfileId, '11111111-1111-4111-8111-111111111111')
   })
 })
+
+describe('listEmployees departmentId filter', () => {
+  const service = (seen) => createHrService({
+    prisma: {
+      userProfile: { findUnique: async () => ({ id: 'profile-1' }) },
+      membership: { findFirst: async () => ({ id: 'm1', companyId: 'company-b' }) },
+      hrEmployee: { findMany: async (args) => { seen.push(args.where); return [] }, count: async () => 0 },
+    },
+    activityBridge: { logAndPublish: async () => {} },
+  })
+
+  it('maps __none__ to null, keeps the company scope and rejects a non-uuid', async () => {
+    const seen = []
+    await service(seen).listEmployees({ authUserId: 'a', companyId: 'company-b', departmentId: '__none__' })
+    assert.equal(seen[0].departmentId, null)
+    assert.equal(seen[0].companyId, 'company-b')
+    await assert.rejects(() => service(seen).listEmployees({ authUserId: 'a', companyId: 'company-b', departmentId: 'x' }), { status: 400 })
+  })
+})

@@ -4,9 +4,15 @@
 import { Hono } from "hono";
 import { z } from "zod";
 
-// viewKey -> who may read it and who may change it.
+// viewKey -> who may read it and who may change it (write: null = company admins only).
 export const DETAIL_VIEWS = {
   "inventory.item.detail": { read: "inventory.item.read", write: "inventory.customfield.manage" },
+  "hr.employee.detail": { read: "hr.employee.read", write: null },
+  "fleet.vehicle.detail": { read: "fleet.vehicles.read", write: null },
+  "fleet.driver.detail": { read: "fleet.drivers.read", write: null },
+  "fleet.insurance_policy.detail": { read: "fleet.insurance.read", write: null },
+  ...Object.fromEntries(["maintenance", "service", "repair", "other"].map((type) =>
+    [`fleet.reports.${type}.detail`, { read: "fleet.reports.read", write: null }])),
 };
 
 const key = z.string().trim().min(1).max(120);

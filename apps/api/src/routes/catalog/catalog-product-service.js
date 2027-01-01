@@ -250,6 +250,13 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
     )`
   }
 
+  // A category filter includes its subcategories. $1 = company, $2 = category.
+  const CATEGORY_CLAUSE = `($2::uuid IS NULL OR p.category_id IN (
+    WITH RECURSIVE tree AS (
+      SELECT id FROM catalog_category WHERE id = $2::uuid AND company_id = $1::uuid
+      UNION SELECT c.id FROM catalog_category c JOIN tree t ON c.parent_id = t.id WHERE c.company_id = $1::uuid
+    ) SELECT id FROM tree))`
+
   async function listProducts({ companyId, categoryId, type, published, stockStatus, search, outletId, posAvailable, limit = 50, offset = 0 }) {
     if (posAvailable !== undefined && !outletId) fail('VALIDATION_ERROR','El filtro POS requiere sucursal.',400);
     if (outletId) {
@@ -281,7 +288,7 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
        LEFT JOIN catalog_category c ON c.id = p.category_id AND c.company_id = p.company_id
        WHERE p.company_id = $1::uuid
          AND p.enabled = true
-         AND ($2::uuid IS NULL OR p.category_id = $2::uuid)
+         AND ${CATEGORY_CLAUSE}
          AND ($3::text IS NULL OR p.product_type = $3)
          AND ($4::boolean IS NULL OR p.published = $4)
          AND ($5::text IS NULL OR atlas_unaccent(p.name) ILIKE atlas_unaccent($5) OR atlas_unaccent(p.sku) ILIKE atlas_unaccent($5) OR atlas_unaccent(p.barcode) ILIKE atlas_unaccent($5) OR EXISTS(SELECT 1 FROM catalog_product_variant v WHERE v.product_id=p.id AND v.company_id=p.company_id AND v.enabled=true AND (atlas_unaccent(v.sku) ILIKE atlas_unaccent($5) OR atlas_unaccent(v.barcode) ILIKE atlas_unaccent($5))))
@@ -297,7 +304,7 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
        FROM catalog_product p
        WHERE p.company_id = $1::uuid
          AND p.enabled = true
-         AND ($2::uuid IS NULL OR p.category_id = $2::uuid)
+         AND ${CATEGORY_CLAUSE}
          AND ($3::text IS NULL OR p.product_type = $3)
          AND ($4::boolean IS NULL OR p.published = $4)
          AND ($5::text IS NULL OR atlas_unaccent(p.name) ILIKE atlas_unaccent($5) OR atlas_unaccent(p.sku) ILIKE atlas_unaccent($5) OR atlas_unaccent(p.barcode) ILIKE atlas_unaccent($5) OR EXISTS(SELECT 1 FROM catalog_product_variant v WHERE v.product_id=p.id AND v.company_id=p.company_id AND v.enabled=true AND (atlas_unaccent(v.sku) ILIKE atlas_unaccent($5) OR atlas_unaccent(v.barcode) ILIKE atlas_unaccent($5))))

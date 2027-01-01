@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   hrCatalogCreateSchema,
   hrCatalogEnabledSchema,
@@ -404,6 +405,7 @@ export function createHrService({ prisma, activityBridge }) {
       search,
       connectionMatchIds = [],
       status,
+      departmentId,
       enabled,
       limit,
       page,
@@ -412,6 +414,13 @@ export function createHrService({ prisma, activityBridge }) {
       sortDir,
     }) {
       const { companyId } = await getUserContext(authUserId, activeCompanyId);
+      // '__none__' = employees without department; the query is already company-scoped.
+      if (departmentId && departmentId !== "__none__" && !z.uuid().safeParse(departmentId).success) {
+        throw new HrServiceError("Departamento inválido.", 400);
+      }
+      const departmentWhere = departmentId
+        ? { departmentId: departmentId === "__none__" ? null : departmentId }
+        : {};
 
       // Paginated path (used by RunlyTable)
       if (page !== undefined || pageSize !== undefined) {
@@ -431,6 +440,7 @@ export function createHrService({ prisma, activityBridge }) {
           companyId,
           ...(enabled === undefined ? {} : { enabled: Boolean(enabled) }),
           ...(status ? { status } : {}),
+          ...departmentWhere,
           ...buildSearchWhere(search, connectionMatchIds),
         };
         const [rows, total] = await Promise.all([
@@ -483,6 +493,7 @@ export function createHrService({ prisma, activityBridge }) {
           companyId,
           ...(enabled === undefined ? {} : { enabled: Boolean(enabled) }),
           ...(status ? { status } : {}),
+          ...departmentWhere,
           ...buildSearchWhere(search, connectionMatchIds),
         },
         include: {
@@ -820,15 +831,20 @@ export function createHrService({ prisma, activityBridge }) {
       const { companyId } = await getUserContext(authUserId, activeCompanyId);
       const take = normalizeLimit(limit, 100, 300);
       const query = String(search ?? "").trim();
-      return prisma.hrDepartment.findMany({
+      const departments = await prisma.hrDepartment.findMany({
         where: {
           companyId,
           ...(enabled === undefined ? {} : { enabled: Boolean(enabled) }),
           ...(query ? { name: { contains: query, mode: "insensitive" } } : {}),
         },
+        include: { _count: { select: { employees: { where: { companyId, enabled: true } } } } },
         orderBy: [{ name: "asc" }],
         take,
       });
+      return departments.map(({ _count, ...department }) => ({
+        ...department,
+        employeeCount: _count?.employees ?? 0,
+      }));
     },
 
     async createDepartment({ authUserId, companyId: activeCompanyId, payload }) {

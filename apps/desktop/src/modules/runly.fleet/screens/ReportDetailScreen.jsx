@@ -7,7 +7,9 @@ import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { componentRegistry } from '../../../lib/moduleComponentRegistry'
 import { runly } from '../../../lib/runly'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
+import { REPAIR_PRIORITIES, REPORT_TABLES } from '../blueprints/report-tables.blueprint.js'
 import { useFleetLive } from '../hooks/useFleetLive.js'
+import { useRecordViewDesign } from '../../../hooks/useRecordViewDesign.jsx'
 
 const API_BASE = getApiUrl()
 
@@ -41,10 +43,6 @@ const MAINTENANCE_SUBTYPES = [
 const SERVICE_SUBTYPES = [
   { label: 'General', value: 'general' }, { label: 'Diagnóstico', value: 'diagnostic' },
   { label: 'Limpieza', value: 'cleaning' }, { label: 'Eléctrico', value: 'electrical' }, { label: 'Otro', value: 'other' },
-]
-const REPAIR_PRIORITIES = [
-  { label: 'Baja', value: 'low' }, { label: 'Normal', value: 'normal' },
-  { label: 'Alta', value: 'high' }, { label: 'Urgente', value: 'urgent' },
 ]
 const REPAIR_DAMAGE = [
   { label: 'Mecánico', value: 'mechanical' }, { label: 'Eléctrico', value: 'electrical' },
@@ -262,14 +260,23 @@ export default function ReportDetailScreen() {
     queryKey: ['fleet', 'report-type', recordId, token],
     queryFn: () => runly.fleet.getReport(recordId, token).catch(() => null),
     enabled: Boolean(recordId && token),
+    // Keeps the type, and so the list, while another report loads.
+    placeholderData: (previous) => previous,
   })
 
   const reportType = reportData?.data?.report_type ?? reportData?.report_type ?? 'maintenance'
   const detailBlueprint = DETAIL_BY_TYPE[reportType] ?? DETAIL_BY_TYPE.maintenance
 
-  const handleNavigate = useCallback(({ mode }) => {
+  // No view until the report type is known, so another type's view never shows.
+  const design = useRecordViewDesign(reportData ? detailBlueprint.key : null, detailBlueprint)
+
+  const handleNavigate = useCallback(({ mode, recordId: nextId }) => {
     if (mode === 'list') {
       navigate(`/app/m/runly.fleet/reports/${reportType}`, { replace: true })
+      return
+    }
+    if (mode === 'detail') {
+      if (nextId && nextId !== recordId) navigate(`/app/m/runly.fleet/reports/${nextId}`, { replace: true })
       return
     }
     if (mode === 'edit' && recordId) {
@@ -283,8 +290,11 @@ export default function ReportDetailScreen() {
     <div className="px-4 pb-6 md:px-6 min-h-dvh">
       <RunlyCrudView
         tableBlueprint={REPORT_TABLE_STUB}
+        listBlueprint={REPORT_TABLES[reportType] ?? REPORT_TABLES.maintenance}
+        splitView={Boolean(reportData)}
         formBlueprint={REPORT_FORM_STUB}
-        detailBlueprint={detailBlueprint}
+        detailBlueprint={design.blueprint}
+        extraDetailActions={design.action ? [design.action] : []}
         token={token}
         companyId={activeCompanyId}
         apiBaseUrl={API_BASE}
@@ -295,6 +305,7 @@ export default function ReportDetailScreen() {
         recordHref={(id) => `/app/m/runly.fleet/reports/${id}`}
         componentRegistry={componentRegistry}
       />
+      {design.dialog}
     </div>
   )
 }

@@ -106,7 +106,7 @@ async function toPdfBuffer({ report, parts, branding }) {
   const REPORT_TYPE_LABELS = {
     maintenance: "Mantenimiento",
     service: "Servicio",
-    repair: "Reparacion",
+    repair: "Reparación",
     other: "General",
   };
   const reportTypeKey = String(report.report_type ?? "").toLowerCase();

@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "../components/Table.jsx";
 import { RunlyCardView } from "./RunlyCardView.jsx";
+import { RunlyFolderTable } from "./RunlyFolderTable.jsx";
 import { RunlyListSkeleton, RunlyListView } from "./RunlyListView.jsx";
 import { RunlyTableToolbar } from "./RunlyTableToolbar.jsx";
 import { BulkActionBar } from "./BulkActionBar.jsx";
@@ -60,7 +61,16 @@ import {
   withUniqueRowKeys,
 } from "./runly-table-helpers.jsx";
 
-export function RunlyTable({
+// schema.folders puts a folder tree beside the table (RunlyFolderTable.jsx).
+export function RunlyTable(props) {
+  return props.blueprint?.schema?.folders
+    ? <RunlyFolderTable {...props} Table={RunlyTableView} />
+    : <RunlyTableView {...props} />;
+}
+
+function RunlyTableView({
+  // Extra toolbar control placed before the other actions.
+  toolbarStart = null,
   blueprint,
   token,
   companyId = null,
@@ -831,8 +841,9 @@ export function RunlyTable({
           totalCount={pagination.total}
           loading={loading}
           onReload={() => setReloadTick((c) => c + 1)}
-          actions={schema.export?.apiPath ? (
-            <RunlyExportMenu
+          actions={toolbarStart || schema.export?.apiPath ? (<>
+            {toolbarStart}
+            {schema.export?.apiPath ? <RunlyExportMenu
               config={schema.export}
               query={listQuery}
               selectedIds={selectedRows.map((row) => row.id).filter(Boolean)}
@@ -841,8 +852,8 @@ export function RunlyTable({
               apiBaseUrl={apiBaseUrl}
               token={token}
               companyId={companyId}
-            />
-          ) : null}
+            /> : null}
+          </>) : null}
           hiddenColumnCount={hiddenCount}
           onOpenColumnConfig={() => setColumnPanelOpen(true)}
         />

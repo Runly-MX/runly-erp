@@ -6,9 +6,9 @@ import { useAuth } from '../../../auth/AuthProvider'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { componentRegistry } from '../../../lib/moduleComponentRegistry'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
+import { REPORT_STATUS_OPTIONS, REPORT_TABLES } from '../blueprints/report-tables.blueprint.js'
 import { useFleetLive } from '../hooks/useFleetLive.js'
 
-const REPORT_STATUS_OPTIONS = [{ value: 'draft', label: 'Borrador', color: '#b45309' }, { value: 'finalized', label: 'Finalizado', color: '#059669' }]
 const API_BASE = getApiUrl()
 
 const REPORT_TABS = [
@@ -17,111 +17,6 @@ const REPORT_TABS = [
   { key: 'repair',      label: 'Reparación'    },
   { key: 'other',       label: 'Otro'          },
 ]
-
-const REPORT_TABLES = {
-  maintenance: {
-    key: 'fleet.reports.maintenance.table',
-    kind: 'TABLE',
-    schema: {
-      entity: 'report',
-      component: 'RunlyTable',
-      apiPath: '/fleet/reports/maintenance',
-      primaryField: 'title',
-      searchable: true,
-      searchPlaceholder: 'Buscar reportes de mantenimiento...',
-      columns: [
-        { field: 'folio', label: 'Folio', sortable: true, defaultVisible: false },
-        { field: 'title', label: 'Título', sortable: true, link: true },
-        { field: 'vehicle_plate', label: 'Vehículo' },
-        { field: 'status', label: 'Estado', sortable: true, type: 'select', options: REPORT_STATUS_OPTIONS },
-        { field: 'report_date', label: 'Fecha', type: 'date', sortable: true },
-        { field: 'total_cost', label: 'Total', type: 'currency', sortable: true, defaultVisible: false },
-      ],
-      rowActions: [
-        { label: 'Ver detalle', permission: 'fleet.reports.read' },
-        { label: 'Editar', permission: 'fleet.reports.update' },
-        { label: 'Desactivar', permission: 'fleet.reports.delete' },
-      ],
-    },
-  },
-  service: {
-    key: 'fleet.reports.service.table',
-    kind: 'TABLE',
-    schema: {
-      entity: 'report',
-      component: 'RunlyTable',
-      apiPath: '/fleet/reports/service',
-      primaryField: 'title',
-      searchable: true,
-      searchPlaceholder: 'Buscar reportes de servicio...',
-      columns: [
-        { field: 'folio', label: 'Folio', sortable: true, defaultVisible: false },
-        { field: 'title', label: 'Título', sortable: true, link: true },
-        { field: 'vehicle_plate', label: 'Vehículo' },
-        { field: 'status', label: 'Estado', sortable: true, type: 'select', options: REPORT_STATUS_OPTIONS },
-        { field: 'report_date', label: 'Fecha', type: 'date', sortable: true },
-        { field: 'total_cost', label: 'Total', type: 'currency', sortable: true, defaultVisible: false },
-      ],
-      rowActions: [
-        { label: 'Ver detalle', permission: 'fleet.reports.read' },
-        { label: 'Editar', permission: 'fleet.reports.update' },
-        { label: 'Desactivar', permission: 'fleet.reports.delete' },
-      ],
-    },
-  },
-  repair: {
-    key: 'fleet.reports.repair.table',
-    kind: 'TABLE',
-    schema: {
-      entity: 'report',
-      component: 'RunlyTable',
-      apiPath: '/fleet/reports/repair',
-      primaryField: 'title',
-      searchable: true,
-      searchPlaceholder: 'Buscar reportes de reparación...',
-      columns: [
-        { field: 'folio', label: 'Folio', sortable: true, defaultVisible: false },
-        { field: 'title', label: 'Título', sortable: true, link: true },
-        { field: 'vehicle_plate', label: 'Vehículo' },
-        { field: 'repair_priority', label: 'Prioridad' },
-        { field: 'status', label: 'Estado', sortable: true, type: 'select', options: REPORT_STATUS_OPTIONS },
-        { field: 'report_date', label: 'Fecha', type: 'date', sortable: true },
-        { field: 'total_cost', label: 'Total', type: 'currency', sortable: true, defaultVisible: false },
-      ],
-      rowActions: [
-        { label: 'Ver detalle', permission: 'fleet.reports.read' },
-        { label: 'Editar', permission: 'fleet.reports.update' },
-        { label: 'Desactivar', permission: 'fleet.reports.delete' },
-      ],
-    },
-  },
-  other: {
-    key: 'fleet.reports.other.table',
-    kind: 'TABLE',
-    schema: {
-      entity: 'report',
-      component: 'RunlyTable',
-      apiPath: '/fleet/reports/other',
-      primaryField: 'title',
-      searchable: true,
-      searchPlaceholder: 'Buscar reportes de otro tipo...',
-      columns: [
-        { field: 'folio', label: 'Folio', sortable: true, defaultVisible: false },
-        { field: 'title', label: 'Título', sortable: true, link: true },
-        { field: 'other_category_label', label: 'Categoría', defaultVisible: false },
-        { field: 'vehicle_plate', label: 'Vehículo' },
-        { field: 'status', label: 'Estado', sortable: true, type: 'select', options: REPORT_STATUS_OPTIONS },
-        { field: 'report_date', label: 'Fecha', type: 'date', sortable: true },
-        { field: 'total_cost', label: 'Total', type: 'currency', sortable: true, defaultVisible: false },
-      ],
-      rowActions: [
-        { label: 'Ver detalle', permission: 'fleet.reports.read' },
-        { label: 'Editar', permission: 'fleet.reports.update' },
-        { label: 'Desactivar', permission: 'fleet.reports.delete' },
-      ],
-    },
-  },
-}
 
 const CREATE_LABELS = {
   maintenance: 'Nuevo reporte',

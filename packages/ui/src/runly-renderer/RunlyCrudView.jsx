@@ -36,6 +36,8 @@ const MODES = new Set(["list", "create", "detail", "edit"]);
 
 export const RunlyCrudView = forwardRef(function RunlyCrudView({
   tableBlueprint,
+  // TABLE for the list beside the record, when it is not `tableBlueprint`.
+  listBlueprint = null,
   formBlueprint,
   detailBlueprint,
   fields,
@@ -493,7 +495,7 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
               storageKey={module?.key ?? tableApiPath.split("/")[1] ?? "records"}
               pane={(onHide) => (
                 <RecordListPane
-                  blueprint={tableWithSelects}
+                  blueprint={listBlueprint ?? tableWithSelects}
                   token={token}
                   companyId={companyId}
                   apiBaseUrl={apiBaseUrl}

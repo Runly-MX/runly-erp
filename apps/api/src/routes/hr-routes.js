@@ -230,6 +230,7 @@ export function createHrRouter({ prisma, supabaseAdmin, requirePermission }) {
           search,
           connectionMatchIds: await employeeConnections.searchIds(c, search),
           status,
+          departmentId: c.req.query("departmentId"),
           enabled,
           limit,
           page,

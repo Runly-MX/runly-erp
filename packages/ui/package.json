@@ -14,6 +14,7 @@
     "./dialogs/avatar-crop": "./src/components/AvatarCropDialog.jsx",
     "./theme.css": "./src/tailwind-theme.css",
     "./primitives": "./src/primitives.js",
+    "./folder-tree": "./src/lib/folder-tree.js",
     "./runtime-adapters": "./src/lib/module-runtime/RuntimeAdapters.jsx",
     "./renderer-adapters": "./src/runly-renderer/renderer-adapters.js",
     "./runtime.css": "./src/runtime.css",

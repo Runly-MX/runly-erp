@@ -47,6 +47,7 @@ export function RecordListPane({
   onSelect,
   onHide,
   refreshSignal = 0,
+  className,
 }) {
   const runtimeFetch = useRuntimeFetch();
   const adapters = useRuntimeAdapters();
@@ -119,7 +120,7 @@ export function RecordListPane({
     <aside
       aria-label="Lista de registros"
       onKeyDown={handleKeyDown}
-      className="sticky top-3 mt-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))]"
+      className={cn("sticky top-3 mt-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))]", className)}
       style={{ height: "calc(100dvh - var(--topbar-height, 0px) - var(--sat, 0px) - var(--shell-footer-height, 0px) - 2.25rem)" }}
     >
       <div className="flex shrink-0 items-center gap-1 border-b border-[hsl(var(--border))] p-2">

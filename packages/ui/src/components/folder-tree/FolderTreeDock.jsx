@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { cn } from '@runly/ui'
-import { AreaTreePanel } from './AreaTreePanel.jsx'
-import { clampTreeWidth, keyboardTreeWidth, TREE_DEFAULT, TREE_GAP, TREE_MIN } from '../../lib/area-tree-resize.js'
+import { cn } from '../../lib/utils.js'
+import { FolderTreePanel } from './FolderTreePanel.jsx'
+import { clampTreeWidth, keyboardTreeWidth, TREE_DEFAULT, TREE_GAP, TREE_MIN } from '../../lib/folder-tree-resize.js'
 
 // Drag handle on the right edge of the docked panel (pointer events + keyboard, role=separator).
 function ResizeHandle({ width, min, max, onPreview, onCommit, onDraggingChange }) {
@@ -81,8 +81,8 @@ function ResizeHandle({ width, min, max, onPreview, onCommit, onDraggingChange }
         aria-hidden="true"
         className={cn(
           'my-1 w-0.5 rounded-full bg-transparent transition-colors duration-150 motion-reduce:transition-none',
-          'group-hover/handle:bg-[hsl(var(--primary))]/40 group-active/handle:bg-[hsl(var(--primary))]',
-          'group-focus-visible/handle:bg-[hsl(var(--primary))] group-focus-visible/handle:ring-2 group-focus-visible/handle:ring-[hsl(var(--ring))]',
+          'group-hover/handle:bg-[var(--brand-primary)]/40 group-active/handle:bg-[var(--brand-primary)]',
+          'group-focus-visible/handle:bg-[var(--brand-primary)] group-focus-visible/handle:ring-2 group-focus-visible/handle:ring-[hsl(var(--ring))]',
         )}
       />
     </div>
@@ -91,8 +91,8 @@ function ResizeHandle({ width, min, max, onPreview, onCommit, onDraggingChange }
 
 // Docked, animated, resizable folder sidebar. The column animates its width (toggle only; never while dragging)
 // while the inner panel keeps a fixed width so the tree does not reflow. The panel pushes the table.
-// `children` replaces the area tree (runly.files docks its own folder tree here).
-export function AreaTreeDock({ dock, areas, value, onSelect, loading, children }) {
+// `children` replaces the tree (runly.files docks its own here); other props go to FolderTreePanel.
+export function FolderTreeDock({ dock, children, ...panel }) {
   const wrapperRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const { dockOpen, width, maxWidth, setWidth } = dock
@@ -116,7 +116,7 @@ export function AreaTreeDock({ dock, areas, value, onSelect, loading, children }
       )}
     >
       <aside
-        aria-label="Carpetas"
+        aria-label={panel.title ?? 'Carpetas'}
         style={{ width: 'var(--tree-w)' }}
         className={cn(
           'sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-md border border-[hsl(var(--border))] p-2.5',
@@ -124,7 +124,7 @@ export function AreaTreeDock({ dock, areas, value, onSelect, loading, children }
           dockOpen ? 'translate-x-0 opacity-100 duration-240' : '-translate-x-3 opacity-0 duration-180',
         )}
       >
-        {children ?? <AreaTreePanel areas={areas} value={value} onSelect={onSelect} loading={loading} onCollapse={dock.toggle} />}
+        {children ?? <FolderTreePanel {...panel} onCollapse={dock.toggle} />}
       </aside>
       {dockOpen ? (
         <ResizeHandle

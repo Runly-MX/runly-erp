@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Folder, FolderOpen, FolderTree, Inbox, Layers, PanelLeftClose } from 'lucide-react'
-import { Button, TooltipProvider, cn } from '@runly/ui'
-import { AreaRowTooltip } from './AreaRowTooltip.jsx'
-import { areaPathLabel, buildAreaTree } from '../../lib/area-tree.js'
-import { ancestorAreaIds, treeKeyAction, visibleTreeRows } from '../../lib/area-tree-nav.js'
+import { Button } from '../Button.jsx'
+import { TooltipProvider } from '../Tooltip.jsx'
+import { cn } from '../../lib/utils.js'
+import { FolderRowTooltip } from './FolderRowTooltip.jsx'
+import { FOLDER_NONE, ancestorFolderIds, buildFolderTree, folderPathLabel, treeKeyAction, visibleTreeRows } from '../../lib/folder-tree.js'
 
-function rowLabel(row) {
-  if (row.kind === 'all') return 'Todas'
-  if (row.kind === 'none') return 'General'
-  return row.node.name
-}
+const DEFAULT_NONE = { value: FOLDER_NONE, label: 'General' }
 
 const LINE = 'bg-[hsl(var(--border))]'
 
@@ -28,24 +25,29 @@ function GuideCell({ continues, elbow, isLast, touch }) {
   )
 }
 
-// Folder tree of inventory areas. `value` is the areaId filter ('' = Todas, '__none__' = General).
+// Folder tree of any list. `items` = [{ id, parentId, name, count? }]; `value` is the folder filter
+// ('' = all, noneOption.value = without folder). `noneOption` null hides that row.
 // `touch` enlarges rows to 44px for the modal (mobile) presentation.
-// `onCollapse` shows the "Carpetas" header with the collapse button (docked panel only).
-export function AreaTreePanel({ areas, value, onSelect, touch = false, loading = false, onCollapse, className }) {
-  const tree = useMemo(() => buildAreaTree(areas), [areas])
-  const [expanded, setExpanded] = useState(() => new Set(ancestorAreaIds(areas, value)))
+// `onCollapse` shows the title header with the collapse button (docked panel only).
+export function FolderTreePanel({
+  items, value, onSelect, touch = false, loading = false, onCollapse, className,
+  title = 'Carpetas', allLabel = 'Todas', noneOption = DEFAULT_NONE,
+  ariaLabel = title, emptyText = 'Aún no hay carpetas.',
+}) {
+  const tree = useMemo(() => buildFolderTree(items), [items])
+  const [expanded, setExpanded] = useState(() => new Set(ancestorFolderIds(items, value)))
   const [focused, setFocused] = useState(value)
   const refs = useRef(new Map())
   const pendingFocus = useRef(false)
 
   // Reveal the selected folder when the filter changes from outside (table filter, deep link).
   useEffect(() => {
-    const parents = ancestorAreaIds(areas, value)
+    const parents = ancestorFolderIds(items, value)
     if (parents.length) setExpanded((cur) => (parents.every((id) => cur.has(id)) ? cur : new Set([...cur, ...parents])))
     setFocused(value)
-  }, [areas, value])
+  }, [items, value])
 
-  const rows = useMemo(() => visibleTreeRows(tree, expanded), [tree, expanded])
+  const rows = useMemo(() => visibleTreeRows(tree, expanded, noneOption?.value ?? null), [tree, expanded, noneOption?.value])
   const tabbable = rows.some((r) => r.value === focused) ? focused : rows[0].value
 
   useEffect(() => {
@@ -75,15 +77,16 @@ export function AreaTreePanel({ areas, value, onSelect, touch = false, loading =
   const renderRow = (row, index) => {
     const selected = row.value === value
     const Icon = row.kind === 'all' ? Layers : row.kind === 'none' ? Inbox : row.isExpanded ? FolderOpen : Folder
-    const label = rowLabel(row)
-    // Todas / General are top-level shortcuts; a divider separates them from the folder hierarchy.
-    const showDivider = row.kind === 'area' && rows[index - 1]?.kind === 'none'
+    const label = row.kind === 'all' ? allLabel : row.kind === 'none' ? noneOption.label : row.node.name
+    const count = row.kind === 'folder' ? row.node.count : null
+    // The first rows are top-level shortcuts; a divider separates them from the folder hierarchy.
+    const showDivider = row.kind === 'folder' && rows[index - 1]?.kind !== 'folder'
     return (
-      <div key={row.kind === 'area' ? row.value : row.kind} role="none">
+      <div key={row.kind === 'folder' ? row.value : row.kind} role="none">
         {showDivider ? <div role="separator" className="mx-1 my-1.5 h-px bg-[hsl(var(--border))]" /> : null}
-        <AreaRowTooltip
-          title={row.kind === 'area' ? areaPathLabel(areas, row.value) : label}
-          count={row.kind === 'area' ? (row.node.itemCount ?? 0) : null}
+        <FolderRowTooltip
+          title={row.kind === 'folder' ? folderPathLabel(items, row.value) : label}
+          count={count ?? null}
           disabled={touch}
           setRef={(el) => { if (el) refs.current.set(row.value, el); else refs.current.delete(row.value) }}
           role="treeitem"
@@ -96,7 +99,7 @@ export function AreaTreePanel({ areas, value, onSelect, touch = false, loading =
           onKeyDown={(event) => onKeyDown(event, row)}
           className={cn(
             'group flex cursor-pointer items-stretch outline-none',
-            row.kind === 'area' && 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200',
+            row.kind === 'folder' && 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200',
           )}
         >
           {row.guides.map((continues, column) => (
@@ -107,11 +110,10 @@ export function AreaTreePanel({ areas, value, onSelect, touch = false, loading =
               'relative my-px flex min-w-0 flex-1 items-center gap-1 rounded-md pr-2 text-sm transition-colors duration-150',
               'group-focus-visible:ring-2 group-focus-visible:ring-[hsl(var(--ring))]',
               touch ? 'min-h-11' : 'min-h-8',
-              selected ? 'bg-[hsl(var(--primary))]/12 font-medium text-[hsl(var(--primary))]' : 'hover:bg-[hsl(var(--muted))]/60',
+              selected ? 'bg-[var(--brand-primary)]/12 font-medium text-[var(--brand-primary)]' : 'hover:bg-[hsl(var(--muted))]/60',
             )}
           >
-            {selected ? <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-[hsl(var(--primary))]" /> : null}
-            {row.kind === 'area' && row.hasChildren ? (
+            {row.kind === 'folder' && row.hasChildren ? (
               <span
                 aria-hidden="true"
                 className={cn('flex shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors duration-150 hover:bg-[hsl(var(--muted))]', touch ? 'h-9 w-9' : 'h-6 w-6')}
@@ -119,14 +121,14 @@ export function AreaTreePanel({ areas, value, onSelect, touch = false, loading =
               >
                 <ChevronRight className={cn('h-4 w-4 transition-transform duration-150', row.isExpanded && 'rotate-90')} />
               </span>
-            ) : <span className={cn('shrink-0', row.kind === 'area' ? (touch ? 'w-3' : 'w-2') : 'w-2')} />}
-            <Icon className={cn('h-4 w-4 shrink-0', selected ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]')} aria-hidden="true" />
+            ) : <span className={cn('shrink-0', row.kind === 'folder' ? (touch ? 'w-3' : 'w-2') : 'w-2')} />}
+            <Icon className={cn('h-4 w-4 shrink-0', selected ? 'text-[var(--brand-primary)]' : 'text-[hsl(var(--muted-foreground))]')} aria-hidden="true" />
             <span data-tree-label className="min-w-0 flex-1 truncate">{label}</span>
-            {row.kind === 'area' ? (
-              <span className="ml-1 shrink-0 rounded-md bg-[hsl(var(--muted))]/70 px-1.5 text-xs tabular-nums text-[hsl(var(--muted-foreground))]">{row.node.itemCount ?? 0}</span>
+            {count != null ? (
+              <span className="ml-1 shrink-0 rounded-md bg-[hsl(var(--muted))]/70 px-1.5 text-xs tabular-nums text-[hsl(var(--muted-foreground))]">{count}</span>
             ) : null}
           </div>
-        </AreaRowTooltip>
+        </FolderRowTooltip>
       </div>
     )
   }
@@ -136,9 +138,9 @@ export function AreaTreePanel({ areas, value, onSelect, touch = false, loading =
       {onCollapse ? (
         <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[hsl(var(--border))] pb-2 pl-1">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <FolderTree className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />Carpetas
+            <FolderTree className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />{title}
           </h2>
-          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 rounded-md" aria-label="Ocultar carpetas" title="Ocultar carpetas" onClick={onCollapse}>
+          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 rounded-md" aria-label={`Ocultar ${title.toLowerCase()}`} title={`Ocultar ${title.toLowerCase()}`} onClick={onCollapse}>
             <PanelLeftClose className="h-4 w-4" />
           </Button>
         </div>
@@ -149,10 +151,10 @@ export function AreaTreePanel({ areas, value, onSelect, touch = false, loading =
         </div>
       ) : (
         <TooltipProvider delayDuration={300} skipDelayDuration={150}>
-        <div role="tree" aria-label="Áreas de inventario">
+        <div role="tree" aria-label={ariaLabel}>
           {rows.map(renderRow)}
-          {areas.length === 0 ? (
-            <p className="px-3 py-3 text-xs text-[hsl(var(--muted-foreground))]">Aún no hay carpetas. Créalas desde la configuración de áreas.</p>
+          {items.length === 0 ? (
+            <p className="px-3 py-3 text-xs text-[hsl(var(--muted-foreground))]">{emptyText}</p>
           ) : null}
         </div>
         </TooltipProvider>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { clampTreeWidth, maxTreeWidth, TREE_DEFAULT } from '../lib/area-tree-resize.js'
+import { clampTreeWidth, maxTreeWidth, TREE_DEFAULT } from '../lib/folder-tree-resize.js'
 
 const QUERY = '(min-width: 1024px)'
 
@@ -17,7 +17,7 @@ function readWidth(key) {
 // lg+ => docked panel whose collapsed state and width are remembered; below lg => modal sheet.
 // `containerRef` goes on the flex row holding dock + table so the max width can leave the table its minimum.
 // `storagePrefix` keeps each screen's open state and width apart.
-export function useAreaTreeDock(storagePrefix = 'runly.inventory.areaTree') {
+export function useFolderTreeDock(storagePrefix) {
   const STORAGE_KEY = `${storagePrefix}.open`
   const WIDTH_KEY = `${storagePrefix}.width`
   const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(QUERY).matches)

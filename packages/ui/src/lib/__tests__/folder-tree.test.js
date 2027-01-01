@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildAreaTree } from '../area-tree.js'
-import { ancestorAreaIds, treeKeyAction, visibleTreeRows } from '../area-tree-nav.js'
+import { ancestorFolderIds, buildFolderTree, flattenFolderTree, folderPathLabel, treeKeyAction, visibleTreeRows } from '../folder-tree.js'
 
 const areas = [
   { id: 'a', parentId: null, name: 'A' },
@@ -9,16 +8,16 @@ const areas = [
   { id: 'c', parentId: 'b', name: 'C' },
   { id: 'd', parentId: null, name: 'D' },
 ]
-const tree = buildAreaTree(areas)
+const tree = buildFolderTree(areas)
 
 test('visible rows start with Todas and General and hide collapsed children', () => {
   assert.deepEqual(visibleTreeRows(tree, new Set()).map((r) => r.value), ['', '__none__', 'a', 'd'])
   assert.deepEqual(visibleTreeRows(tree, new Set(['a'])).map((r) => r.value), ['', '__none__', 'a', 'b', 'd'])
 })
 
-test('ancestorAreaIds lists parents nearest first', () => {
-  assert.deepEqual(ancestorAreaIds(areas, 'c'), ['b', 'a'])
-  assert.deepEqual(ancestorAreaIds(areas, 'a'), [])
+test('ancestorFolderIds lists parents nearest first', () => {
+  assert.deepEqual(ancestorFolderIds(areas, 'c'), ['b', 'a'])
+  assert.deepEqual(ancestorFolderIds(areas, 'a'), [])
 })
 
 test('keyboard model: arrows move, left/right collapse and expand', () => {
@@ -34,7 +33,7 @@ test('keyboard model: arrows move, left/right collapse and expand', () => {
 })
 
 test('guides: ancestors that continue draw a line, the last child stops its elbow', () => {
-  const t = buildAreaTree([
+  const t = buildFolderTree([
     { id: 'r', parentId: null, name: 'R' },
     { id: 'x', parentId: 'r', name: 'X' },
     { id: 'y', parentId: 'r', name: 'Y' },
@@ -49,4 +48,10 @@ test('guides: ancestors that continue draw a line, the last child stops its elbo
   assert.deepEqual(by.z.guides, [true, false])
   assert.deepEqual(by.w.guides, [true, true])
   assert.deepEqual(by[''].guides, [])
+})
+
+test('the none row is optional; forest and path label', () => {
+  assert.deepEqual(visibleTreeRows(tree, new Set(), null).map((r) => r.value), ['', 'a', 'd'])
+  assert.deepEqual(flattenFolderTree(tree).map((n) => [n.id, n.depth]), [['a', 0], ['b', 1], ['c', 2], ['d', 0]])
+  assert.equal(folderPathLabel(areas, 'c'), 'A / B / C')
 })

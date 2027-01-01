@@ -4,6 +4,8 @@ export const IDENTITY_USER_TABLE = {
   schema: {
     apiPath: "/identity/users",
     primaryField: "displayName",
+    subtitleField: "email",
+    statusField: "enabled",
     searchable: true,
     searchPlaceholder: "Buscar por nombre, usuario o correo...",
     columns: [

@@ -8,7 +8,7 @@ const CALENDAR_COLOR = "#0F766E";
 const TYPE_LABELS = {
   maintenance: "Mantenimiento",
   service: "Servicio",
-  repair: "Reparacion",
+  repair: "Reparación",
   other: "Seguimiento",
 };
 

@@ -8,6 +8,7 @@ import { componentRegistry } from '../../../lib/moduleComponentRegistry'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
 import { useFleetLive } from '../hooks/useFleetLive.js'
 import { useCrudRoute } from '../../../hooks/useCrudRoute.js'
+import { useRecordViewDesign } from '../../../hooks/useRecordViewDesign.jsx'
 
 const API_BASE = getApiUrl()
 const BASE_PATH = '/app/m/runly.fleet/insurance'
@@ -217,6 +218,7 @@ export default function InsuranceScreen() {
   const { initialMode, recordId } = useMemo(() => parseModeAndId(wildcard), [wildcard])
 
   const { handleNavigate, recordHref } = useCrudRoute(BASE_PATH)
+  const design = useRecordViewDesign(initialMode === 'detail' ? INSURANCE_DETAIL.key : null, INSURANCE_DETAIL)
 
   return (
     <div className="p-4 md:p-6 space-y-6 min-h-dvh">
@@ -238,7 +240,8 @@ export default function InsuranceScreen() {
       <RunlyCrudView
         tableBlueprint={INSURANCE_TABLE}
         formBlueprint={INSURANCE_FORM}
-        detailBlueprint={INSURANCE_DETAIL}
+        detailBlueprint={design.blueprint}
+        extraDetailActions={design.action ? [design.action] : []}
         token={token}
         companyId={activeCompanyId}
         apiBaseUrl={API_BASE}
@@ -251,6 +254,7 @@ export default function InsuranceScreen() {
         suppressToolbarCreate
         showEmptyCreate={canCreate}
       />
+      {design.dialog}
     </div>
   )
 }

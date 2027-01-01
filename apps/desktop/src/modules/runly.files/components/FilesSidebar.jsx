@@ -63,7 +63,6 @@ function Row({ active, guides = [], isLast, icon: Icon, label, count, expandable
             : "text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]/60",
         )}
       >
-        {active && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-[var(--brand-primary)]" />}
         {expandable ? (
           <button
             type="button"

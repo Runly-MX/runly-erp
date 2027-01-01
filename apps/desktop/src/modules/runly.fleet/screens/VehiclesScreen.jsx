@@ -13,6 +13,7 @@ import { FLEET_VEHICLE_MODEL_FORM_BLUEPRINT, FLEET_CATALOG_INLINE_BLUEPRINTS } f
 import { DRIVER_QUICK_FORM_BLUEPRINT } from "./DriversScreen.jsx";
 import { useFleetLive } from "../hooks/useFleetLive.js";
 import { useCrudRoute } from '../../../hooks/useCrudRoute.js'
+import { useRecordViewDesign } from '../../../hooks/useRecordViewDesign.jsx'
 import { RecordTasks } from '../../../components/RecordTasks.jsx'
 
 const API_BASE = getApiUrl();
@@ -685,6 +686,7 @@ export default function VehiclesScreen() {
   });
 
   const { handleNavigate, recordHref } = useCrudRoute(BASE_PATH);
+  const design = useRecordViewDesign(initialMode === 'detail' ? VEHICLE_DETAIL.key : null, VEHICLE_DETAIL);
 
   return (
     <div className="p-4 md:p-6 space-y-6 min-h-dvh">
@@ -706,7 +708,8 @@ export default function VehiclesScreen() {
       <RunlyCrudView
         tableBlueprint={VEHICLE_TABLE}
         formBlueprint={VEHICLE_FORM}
-        detailBlueprint={VEHICLE_DETAIL}
+        detailBlueprint={design.blueprint}
+        extraDetailActions={design.action ? [design.action] : []}
         token={token}
         companyId={activeCompanyId}
         apiBaseUrl={API_BASE}
@@ -721,6 +724,7 @@ export default function VehiclesScreen() {
         showEmptyCreate={canCreate}
         detailExtras={(record) => ({ related: <RecordTasks type="vehicle" id={record.id} /> })}
       />
+      {design.dialog}
     </div>
   );
 }

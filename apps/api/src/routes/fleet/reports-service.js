@@ -229,19 +229,19 @@ function validateTypeBusinessRules(payload) {
       !payload.repair_priority ||
       !REPAIR_PRIORITIES.includes(payload.repair_priority)
     ) {
-      throw new FleetServiceError("Reparacion requiere prioridad valida.", 400);
+      throw new FleetServiceError("La reparación requiere una prioridad válida.", 400);
     }
     if (
       !payload.repair_damage_type ||
       !REPAIR_DAMAGE_TYPES.includes(payload.repair_damage_type)
     ) {
       throw new FleetServiceError(
-        "Reparacion requiere tipo de dano valido.",
+        "La reparación requiere un tipo de daño válido.",
         400,
       );
     }
     if (!payload.repair_start_date) {
-      throw new FleetServiceError("Reparacion requiere fecha de inicio.", 400);
+      throw new FleetServiceError("La reparación requiere fecha de inicio.", 400);
     }
     if (repairStartDate && reportDate && repairStartDate < reportDate) {
       throw new FleetServiceError(
@@ -306,7 +306,7 @@ function mapRowForUi(row) {
         : row.report_type === "service"
           ? "Servicio"
           : row.report_type === "repair"
-            ? "Reparacion"
+            ? "Reparación"
             : "Otro",
   };
 }

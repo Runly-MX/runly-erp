@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Button, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@runly/ui";
+import { Button, FolderTreeDock, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@runly/ui";
 import { ChevronDown, FolderTree, PanelLeftClose } from "lucide-react";
 import { FilesSidebar } from "./FilesSidebar";
-import { AreaTreeDock } from "../../runly.inventory/components/areas/AreaTreeDock.jsx";
 import { ROOT_FOLDER, folderPath, moduleLabel } from "../lib/folders";
 
 const WORKSPACE_LABELS = {
@@ -23,7 +22,7 @@ function locationLabel({ workspace, folder, moduleKey, folders }) {
 }
 
 // Folder tree: on lg+ the same docked, collapsible and resizable panel as the
-// inventory areas (state from useAreaTreeDock); below lg a "where am I" bar
+// inventory areas (state from useFolderTreeDock); below lg a "where am I" bar
 // that opens the same tree in a sheet.
 export function FilesNavigation({ dock, onSelect, ...tree }) {
   const [open, setOpen] = useState(false);
@@ -33,7 +32,7 @@ export function FilesNavigation({ dock, onSelect, ...tree }) {
   };
   if (dock.isDesktop) {
     return (
-      <AreaTreeDock dock={dock}>
+      <FolderTreeDock dock={dock}>
         <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[hsl(var(--border))] pb-2 pl-1">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <FolderTree className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
@@ -44,7 +43,7 @@ export function FilesNavigation({ dock, onSelect, ...tree }) {
           </Button>
         </div>
         <FilesSidebar {...tree} onSelect={onSelect} />
-      </AreaTreeDock>
+      </FolderTreeDock>
     );
   }
   return (

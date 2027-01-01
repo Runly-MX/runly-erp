@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@runly/ui'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip.jsx'
 
 const isCoarse = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)
 
 // The tree row itself (role=treeitem) wrapped in a tooltip that only opens when the folder name is truncated.
 // The trigger is the row, so keyboard focus opens it too and no extra tab stop is created.
-// `title` is the full path, `count` the item count (null for the Todas / General shortcuts).
-export function AreaRowTooltip({ title, count, disabled, setRef, children, ...rowProps }) {
+// `title` is the full path, `count` the item count (null for the shortcuts or when folders carry none).
+export function FolderRowTooltip({ title, count, disabled, setRef, children, ...rowProps }) {
   const [open, setOpen] = useState(false)
   const [node, setNode] = useState(null)
 

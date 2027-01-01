@@ -13,6 +13,9 @@ import { componentRegistry } from '../../../lib/moduleComponentRegistry.js'
 import { useMiraiRecordContext } from '../../runly.chat/lib/miraiPageContext'
 import { ConnectionSections } from '../../../shell/connections/ConnectionSections.jsx'
 import { RecordTasks } from '../../../components/RecordTasks.jsx'
+import { RecordScreenSplit } from '../../../components/RecordScreenSplit.jsx'
+import { useRecordViewDesign } from '../../../hooks/useRecordViewDesign.jsx'
+import { HR_EMPLOYEES_BLUEPRINT } from '../blueprints/hr-employee-table.blueprint.js'
 
 const API_BASE = getApiUrl()
 
@@ -20,12 +23,24 @@ const API_BASE = getApiUrl()
 // passes the resolved employeeId down as a prop (this screen is never
 // route-matched directly — see HrScreen.jsx's detailEmployeeId branch).
 export default function HrEmployeeDetail({ employeeId }) {
+  const [listSignal, setListSignal] = useState(0)
+  return (
+    <RecordScreenSplit blueprint={HR_EMPLOYEES_BLUEPRINT} storageKey="hr" listPath="/app/m/runly.hr/hr/employees" activeId={employeeId} refreshSignal={listSignal}>
+      {(showListAction) => (
+        <EmployeeRecord key={employeeId} employeeId={employeeId} showListAction={showListAction} onChanged={() => setListSignal((n) => n + 1)} />
+      )}
+    </RecordScreenSplit>
+  )
+}
+
+function EmployeeRecord({ employeeId, showListAction, onChanged }) {
   const { session, userProfile } = useAuth()
   const token = session?.access_token
   const navigate = useNavigate()
   const { activeCompanyId } = useActiveCompany()
   const queryClient = useQueryClient()
   const [enabledConfirm, setEnabledConfirm] = useState(false)
+  const design = useRecordViewDesign(HR_EMPLOYEE_DETAIL.key, HR_EMPLOYEE_DETAIL)
 
   const permissions = userProfile?.permissions ?? []
   const hasPermission = (k) => Boolean(userProfile?.isAdmin || permissions.includes(k))
@@ -54,6 +69,7 @@ export default function HrEmployeeDetail({ employeeId }) {
       queryClient.invalidateQueries({ queryKey: ['hr-employees'] })
       queryClient.invalidateQueries({ queryKey: ['hr-employee', employeeId] })
       setEnabledConfirm(false)
+      onChanged()
     },
     onError: (_, enabled, toastId) =>
       toast.error(
@@ -93,6 +109,8 @@ export default function HrEmployeeDetail({ employeeId }) {
         title={fullName || 'Colaborador'}
         share={{ title: fullName || 'Colaborador' }}
         actions={[
+          showListAction,
+          design.action,
           { key: 'back', label: 'Volver', icon: <ArrowLeft className="h-4 w-4" />, placement: 'collapse', onClick: () => navigate(listPath) },
           {
             key: 'toggle',
@@ -108,7 +126,7 @@ export default function HrEmployeeDetail({ employeeId }) {
         ]}
       />
       <RunlyDetail
-        blueprint={HR_EMPLOYEE_DETAIL}
+        blueprint={design.blueprint}
         data={{ ...employee, fullName }}
         onFill={canUpdate ? () => navigate(`${listPath}/${employeeId}/edit`) : undefined}
         extras={{
@@ -123,6 +141,7 @@ export default function HrEmployeeDetail({ employeeId }) {
         heroActions={false}
       />
 
+      {design.dialog}
       <ConfirmDialog
         open={enabledConfirm}
         onOpenChange={setEnabledConfirm}

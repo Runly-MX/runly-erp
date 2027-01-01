@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import { Hono } from 'hono'
 import { createDetailViewsRouter } from '../detail-views-routes.js'
 
-function app(permissions) {
-  const rows = new Map()
+function app(permissions, { isAdmin = false, rows = new Map() } = {}) {
   const prisma = {
     companyDetailView: {
       findUnique: async ({ where }) => rows.get(`${where.companyId_viewKey.companyId}:${where.companyId_viewKey.viewKey}`) ?? null,
@@ -18,7 +17,7 @@ function app(permissions) {
     },
   }
   const host = new Hono()
-  host.use('*', async (c, next) => { c.set('companyId', 'c1'); c.set('userId', 'u1'); c.set('userContext', { permissionSet: new Set(permissions) }); await next() })
+  host.use('*', async (c, next) => { c.set('companyId', 'c1'); c.set('userId', 'u1'); c.set('userContext', { isAdmin, permissionSet: new Set(permissions) }); await next() })
   host.route('/', createDetailViewsRouter({ prisma, requireActiveCompany: async (c, next) => next() }))
   return host
 }
@@ -42,4 +41,16 @@ test('invalid schemas are rejected and DELETE restores the default', async () =>
   await put(admin, VIEW)
   await admin.request('/detail-views/inventory.item.detail', { method: 'DELETE' })
   assert.equal((await (await admin.request('/detail-views/inventory.item.detail')).json()).data, null)
+})
+
+test('a view without write permission is changed by company admins only', async () => {
+  const rows = new Map()
+  const admin = app([], { isAdmin: true, rows })
+  const reader = app(['hr.employee.read'], { rows })
+  const url = '/detail-views/hr.employee.detail'
+  const request = { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ schema: VIEW }) }
+  assert.equal((await admin.request(url, request)).status, 200)
+  assert.deepEqual((await (await reader.request(url)).json()).data, VIEW)
+  assert.equal((await reader.request(url, request)).status, 403)
+  assert.equal((await reader.request(url, { method: 'DELETE' })).status, 403)
 })

@@ -102,3 +102,16 @@ describe("catalog-product-service — listProducts stockStatus filter", () => {
     }
   });
 });
+
+describe("listProducts category filter", () => {
+  it("includes subcategories in both the page and the count queries", async () => {
+    const sql = [];
+    const svc = createCatalogProductService({
+      prisma: { $queryRawUnsafe: async (text) => { sql.push(text); return sql.length === 2 ? [{ total: 0 }] : []; } },
+      supabaseAdmin: null,
+    });
+    await svc.listProducts({ companyId: "c", categoryId: "k" });
+    assert.equal(sql.length, 2);
+    for (const text of sql) assert.match(text, /WITH RECURSIVE tree/);
+  });
+});

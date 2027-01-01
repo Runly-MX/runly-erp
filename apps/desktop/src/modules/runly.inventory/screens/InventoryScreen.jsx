@@ -3,14 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Activity, Boxes, CalendarPlus, Download, FolderInput, GitPullRequestArrow, FolderOpen, Link2, FolderTree, MapPin, PanelLeft, PanelLeftClose, Plus, QrCode, ShieldCheck, ShoppingCart, Tag, Upload, UserCheck, Wrench } from 'lucide-react'
-import { RunlyTable, Badge, Button, ConfirmDialog, EmptyState, PageHeader, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@runly/ui'
+import { RunlyTable, FolderTreeDock, FolderTreePanel, useFolderTreeDock, Badge, Button, ConfirmDialog, EmptyState, PageHeader, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@runly/ui'
 import { useAuth } from '../../../auth/AuthProvider'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
 import { runly } from '../../../lib/runly.js'
 import { useInventoryCategories, useInventoryBrands, useInventoryLocations } from '../hooks/useInventoryCatalogs.js'
 import { useInventoryModels } from '../hooks/useInventoryModels.js'
-import { ITEM_STATUSES } from '../lib/inventory-constants.js'
+import { INVENTORY_ITEMS_TABLE, STATUS_OPTIONS } from '../blueprints/inventory-items-table.blueprint.js'
 import { useMiraiRecordContext } from '../../runly.chat/lib/miraiPageContext.js'
 import { InventoryItemImportDialog } from '../components/InventoryItemImportDialog.jsx'
 import { InventoryExportDialog } from '../components/InventoryExportDialog.jsx'
@@ -22,9 +22,6 @@ import { buildLabelsPath } from '../lib/label-queue.js'
 import { useAreaChoices } from '../hooks/useAreaChoices.js'
 import { ComponentLinkDialog } from '../components/ComponentLinkDialog.jsx'
 import { AreaMoveDialog } from '../components/areas/AreaMoveDialog.jsx'
-import { AreaTreeDock } from '../components/areas/AreaTreeDock.jsx'
-import { AreaTreePanel } from '../components/areas/AreaTreePanel.jsx'
-import { useAreaTreeDock } from '../hooks/useAreaTreeDock.js'
 import { areaPathLabel } from '../lib/area-tree.js'
 import { componentRegistry } from '../../../lib/moduleComponentRegistry.js'
 import { customFieldValueLabel } from '../lib/custom-field-filter.js'
@@ -32,7 +29,6 @@ import { InventoryProposalsSheet } from '../components/proposals/InventoryPropos
 import { useChangeProposals } from '../hooks/useChangeProposals.js'
 
 const ADMIN_COLORS = Object.fromEntries(ADMIN_STATUSES.map(s => [s.value, s.color]))
-const STATUS_OPTIONS = ITEM_STATUSES.map(s => ({ value: s.value, label: s.label }))
 // Deep links from Catálogos (e.g. ?categoryId=...) open the list pre-filtered.
 // Exact-match text filters opened from the detail view magnifier (?serialNumber=...).
 const TEXT_FILTER_LABELS = { model: 'Modelo', folio: 'Folio', assetTag: 'N.º de activo', serialNumber: 'No. Serie', partNumber: 'N.º de parte' }
@@ -40,7 +36,9 @@ const URL_FILTERS = ['status', 'adminStatus', 'conditionId', 'categoryId', 'bran
 const MINE_OPTIONS = [{ value: 'true', label: 'Solo mis items' }]
 const LABELED_OPTIONS = [{ value: 'false', label: 'Sin etiquetar' }, { value: 'true', label: 'Etiquetados' }]
 const LINK_OPTIONS = [{ value: 'parent', label: 'Principales (con componentes)' }, { value: 'child', label: 'Componentes de otro activo' }, { value: 'linked', label: 'Con algún vínculo' }, { value: 'standalone', label: 'Sin vínculos' }]
-const ADMIN_OPTIONS = ADMIN_STATUSES.map(s => ({ value: s.value, label: s.label }))
+// The label column goes right before "Condición".
+const withLabelColumn = (columns) => columns.toSpliced(columns.findIndex(c => c.field === 'conditionName'), 0,
+  { field: 'labelPrintCount', label: 'Etiqueta', sortable: false, component: 'runly.inventory:LabelStateCell' })
 
 export default function InventoryScreen() {
   const navigate = useNavigate()
@@ -73,7 +71,8 @@ export default function InventoryScreen() {
   const [moveIds, setMoveIds] = useState(null)
   const [linkIds, setLinkIds] = useState(null)
   const areaChoices = useAreaChoices()
-  const dock = useAreaTreeDock()
+  const dock = useFolderTreeDock('runly.inventory.areaTree')
+  const folders = useMemo(() => areaChoices.areas.map(a => ({ ...a, count: a.itemCount ?? 0 })), [areaChoices.areas])
   const showTree = !areaChoices.noAccess && areaChoices.areas.length > 0
   const areaValue = searchParams.get('areaId') ?? ''
   // Folder tree and the table's "Área" filter share one value, kept in the URL.
@@ -167,47 +166,10 @@ export default function InventoryScreen() {
   const modelOptions = useMemo(() => (modelsData ?? []).map(m => ({ value: m.id, label: m.name })), [modelsData])
 
   const blueprint = useMemo(() => ({
-    key: 'inventory.items.table',
+    key: INVENTORY_ITEMS_TABLE.key,
     schema: {
-      apiPath: '/inventory/items',
-      primaryField: 'name',
-      // List/grid cards show the tag under the item's name.
-      subtitleField: 'assetTag',
-      searchable: true,
-      searchPlaceholder: 'Buscar por serie, activo, nombre... (varios separados por coma)',
-      columns: [
-        {
-          field: 'coverImageFileId',
-          label: 'Imagen',
-          type: 'image-asset',
-          sortable: false,
-          imagesApiPath: '/inventory/items/:id/files',
-        },
-        { field: 'folio',          label: 'Folio', sortable: true },
-        { field: 'assetTag',       label: 'N.º de activo', sortable: true  },
-        { field: 'name',           label: 'Nombre',      sortable: true,  link: true },
-        { field: 'categoryName',   label: 'Tipo',        sortable: true  },
-        { field: 'brandName',      label: 'Marca',       sortable: true  },
-        { field: 'areaName',       label: 'Área',        sortable: true  },
-        {
-          field: 'status', label: 'Asignación', sortable: true, type: 'select',
-          options: STATUS_OPTIONS,
-        },
-        { field: 'adminStatus',    label: 'Estado',      sortable: true,  type: 'select', options: ADMIN_OPTIONS },
-        { field: 'assignedToName', label: 'Responsable', sortable: true  },
-        { field: 'componentLabel', label: 'Vínculo', sortable: false },
-        { field: 'purchaseInvoiceNumber', label: 'Factura', sortable: false },
-        { field: 'purchaseOrderNumber', label: 'Orden de compra', sortable: false },
-        ...(canReadLabels ? [{ field: 'labelPrintCount', label: 'Etiqueta', sortable: false, component: 'runly.inventory:LabelStateCell' }] : []),
-        { field: 'conditionName',  label: 'Condición',   sortable: false, defaultVisible: false },
-        { field: 'locationName',   label: 'Ubicación',   sortable: true,  defaultVisible: false },
-        { field: 'serialNumber',   label: 'No. Serie',   sortable: true,  defaultVisible: false },
-        { field: 'model',          label: 'Modelo',      sortable: true,  defaultVisible: false },
-        { field: 'purchaseDate',   label: 'Compra',      sortable: true,  type: 'date', defaultVisible: false },
-        { field: 'warrantyExpiry', label: 'Garantía',    sortable: true,  type: 'date', defaultVisible: false },
-        { field: 'createdAt',      label: 'Alta',        sortable: true,  type: 'date', defaultVisible: false },
-        { field: 'updatedAt',      label: 'Actualizado', sortable: true,  type: 'date', defaultVisible: false },
-      ],
+      ...INVENTORY_ITEMS_TABLE.schema,
+      columns: canReadLabels ? withLabelColumn(INVENTORY_ITEMS_TABLE.schema.columns) : INVENTORY_ITEMS_TABLE.schema.columns,
       filters: [
         { key: 'adminStatus', label: 'Estado', type: 'select', icon: ShieldCheck, options: ADMIN_FILTER_OPTIONS.map(o => ({ ...o, color: ADMIN_COLORS[o.value] })) },
         { key: 'status',     label: 'Asignación', type: 'select', icon: Activity, options: STATUS_OPTIONS },
@@ -232,7 +194,6 @@ export default function InventoryScreen() {
         { key: 'created',    label: 'Fecha de alta',   type: 'daterange', column: 'createdAt', icon: CalendarPlus },
         { key: 'purchase',   label: 'Fecha de compra', type: 'daterange', column: 'purchaseDate', icon: ShoppingCart },
       ],
-      emptyState: { message: 'No hay activos registrados.' },
     },
   }), [categoryOptions, brandOptions, locationOptions, conditionOptions, modelOptions, initialFilters, searchParams, canReadLabels, areaChoices.filterOptions])
 
@@ -319,7 +280,7 @@ export default function InventoryScreen() {
 
       <div ref={dock.containerRef} className="flex items-start">
       {showTree && dock.isDesktop ? (
-        <AreaTreeDock dock={dock} areas={areaChoices.areas} value={areaValue} onSelect={selectArea} loading={areaChoices.isLoading} />
+        <FolderTreeDock dock={dock} items={folders} value={areaValue} onSelect={selectArea} loading={areaChoices.isLoading} ariaLabel="Áreas de inventario" emptyText="Aún no hay carpetas. Créalas desde la configuración de áreas." />
       ) : null}
       <div className="min-w-0 flex-1 space-y-2">
       {showTree && areaValue ? (
@@ -361,8 +322,9 @@ export default function InventoryScreen() {
               <SheetDescription>Elige un área para filtrar el inventario.</SheetDescription>
             </SheetHeader>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <AreaTreePanel
-                areas={areaChoices.areas}
+              <FolderTreePanel
+                items={folders}
+                ariaLabel="Áreas de inventario"
                 value={areaValue}
                 touch
                 onSelect={(value) => { selectArea(value); dock.setSheetOpen(false) }}

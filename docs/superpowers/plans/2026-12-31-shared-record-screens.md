@@ -65,7 +65,7 @@ Verified: 2026-12-31 (ui and desktop tests; lint; web build; browser run in the 
 - [x] Buttons and toolbar controls `rounded-md` / `rounded-sm`; POS and Home keep their shapes.
 - [x] Chat bubble docked in the footer on desktop.
 - [x] HR, Users and Roles list titles are links.
-- [ ] Split view in the Inventory, HR and Users detail screens (they wrap `RecordSplitView` themselves).
+- [x] Split view in the Inventory, HR and Users detail screens (`RecordScreenSplit`) and in Fleet reports, whose list was empty. Roles left out: the screen edits permissions and a click could lose changes.
 - [ ] Large solid badges and nested boxes inside module components.
 
 ## Phase 4 — Inventory features to shared components
@@ -77,8 +77,8 @@ Verified: 2026-12-31 (ui, desktop, module-compiler, fleet, inventory, HR and fil
 - [x] Filters in the URL (`schema.urlFilters`); Fleet alerts open the filtered list.
 - [x] Cover or profile photo and photo order from the record page (Fleet vehicles and drivers, HR, Inventory). Browser run on vehicles only.
 - [x] A header menu with one action is a direct button.
-- [ ] Folder tree beside the list.
-- [ ] Customisable record view (needs an endpoint and a permission).
+- [x] Folder tree beside the list: `schema.folders`; HR (departments), Catalog (categories, subcategories included), Inventory and Files share the same tree.
+- [x] Customisable record view (`useRecordViewDesign`): Fleet records and HR employees besides Inventory; only company admins edit it there. Uses the existing `company_detail_view` table.
 - [ ] Photo drag on a touch device; cover choice on drivers, HR and Inventory in the browser.
 
 ## Phase 5 — Remaining modules, retire duplicated components

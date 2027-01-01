@@ -12,6 +12,7 @@ import {
   useOfficeActions,
   cachedUrl,
   forgetUrl,
+  useFolderTreeDock,
 } from "@runly/ui";
 import { getOfficeFormat } from "@runly/core";
 import { FolderOpen, FolderPlus, Loader2, SearchX, Upload } from "lucide-react";
@@ -44,7 +45,6 @@ import { FilesUploadQueue } from "../components/FilesUploadQueue";
 import { buildItemMenu } from "../lib/buildItemMenu";
 import { useFilesUpload } from "../hooks/useFilesUpload";
 import { useFilesFolders } from "../hooks/useFilesFolders";
-import { useAreaTreeDock } from "../../runly.inventory/hooks/useAreaTreeDock.js";
 import { ROOT_FOLDER, childrenOf, descendantIds, folderPath, moduleLabel } from "../lib/folders";
 
 function useFileIdFromPath(pathname) {
@@ -124,7 +124,7 @@ export default function FilesScreen() {
       { replace: true },
     );
   }
-  const dock = useAreaTreeDock("runly.files.folderTree");
+  const dock = useFolderTreeDock("runly.files.folderTree");
   const { viewMode, changeView, zoom, previewOpen, setPreviewOpen } = useFilesViewPrefs();
   const [moveFileIds, setMoveFileIds] = useState(null);
   const [moveFolderIds, setMoveFolderIds] = useState([]);

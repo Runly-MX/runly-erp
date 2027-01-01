@@ -180,6 +180,7 @@ export default defineConfig({
       "@runly/ui/integration-blueprints": resolve(__dirname, "../../packages/ui/src/integrations/inventory/index.js"),
       "@runly/ui/connection-format": resolve(__dirname, "../../packages/ui/src/integrations/connectionFormat.js"),
       "@runly/ui/integrations": resolve(__dirname, "../../packages/ui/src/integrations/index.js"),
+      "@runly/ui/folder-tree": resolve(__dirname, "../../packages/ui/src/lib/folder-tree.js"),
       "@runly/ui/preview": resolve(__dirname, "../../packages/ui/src/preview.js"),
       "@runly/ui/runtime-adapters": resolve(__dirname, "../../packages/ui/src/lib/module-runtime/RuntimeAdapters.jsx"),
       "@runly/ui/renderer-adapters": resolve(__dirname, "../../packages/ui/src/runly-renderer/renderer-adapters.js"),

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clampTreeWidth, keyboardTreeWidth, maxTreeWidth, TREE_DEFAULT } from '../area-tree-resize.js'
+import { clampTreeWidth, keyboardTreeWidth, maxTreeWidth, TREE_DEFAULT } from '../folder-tree-resize.js'
 
 test('max width leaves the table minimum and stays within 200..560', () => {
   assert.equal(maxTreeWidth(1600), 560)

@@ -15,6 +15,8 @@ import { getApiUrl } from "../../../lib/runtimeConfig.js";
 import { runly } from "../../../lib/runly";
 import { IDENTITY_USER_DETAIL } from "../blueprints/identity-user-detail.blueprint.js";
 import { componentRegistry } from "../../../lib/moduleComponentRegistry.js";
+import { RecordScreenSplit } from "../../../components/RecordScreenSplit.jsx";
+import { IDENTITY_USER_TABLE } from "../blueprints/identity-user-table.blueprint.js";
 
 const API_BASE = getApiUrl();
 
@@ -46,6 +48,14 @@ export default function UserDetailScreen() {
     const segs = String(wildcard ?? "").replace(/^\/+/, "").split("/").filter(Boolean);
     return segs[2] ?? null;
   }, [wildcard]);
+  return (
+    <RecordScreenSplit blueprint={IDENTITY_USER_TABLE} storageKey="identity-users" listPath="/app/m/runly.identity/identity/users" activeId={userId}>
+      {(showListAction) => <UserRecord key={userId} userId={userId} showListAction={showListAction} />}
+    </RecordScreenSplit>
+  );
+}
+
+function UserRecord({ userId, showListAction }) {
   const { session, userProfile } = useAuth();
   const token = session?.access_token;
   const navigate = useNavigate();
@@ -103,6 +113,7 @@ export default function UserDetailScreen() {
         title={userQuery.isLoading ? "Usuario" : userLabel}
         share={{ title: userQuery.isLoading ? "Usuario" : userLabel }}
         actions={[
+          showListAction,
           { key: "back", label: "Volver a usuarios", icon: <ArrowLeft className="h-4 w-4" />, placement: "collapse", onClick: () => navigate(listPath) },
           {
             key: "delete",
