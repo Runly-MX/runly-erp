@@ -303,6 +303,19 @@ renders as a plain stack of `label / value` sections (unchanged behaviour).
   `relationCard.contactActions: [{ type: 'call', field }]` add an avatar
   (initials fallback) and `tel:` buttons.
 
+#### Record page (hero, alerts, tabs)
+
+- `hero.imageDocsPath` shows a photo gallery: a large photo, up to 5 thumbnails, "+N" and the viewer. People get a square photo. Without a photo a compact icon shows.
+- `hero.fallbackIcon` (and TABLE `card.icon`) accepts a lucide name or `{ field, map: [["substring", "Icon"]], fallback }`. Matching is accent and case insensitive; the first match wins.
+- `hero.metaChips` and `kpis` merge into one entry per field, max 9. Title, subtitle and status fields are dropped, and so are blank values unless `emptyLabel` is set. `metaChips` honour select options. Facts keep copy and filter buttons.
+- A field shown in the hero is not repeated in the sections unless it has a `fieldAction`.
+- `schema.alerts` follows the TABLE `alerts` rule (see the spec `2026-12-31-shared-record-screens-design.md`, section 8), plus `detail`, `action: { label, hrefTemplate | edit: true }` and `covers: [fields]` (default: the rule's own field). `covers` lists the facts the alert replaces.
+- Tabs are derived when a hero exists and no `schema.tabs` is declared: Resumen, Fotos y archivos, Actividad and Relacionados, by section type. `section.tab: 'summary' | 'files' | 'activity' | 'related'` overrides the type. `schema.recordTabs: false` turns them off. Fewer than two groups means no tabs.
+- Blank fields are not drawn; they are listed in a "Sin llenar" row at the end of the summary. `visibleWhen` hides fields and sections.
+- Colour values show a swatch and the Spanish colour name (`lib/color-name.js`).
+- Photos open in the shared file viewer, which falls back to the original file when the resized copy fails.
+- Host props: `RunlyDetail` `onFill` opens the edit form and enables the "Sin llenar" buttons, the alert edit actions and adding files. `extras` is `{ summary, activity, related }`. Files cannot be deleted from the record page.
+
 ### DASHBOARD — declarative analytics screen
 
 Use `DASHBOARD` for no-code KPI, chart and recent-record surfaces. Its schema
@@ -678,6 +691,9 @@ For the visual identity rules (glass tiers, radius/z-index scales, brand-token u
 | `PublicLinkFrame` | Branded frame for public pages opened by a link: company logo/name header and Runly footer. Prop: `publicLink` (from the page props), `title`. |
 | `RunlyCrudView` `extraDetailActions` | Host-provided detail actions `[{ key, label, icon, onClick(record) }]`; used for the public-links "Compartir" action. |
 | `RunlyCrudView` `recordHref(id)` and `shareContent(record)` | `recordHref` gives each record its URL (list links and the share link). `shareContent(record)` returns the module's links usable without an account, or `null`. |
+| `RunlyCrudView` `detailExtras(record)` | Returns the `extras` for the record page: `{ summary, activity, related }`, passed to `RunlyDetail`. |
+| `RunlyDetail` `onFill` and `extras` | `onFill` opens the edit form and enables the "Sin llenar" buttons, the alert edit actions and adding files. `extras` is `{ summary, activity, related }`. |
+| `RecordHeader` `titleOnScroll` | Prop for the title shown in the sticky record header. |
 | `DocumentsPanel` | Documents list panel |
 | `ImageViewer` | Image lightbox |
 | `ThemedEmojiPicker` | Emoji picker themed with Runly tokens (native emojis, compact grid of ~9 per row at 300px, no preview). Props: `onEmojiClick(emojiData)` (`emojiData.emoji` is the character), `width`, `height`, `className`, `style`, `dark` (force a theme; defaults to following the app). Scrolls correctly inside a `Popover` opened from a `Dialog`/`Sheet`. Use it instead of importing `emoji-picker-react` directly (the library is lazy-loaded on first render). |

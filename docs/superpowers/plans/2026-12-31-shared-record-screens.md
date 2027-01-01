@@ -41,9 +41,22 @@ Verified: 2026-12-31 (unit tests, lint, web build, and a browser run on Fleet: n
 
 Gallery hero, placeholder by record type when there is no photo, key facts with copy, alerts with an action, tabs, collapsed empty sections, related strip. Fleet first, then Inventory and HR.
 
+Verified: 2026-12-31 (ui, desktop, module-compiler and fleet tests; web build; browser run in the test company, light, dark and 390px)
+
+- [x] Gallery hero: large photo, up to 5 thumbnails, "+N", viewer; square photo for people; compact icon when there is no photo.
+- [x] Placeholder by record type: `hero.fallbackIcon` and TABLE `card.icon` accept a lucide name or a field map.
+- [x] Key facts with copy and filter buttons (`hero.metaChips` and `kpis`, one per field, max 9).
+- [x] Alerts with an action (`schema.alerts` with `action` and `covers`).
+- [x] Tabs: Resumen, Fotos y archivos, Actividad, Relacionados, derived by section type.
+- [x] Collapsed empty sections.
+- [ ] Related strip.
+- [x] Fleet first, then Inventory and HR.
+
 ## Phase 3 — Split view, module sidebar and one-line page header
 
 Includes corner radii and button shapes from the approved proposal, and the floating chat button that covers row actions.
+
+Gaps found in phase 2: gap above the page header; floating chat button covers content; HR/Users/Roles list titles are not links yet; large solid badges and nested boxes inside module components.
 
 ## Phase 4 — Inventory features to shared components
 

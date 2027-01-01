@@ -73,6 +73,12 @@ Rules:
 - Split view (phase 3): list and record together from 1280 px; module sidebar with text, collapsible by an arrow.
 - Controls `rounded-md`; texts in Spanish with accents; no uppercase labels.
 
+As built (phase 2, 2026-12-31, Fleet):
+
+- Record page: photo gallery hero, placeholder icon by record type, key facts with copy and filters, alerts with an action, derived tabs, blank fields in a "Sin llenar" row.
+- Keys: DETAIL `hero`, `kpis`, `alerts`, `tabs` and `recordTabs`, documented in `docs/ai-context/rme3-runtime-capabilities.md`.
+- Not covered by this note: collapsed empty sections, the related strip, Inventory and HR.
+
 ## 9. Routes/screens
 
 No new routes. Phase 1 touches Fleet lists and records, generated module lists, and every screen that uses `RecordHeader`.
