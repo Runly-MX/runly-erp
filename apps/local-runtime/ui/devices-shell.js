@@ -20,7 +20,7 @@
         el('div', { className: 'row' }, pill(st.autostart ? 'Activo' : 'Inactivo', st.autostart ? 'ok' : ''), btn(st.autostart ? 'Quitar' : 'Activar', act('shell_set_autostart', { enabled: !st.autostart }, st.autostart ? 'Inicio automático desactivado' : 'Inicio automático activado'), !!st.autostart))),
       el('div', { className: 'panel' }, el('strong', { textContent: 'Versión y actualizaciones' }),
         el('div', { className: 'row' }, pill(`Versión ${up?.version ?? info?.version ?? '-'}`), pill(`Datos v${up?.dataSchema ?? '-'}`), up?.upgraded ? pill(`Actualizada desde ${up.previous}`, 'ok') : '', up?.downgradeBlocked ? pill('Versión más antigua que los datos', 'bad') : ''),
-        el('div', { className: 'sub', textContent: 'Las actualizaciones se instalan sobre la versión actual: las ventas, cortes, la identidad y las operaciones pendientes se conservan. Esta versión se actualiza con el instalador; la actualización firmada automática llegará con la certificación de distribución.' })))
+        el('div', { className: 'sub', textContent: 'Las actualizaciones se instalan sobre la versión actual: las ventas, cortes, la identidad y las operaciones pendientes se conservan. La caja avisa cuando hay una versión nueva; también puedes buscarla en Más > Actualizaciones.' })))
     return out
   }
   window.runlyHubShell = { tab }

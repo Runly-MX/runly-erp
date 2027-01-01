@@ -86,7 +86,7 @@
       h('div.dialog-body', {}, h('div.areas', {},
         area('Vender', item('shopping-bag', 'Venta', () => { closeSheet(); go('sale') }), item('receipt-text', 'Ventas y comprobantes', press('tillSales'), 'F10'), item('file-text', 'Cotizaciones', press('tillQuotes')), item('rotate-ccw', 'Devolución', press('tillRefund'), 'F12'), item('printer', 'Impresiones', press('tillJobs'), 'F11'), item('chart-no-axes-column', 'Resumen de ventas', press('tillAnalytics'))),
         area('Caja', ...(session?.state === 'NONE' ? [item('wallet', 'Abrir caja', showOpening)] : [item('arrow-left-right', 'Entradas y salidas', press('tillMove'), 'F6'), item('calculator', 'Contar y cerrar caja', press('tillClose'), 'F7')]), item('calendar-check', 'Cortes anteriores', press('tillCloses')), item('circle-alert', 'Incidencias', press('tillIncidents')), item('user-cog', 'Cambiar de cajero', () => $('switchOp').click(), 'F3')),
-        area('Esta caja', item('settings', 'Equipos', press('tillPrinter')), item('wifi', 'Conexión con Runly', () => go('sync')), item('users', 'Cajeros', () => window.runlyPeople.open()), item('refresh-cw', 'Renovar el permiso para vender', () => window.runlyAccount.renew()), item('user-cog', 'Configuración de la caja', () => window.runlyConfig.open()), item('life-buoy', 'Ayuda', () => window.runlyHelp.open()), item('stethoscope', 'Diagnóstico para soporte', () => $('diagOpen').click()))),
+        area('Esta caja', item('settings', 'Equipos', press('tillPrinter')), item('wifi', 'Conexión con Runly', () => go('sync')), item('users', 'Cajeros', () => window.runlyPeople.open()), item('refresh-cw', 'Renovar el permiso para vender', () => window.runlyAccount.renew()), item('user-cog', 'Configuración de la caja', () => window.runlyConfig.open()), item('download', window.runlyUpdate?.latest ? 'Actualización disponible' : 'Actualizaciones', () => window.runlyUpdate.open()), item('life-buoy', 'Ayuda', () => window.runlyHelp.open()), item('stethoscope', 'Diagnóstico para soporte', () => $('diagOpen').click()))),
       h('section.looks', {}, h('h3', {}, 'Apariencia'), h('div.row', {},
         seg('Tema', 'theme', [['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Oscuro']], pref('theme') ?? 'system'),
         seg('Tamaño de los botones', 'density', [['compact', 'Compacto'], ['standard', 'Normal'], ['touch', 'Grande']], pref('density') ?? 'standard'),
@@ -230,6 +230,8 @@
   }
 
   // ---- status, operator and the closed-till note ------------------------------------------------------------------
+  let updateNote = false
+  addEventListener('runly:update', () => { if (ident) renderTop(ident) })
   function renderTop(s) {
     const off = !navigator.onLine, pend = s.pending ?? 0, nodest = s.provisioned && !s.edge && !s.instanceUrl, bad = s.revoked || s.storage?.ok === false || nodest
     const b = $('statusBtn')
@@ -242,8 +244,12 @@
     const name = u?.name ?? (s.operator ? `Cajero ${s.operator.slice(-4)}` : 'Sin cajero')
     $('switchOp').replaceChildren(h(`span.avatar.av-${'abcd'[[...String(s.operator ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 4]}`, { attrs: { 'aria-hidden': 'true' } }, name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')), h('span', {}, name.split(' ')[0], h('small', {}, s.edge?.name ? `Edge ${s.edge.name}` : (localStorage.getItem('runly.place') ?? '').split(' · ').pop() || 'Esta caja')))
     const gate = $('tillGate')
+    // Latched while nobody is selling: the note never appears under a finger in the middle of a sale.
+    if (!window.runlyUpdate?.notice) updateNote = false
+    else if (!s.operator || session?.state === 'NONE') updateNote = true
     gate.replaceChildren(...(session?.state === 'CLOSING' && s.operator ? [h('div.note', {}, icon('calculator', 18), h('span', {}, 'El corte está a medias: mientras tanto no se puede cobrar.'), btn('Seguir vendiendo', () => window.runlyTill.resume(), { size: 'sm' }), btn('Continuar el corte', press('tillClose'), { kind: 'primary', size: 'sm' }))]
-      : session?.state === 'NONE' && s.operator ? [h('div.note', {}, icon('lock-keyhole', 18), h('span', {}, 'La caja está cerrada: puedes preparar ventas, pero no cobrarlas.'), btn('Abrir caja', showOpening, { kind: 'primary', size: 'sm' }))] : []))
+      : session?.state === 'NONE' && s.operator ? [h('div.note', {}, icon('lock-keyhole', 18), h('span', {}, 'La caja está cerrada: puedes preparar ventas, pero no cobrarlas.'), btn('Abrir caja', showOpening, { kind: 'primary', size: 'sm' }))]
+      : updateNote ? [h('div.note.calm', {}, icon('download', 18), h('span', {}, `Hay una versión nueva de Runly POS (${window.runlyUpdate.notice}).`), btn('Ver', () => window.runlyUpdate.open(), { size: 'sm' }))] : []))
   }
 
   addEventListener('runly:till', (e) => { session = e.detail; if (session?.state !== 'NONE') opening.replaceChildren(); if (ident) renderTop(ident); screen() })

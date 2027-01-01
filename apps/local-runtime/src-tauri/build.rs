@@ -55,6 +55,8 @@ fn main() {
         "shell_set_kiosk",
         "shell_set_autostart",
         "shell_update_check",
+        "shell_update_latest",
+        "shell_update_open",
         "shell_update_verify",
         "shell_update_apply",
         "identity_authorize",

@@ -6,7 +6,7 @@
 .app .nav button { display: grid; justify-items: center; gap: 3px; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--ink-2); text-align: center; border-radius: var(--r-m); }
 .nav button i { display: grid; place-items: center; width: 58px; height: 34px; border-radius: 99px; transition: background var(--fast), color var(--fast); } .nav button:hover i { background: var(--sunken); }
 .app .nav button[aria-current] { color: var(--ink); } .app .nav button[aria-current] i { background: var(--primary); color: var(--on-primary); }
-.nav button:last-child { margin: auto 0 34px; }
+.nav button:last-child { margin: auto 0 34px; } .nav button[data-update] i { position: relative; } .nav button[data-update] i::after { content: ""; position: absolute; top: 2px; right: 12px; width: 10px; height: 10px; border-radius: 99px; background: var(--primary-ink); box-shadow: 0 0 0 2px var(--surface); }
 .app .demo-tag { left: 4px; right: auto; bottom: 10px; width: 84px; padding: 0; background: none; color: var(--ink-2); font-size: 10.5px; line-height: 1.2; text-align: center; } .app:is([data-screen=login], [data-screen=setup]) .demo-tag { left: 44px; bottom: 18px; width: auto; }
 
 .status { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: var(--tap); min-height: var(--tap); border-radius: var(--r-ctl); white-space: nowrap; flex: none; } .app .status { color: var(--ok); font-size: 14px; font-weight: 620; } .status:not([data-off]) span { display: none; } .app .status[data-off] { background: var(--warn-soft); color: var(--warn); padding: 0 12px; }

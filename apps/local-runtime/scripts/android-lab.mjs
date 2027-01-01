@@ -4,6 +4,7 @@
 //   build: see docs/RUNLY_POS_ANDROID_F07.md ; run: ADB_SERIAL=emulator-5590 node apps/local-runtime/scripts/android-lab.mjs
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:net'
+import { createServer as createHttp } from 'node:http'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -31,6 +32,8 @@ if (!existsSync(APK)) throw new Error('build the APK first (docs/RUNLY_POS_ANDRO
 const mp = await serveMercadoPagoSim(0)
 process.env.RUNLY_MP_API_BASE = mp.url; process.env.NODE_ENV = 'test'; process.env.JWT_SECRET ??= 'android-lab-secret'
 const B = await startRealBackend({ products: 20 })
+const FEED_PORT = 4587, feed = { body: '{}' }
+const feedServer = createHttp((_, res) => res.end(feed.body)); await new Promise((r) => feedServer.listen(FEED_PORT, '127.0.0.1', r))
 const apiPort = new URL(B.apiUrl).port
 // Playwright cannot attach to an Android WebView (no browser-context management), so this is a minimal CDP client:
 // Runtime.evaluate over the page target's WebSocket, which is all the lab needs.
@@ -288,10 +291,18 @@ try {
   adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable'); const on = await until(async () => /^En línea/.test(await says()), 40000)
   step('A21. airplane mode: the status says "Sin internet"; with the network back it returns to "En línea"', !!off && !!on, `${offText} -> ${await says()}`)
   adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
+  // rc.24: notice of a newer version. The APK must be built with RUNLY_LR_UPDATE_FEED=http://127.0.0.1:4587/ (an app gets no environment).
+  adb('reverse', `tcp:${FEED_PORT}`, `tcp:${FEED_PORT}`); feed.body = JSON.stringify({ windows: '0.0.1', android: '99.0.0' })
+  await page.evaluate(() => window.runlyUpdate.check()); await page.evaluate(() => window.runlyUpdate.open())
+  const upText = await until(async () => { const t = await page.evaluate(() => document.querySelector('dialog[aria-label=Actualizaciones]')?.textContent); return /99\.0\.0/.test(t ?? '') ? t : null }, 8000)
+  const upDot = await page.evaluate(() => document.querySelector('#nav [data-go=more]').hasAttribute('data-update')); await sleep(500); shot('update')
+  const opened = await inv('shell_update_open')
+  const sent = await until(async () => /runly\.mx\/\.\.\.|dat=https:\/\/runly\.mx/.test(adb('shell', 'dumpsys', 'activity', 'activities')) || null, 10000)
+  step('A25. a newer version: dot on Más, dialog with the steps for Android, and the button opens the download page in the browser', !!upText && /Actualizar/.test(upText) && upDot && opened.ok && !!sent, JSON.stringify({ upDot, opened, sent, text: upText?.slice(0, 120) }))
 } catch (e) { failed = true; console.log('FAIL lab error', String(e?.stack ?? e).slice(0, 500)) } finally {
   try { ws?.close() } catch { /* closed */ }
   try { adb('shell', 'am', 'force-stop', PKG); adb('forward', '--remove', `tcp:${PORT_CDP}`); adb('reverse', '--remove', `tcp:${apiPort}`) } catch { /* emulator may be gone */ }
-  await B.stop?.().catch(() => {})
+  feedServer.close(); await B.stop?.().catch(() => {})
   console.log(failed ? 'ANDROID LAB FAILED' : 'ANDROID LAB OK')
   process.exit(failed ? 1 : 0)
 }

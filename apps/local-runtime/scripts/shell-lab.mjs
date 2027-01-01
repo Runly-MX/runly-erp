@@ -4,6 +4,7 @@
 //   cd apps/local-runtime/src-tauri && RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build
 //   node apps/local-runtime/scripts/shell-lab.mjs
 import { spawn, execFileSync } from 'node:child_process'
+import { createServer } from 'node:http'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -26,9 +27,12 @@ async function until(fn, ms = 30000, every = 150) { const t = Date.now(); for (;
 const regHas = () => { try { execFileSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'RunlyPOS-Lab'], { stdio: 'ignore' }); return true } catch { return false } }
 const B = await startRealBackend({ products: 20 })
 let app, browser, page
+// What runly.mx would publish; the register asks here instead (lab builds only).
+const feed = { body: '{}', hits: 0 }
+const feedServer = createServer((_, res) => { feed.hits++; res.end(feed.body) }); await new Promise((r) => feedServer.listen(0, '127.0.0.1', r))
 
 async function launch(extra = {}) {
-  app = spawn(EXE, [], { env: { ...process.env, ...extra, RUNLY_LR_DATA_DIR: DATA, WEBVIEW2_USER_DATA_FOLDER: join(DATA, 'wv2'), RUNLY_LR_FAULT: '', RUNLY_LR_UPDATE_PUBKEY: UPDATE_KEYS.pub, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
+  app = spawn(EXE, [], { env: { ...process.env, ...extra, RUNLY_LR_DATA_DIR: DATA, WEBVIEW2_USER_DATA_FOLDER: join(DATA, 'wv2'), RUNLY_LR_FAULT: '', RUNLY_LR_UPDATE_PUBKEY: UPDATE_KEYS.pub, RUNLY_LR_UPDATE_FEED: `http://127.0.0.1:${feedServer.address().port}/`, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
   browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${CDP}`), 30000, 300)
   page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
@@ -62,7 +66,7 @@ try {
   const done = await until(async () => { const t = await page.textContent('#setupBody'); return /La caja está lista|Falta un paso/.test(t) && !/Descargando/.test(await page.textContent('#setupMsg')) ? t : null }, 40000)
   const catalogOk = await page.evaluate(() => [...document.querySelectorAll('#setupBody li')].find((l) => l.textContent.startsWith('Productos y precios'))?.querySelector('.pill')?.className)
   step('W3. retrying the download completes the catalog and the readiness check reports it', /ok/.test(catalogOk ?? ''), `${catalogOk} | ${(done ?? '').slice(0, 160)}`)
-  await page.click('#setupBody button:text-is("Ir a la caja")')
+  await page.click('#setupBody button:has-text("Ir a la caja")')
   step('W4. "Ir a la caja" closes the wizard', await until(async () => !(await setupVisible()), 5000) === true)
 
   const blocked = await inv('shell_set_kiosk', { enabled: true })
@@ -116,9 +120,36 @@ try {
   step('U2. an update is authorized only with a valid signature, matching installer, this product, a newer version and a readable schema; tampered, forged, wrong-key, wrong-product, older, newer-schema and missing files are rejected before anything runs', results.good === 'ACCEPTED' && /UPDATE_HASH_MISMATCH/.test(results.tampered) && /UPDATE_SIGNATURE_INVALID/.test(results.forged) && /UPDATE_SIGNATURE_INVALID/.test(results.wrongKey) && /UPDATE_WRONG_PRODUCT/.test(results.product) && /UPDATE_NOT_NEWER/.test(results.old) && /UPDATE_SCHEMA_TOO_NEW/.test(results.schema) && /UPDATE_INSTALLER_UNREADABLE/.test(results.missing), JSON.stringify(results))
   await inv('identity_logout'); await login(B.users.cashier, PIN.cashier)
   step('U3. a cashier cannot verify or apply an update', /NOT_AUTHORIZED/.test(await code(man({}))) && !(await inv('shell_update_apply', { path: installerPath, ...man({}) })).ok)
+  // ---- notice of a newer version ----
+  const dot = () => page.evaluate(() => document.querySelector('#nav [data-go=more]').hasAttribute('data-update'))
+  const note = () => page.evaluate(() => document.getElementById('tillGate').textContent)
+  await login(B.users.cashier, PIN.cashier)
+  const till = await page.evaluate((opId) => window.runlyTill.till('open', { opId, opening: '100.00' }).then((v) => v?.ok !== false, String), await B.uuid())
+  await page.evaluate(() => window.runly.refresh()); await sleep(500)
+  const quiet = !(await dot()) && !/versión nueva/.test(await note())
+  feed.body = JSON.stringify({ windows: '99.0.0', android: '0.0.1' })
+  await page.evaluate(() => window.runlyUpdate.check()); await sleep(300)
+  const signedIn = { dot: await dot(), note: await note() }
+  await inv('identity_logout'); await page.evaluate(() => window.runly.refresh()); await sleep(300); await login(B.users.supervisor, PIN.supervisor)
+  const after = await note()
+  if (process.env.LAB_SHOTS) await page.screenshot({ path: join(process.env.LAB_SHOTS, 'update-note.png') })
+  await page.evaluate(() => window.runlyUpdate.open())
+  const dlg = await until(async () => { const t = await page.textContent('dialog[aria-label=Actualizaciones]'); return /99\.0\.0/.test(t) ? t : null }, 5000)
+  await sleep(600); if (process.env.LAB_SHOTS) await page.screenshot({ path: join(process.env.LAB_SHOTS, 'update-dialog.png') })
+  await inv('shell_set_kiosk', { enabled: true })
+  await page.click('dialog[aria-label=Actualizaciones] >> button:has-text("Descargar")'); await sleep(300)
+  const kiosk = await page.textContent('dialog[aria-label=Actualizaciones]')
+  await inv('shell_set_kiosk', { enabled: false })
+  await page.click('dialog[aria-label=Actualizaciones] >> button:has-text("Más tarde")'); await sleep(300)
+  const postponed = { dot: await dot(), note: await note() }
+  step('U4. a newer version: dot on Más at once, the note waits until nobody is signed in, dialog with the steps; Más tarde hides the note and keeps the dot; the kiosk lock keeps the browser closed', quiet && till === true && signedIn.dot && !/versión nueva/.test(signedIn.note) && /versión nueva/.test(after) && !!dlg && /modo kiosco está activo/.test(kiosk) && postponed.dot && !/versión nueva/.test(postponed.note), JSON.stringify({ till, quiet, signedIn, after, kiosk: kiosk.slice(-90), postponed }))
+  feed.body = '<html>not the file</html>'
+  const bad = await inv('shell_update_latest'); feed.body = 'x'.repeat(9000); const big = await inv('shell_update_latest'); feed.body = '{}'
+  await page.evaluate(() => window.runlyUpdate.check()); await sleep(200)
+  step('U5. an answer that is not the version file, or is too long, tells nothing and breaks nothing', bad.ok && bad.v.latest === null && !big.ok && !(await dot()), JSON.stringify({ bad: bad.v, big: big.e }))
 } catch (e) { failed = true; console.log('FAIL lab error', String(e?.stack ?? e).slice(0, 400)) } finally {
   try { await inv('shell_set_autostart', { enabled: false }) } catch { /* app may be gone */ }
-  await kill().catch(() => {}); await B.stop?.().catch(() => {}); rmSync(DATA, { recursive: true, force: true })
+  feedServer.close(); await kill().catch(() => {}); await B.stop?.().catch(() => {}); rmSync(DATA, { recursive: true, force: true })
   console.log(failed ? 'SHELL LAB FAILED' : 'SHELL LAB OK')
   process.exit(failed ? 1 : 0)
 }

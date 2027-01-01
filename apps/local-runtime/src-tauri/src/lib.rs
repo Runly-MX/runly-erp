@@ -30,6 +30,7 @@ pub mod tender_cmd;
 pub mod quote_cmd;
 pub mod store;
 pub mod transport;
+mod update_cmd;
 pub mod update_sig;
 pub mod vault;
 #[cfg(target_os = "android")]
@@ -113,6 +114,8 @@ pub fn run() {
             shell_cmd::shell_set_kiosk,
             shell_cmd::shell_set_autostart,
             shell_cmd::shell_update_check,
+            update_cmd::shell_update_latest,
+            update_cmd::shell_update_open,
             shell_cmd::shell_update_verify,
             shell_cmd::shell_update_apply,
             identity_cmd::identity_authorize,

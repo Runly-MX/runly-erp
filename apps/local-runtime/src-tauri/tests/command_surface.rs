@@ -34,7 +34,7 @@ fn command_lists_agree() {
     assert_eq!(declared, handler, "every #[tauri::command] is registered in lib.rs and nothing else");
     assert_eq!(handler, manifest, "build.rs app manifest equals the invoke handler");
     assert_eq!(handler, allowed, "local-identity.toml allows exactly the registered commands");
-    assert_eq!(handler.len(), 45, "a new native command is a reviewed decision: update this count with it"); // 40: shell_prefs (D1 display preferences, validated list, no commercial meaning); 41: tender_online (credit, points and transfers decided only by the central instance, closed action set); 42: quote_online (quotes kept and priced only by the central, closed action set, online only); 43: identity_enroll (an administrator of the company replaces a PIN against the stored instance, nothing of theirs is kept); 45: identity_people (an administrator adds or takes out a cashier, decided and signed by the instance)
+    assert_eq!(handler.len(), 47, "a new native command is a reviewed decision: update this count with it"); // 40: shell_prefs (D1 display preferences, validated list, no commercial meaning); 41: tender_online (credit, points and transfers decided only by the central instance, closed action set); 42: quote_online (quotes kept and priced only by the central, closed action set, online only); 43: identity_enroll (an administrator of the company replaces a PIN against the stored instance, nothing of theirs is kept); 45: identity_people (an administrator adds or takes out a cashier, decided and signed by the instance); 47: shell_update_latest and shell_update_open (tell that a newer version exists and open the fixed download page; nothing is downloaded, installed or sent)
 }
 
 #[test]
