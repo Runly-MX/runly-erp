@@ -59,6 +59,8 @@ if (!existsSync(gen)) run(CLI, ['android', 'init', '--ci', '--config', 'tauri.po
 const manifest = join(gen, 'app/src/main/AndroidManifest.xml')
 let m = readFileSync(manifest, 'utf8')
 if (!m.includes('android.permission.CAMERA')) { m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />'); writeFileSync(manifest, m) }
+// Without it the WebView always reports navigator.onLine = true: no "Sin internet" notice and no sync when the network returns.
+if (!m.includes('android.permission.ACCESS_NETWORK_STATE')) { m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />'); writeFileSync(manifest, m) }
 // Paired Bluetooth ticket printers (bt_android.rs): the old permission up to Android 11, the runtime one from Android 12.
 if (!m.includes('android.permission.BLUETOOTH_CONNECT')) { m = m.replace('<uses-permission android:name="android.permission.CAMERA" />', '<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />'); writeFileSync(manifest, m) }
 

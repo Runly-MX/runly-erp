@@ -98,7 +98,7 @@
   // ---- after a sale ---------------------------------------------------------------------------------------------
   async function afterSale(r, box) {
     const st = el('span'); st.append(pill(typeof r.effects?.print === 'object' ? r.effects.print.state : 'NONE'))
-    const pr = btn('Imprimir comprobante (Ctrl+P)', () => { const job = r.effects?.print; return job?.jobId && ['QUEUED', 'FAILED'].includes(job.state) ? dispatch(job.jobId, st) : printDoc('SALE', r.saleId, st) }, true)
+    const pr = btn(`Imprimir comprobante${P.key('Ctrl+P')}`, () => { const job = r.effects?.print; return job?.jobId && ['QUEUED', 'FAILED'].includes(job.state) ? dispatch(job.jobId, st) : printDoc('SALE', r.saleId, st) }, true)
     const view = btn('Ver comprobante', () => showSale(r.saleId), true)
     box.append(el('div', { className: 'row' }, el('strong', { textContent: 'Comprobante:' }), st, pr, view))
     shown = { kind: 'SALE', id: r.saleId, print: () => pr.click() }
@@ -149,7 +149,7 @@
     const holder = el('div')
     const draw = async () => { holder.textContent = ''; const p = await preview('SALE', saleId, size); if (p) holder.append(p) }
     const printed = (jobs?.jobs ?? []).some((j) => ['SUBMITTED', 'UNKNOWN', 'PRINTED_CONFIRMED', 'SENDING'].includes(j.state))
-    const prBtn = btn(printed ? 'Reimprimir copia (Ctrl+P)' : 'Imprimir (Ctrl+P)', () => printDoc('SALE', saleId, st, printed ? 'REPRINT' : 'MANUAL'), true)
+    const prBtn = btn((printed ? 'Reimprimir copia' : 'Imprimir') + P.key('Ctrl+P'), () => printDoc('SALE', saleId, st, printed ? 'REPRINT' : 'MANUAL'), true)
     shown.print = () => prBtn.click()
     if (!live()) return
     $('tillform').replaceChildren(btn('Volver a la lista', () => { sheet.open('tillSales'); history(false) }, true))
@@ -188,7 +188,7 @@
     const st = el('span')
     shown = { kind: 'CASH_CLOSE', id: sessionId, print: () => printDoc('CASH_CLOSE', sessionId, st) }
     const live = sheet.live(), p = await preview('CASH_CLOSE', sessionId); if (!live()) return
-    list([docView('Corte de caja', st, [btn('Imprimir corte (Ctrl+P)', () => printDoc('CASH_CLOSE', sessionId, st), true),
+    list([docView('Corte de caja', st, [btn(`Imprimir corte${P.key('Ctrl+P')}`, () => printDoc('CASH_CLOSE', sessionId, st), true),
       btn('Exportar PDF (Ctrl+E)', () => exportDoc('CASH_CLOSE', sessionId, 'PDF'), true), btn('Exportar HTML', () => exportDoc('CASH_CLOSE', sessionId, 'HTML'), true)], p ? h('div.paper', {}, p) : null)])
   }
   async function closes() {

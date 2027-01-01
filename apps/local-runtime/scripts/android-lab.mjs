@@ -216,6 +216,11 @@ try {
   await inv('sync_run', { baseUrl: B.apiUrl, real: true })
   const matched = await until(() => B.db.posCardCharge.findFirst({ where: { companyId: B.company.id, kind: 'CHARGE', paymentId: { not: null } } }), 20000)
   step('A20. a card charge on the connected terminal: the amount travels alone, the cancel button is on screen in both positions, the approval closes the sale and the central matches it', !!offered && wait?.in && waitP?.in && !!paid && !!matched && mp.sim.orders.size === 1, JSON.stringify({ offered, wait, waitP, paid, matched: !!matched, orders: mp.sim.orders.size }))
+  // rc.21: the app notices that the phone lost its network, and that it came back.
+  const says = () => page.evaluate(() => document.getElementById('statusBtn').textContent)
+  adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable'); const off = await until(async () => /^Sin internet/.test(await says()), 15000), offText = await says(); shot('offline')
+  adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable'); const on = await until(async () => /^En línea/.test(await says()), 40000)
+  step('A21. airplane mode: the status says "Sin internet"; with the network back it returns to "En línea"', !!off && !!on, `${offText} -> ${await says()}`)
   adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
 } catch (e) { failed = true; console.log('FAIL lab error', String(e?.stack ?? e).slice(0, 500)) } finally {
   try { ws?.close() } catch { /* closed */ }
