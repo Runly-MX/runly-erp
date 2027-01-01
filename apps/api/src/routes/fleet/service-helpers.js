@@ -4,9 +4,10 @@ export function toNumber(value, fallback) {
   return parsed
 }
 
-export function normalizePagination({ page, pageSize }) {
+// maxPageSize is raised only by the export routes.
+export function normalizePagination({ page, pageSize, maxPageSize = 100 }) {
   const safePage = Math.max(1, toNumber(page, 1))
-  const safePageSize = Math.min(100, Math.max(1, toNumber(pageSize, 20)))
+  const safePageSize = Math.min(maxPageSize, Math.max(1, toNumber(pageSize, 20)))
   return {
     page: safePage,
     pageSize: safePageSize,
@@ -76,4 +77,12 @@ export function firstRow(rows) {
 
 export function hasOwn(data, key) {
   return Object.prototype.hasOwnProperty.call(data, key)
+}
+
+// Rows of a `GROUP BY value` count: one entry per status and the total of the
+// filtered list (its own filter applied here, so the counts can ignore it).
+export function groupedCounts(rows, selected) {
+  const counts = Object.fromEntries((rows ?? []).map((row) => [row.value, Number(row.count)]))
+  const total = selected ? counts[selected] ?? 0 : Object.values(counts).reduce((sum, n) => sum + n, 0)
+  return { counts, total }
 }

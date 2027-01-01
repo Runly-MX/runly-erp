@@ -8,11 +8,23 @@ import { createInsuranceService } from "./insurance-service.js";
 import { FleetServiceError } from "./fleet-service.js";
 import { buildInsuranceExcelBuffer } from "./fleet-export-service.js";
 import { resolveCompanyName } from "../../services/pdf-branding-service.js";
+import { readExportIds, MAX_EXPORT_ROWS } from "./export-request.js";
 
 const insuranceEnabledSchema = z.object({ enabled: z.boolean() });
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// The list filters, read the same way by the list and its export.
+function readPolicyFilters(c) {
+  const activeRaw = c.req.query("active");
+  const status = c.req.query("status");
+  return {
+    vehicleId: c.req.query("vehicle_id"),
+    active: activeRaw === "true" ? true : activeRaw === "false" ? false : undefined,
+    status: ["active", "expired", "disabled"].includes(status) ? status : null,
+  };
+}
 
 function getValidationErrorMessage(error) {
   const issue = error?.issues?.[0];
@@ -69,14 +81,23 @@ export function createInsuranceRouter({
   const moduleKey = moduleContext?.moduleKey ?? "runly.fleet";
 
   // GET /fleet/insurance/export
-  app.get(
+  app.on(
+    ["GET", "POST"],
     "/fleet/insurance/export",
     requirePermission("fleet.insurance.read"),
     async (c) => {
       try {
         const companyId = getCompanyIdFromContext(c);
+        const ids = await readExportIds(c);
         const [result, companyName] = await Promise.all([
-          service.listPolicies({ companyId, page: 1, pageSize: 5000 }),
+          service.listPolicies({
+            ...readPolicyFilters(c),
+            ids,
+            companyId,
+            page: 1,
+            pageSize: MAX_EXPORT_ROWS,
+            maxPageSize: MAX_EXPORT_ROWS,
+          }),
           resolveCompanyName({ prisma, companyId }),
         ]);
         const buffer = await buildInsuranceExcelBuffer({
@@ -107,17 +128,9 @@ export function createInsuranceRouter({
     async (c) => {
       try {
         const companyId = getCompanyIdFromContext(c);
-        const activeRaw = c.req.query("active");
-        const active =
-          activeRaw === "true"
-            ? true
-            : activeRaw === "false"
-              ? false
-              : undefined;
         const result = await service.listPolicies({
+          ...readPolicyFilters(c),
           companyId,
-          vehicleId: c.req.query("vehicle_id"),
-          active,
           page: c.req.query("page"),
           pageSize: c.req.query("pageSize"),
         });

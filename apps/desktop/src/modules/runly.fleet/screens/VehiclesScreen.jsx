@@ -65,6 +65,21 @@ const VEHICLE_TABLE = {
     statusField: "status",
     searchable: true,
     searchPlaceholder: "Buscar vehículo...",
+    urlFilters: true,
+    filters: [
+      { field: "status", label: "Estado", type: "select", options: VEHICLE_STATUS_OPTIONS },
+      {
+        field: "insurance_status", label: "Seguro", type: "select",
+        options: [
+          { value: "active", label: "Vigente" },
+          { value: "expired", label: "Vencida" },
+          { value: "none", label: "Sin póliza" },
+        ],
+      },
+      { field: "driver", label: "Conductor", type: "select", options: [{ value: "none", label: "Sin conductor" }] },
+    ],
+    counters: { field: "status" },
+    export: { apiPath: "/fleet/vehicles/export", formats: ["xlsx"] },
     alerts: VEHICLE_ALERTS,
     card: {
       icon: VEHICLE_ICON,
@@ -343,6 +358,8 @@ const VEHICLE_FORM = {
           listPath: "/fleet/vehicles/:id/documents",
           addPath: "/fleet/vehicles/:id/documents",
           removePath: "/fleet/vehicles/:id/documents/:docId",
+          coverPath: "/fleet/vehicles/:id/documents/:docId/cover",
+          reorderPath: "/fleet/vehicles/:id/documents/reorder",
           upload: {
             endpoint: "/files/upload",
             moduleKey: "runly.fleet",
@@ -570,6 +587,8 @@ const VEHICLE_DETAIL = {
           listPath: "/fleet/vehicles/:id/documents",
           addPath: "/fleet/vehicles/:id/documents",
           removePath: "/fleet/vehicles/:id/documents/:docId",
+          coverPath: "/fleet/vehicles/:id/documents/:docId/cover",
+          reorderPath: "/fleet/vehicles/:id/documents/reorder",
           upload: {
             endpoint: "/files/upload",
             moduleKey: "runly.fleet",

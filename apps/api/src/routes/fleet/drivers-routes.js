@@ -4,14 +4,28 @@ import {
   createDriverSchema,
   updateDriverSchema,
   createDocumentAssociationSchema,
+  reorderDocumentsSchema,
 } from "./validators.js";
 import { createDriverService } from "./driver-service.js";
 import { FleetServiceError } from "./fleet-service.js";
 import { isTableNotFoundError } from "./service-helpers.js";
 import { buildDriversExcelBuffer } from "./fleet-export-service.js";
 import { resolveCompanyName } from "../../services/pdf-branding-service.js";
+import { readExportIds, MAX_EXPORT_ROWS } from "./export-request.js";
 
 const driverEnabledSchema = z.object({ enabled: z.boolean() });
+
+// The list filters, read the same way by the list and its export.
+function readDriverFilters(c) {
+  const license = c.req.query("license_status");
+  return {
+    search: c.req.query("search"),
+    status: c.req.query("status"),
+    licenseStatus: ["valid", "expiring", "expired", "unknown"].includes(license) ? license : null,
+    sortBy: c.req.query("sortBy"),
+    sortDir: c.req.query("sortDir"),
+  };
+}
 
 function getValidationErrorMessage(error) {
   const issue = error?.issues?.[0];
@@ -74,14 +88,23 @@ export function createDriversRouter({
   const service = createDriverService({ prisma });
   const moduleKey = moduleContext?.moduleKey ?? "runly.fleet";
 
-  app.get(
+  app.on(
+    ["GET", "POST"],
     "/fleet/drivers/export",
     requirePermission("fleet.drivers.read"),
     async (c) => {
       try {
         const companyId = getCompanyIdFromContext(c);
+        const ids = await readExportIds(c);
         const [result, companyName] = await Promise.all([
-          service.listDrivers({ companyId, page: 1, pageSize: 5000 }),
+          service.listDrivers({
+            ...readDriverFilters(c),
+            ids,
+            companyId,
+            page: 1,
+            pageSize: MAX_EXPORT_ROWS,
+            maxPageSize: MAX_EXPORT_ROWS,
+          }),
           resolveCompanyName({ prisma, companyId }),
         ]);
         const buffer = await buildDriversExcelBuffer({
@@ -115,10 +138,7 @@ export function createDriversRouter({
           companyId,
           page: c.req.query("page"),
           pageSize: c.req.query("pageSize"),
-          search: c.req.query("search"),
-          status: c.req.query("status"),
-          sortBy: c.req.query("sortBy"),
-          sortDir: c.req.query("sortDir"),
+          ...readDriverFilters(c),
         });
         return c.json(result);
       } catch (err) {
@@ -369,6 +389,55 @@ export function createDriversRouter({
           route: "/fleet/drivers/:id/documents",
           moduleKey,
           operation: "addDriverDocument",
+        });
+      }
+    },
+  );
+
+  app.patch(
+    "/fleet/drivers/:id/documents/reorder",
+    requirePermission("fleet.drivers.update"),
+    async (c) => {
+      try {
+        const parsed = reorderDocumentsSchema.safeParse(await c.req.json());
+        if (!parsed.success)
+          return c.json({ error: getValidationErrorMessage(parsed.error) }, 400);
+        const result = await service.reorderDriverDocuments({
+          companyId: getCompanyIdFromContext(c),
+          actorId: getActorIdFromContext(c),
+          driverId: c.req.param("id"),
+          items: parsed.data.items,
+        });
+        return c.json({ data: result });
+      } catch (err) {
+        return handleRouteError(c, err, {
+          fallbackError: "No se pudo reordenar los documentos del chofer.",
+          route: "/fleet/drivers/:id/documents/reorder",
+          moduleKey,
+          operation: "reorderDriverDocuments",
+        });
+      }
+    },
+  );
+
+  app.patch(
+    "/fleet/drivers/:id/documents/:docId/cover",
+    requirePermission("fleet.drivers.update"),
+    async (c) => {
+      try {
+        const result = await service.setDriverDocumentCover({
+          companyId: getCompanyIdFromContext(c),
+          actorId: getActorIdFromContext(c),
+          driverId: c.req.param("id"),
+          docId: c.req.param("docId"),
+        });
+        return c.json({ data: result });
+      } catch (err) {
+        return handleRouteError(c, err, {
+          fallbackError: "No se pudo marcar la portada del chofer.",
+          route: "/fleet/drivers/:id/documents/:docId/cover",
+          moduleKey,
+          operation: "setDriverDocumentCover",
         });
       }
     },

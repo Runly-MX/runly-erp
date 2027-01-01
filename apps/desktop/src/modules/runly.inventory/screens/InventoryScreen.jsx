@@ -308,7 +308,7 @@ export default function InventoryScreen() {
       <InventoryAdminKpis
         summary={summary.data}
         isLoading={summary.isLoading}
-        active={searchParams.get('adminStatus') || null}
+        active={searchParams.get('adminStatus') || 'all'}
         onSelect={(value) => {
           const next = new URLSearchParams(searchParams)
           if (searchParams.get('adminStatus') === value) next.delete('adminStatus')

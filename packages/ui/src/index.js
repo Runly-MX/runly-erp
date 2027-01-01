@@ -246,6 +246,7 @@ export { RingProgress } from "./components/RingProgress.jsx";
 export { SectionCard } from "./components/SectionCard.jsx";
 export { SegmentedControl } from "./components/SegmentedControl.jsx";
 export { StatusPill } from "./components/StatusPill.jsx";
+export { StatusCounters } from "./components/StatusCounters.jsx";
 export { AlertPills } from "./components/AlertPills.jsx";
 export { RecordShareDialog } from "./components/RecordShareDialog.jsx";
 export { recordShareUrl, qrFileName } from "./lib/record-share.js";

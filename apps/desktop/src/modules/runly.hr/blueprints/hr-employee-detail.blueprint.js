@@ -121,6 +121,7 @@ export const HR_EMPLOYEE_DETAIL = {
           upload: { endpoint: '/files/upload', moduleKey: 'runly.hr', entityType: 'HrEmployee' },
           removePath: '/files/:docId',
           coverPath: '/files/:docId/cover',
+          coverLabel: 'Foto de perfil',
           reorderPath: '/files/reorder',
           signedUrl: { endpointTemplate: '/files/:fileId/signed-url' },
           fields: { fileAssetId: 'id', fileName: 'originalName' },

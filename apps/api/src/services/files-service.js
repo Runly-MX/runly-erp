@@ -690,7 +690,8 @@ export function createFilesService({ prisma, supabaseAdmin }) {
         prisma.fileAsset.count({ where }),
         prisma.fileAsset.findMany({
           where,
-          orderBy: [{ [sortBy]: sortDir }, { id: sortDir }],
+          // A record's own files keep the order the person gave them.
+          orderBy: [...(sourceEntityId && !query.sortBy ? [{ sortOrder: "asc" }] : []), { [sortBy]: sortDir }, { id: sortDir }],
           skip,
           take,
         }),

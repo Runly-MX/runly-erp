@@ -4,6 +4,7 @@ import {
   createVehicleSchema,
   updateVehicleSchema,
   createDocumentAssociationSchema,
+  reorderDocumentsSchema,
 } from "./validators.js";
 import { createFleetService, FleetServiceError } from "./fleet-service.js";
 import { createDriversRouter } from "./drivers-routes.js";
@@ -13,6 +14,7 @@ import { createInsuranceRouter } from "./insurance-routes.js";
 import { createFleetDashboardRouter } from "./dashboard-routes.js";
 import { buildVehiclesExcelBuffer } from "./fleet-export-service.js";
 import { resolveCompanyName } from "../../services/pdf-branding-service.js";
+import { readExportIds, MAX_EXPORT_ROWS } from "./export-request.js";
 
 const vehicleEnabledSchema = z.object({ enabled: z.boolean() });
 const vehicleStatusFilterSchema = z.enum([
@@ -21,6 +23,24 @@ const vehicleStatusFilterSchema = z.enum([
   "inactive",
   "retired",
 ]);
+
+const insuranceFilterSchema = z.enum(["active", "expired", "none"]);
+
+// The list filters, read the same way by the list and its export.
+function readVehicleFilters(c) {
+  const filters = { search: c.req.query("search"), driver: c.req.query("driver") === "none" ? "none" : null };
+  for (const [param, key, schema] of [
+    ["status", "status", vehicleStatusFilterSchema],
+    ["insurance_status", "insuranceStatus", insuranceFilterSchema],
+  ]) {
+    const raw = c.req.query(param);
+    if (raw === undefined) continue;
+    const parsed = schema.safeParse(raw);
+    if (!parsed.success) throw new FleetServiceError(getValidationErrorMessage(parsed.error), 400);
+    filters[key] = parsed.data;
+  }
+  return filters;
+}
 
 function getValidationErrorMessage(error) {
   const issue = error?.issues?.[0];
@@ -89,7 +109,8 @@ export default function createFleetRouter({
   // successful write, so lists and details never need a manual reload.
   app.use("/fleet/*", async (c, next) => {
     await next();
-    if (c.req.method === "GET" || c.res.status >= 400) return;
+    // A POSTed export only reads.
+    if (c.req.method === "GET" || c.res.status >= 400 || c.req.path.endsWith("/export")) return;
     const companyId = getCompanyIdFromContext(c);
     if (!companyId) return;
     Promise.resolve(
@@ -101,18 +122,22 @@ export default function createFleetRouter({
   const service = createFleetService({ prisma });
   const moduleKey = moduleContext?.moduleKey ?? "runly.fleet";
 
-  app.get(
+  app.on(
+    ["GET", "POST"],
     "/fleet/vehicles/export",
     requirePermission("fleet.vehicles.read"),
     async (c) => {
       try {
         const companyId = getCompanyIdFromContext(c);
+        const ids = await readExportIds(c);
         const [result, companyName] = await Promise.all([
           service.listVehicles({
+            ...readVehicleFilters(c),
+            ids,
             companyId,
             page: 1,
-            pageSize: 5000,
-            search: c.req.query("search"),
+            pageSize: MAX_EXPORT_ROWS,
+            maxPageSize: MAX_EXPORT_ROWS,
           }),
           resolveCompanyName({ prisma, companyId }),
         ]);
@@ -146,23 +171,11 @@ export default function createFleetRouter({
     async (c) => {
       try {
         const companyId = getCompanyIdFromContext(c);
-        const rawStatus = c.req.query("status");
-        let status = null;
-        if (rawStatus !== undefined) {
-          const parsedStatus = vehicleStatusFilterSchema.safeParse(rawStatus);
-          if (!parsedStatus.success)
-            return c.json(
-              { error: getValidationErrorMessage(parsedStatus.error) },
-              400,
-            );
-          status = parsedStatus.data;
-        }
         const result = await service.listVehicles({
+          ...readVehicleFilters(c),
           companyId,
           page: c.req.query("page"),
           pageSize: c.req.query("pageSize"),
-          status,
-          search: c.req.query("search"),
         });
         return c.json(result);
       } catch (err) {
@@ -372,6 +385,55 @@ export default function createFleetRouter({
           route: "/fleet/vehicles/:id/documents",
           moduleKey,
           operation: "addVehicleDocument",
+        });
+      }
+    },
+  );
+
+  app.patch(
+    "/fleet/vehicles/:id/documents/reorder",
+    requirePermission("fleet.vehicles.update"),
+    async (c) => {
+      try {
+        const parsed = reorderDocumentsSchema.safeParse(await c.req.json());
+        if (!parsed.success)
+          return c.json({ error: getValidationErrorMessage(parsed.error) }, 400);
+        const result = await service.reorderVehicleDocuments({
+          companyId: getCompanyIdFromContext(c),
+          actorId: getActorIdFromContext(c),
+          vehicleId: c.req.param("id"),
+          items: parsed.data.items,
+        });
+        return c.json({ data: result });
+      } catch (err) {
+        return handleRouteError(c, err, {
+          fallbackError: "No se pudo reordenar los documentos del vehiculo.",
+          route: "/fleet/vehicles/:id/documents/reorder",
+          moduleKey,
+          operation: "reorderVehicleDocuments",
+        });
+      }
+    },
+  );
+
+  app.patch(
+    "/fleet/vehicles/:id/documents/:docId/cover",
+    requirePermission("fleet.vehicles.update"),
+    async (c) => {
+      try {
+        const result = await service.setVehicleDocumentCover({
+          companyId: getCompanyIdFromContext(c),
+          actorId: getActorIdFromContext(c),
+          vehicleId: c.req.param("id"),
+          docId: c.req.param("docId"),
+        });
+        return c.json({ data: result });
+      } catch (err) {
+        return handleRouteError(c, err, {
+          fallbackError: "No se pudo marcar la portada del vehiculo.",
+          route: "/fleet/vehicles/:id/documents/:docId/cover",
+          moduleKey,
+          operation: "setVehicleDocumentCover",
         });
       }
     },

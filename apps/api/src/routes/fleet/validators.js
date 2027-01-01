@@ -133,6 +133,10 @@ export const createDocumentAssociationSchema = z.object({
   label: z.string().max(200).nullable().optional(),
 })
 
+export const reorderDocumentsSchema = z.object({
+  items: z.array(z.object({ id: z.string().uuid('ID invalido.'), sortOrder: z.number().int().min(0) })).min(1).max(200),
+})
+
 export const createVehicleTypeSchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(500).optional(),

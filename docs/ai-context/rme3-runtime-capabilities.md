@@ -316,6 +316,19 @@ renders as a plain stack of `label / value` sections (unchanged behaviour).
 - Photos open in the shared file viewer, which falls back to the original file when the resized copy fails.
 - Host props: `RunlyDetail` `onFill` opens the edit form and enables the "Sin llenar" buttons, the alert edit actions and adding files. `extras` is `{ summary, activity, related }`. Files cannot be deleted from the record page.
 
+#### Photos of a record (cover and order)
+
+- An `attachments` section accepts `coverPath` (`.../:docId/cover`) and `reorderPath` (`.../reorder`, body `{ items: [{ id, sortOrder }] }`). With them each photo gets a menu (use as cover, move before, move after, move first) and can be dragged. The cover also has a button on the large photo of the record page.
+- `coverLabel` names the cover in the UI, for example `"Foto de perfil"` for people. Default: "Portada".
+- `RecordHeader` draws a menu that would hold one action as a direct button; "Más acciones" appears from two on.
+
+#### List features of a TABLE (counters, export, filters in the URL)
+
+- `schema.counters: { field, param?, options?, apiPath?, total? }` draws clickable counters above the list. Options default to those of the column `field`. The API returns the counts in `meta.counts`, or `apiPath` serves them.
+- `schema.export: { apiPath, formats }` adds "Exportar". The endpoint receives the list's own query with `GET`, or `POST { ids }` for a selection (max 1000). One format and no selection downloads at once, without a menu.
+- `schema.urlFilters: true` keeps the filters in the address, so an alert or a dashboard figure can link to the filtered list and Back restores it.
+- Only Fleet declares `export` and `urlFilters` today. The Module Builder does not generate these keys.
+
 ### DASHBOARD — declarative analytics screen
 
 Use `DASHBOARD` for no-code KPI, chart and recent-record surfaces. Its schema
@@ -695,6 +708,7 @@ For the visual identity rules (glass tiers, radius/z-index scales, brand-token u
 | `RunlyDetail` `onFill` and `extras` | `onFill` opens the edit form and enables the "Sin llenar" buttons, the alert edit actions and adding files. `extras` is `{ summary, activity, related }`. |
 | `RecordHeader` `titleOnScroll` | Prop for the title shown in the sticky record header. |
 | `RecordSplitView` + `RecordListPane` | List of records beside the open one when the content area is at least 1180 px wide. `RunlyCrudView` (page mode with `recordHref`) uses them by itself; `splitView={false}` opts out. Shares the saved search, filters and sort of `RunlyTable`. |
+| `StatusCounters` | Row of counters that filter the list below. Props: `items` `[{ value, label, count, color?, percent? }]`, `active`, `onSelect(value)`, `isLoading`, `skeletonCount`. TABLE blueprints use `schema.counters` instead. |
 | `PageHeader` `context` | What the screen belongs to when the breadcrumb does not say it (event, course, role). `eyebrow` is no longer drawn in the default and collapsing layouts. |
 | `DocumentsPanel` | Documents list panel |
 | `ImageViewer` | Image lightbox |

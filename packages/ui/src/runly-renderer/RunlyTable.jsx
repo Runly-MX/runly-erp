@@ -1,6 +1,6 @@
 import { useRuntimeFetch, useRuntimeAdapters } from '../lib/module-runtime/RuntimeAdapters.jsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Eye, Pencil, Power, PowerOff, SearchX, Trash2 } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { lucideByName } from "./field-icons.js";
 import { Alert, AlertDescription, AlertTitle } from "../components/Alert.jsx";
 import { Checkbox } from "../components/Checkbox.jsx";
@@ -34,7 +34,12 @@ import {
 import { resolveColorHex } from "./runly-form-utils.js";
 import { rowOpenProps } from "./row-open.js";
 import { RunlyTableCell } from "./RunlyTableCell.jsx";
-import { loadTableViewState, saveTableViewState } from "./table-view-state.js";
+import { loadTableViewState, readUrlView, resolveInitialView, saveTableViewState, writeUrlView } from "./table-view-state.js";
+import { buildRowMenuItems } from "./table-row-actions.js";
+import { buildListParams, withParams } from "./table-query.js";
+import { readCounts, resolveCounters } from "./table-counters.js";
+import { RunlyStatusCounters } from "./RunlyStatusCounters.jsx";
+import { RunlyExportMenu } from "./RunlyExportMenu.jsx";
 import { clearAllPatch, isFilterActive } from "../components/filter-menu-helpers.js";
 import { toggleWithRange } from "./selection-range.js";
 
@@ -47,7 +52,6 @@ import {
   DEFAULT_PAGE_SIZE,
   getByPath,
   getRowId,
-  inferRowActionKind,
   isBlank,
   joinUrl,
   normalizeColumns,
@@ -107,6 +111,9 @@ export function RunlyTable({
     [filters],
   );
   const searchable = schema.searchable !== false && blueprintColumns.length > 0;
+  const counters = useMemo(() => resolveCounters(schema, blueprintColumns), [schema, blueprintColumns]);
+  // schema.urlFilters: declared filters and search are read from and written to the URL.
+  const urlSync = schema.urlFilters === true && !adapters?.sessionId;
   const defaultPageSize = Number.isFinite(
     Number(schema?.pagination?.defaultPageSize),
   )
@@ -244,7 +251,11 @@ export function RunlyTable({
   // link (initialFilters / initialSearch) wins over them.
   const viewScope = tableKey && !adapters?.sessionId ? `${companyId ?? ""}::${tableKey}` : null;
   const hasDeepLink = Boolean(initialSearch) || Object.values(initialFilters ?? {}).some(Boolean);
-  const [restored] = useState(() => loadTableViewState(viewScope));
+  const [{ view: restored, fromUrl }] = useState(() => resolveInitialView(
+    loadTableViewState(viewScope),
+    urlSync ? readUrlView(window.location.search, filterBarFilters) : null,
+    filterBarFilters,
+  ));
   // A deep link starts from a clean search and filters: leftovers would hide the rows it points to.
   const restoredQuery = hasDeepLink ? null : restored;
   const [page, setPage] = useState(() => (!hasDeepLink && Number(restored?.page) > 1 ? Number(restored.page) : 1));
@@ -262,7 +273,7 @@ export function RunlyTable({
   // Restore only filters the user can see and clear: a saved deep-link filter
   // (e.g. ?serialNumber=) whose control is gone would silently narrow the list.
   const [filterValues, setFilterValues] = useState(() => {
-    const known = { ...clearAllPatch(filterBarFilters), ...(externalFilters ?? {}) };
+    const known = { ...clearAllPatch(filterBarFilters), ...(counters ? { [counters.param]: "" } : {}), ...(externalFilters ?? {}) };
     const kept = Object.entries(restoredQuery?.filters ?? {}).filter(([key]) => key in known);
     return { ...Object.fromEntries(kept), ...(initialFilters ?? {}) };
   });
@@ -300,6 +311,8 @@ export function RunlyTable({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reloadTick, setReloadTick] = useState(0);
+  // Counts of the last list response: undefined until it arrives, null when it has none.
+  const [listCounts, setListCounts] = useState(undefined);
   const storageKey = adapters?.sessionId ? null : `runly.renderer.${apiPath.replace(/\//g, ".")}`;
   const [view, setView] = useState(() =>
     getStoredViewMode(storageKey, schema.defaultViewMode ?? "table"),
@@ -307,9 +320,33 @@ export function RunlyTable({
   // A reload keeps the selection: it is restored once, for the rows of the first load.
   const pendingSelectionRef = useRef(Array.isArray(restored?.selectedIds) ? restored.selectedIds : null);
   const [selectedIds, setSelectedIds] = useState(() => new Set(pendingSelectionRef.current ?? []));
+  // A view opened from the URL does not overwrite the saved one until the person
+  // changes something: undefined = URL visit not recorded yet, null = saving.
+  const visitRef = useRef(fromUrl ? undefined : null);
+  const viewStateRef = useRef(null);
   useEffect(() => {
-    saveTableViewState(viewScope, { page, search, filters: filterValues, sortBy, sortDir, selectedIds: [...selectedIds] });
+    const state = { page, search, filters: filterValues, sortBy, sortDir, selectedIds: [...selectedIds] };
+    viewStateRef.current = state;
+    if (visitRef.current !== null) {
+      const json = JSON.stringify(state);
+      if (visitRef.current === undefined) visitRef.current = json;
+      if (json === visitRef.current) return;
+      visitRef.current = null;
+    }
+    saveTableViewState(viewScope, state);
   }, [viewScope, page, search, filterValues, sortBy, sortDir, selectedIds]);
+  // Using the list (opening a record) keeps the visit, so Volver returns to it.
+  const keepView = () => {
+    if (visitRef.current === null) return;
+    visitRef.current = null;
+    saveTableViewState(viewScope, viewStateRef.current);
+  };
+  useEffect(() => {
+    if (!urlSync) return;
+    const { pathname, search: current, hash } = window.location;
+    const next = writeUrlView(current, filterBarFilters, filterValues, search);
+    if (next !== current) window.history.replaceState(window.history.state, "", `${pathname}${next}${hash}`);
+  }, [urlSync, filterBarFilters, filterValues, search]);
 
   const selectedRows = useMemo(
     () => rows.filter((row, i) => selectedIds.has(getRowId(row, i))),
@@ -331,20 +368,10 @@ export function RunlyTable({
         const showAll = isAllPageSize(pageSize);
         const requestSize = showAll ? SERVER_MAX_PAGE_SIZE : pageSize;
         const fetchPage = async (pageNumber) => {
-          const params = new URLSearchParams();
+          const params = buildListParams({ search: searchable ? search : "", filters: filterValues, sortBy, sortDir });
           params.set("page", String(pageNumber));
           params.set("pageSize", String(requestSize));
-          if (searchable && !isBlank(search))
-            params.set("search", String(search).trim());
-          for (const [key, value] of Object.entries(filterValues)) {
-            if (isBlank(value)) continue;
-            params.set(key, String(value).trim());
-          }
-          if (sortBy) {
-            params.set("sortBy", sortBy);
-            params.set("sortDir", sortDir);
-          }
-          const endpoint = `${joinUrl(apiBaseUrl, apiPath)}?${params.toString()}`;
+          const endpoint = withParams(joinUrl(apiBaseUrl, apiPath), params);
           const response = await runtimeFetch(endpoint, {
             method: "GET",
             headers: buildApiHeaders(token, companyId),
@@ -379,9 +406,11 @@ export function RunlyTable({
         if (showAll) nextPagination.pageSize = PAGE_SIZE_ALL;
         setRows(nextRows);
         setPagination(nextPagination);
+        setListCounts(readCounts(payload));
       } catch (err) {
         if (controller.signal.aborted) return;
         setRows([]);
+        setListCounts((prev) => prev ?? null);
         setPagination((prev) => ({ ...prev, total: 0 }));
         setError(
           err instanceof Error
@@ -439,94 +468,10 @@ export function RunlyTable({
   const openRow = onView ?? onRowOpen;
   // Double click / Enter opens the record by default; onRowOpen only overrides it.
   const rowOpenHandler = onRowOpen ?? onView;
-  const rowMenuItems = (row) => [...baseRowMenuItems(row), ...(extraRowActions?.(row) ?? [])];
-  const baseRowMenuItems = (row) => {
-    if (rowActions.length === 0) {
-      return [
-        openRow && {
-          label: onRowOpen ? "Ver detalle" : "Ver",
-          icon: Eye,
-          onClick: () => openRow(row),
-        },
-        onEdit && {
-          label: "Editar",
-          icon: Pencil,
-          onClick: () => onEdit(row),
-        },
-        onToggleEnabled && {
-          label: row.enabled ? "Desactivar" : "Activar",
-          icon: row.enabled ? PowerOff : Power,
-          onClick: () => onToggleEnabled(row),
-        },
-        onDelete && {
-          label: deleteLabel,
-          icon: Trash2,
-          variant: "destructive",
-          onClick: () => onDelete(row),
-        },
-      ].filter(Boolean);
-    }
-
-    const deleteAllowed =
-      onDelete &&
-      (typeof canDeleteRow === "function" ? canDeleteRow(row) : true);
-    const fallbackQueue = [
-      openRow ? { kind: "view", icon: Eye, run: () => openRow(row) } : null,
-      onEdit ? { kind: "edit", icon: Pencil, run: () => onEdit(row) } : null,
-      onToggleEnabled
-        ? {
-            kind: "toggle",
-            icon: row.enabled ? PowerOff : Power,
-            run: () => onToggleEnabled(row),
-          }
-        : null,
-      deleteAllowed
-        ? {
-            kind: "delete",
-            icon: Trash2,
-            variant: "destructive",
-            run: () => onDelete(row),
-          }
-        : null,
-    ].filter(Boolean);
-    const usedKinds = new Set();
-
-    return rowActions
-      .map((action) => {
-        const label = normalizeSpanishLabel(action?.label ?? "");
-        const kind = inferRowActionKind(label);
-        let chosen = null;
-
-        if (kind === "view" && openRow)
-          chosen = fallbackQueue.find((item) => item.kind === "view");
-        else if (kind === "edit" && onEdit)
-          chosen = fallbackQueue.find((item) => item.kind === "edit");
-        else if (kind === "toggle" && onToggleEnabled)
-          chosen = fallbackQueue.find((item) => item.kind === "toggle");
-        else if (kind === "delete" && onDelete)
-          chosen = fallbackQueue.find((item) => item.kind === "delete");
-
-        if (!chosen) {
-          chosen =
-            fallbackQueue.find((item) => !usedKinds.has(item.kind)) ?? null;
-        }
-        if (!chosen) return null;
-
-        usedKinds.add(chosen.kind);
-        return {
-          label:
-            chosen.kind === "toggle"
-              ? (row.enabled ? "Desactivar" : "Activar")
-              : chosen.kind === "delete" && deleteLabel !== "Eliminar"
-                ? deleteLabel
-                : (label || "Accion"),
-          icon: chosen.icon,
-          variant: chosen.variant,
-          onClick: chosen.run,
-        };
-      })
-      .filter(Boolean);
-  };
+  const rowMenuItems = (row) => [
+    ...buildRowMenuItems(row, { rowActions, openRow, onRowOpen, onEdit, onToggleEnabled, onDelete, deleteLabel, canDeleteRow }),
+    ...(extraRowActions?.(row) ?? []),
+  ];
 
   const handleSortChange = ({ sortBy: nextField, sortDir: nextDir }) => {
     setPage(1);
@@ -578,6 +523,16 @@ export function RunlyTable({
             title="Sin resultados"
             description={`No encontramos registros para «${search.trim()}». Prueba con otra búsqueda.`}
             action={{ label: "Limpiar búsqueda", onClick: () => { setSearchInput(""); setSearch(""); } }}
+          />
+        );
+      }
+      if (filtersActiveCount > 0) {
+        return (
+          <EmptyState
+            icon={SearchX}
+            title="Sin resultados"
+            description="Ningún registro coincide con los filtros."
+            action={{ label: "Limpiar filtros", onClick: () => { setPage(1); setFilterValues({}); } }}
           />
         );
       }
@@ -826,9 +781,27 @@ export function RunlyTable({
     );
   };
 
+  const listQuery = String(buildListParams({ search: searchable ? search : "", filters: filterValues, sortBy, sortDir }));
+
   return (
     <>
       <div className="flex flex-col gap-4">
+        {counters ? (
+          <RunlyStatusCounters
+            counters={counters}
+            listCounts={listCounts}
+            query={listQuery}
+            active={String(filterValues[counters.param] ?? "")}
+            onSelect={(value) => {
+              setPage(1);
+              setFilterValues((current) => ({ ...current, [counters.param]: value }));
+            }}
+            apiBaseUrl={apiBaseUrl}
+            token={token}
+            companyId={companyId}
+            refreshKey={`${refreshSignal}:${reloadTick}`}
+          />
+        ) : null}
         <RunlyTableToolbar
           storageKey={storageKey}
           search={searchable ? searchInput : ""}
@@ -858,14 +831,28 @@ export function RunlyTable({
           totalCount={pagination.total}
           loading={loading}
           onReload={() => setReloadTick((c) => c + 1)}
+          actions={schema.export?.apiPath ? (
+            <RunlyExportMenu
+              config={schema.export}
+              query={listQuery}
+              selectedIds={selectedRows.map((row) => row.id).filter(Boolean)}
+              total={pagination.total}
+              filtered={filtersActiveCount > 0 || Boolean(search.trim())}
+              apiBaseUrl={apiBaseUrl}
+              token={token}
+              companyId={companyId}
+            />
+          ) : null}
           hiddenColumnCount={hiddenCount}
           onOpenColumnConfig={() => setColumnPanelOpen(true)}
         />
-        {view === "cards"
-          ? renderListView()
-          : view === "grid"
-            ? renderCardGridView()
-            : renderTableView()}
+        <div className="contents" onClickCapture={keepView} onKeyDownCapture={(e) => { if (e.key === "Enter") keepView(); }}>
+          {view === "cards"
+            ? renderListView()
+            : view === "grid"
+              ? renderCardGridView()
+              : renderTableView()}
+        </div>
         <TablePaginationFooter
           page={page}
           pageSize={pageSize}

@@ -971,7 +971,7 @@ export function createInventoryService({ prisma, activityBridge, withinTransacti
     return prisma.invItemFile.findMany({
       where: { itemId },
       include: { fileAsset: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, bucket: true, objectKey: true } } },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
   }
 
@@ -984,8 +984,10 @@ export function createInventoryService({ prisma, activityBridge, withinTransacti
       const include = { fileAsset: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } } };
       const previous = await tx.invItemFile.findFirst({ where: { itemId, fileAssetId }, include });
       if (previous) return previous;
-      if (await tx.invItemFile.count({ where: { itemId } }) >= 20) throw new InventoryServiceError('El equipo admite hasta 20 archivos.', 400);
-      return tx.invItemFile.create({ data: { itemId, fileAssetId, label: label ?? null }, include });
+      const count = await tx.invItemFile.count({ where: { itemId } });
+      if (count >= 20) throw new InventoryServiceError('El equipo admite hasta 20 archivos.', 400);
+      // Goes last: after a reorder, 0 would jump to the front.
+      return tx.invItemFile.create({ data: { itemId, fileAssetId, label: label ?? null, sortOrder: count }, include });
     });
   }
 

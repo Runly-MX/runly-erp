@@ -32,6 +32,7 @@ export function RunlyTableToolbar({
   onReload,
   hiddenColumnCount = 0,
   onOpenColumnConfig,
+  actions = null,
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -132,6 +133,7 @@ export function RunlyTableToolbar({
         )}
 
         <div className="ml-auto flex items-center gap-2">
+          {actions}
           <Button
             variant="ghost"
             size="sm"

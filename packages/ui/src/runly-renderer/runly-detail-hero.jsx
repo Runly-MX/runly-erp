@@ -11,6 +11,8 @@ import { buildKeyFacts, replacePathTokens } from "./detail-presentation.js";
 import { statusColor } from "./record-summary.js";
 import { STATUS_LABELS } from "./detail-values.jsx";
 import { buildApiHeaders } from "../lib/apiHeaders.js";
+import { coverTexts, orderPhotos } from "../lib/attachment-order.js";
+import { toast } from "sonner";
 
 function joinUrl(baseUrl, apiPath) {
   const base = String(baseUrl ?? "")
@@ -92,11 +94,13 @@ async function fetchRecordFiles(apiBaseUrl, token, docsPath, recordId, companyId
     if (!res.ok) return null;
     return extractArrayPayload(parseJsonSafe(await res.text())).map((item) => ({
       id: item.id ?? item.fileAssetId ?? item.file_asset_id,
-      fileAssetId: item.fileAssetId ?? item.file_asset_id,
-      originalName: item?.fileAsset?.originalName ?? item?.file_asset?.originalName ?? item?.label ?? "Imagen",
+      // A /files row is the asset itself: no association column.
+      fileAssetId: item.fileAssetId ?? item.file_asset_id ?? (item.mimeType ? item.id : undefined),
+      originalName: item?.fileAsset?.originalName ?? item?.file_asset?.originalName ?? item?.originalName ?? item?.label ?? "Imagen",
       mimeType: item?.fileAsset?.mimeType ?? item?.file_asset?.mimeType ?? item?.mimeType ?? "",
       sizeBytes: item?.fileAsset?.sizeBytes ?? item?.file_asset?.sizeBytes ?? null,
       isCover: item?.isCover === true || item?.is_cover === true,
+      sortOrder: item?.sortOrder ?? item?.sort_order ?? null,
     }));
   } catch {
     return null;
@@ -140,16 +144,6 @@ function HeroStatus({ heroModel }) {
   return <StatusPill label={option?.label ?? STATUS_LABELS[key.toLowerCase()] ?? key} color={statusColor(column, key)} />;
 }
 
-// Cover first: the declared image field, else the attachment marked as cover.
-function orderPhotos(files, imageAssetId) {
-  const images = imagesOf(files);
-  const cover = imageAssetId
-    ? (images.find((file) => file.fileAssetId === imageAssetId) ??
-      { id: imageAssetId, fileAssetId: imageAssetId, originalName: "Imagen", mimeType: "image/*" })
-    : images.find((file) => file.isCover);
-  return cover ? [cover, ...images.filter((file) => file.fileAssetId !== cover.fileAssetId)] : images;
-}
-
 // Loads the record's photos (or the user avatar) for RecordHero.
 // `renderValue` is injected by RunlyDetail so the two files share one formatter.
 export function HeroContainer({
@@ -169,6 +163,8 @@ export function HeroContainer({
   onAddPhotos = null,
   reloadKey = 0,
   onFileCount = null,
+  // The attachments config of the gallery's own list, when the person may edit.
+  coverConfig = null,
 }) {
   const { imageAssetId, imageDocsPath, avatarUserId } = heroModel;
   const recordId = data?.id ?? null;
@@ -179,25 +175,46 @@ export function HeroContainer({
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [viewer, setViewer] = useState(null);
   const requested = useRef(new Set());
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    const onChanged = () => setChanges((value) => value + 1);
+    window.addEventListener("runly:files-changed", onChanged);
+    return () => window.removeEventListener("runly:files-changed", onChanged);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const files = await fetchRecordFiles(apiBaseUrl, token, imageDocsPath, recordId, companyId);
       if (cancelled) return;
-      setLoaded({ recordId, files: orderPhotos(files, imageAssetId) });
+      setLoaded({ recordId, files: orderPhotos(imagesOf(files), imageAssetId) });
       if (files) onFileCount?.(files.length);
     })();
     return () => {
       cancelled = true;
     };
     // onFileCount is the host's setter, recreated each render: not a reason to reload.
-  }, [apiBaseUrl, token, companyId, imageDocsPath, imageAssetId, recordId, reloadKey]);
+  }, [apiBaseUrl, token, companyId, imageDocsPath, imageAssetId, recordId, reloadKey, changes]);
 
   const loading = Boolean(imageDocsPath || imageAssetId) && loaded.recordId !== recordId;
   const files = loaded.recordId === recordId ? loaded.files : [];
   const index = selected.recordId === recordId && selected.index < files.length ? selected.index : 0;
   const select = (next) => setSelected({ recordId, index: next });
+  const shownFile = files[index];
+  const shownIsCover = files.some((file) => file.isCover) ? shownFile?.isCover : shownFile?.fileAssetId === imageAssetId;
+  const texts = coverTexts(coverConfig?.coverLabel);
+  const setCover = async () => {
+    const path = replacePathTokens(coverConfig.coverPath, { id: recordId }).replace(":docId", encodeURIComponent(shownFile.id));
+    const res = await fetch(joinUrl(apiBaseUrl, path), { method: "PATCH", headers: buildApiHeaders(token, companyId) }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(parseJsonSafe(await res?.text())?.error ?? "No se pudo actualizar la portada.");
+      return;
+    }
+    setLoaded({ recordId, files: orderPhotos(files.map((file) => ({ ...file, isCover: file.id === shownFile.id })), imageAssetId) });
+    select(0);
+    // The files tab and this gallery reload from the server.
+    window.dispatchEvent(new Event("runly:files-changed"));
+  };
   // No own photo: fall back to the linked user's avatar.
   const showAvatar = !loading && files.length === 0 && Boolean(avatarUserId);
 
@@ -281,6 +298,8 @@ export function HeroContainer({
         onSelect={select}
         onOpen={setViewer}
         onAddPhotos={onAddPhotos}
+        onSetCover={coverConfig?.coverPath && shownFile && !shownFile.external && !shownIsCover ? setCover : null}
+        coverAction={texts.action}
         onImageError={(file, variant) => setUrls((prev) => ({ ...prev, [`${file.fileAssetId}:${variant}`]: null }))}
       />
     );

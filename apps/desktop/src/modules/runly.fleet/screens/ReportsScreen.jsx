@@ -151,6 +151,10 @@ export default function ReportsScreen() {
       ...base,
       schema: {
         ...base.schema,
+        urlFilters: true,
+        filters: [{ field: 'status', label: 'Estado', type: 'select', options: REPORT_STATUS_OPTIONS }],
+        counters: { field: 'status' },
+        export: { apiPath: `/fleet/reports/export?type=${reportType}`, formats: ['xlsx'] },
         emptyState: {
           icon: 'ClipboardList',
           title: 'Aún no hay reportes de este tipo',
@@ -198,6 +202,7 @@ export default function ReportsScreen() {
         onChange={handleTabChange}
       />
       <RunlyTable
+        key={reportType}
         blueprint={currentBlueprint}
         token={token}
         companyId={activeCompanyId}

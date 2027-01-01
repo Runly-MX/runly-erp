@@ -20,10 +20,10 @@ const INSURANCE_STATUS_OPTIONS = [
 ]
 
 const COVERAGE_TYPE_OPTIONS = [
-  { value: 'basic', label: 'Básica' },
-  { value: 'comprehensive', label: 'Integral' },
-  { value: 'third_party', label: 'Terceros' },
-  { value: 'other', label: 'Otro' },
+  { value: 'basic', label: 'Básica', color: '#64748b' },
+  { value: 'comprehensive', label: 'Integral', color: '#0f766e' },
+  { value: 'third_party', label: 'Terceros', color: '#2563eb' },
+  { value: 'other', label: 'Otro', color: '#64748b' },
 ]
 
 const INSURANCE_TABLE = {
@@ -35,11 +35,16 @@ const INSURANCE_TABLE = {
     apiPath: '/fleet/insurance',
     primaryField: 'policy_number',
     searchable: false,
+    urlFilters: true,
+    // Disabled policies are not listed, so they have no counter or filter.
+    filters: [{ field: 'status', label: 'Estado', type: 'select', options: INSURANCE_STATUS_OPTIONS.slice(0, 2) }],
+    counters: { field: 'status', options: INSURANCE_STATUS_OPTIONS.slice(0, 2) },
+    export: { apiPath: '/fleet/insurance/export', formats: ['xlsx'] },
     columns: [
       { field: 'vehicle_plate', label: 'Matrícula', sortable: false },
       { field: 'insurer_name', label: 'Aseguradora', sortable: true },
       { field: 'policy_number', label: 'No. Póliza', sortable: true, link: true },
-      { field: 'coverage_type', label: 'Cobertura', sortable: false, component: 'runly.fleet:CoverageTypeBadge' },
+      { field: 'coverage_type', label: 'Cobertura', sortable: false, type: 'select', options: COVERAGE_TYPE_OPTIONS },
       { field: 'start_date', label: 'Inicio vigencia', sortable: true, type: 'date', defaultVisible: false },
       { field: 'expiry_date', label: 'Fin vigencia', sortable: true, type: 'date' },
       { field: 'status', label: 'Estado', sortable: false, type: 'select', options: INSURANCE_STATUS_OPTIONS },

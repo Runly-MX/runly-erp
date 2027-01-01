@@ -495,6 +495,7 @@ export function RunlyDetail({
           onFill={onFill}
           onAddPhotos={addPhotos}
           reloadKey={reloadKey}
+          coverConfig={onFill ? (fileSections.find((section) => section.attachments?.listPath === heroModel.imageDocsPath)?.attachments ?? null) : null}
           onFileCount={(count) => setGalleryCount({ recordId: data?.id, count })}
         />
       ) : (

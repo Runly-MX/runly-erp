@@ -4,6 +4,7 @@ import { createReportSchemaEnsurer } from "./reports-schema.js";
 import { createFleetCalendarBridge } from "./fleet-calendar-bridge.js";
 import {
   normalizePagination,
+  groupedCounts,
   normalizeSearch,
   normalizeOptionalString,
   firstRow,
@@ -348,10 +349,13 @@ export function createReportsService({ prisma }) {
     pageSize,
     search,
     status,
+    ids,
+    maxPageSize,
   }) {
     const safeCompanyId = toScopedCompanyUuid(companyId);
     const safeType = normalizeType(reportType);
-    const pagination = normalizePagination({ page, pageSize });
+    const pagination = normalizePagination({ page, pageSize, maxPageSize });
+    const idList = ids?.length ? ids : null;
     const normalizedStatus = status ? normalizeStatus(status) : null;
     const normalizedSearch = normalizeSearch(search);
     const likeValue = normalizedSearch ? `%${normalizedSearch}%` : null;
@@ -375,6 +379,7 @@ export function createReportsService({ prisma }) {
            AND r.report_type = $2
            AND ($3::text IS NULL OR r.status = $3)
            AND ($4::text IS NULL OR atlas_unaccent(r.title) ILIKE atlas_unaccent($4) OR atlas_unaccent(r.folio) ILIKE atlas_unaccent($4) OR atlas_unaccent(v.plate) ILIKE atlas_unaccent($4) OR atlas_unaccent(r.workshop_name) ILIKE atlas_unaccent($4))
+           AND ($7::text[] IS NULL OR r.id::text = ANY ($7::text[]))
          ORDER BY r.created_at DESC
          LIMIT $5 OFFSET $6`,
         safeCompanyId,
@@ -383,31 +388,31 @@ export function createReportsService({ prisma }) {
         likeValue,
         pagination.pageSize,
         pagination.offset,
+        idList,
       );
       const countRows = await prisma.$queryRawUnsafe(
-        `SELECT COUNT(*)::bigint AS total
+        `SELECT r.status AS value, COUNT(*)::bigint AS count
          FROM fleet_report r
          LEFT JOIN fleet_vehicle v ON v.id = r.vehicle_id AND v.company_id = r.company_id
          WHERE r.company_id = $1
            AND r.enabled = true
            AND r.report_type = $2
-           AND ($3::text IS NULL OR r.status = $3)
-           AND ($4::text IS NULL OR atlas_unaccent(r.title) ILIKE atlas_unaccent($4) OR atlas_unaccent(r.folio) ILIKE atlas_unaccent($4) OR atlas_unaccent(v.plate) ILIKE atlas_unaccent($4) OR atlas_unaccent(r.workshop_name) ILIKE atlas_unaccent($4))`,
+           AND ($3::text IS NULL OR atlas_unaccent(r.title) ILIKE atlas_unaccent($3) OR atlas_unaccent(r.folio) ILIKE atlas_unaccent($3) OR atlas_unaccent(v.plate) ILIKE atlas_unaccent($3) OR atlas_unaccent(r.workshop_name) ILIKE atlas_unaccent($3))
+           AND ($4::text[] IS NULL OR r.id::text = ANY ($4::text[]))
+         GROUP BY r.status`,
         safeCompanyId,
         safeType,
-        normalizedStatus,
         likeValue,
+        idList,
       );
       return [dataRows, countRows];
     });
 
+    const { counts, total } = groupedCounts(totalRows, normalizedStatus);
     return {
       data: rows.map(mapRowForUi),
-      pagination: {
-        page: pagination.page,
-        pageSize: pagination.pageSize,
-        total: toCount(firstRow(totalRows)?.total),
-      },
+      counts,
+      pagination: { page: pagination.page, pageSize: pagination.pageSize, total },
     };
   }
 

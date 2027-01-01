@@ -49,7 +49,7 @@ export default function FleetSummaryScreen() {
         }
       />
 
-      <FleetHero data={data} isLoading={isLoading} onSelect={() => go("/vehicles")} />
+      <FleetHero data={data} isLoading={isLoading} onSelect={(status) => go(`/vehicles?status=${status}`)} />
       <InsightsPanel insights={data?.insights} isLoading={isLoading} />
 
       {data ? (

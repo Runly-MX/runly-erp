@@ -5,6 +5,7 @@ import { useScrollCollapse } from "../hooks/useScrollCollapse.js";
 import { Button } from "./Button.jsx";
 import { RecordShareDialog } from "./RecordShareDialog.jsx";
 import { recordShareUrl } from "../lib/record-share.js";
+import { soloMenuAction } from "../lib/record-actions.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,6 +61,7 @@ export function RecordHeader({
   const safeMenu = menu.filter((a) => !a.destructive);
   const dangerMenu = menu.filter((a) => a.destructive);
   const hasMenu = collapse.length + menu.length > 0;
+  const solo = soloMenuAction(menu);
 
   const renderMenuItem = (action, extraClass) => (
     <DropdownMenuItem
@@ -175,6 +177,19 @@ export function RecordHeader({
               {action.label}
             </Button>
           ))}
+          {solo ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={solo.disabled || solo.loading}
+              onClick={() => solo.onClick?.()}
+              className={cn("hidden sm:inline-flex", solo.destructive && "text-red-600 hover:text-red-600")}
+            >
+              {solo.icon}
+              {solo.label}
+            </Button>
+          ) : null}
           {hasMenu ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -183,7 +198,7 @@ export function RecordHeader({
                   variant="outline"
                   size="sm"
                   aria-label="Más acciones"
-                  className={cn(menu.length === 0 && "sm:hidden")}
+                  className={cn((menu.length === 0 || solo) && "sm:hidden")}
                 >
                   <MoreHorizontal className="h-4 w-4" />
                   <span className="hidden sm:inline">Más acciones</span>

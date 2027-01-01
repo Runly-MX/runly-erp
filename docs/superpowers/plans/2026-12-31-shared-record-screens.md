@@ -70,11 +70,22 @@ Verified: 2026-12-31 (ui and desktop tests; lint; web build; browser run in the 
 
 ## Phase 4 — Inventory features to shared components
 
+Verified: 2026-12-31 (ui, desktop, module-compiler, fleet, inventory, HR and files tests; lint; web build; browser run on Fleet in the test company, light, dark and 390 px)
+
+- [x] Status counters (`StatusCounters`, `schema.counters`); Inventory and Contacts use the same component.
+- [x] Export by filters or selection (`schema.export`), Fleet lists.
+- [x] Filters in the URL (`schema.urlFilters`); Fleet alerts open the filtered list.
+- [x] Cover or profile photo and photo order from the record page (Fleet vehicles and drivers, HR, Inventory). Browser run on vehicles only.
+- [x] A header menu with one action is a direct button.
+- [ ] Folder tree beside the list.
+- [ ] Customisable record view (needs an endpoint and a permission).
+- [ ] Photo drag on a touch device; cover choice on drivers, HR and Inventory in the browser.
+
 ## Phase 5 — Remaining modules, retire duplicated components
 
 ## Rollback Notes
 
-Each phase is a small set of commits; revert them. No migrations.
+Each phase is a small set of commits; revert them. Phase 4 adds `20270317000000_fleet_document_order` (new columns only); deploys must run it before the new API starts, and a code revert can leave it in place.
 
 ## Verification Gate
 

@@ -1,5 +1,6 @@
 import {
   normalizePagination,
+  groupedCounts,
   normalizeSearch,
   normalizeOptionalString,
   isTableNotFoundError,
@@ -125,9 +126,14 @@ export function createInsuranceService({ prisma }) {
     active,
     page,
     pageSize,
+    maxPageSize,
+    status,
+    ids,
   }) {
     const safeCompanyId = toScopedCompanyUuid(companyId);
-    const pagination = normalizePagination({ page, pageSize });
+    const pagination = normalizePagination({ page, pageSize, maxPageSize });
+    const statusFilter = String(status ?? "").trim() || null;
+    const idList = ids?.length ? ids : null;
 
     // Normalize vehicleId: null means "no filter"
     let safeVehicleId = null;
@@ -171,12 +177,22 @@ export function createInsuranceService({ prisma }) {
             END
           )
           AND (${safeVehicleId}::uuid IS NULL OR fip.vehicle_id = ${safeVehicleId}::uuid)
+          AND (${idList}::text[] IS NULL OR fip.id::text = ANY (${idList}::text[]))
+          AND (${statusFilter}::text IS NULL OR ${statusFilter} = CASE
+            WHEN fip.enabled = false THEN 'disabled'
+            WHEN fip.expiry_date::date < CURRENT_DATE THEN 'expired'
+            ELSE 'active'
+          END)
         ORDER BY fip.expiry_date DESC
         LIMIT ${pagination.pageSize} OFFSET ${pagination.offset}
       `;
 
       const countRows = await prisma.$queryRaw`
-        SELECT COUNT(*)::bigint AS total
+        SELECT CASE
+            WHEN fip.enabled = false THEN 'disabled'
+            WHEN fip.expiry_date::date < CURRENT_DATE THEN 'expired'
+            ELSE 'active'
+          END AS value, COUNT(*)::bigint AS count
         FROM fleet_insurance_policy fip
         WHERE fip.company_id = ${safeCompanyId}
           AND (
@@ -187,18 +203,18 @@ export function createInsuranceService({ prisma }) {
             END
           )
           AND (${safeVehicleId}::uuid IS NULL OR fip.vehicle_id = ${safeVehicleId}::uuid)
+          AND (${idList}::text[] IS NULL OR fip.id::text = ANY (${idList}::text[]))
+        GROUP BY 1
       `;
 
       return [dataRows, countRows];
     });
 
+    const { counts, total } = groupedCounts(totalRows, statusFilter);
     return {
       data: rows,
-      pagination: {
-        page: pagination.page,
-        pageSize: pagination.pageSize,
-        total: toCount(firstRow(totalRows)?.total),
-      },
+      counts,
+      pagination: { page: pagination.page, pageSize: pagination.pageSize, total },
     };
   }
 

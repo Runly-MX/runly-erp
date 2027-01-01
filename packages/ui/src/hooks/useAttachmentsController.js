@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildApiHeaders } from "../lib/apiHeaders.js";
+import { applyOrder } from "../lib/attachment-order.js";
 
 const DEFAULT_FIELDS = {
   id: "id",
@@ -926,6 +927,13 @@ export function useAttachmentsController({
       if (!canWrite || !effectiveRecordId || !config?.reorderPath) return { ok: false };
       if (!Array.isArray(orderedItems) || orderedItems.length === 0) return { ok: false };
 
+      // Shown at once; put back if the server refuses.
+      let previous = null;
+      setAssociatedItems((current) => {
+        previous = current;
+        return applyOrder(current, orderedItems);
+      });
+
       try {
         const endpointPath = replacePathTokens(config.reorderPath, { id: effectiveRecordId });
         const response = await fetch(joinUrl(apiBaseUrl, endpointPath), {
@@ -945,6 +953,7 @@ export function useAttachmentsController({
       } catch (err) {
         const message =
           err instanceof Error ? err.message : "No se pudieron reordenar los documentos.";
+        if (previous) setAssociatedItems(previous);
         setGlobalError(message);
         return { ok: false, error: message };
       }
@@ -998,6 +1007,7 @@ export function useAttachmentsController({
     removePending,
     removeAssociated,
     canManageCover,
+    canReorder: canWrite && Boolean(config?.reorderPath),
     setCover,
     reorderItems,
     openPending,

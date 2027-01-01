@@ -7,7 +7,7 @@ const MAX_THUMBS = 5;
 const TILE =
   "flex h-12 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-[hsl(var(--muted))] text-sm font-medium text-[hsl(var(--muted-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]";
 
-export function RecordGallery({ title, files, index, mainUrl, thumbUrls, loading, onSelect, onOpen, onAddPhotos = null, onImageError = null }) {
+export function RecordGallery({ title, files, index, mainUrl, thumbUrls, loading, onSelect, onOpen, onAddPhotos = null, onImageError = null, onSetCover = null, coverAction = "" }) {
   const thumbs = useRef([]);
   const total = files.length;
   const shown = files.slice(0, MAX_THUMBS);
@@ -40,6 +40,15 @@ export function RecordGallery({ title, files, index, mainUrl, thumbUrls, loading
             )}
           </button>
         )}
+        {onSetCover && !loading ? (
+          <button
+            type="button"
+            onClick={onSetCover}
+            className="absolute bottom-2 left-2 rounded-sm bg-black/70 px-2.5 py-1 text-xs font-medium text-white transition-colors duration-150 hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white pointer-coarse:py-2.5 motion-reduce:transition-none"
+          >
+            {coverAction}
+          </button>
+        ) : null}
         {total > 1 ? (
           <span className="pointer-events-none absolute bottom-2 right-2 rounded-sm bg-black/70 px-2 py-0.5 text-xs font-medium tabular-nums text-white">
             {index + 1} de {total}

@@ -2,6 +2,7 @@ import { splitSearchTerms, normalizeSearchText } from "../../lib/search-tokens.j
 import { buildVehiclePdfBuffer } from "./vehicle-pdf.js";
 import {
   normalizePagination,
+  groupedCounts,
   normalizeSearch,
   normalizeOptionalString,
   isTableNotFoundError,
@@ -205,10 +206,13 @@ export function createFleetService({ prisma, activityBridge }) {
     };
   }
 
-  async function listVehicles({ companyId, page, pageSize, status, search }) {
+  async function listVehicles({ companyId, page, pageSize, maxPageSize, status, search, insuranceStatus, driver, ids }) {
     const safeCompanyId = toScopedCompanyUuid(companyId);
-    const pagination = normalizePagination({ page, pageSize });
+    const pagination = normalizePagination({ page, pageSize, maxPageSize });
     const normalizedStatus = normalizeOptionalString(status);
+    const insurance = normalizeOptionalString(insuranceStatus);
+    const withoutDriver = driver === "none";
+    const idList = ids?.length ? ids : null;
     const normalizedSearch = normalizeSearch(search);
     const terms = splitSearchTerms(normalizedSearch);
     const likeArr = terms.length ? terms.map((t) => `%${normalizeSearchText(t)}%`) : null;
@@ -266,7 +270,7 @@ export function createFleetService({ prisma, activityBridge }) {
              AND fvd3.company_id::text = fv.company_id::text
              AND fvd3.enabled = true
              AND fa3."mime_type" ILIKE 'image/%'
-           ORDER BY fvd3.created_at ASC
+           ORDER BY fvd3.is_cover DESC, fvd3.sort_order ASC NULLS LAST, fvd3.created_at ASC
            LIMIT 1) AS cover_image_file_asset_id,
           (SELECT CASE
             WHEN COUNT(*) FILTER (WHERE fip.enabled = true AND fip.expiry_date::date >= CURRENT_DATE) > 0 THEN 'active'
@@ -291,6 +295,16 @@ export function createFleetService({ prisma, activityBridge }) {
         WHERE fv.company_id = ${safeCompanyId}
           AND fv.enabled = true
           AND (${normalizedStatus}::text IS NULL OR fv.status = ${normalizedStatus})
+          AND (${idList}::text[] IS NULL OR fv.id::text = ANY (${idList}::text[]))
+          AND (${withoutDriver}::boolean = false OR fv.driver_id IS NULL)
+          AND (${insurance}::text IS NULL OR (
+            SELECT CASE
+              WHEN COUNT(*) FILTER (WHERE fip.enabled = true AND fip.expiry_date::date >= CURRENT_DATE) > 0 THEN 'active'
+              WHEN COUNT(*) FILTER (WHERE fip.enabled = true AND fip.expiry_date::date < CURRENT_DATE) > 0 THEN 'expired'
+              ELSE 'none'
+            END
+            FROM fleet_insurance_policy fip
+            WHERE fip.vehicle_id = fv.id AND fip.company_id = fv.company_id) = ${insurance})
           AND (
             ${likeArr}::text[] IS NULL
             OR atlas_unaccent(fv.plate) ILIKE ANY (${likeArr}::text[])
@@ -333,7 +347,7 @@ export function createFleetService({ prisma, activityBridge }) {
       `;
 
       const countRows = await prisma.$queryRaw`
-        SELECT COUNT(*)::bigint AS total
+        SELECT fv.status AS value, COUNT(*)::bigint AS count
         FROM fleet_vehicle fv
         LEFT JOIN fleet_vehicle_model vm ON vm.id = fv.vehicle_model_id
         LEFT JOIN fleet_vehicle_brand vb_m ON vb_m.id = vm.brand_id
@@ -342,7 +356,16 @@ export function createFleetService({ prisma, activityBridge }) {
         LEFT JOIN fleet_driver fd ON fd.id = fv.driver_id AND fd.company_id = fv.company_id
         WHERE fv.company_id = ${safeCompanyId}
           AND fv.enabled = true
-          AND (${normalizedStatus}::text IS NULL OR fv.status = ${normalizedStatus})
+          AND (${idList}::text[] IS NULL OR fv.id::text = ANY (${idList}::text[]))
+          AND (${withoutDriver}::boolean = false OR fv.driver_id IS NULL)
+          AND (${insurance}::text IS NULL OR (
+            SELECT CASE
+              WHEN COUNT(*) FILTER (WHERE fip.enabled = true AND fip.expiry_date::date >= CURRENT_DATE) > 0 THEN 'active'
+              WHEN COUNT(*) FILTER (WHERE fip.enabled = true AND fip.expiry_date::date < CURRENT_DATE) > 0 THEN 'expired'
+              ELSE 'none'
+            END
+            FROM fleet_insurance_policy fip
+            WHERE fip.vehicle_id = fv.id AND fip.company_id = fv.company_id) = ${insurance})
           AND (
             ${likeArr}::text[] IS NULL
             OR atlas_unaccent(fv.plate) ILIKE ANY (${likeArr}::text[])
@@ -379,17 +402,16 @@ export function createFleetService({ prisma, activityBridge }) {
             ) ILIKE ANY (${likeArr}::text[])
             OR atlas_unaccent(COALESCE(fd.first_name, '') || ' ' || COALESCE(fd.last_name, '')) ILIKE ANY (${likeArr}::text[])
           )
+        GROUP BY fv.status
       `;
       return [dataRows, countRows];
     });
 
+    const { counts, total } = groupedCounts(totalRows, normalizedStatus);
     return {
       data: rows,
-      pagination: {
-        page: pagination.page,
-        pageSize: pagination.pageSize,
-        total: toCount(firstRow(totalRows)?.total),
-      },
+      counts,
+      pagination: { page: pagination.page, pageSize: pagination.pageSize, total },
     };
   }
 
@@ -444,7 +466,7 @@ export function createFleetService({ prisma, activityBridge }) {
              AND fvd3.company_id::text = fv.company_id::text
              AND fvd3.enabled = true
              AND fa3."mime_type" ILIKE 'image/%'
-           ORDER BY fvd3.created_at ASC
+           ORDER BY fvd3.is_cover DESC, fvd3.sort_order ASC NULLS LAST, fvd3.created_at ASC
            LIMIT 1) AS cover_image_file_asset_id,
           (SELECT json_build_object(
             'id', fip.id::text,
@@ -771,7 +793,7 @@ export function createFleetService({ prisma, activityBridge }) {
       () => prisma.$queryRaw`
       SELECT * FROM fleet_vehicle_document
       WHERE vehicle_id = ${safeVehicleId} AND company_id = ${safeCompanyId} AND enabled = true
-      ORDER BY created_at DESC
+      ORDER BY sort_order ASC NULLS LAST, created_at DESC
     `,
     );
     if (!docs.length) return { data: [] };
@@ -783,6 +805,8 @@ export function createFleetService({ prisma, activityBridge }) {
     return {
       data: docs.map((d) => ({
         ...d,
+        isCover: Boolean(d.is_cover),
+        sortOrder: d.sort_order ?? null,
         file_asset: assetMap[d.file_asset_id] ?? null,
       })),
     };
@@ -854,6 +878,67 @@ export function createFleetService({ prisma, activityBridge }) {
     return updated;
   }
 
+  async function setVehicleDocumentCover({ companyId, actorId, vehicleId, docId }) {
+    const safeCompanyId = toScopedCompanyUuid(companyId);
+    const safeVehicleId = normalizeRecordId(vehicleId, "Vehiculo no encontrado.");
+    const safeDocId = normalizeRecordId(docId, "Documento no encontrado.");
+    const doc = await withDbErrorMapping(() =>
+      prisma.$transaction(async (tx) => {
+        const found = firstRow(
+          await tx.$queryRaw`
+          SELECT d.* FROM fleet_vehicle_document d
+          JOIN "file_asset" fa ON fa.id::text = d.file_asset_id::text
+          WHERE d.id = ${safeDocId} AND d.vehicle_id = ${safeVehicleId} AND d.company_id = ${safeCompanyId}
+            AND d.enabled = true AND fa."mime_type" ILIKE 'image/%'
+        `,
+        );
+        if (!found) throw new FleetServiceError("Documento no encontrado.", 404);
+        await tx.$queryRaw`
+          UPDATE fleet_vehicle_document SET is_cover = (id = ${safeDocId}), updated_at = now()
+          WHERE vehicle_id = ${safeVehicleId} AND company_id = ${safeCompanyId}
+            AND (is_cover OR id = ${safeDocId})
+        `;
+        return { ...found, is_cover: true };
+      }),
+    );
+    await logAudit({
+      actorId,
+      entityType: "Vehicle",
+      entityId: safeVehicleId,
+      action: "fleet.vehicle.document.cover",
+      before: null,
+      after: doc,
+      companyId: safeCompanyId,
+    });
+    return doc;
+  }
+
+  async function reorderVehicleDocuments({ companyId, actorId, vehicleId, items }) {
+    const safeCompanyId = toScopedCompanyUuid(companyId);
+    const safeVehicleId = normalizeRecordId(vehicleId, "Vehiculo no encontrado.");
+    // One statement; a foreign id throws inside the transaction and undoes it.
+    await withDbErrorMapping(() =>
+      prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw`
+          UPDATE fleet_vehicle_document d SET sort_order = o."sortOrder", updated_at = now()
+          FROM jsonb_to_recordset(${JSON.stringify(items)}::jsonb) AS o(id uuid, "sortOrder" int)
+          WHERE d.id = o.id AND d.vehicle_id = ${safeVehicleId} AND d.company_id = ${safeCompanyId} AND d.enabled = true
+          RETURNING d.id
+        `;
+        if (rows.length !== items.length) throw new FleetServiceError("Documento no encontrado.", 404);
+      }),
+    );
+    await logAudit({
+      actorId,
+      entityType: "Vehicle",
+      entityId: safeVehicleId,
+      action: "fleet.vehicle.document.reorder",
+      after: { items },
+      companyId: safeCompanyId,
+    });
+    return { ok: true };
+  }
+
   async function generateVehiclePdf({ companyId, id }) {
     const safeCompanyId = toScopedCompanyUuid(companyId);
     const vehicle = await getVehicle({ companyId: safeCompanyId, id });
@@ -874,6 +959,8 @@ export function createFleetService({ prisma, activityBridge }) {
     listVehicleDocuments,
     addVehicleDocument,
     removeVehicleDocument,
+    setVehicleDocumentCover,
+    reorderVehicleDocuments,
     generateVehiclePdf,
   };
 }

@@ -2445,6 +2445,8 @@ model FleetVehicleDocument {
   fileAssetId  String?  @db.Uuid @map("file_asset_id")
   documentType String?  @map("document_type")
   label        String?
+  sortOrder    Int?     @map("sort_order")
+  isCover      Boolean  @default(false) @map("is_cover")
   enabled      Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -2484,6 +2486,7 @@ model FleetDriverDocument {
   fileAssetId  String?  @db.Uuid @map("file_asset_id")
   documentType String?  @map("document_type")
   label        String?
+  sortOrder    Int?     @map("sort_order")
   enabled      Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

@@ -1,4 +1,5 @@
 import { FleetServiceError } from "./fleet-service.js";
+import { groupedCounts } from "./service-helpers.js";
 
 const MODULE_KEY = "runly.fleet";
 const UUID_REGEX =
@@ -43,9 +44,18 @@ function withLicenseStatus(row) {
   return { ...row, license_status: status, license_days_to_expiry: days };
 }
 
-function normalizePagination({ page, pageSize }) {
+// SQL twin of withLicenseStatus, to filter and count by licence status.
+function licenseStatusSql(prefix) {
+  const expiry = `${prefix}license_expiry_date::date`;
+  return `CASE WHEN ${prefix}license_expiry_date IS NULL THEN 'unknown'
+    WHEN ${expiry} < CURRENT_DATE THEN 'expired'
+    WHEN ${expiry} <= CURRENT_DATE + ${LICENSE_EXPIRY_WARNING_DAYS} THEN 'expiring'
+    ELSE 'valid' END`;
+}
+
+function normalizePagination({ page, pageSize, maxPageSize = 100 }) {
   const safePage = Math.max(1, toNumber(page, 1));
-  const safePageSize = Math.min(100, Math.max(1, toNumber(pageSize, 20)));
+  const safePageSize = Math.min(maxPageSize, Math.max(1, toNumber(pageSize, 20)));
   return {
     page: safePage,
     pageSize: safePageSize,
@@ -304,11 +314,16 @@ export function createDriverService({ prisma }) {
     status,
     sortBy,
     sortDir,
+    licenseStatus,
+    ids,
+    maxPageSize,
   }) {
     const safeCompanyId = toScopedCompanyUuid(companyId);
     const rawCompanyId = ensureCompanyId(companyId);
-    const pagination = normalizePagination({ page, pageSize });
+    const pagination = normalizePagination({ page, pageSize, maxPageSize });
     const normalizedStatus = normalizeOptionalString(status);
+    const license = normalizeOptionalString(licenseStatus);
+    const idList = ids?.length ? ids : null;
     const normalizedSearch = normalizeSearch(search);
     const likeValue = normalizedSearch ? `%${normalizedSearch}%` : null;
     // sortCol from allowlist only — never raw user input
@@ -329,7 +344,7 @@ export function createDriverService({ prisma }) {
                       AND fdd.company_id::text = fd.company_id::text
                       AND fdd.enabled = true
                       AND fa."mime_type" ILIKE 'image/%'
-                    ORDER BY fdd.created_at DESC
+                    ORDER BY fdd.sort_order ASC NULLS LAST, fdd.created_at DESC
                     LIMIT 1
                   )
                 ) AS photo_asset_id_resolved,
@@ -351,6 +366,8 @@ export function createDriverService({ prisma }) {
            AND fd.enabled = true
            AND ($2::text IS NULL OR fd.status = $2)
            AND ($3::text IS NULL OR atlas_unaccent(fd.first_name) ILIKE atlas_unaccent($3) OR atlas_unaccent(fd.last_name) ILIKE atlas_unaccent($3) OR atlas_unaccent(fd.license_number) ILIKE atlas_unaccent($3) OR atlas_unaccent(fd.phone) ILIKE atlas_unaccent($3))
+           AND ($6::text IS NULL OR ${licenseStatusSql("fd.")} = $6)
+           AND ($7::text[] IS NULL OR fd.id::text = ANY ($7::text[]))
          ORDER BY ${sortCol} ${sortDirection}
          LIMIT $4 OFFSET $5`,
         safeCompanyId,
@@ -358,17 +375,22 @@ export function createDriverService({ prisma }) {
         likeValue,
         pagination.pageSize,
         pagination.offset,
+        license,
+        idList,
       );
       const countRows = await prisma.$queryRawUnsafe(
-        `SELECT COUNT(*)::bigint AS total
+        `SELECT ${licenseStatusSql("")} AS value, COUNT(*)::bigint AS count
          FROM fleet_driver
          WHERE company_id = $1
            AND enabled = true
            AND ($2::text IS NULL OR status = $2)
-           AND ($3::text IS NULL OR atlas_unaccent(first_name) ILIKE atlas_unaccent($3) OR atlas_unaccent(last_name) ILIKE atlas_unaccent($3) OR atlas_unaccent(license_number) ILIKE atlas_unaccent($3) OR atlas_unaccent(phone) ILIKE atlas_unaccent($3))`,
+           AND ($3::text IS NULL OR atlas_unaccent(first_name) ILIKE atlas_unaccent($3) OR atlas_unaccent(last_name) ILIKE atlas_unaccent($3) OR atlas_unaccent(license_number) ILIKE atlas_unaccent($3) OR atlas_unaccent(phone) ILIKE atlas_unaccent($3))
+           AND ($4::text[] IS NULL OR id::text = ANY ($4::text[]))
+         GROUP BY 1`,
         safeCompanyId,
         normalizedStatus,
         likeValue,
+        idList,
       );
       return [dataRows, countRows];
     });
@@ -376,13 +398,11 @@ export function createDriverService({ prisma }) {
       await enrichDriversWithHrData(rows, rawCompanyId)
     ).map(withLicenseStatus);
 
+    const { counts, total } = groupedCounts(totalRows, license);
     return {
       data: enrichedRows,
-      pagination: {
-        page: pagination.page,
-        pageSize: pagination.pageSize,
-        total: toCount(firstRow(totalRows)?.total),
-      },
+      counts,
+      pagination: { page: pagination.page, pageSize: pagination.pageSize, total },
     };
   }
 
@@ -412,7 +432,7 @@ export function createDriverService({ prisma }) {
                      AND fdd.company_id::text = fleet_driver.company_id::text
                      AND fdd.enabled = true
                      AND fa."mime_type" ILIKE 'image/%'
-                   ORDER BY fdd.created_at DESC
+                   ORDER BY fdd.sort_order ASC NULLS LAST, fdd.created_at DESC
                    LIMIT 1
                  )
                ) AS photo_asset_id_resolved
@@ -610,11 +630,20 @@ export function createDriverService({ prisma }) {
         WHERE driver_id::text = ${safeDriverId}::text
           AND company_id::text = ${safeCompanyId}::text
           AND enabled = true
-        ORDER BY created_at DESC
+        ORDER BY sort_order ASC NULLS LAST, created_at DESC
       `,
     );
 
     if (!docs.length) return { data: [] };
+
+    // The cover is whatever the driver's profile photo points at.
+    const driver = firstRow(
+      await prisma.$queryRaw`
+        SELECT photo_asset_id FROM fleet_driver
+        WHERE id = ${safeDriverId} AND company_id = ${safeCompanyId}
+      `,
+    );
+    const photoId = driver?.photo_asset_id ? String(driver.photo_asset_id) : null;
 
     const fileAssetIds = docs.map((d) => d.file_asset_id).filter(Boolean);
     const assets =
@@ -628,6 +657,8 @@ export function createDriverService({ prisma }) {
     return {
       data: docs.map((d) => ({
         ...d,
+        isCover: photoId !== null && String(d.file_asset_id) === photoId,
+        sortOrder: d.sort_order ?? null,
         file_asset: assetMap[d.file_asset_id] ?? null,
       })),
     };
@@ -762,6 +793,72 @@ export function createDriverService({ prisma }) {
     return updated;
   }
 
+  async function setDriverDocumentCover({ companyId, actorId, driverId, docId }) {
+    const safeCompanyId = toScopedCompanyUuid(companyId);
+    const safeDriverId = normalizeRecordId(driverId, "Chofer no encontrado.");
+    const safeDocId = normalizeRecordId(docId, "Documento no encontrado.");
+
+    const doc = await withDbErrorMapping(() =>
+      prisma.$transaction(async (tx) => {
+        const found = firstRow(
+          await tx.$queryRaw`
+          SELECT d.* FROM fleet_driver_document d
+          JOIN "file_asset" fa ON fa.id::text = d.file_asset_id::text
+          WHERE d.id = ${safeDocId}
+            AND d.driver_id::text = ${safeDriverId}::text
+            AND d.company_id::text = ${safeCompanyId}::text
+            AND d.enabled = true AND fa."mime_type" ILIKE 'image/%'
+        `,
+        );
+        if (!found) throw new FleetServiceError("Documento no encontrado.", 404);
+        await tx.$queryRaw`
+          UPDATE fleet_driver SET photo_asset_id = ${found.file_asset_id}, updated_at = now()
+          WHERE id = ${safeDriverId} AND company_id = ${safeCompanyId}
+        `;
+        return found;
+      }),
+    );
+    await logAudit({
+      companyId: safeCompanyId,
+      actorId,
+      entityType: "Driver",
+      entityId: safeDriverId,
+      action: "fleet.driver.document.cover",
+      before: null,
+      after: doc,
+    });
+    return doc;
+  }
+
+  async function reorderDriverDocuments({ companyId, actorId, driverId, items }) {
+    const safeCompanyId = toScopedCompanyUuid(companyId);
+    const safeDriverId = normalizeRecordId(driverId, "Chofer no encontrado.");
+
+    await withDbErrorMapping(() =>
+      prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw`
+          UPDATE fleet_driver_document d SET sort_order = o."sortOrder", updated_at = now()
+          FROM jsonb_to_recordset(${JSON.stringify(items)}::jsonb) AS o(id uuid, "sortOrder" int)
+          WHERE d.id = o.id
+            AND d.driver_id::text = ${safeDriverId}::text
+            AND d.company_id::text = ${safeCompanyId}::text
+            AND d.enabled = true
+          RETURNING d.id
+        `;
+        if (rows.length !== items.length) throw new FleetServiceError("Documento no encontrado.", 404);
+      }),
+    );
+    await logAudit({
+      companyId: safeCompanyId,
+      actorId,
+      entityType: "Driver",
+      entityId: safeDriverId,
+      action: "fleet.driver.document.reorder",
+      after: { items },
+    });
+    return { ok: true };
+  }
+
   return {
     listDrivers,
     getDriver,
@@ -772,5 +869,7 @@ export function createDriverService({ prisma }) {
     listDriverVehicles,
     addDriverDocument,
     removeDriverDocument,
+    setDriverDocumentCover,
+    reorderDriverDocuments,
   };
 }

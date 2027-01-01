@@ -67,7 +67,7 @@ export function buildInsights(d) {
       id: "insurance-expired", severity: "critical", icon: "ShieldAlert",
       title: plural(d.insurance.expired, "póliza vencida", "pólizas vencidas"),
       detail: "Esas unidades circulan sin cobertura vigente.",
-      href: "/app/m/runly.fleet/insurance",
+      href: "/app/m/runly.fleet/vehicles?insurance_status=expired",
     });
   }
   if (d.insurance.expiringSoon) {
@@ -83,7 +83,7 @@ export function buildInsights(d) {
       id: "insurance-none", severity: "warning", icon: "ShieldOff",
       title: plural(d.insurance.uncovered, "vehículo sin póliza", "vehículos sin póliza"),
       detail: "Registra una póliza para incluirlos en el seguimiento de vencimientos.",
-      href: "/app/m/runly.fleet/vehicles",
+      href: "/app/m/runly.fleet/vehicles?insurance_status=none",
     });
   }
   if (d.licenses.expired) {
@@ -91,7 +91,7 @@ export function buildInsights(d) {
       id: "license-expired", severity: "critical", icon: "IdCard",
       title: plural(d.licenses.expired, "licencia vencida", "licencias vencidas"),
       detail: d.licenses.upcoming.filter((l) => l.daysLeft < 0).slice(0, 3).map((l) => l.name).join(", "),
-      href: "/app/m/runly.fleet/drivers",
+      href: "/app/m/runly.fleet/drivers?status=active&license_status=expired",
     });
   }
   if (d.licenses.expiringSoon) {
@@ -99,7 +99,7 @@ export function buildInsights(d) {
       id: "license-soon", severity: "warning", icon: "IdCard",
       title: `${plural(d.licenses.expiringSoon, "licencia vence", "licencias vencen")} en ${SOON_DAYS} días`,
       detail: d.licenses.upcoming.filter((l) => l.daysLeft >= 0).slice(0, 3).map((l) => `${l.name} (${l.daysLeft} d)`).join(", "),
-      href: "/app/m/runly.fleet/drivers",
+      href: "/app/m/runly.fleet/drivers?status=active&license_status=expiring",
     });
   }
   if (d.assignment.vehiclesWithoutDriver) {
@@ -107,7 +107,7 @@ export function buildInsights(d) {
       id: "no-driver", severity: "info", icon: "UserX",
       title: plural(d.assignment.vehiclesWithoutDriver, "vehículo activo sin chofer", "vehículos activos sin chofer"),
       detail: "Asigna un chofer desde la ficha del vehículo.",
-      href: "/app/m/runly.fleet/vehicles",
+      href: "/app/m/runly.fleet/vehicles?status=active&driver=none",
     });
   }
   if (d.totals.maintenance) {
@@ -115,7 +115,7 @@ export function buildInsights(d) {
       id: "in-shop", severity: "info", icon: "Wrench",
       title: `${plural(d.totals.maintenance, "unidad", "unidades")} en mantenimiento ahora`,
       detail: "Cuando regresen, cambia su estado a activo para que cuenten como disponibles.",
-      href: "/app/m/runly.fleet/vehicles",
+      href: "/app/m/runly.fleet/vehicles?status=maintenance",
     });
   }
   if (!out.length) {

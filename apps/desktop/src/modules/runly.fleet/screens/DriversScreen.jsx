@@ -35,6 +35,13 @@ const DRIVER_TABLE = {
     apiPath: '/fleet/drivers',
     primaryField: 'full_name',
     searchable: true,
+    urlFilters: true,
+    filters: [
+      { field: 'status', label: 'Estado', type: 'select', options: DRIVER_STATUS_OPTIONS },
+      { field: 'license_status', label: 'Licencia', type: 'select', options: LICENSE_STATUS_OPTIONS },
+    ],
+    counters: { field: 'license_status', options: LICENSE_STATUS_OPTIONS },
+    export: { apiPath: '/fleet/drivers/export', formats: ['xlsx'] },
     searchPlaceholder: 'Buscar chofer...',
     alerts: [
       { field: 'license_status', equals: 'expired', label: 'Licencia vencida', tone: 'bad' },
@@ -126,6 +133,9 @@ export const DRIVER_FORM = {
           listPath: '/fleet/drivers/:id/documents',
           addPath: '/fleet/drivers/:id/documents',
           removePath: '/fleet/drivers/:id/documents/:docId',
+          coverPath: '/fleet/drivers/:id/documents/:docId/cover',
+          reorderPath: '/fleet/drivers/:id/documents/reorder',
+          coverLabel: 'Foto de perfil',
           upload: { endpoint: '/files/upload', moduleKey: 'runly.fleet', entityType: 'FleetDriver' },
           signedUrl: { endpointTemplate: '/files/:fileId/signed-url' },
           fields: {
@@ -200,6 +210,9 @@ const DRIVER_DETAIL = {
           listPath: '/fleet/drivers/:id/documents',
           addPath: '/fleet/drivers/:id/documents',
           removePath: '/fleet/drivers/:id/documents/:docId',
+          coverPath: '/fleet/drivers/:id/documents/:docId/cover',
+          reorderPath: '/fleet/drivers/:id/documents/reorder',
+          coverLabel: 'Foto de perfil',
           upload: { endpoint: '/files/upload', moduleKey: 'runly.fleet', entityType: 'FleetDriver' },
           fields: {
             associationId: 'id', fileAssetId: 'file_asset_id', documentType: 'document_type',

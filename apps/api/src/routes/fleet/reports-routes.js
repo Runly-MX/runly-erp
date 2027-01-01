@@ -9,6 +9,7 @@ import { FleetServiceError } from "./fleet-service.js";
 import { createReportsService } from "./reports-service.js";
 import { buildReportExcelBuffer } from "./fleet-export-service.js";
 import { resolveCompanyName } from "../../services/pdf-branding-service.js";
+import { readExportIds, MAX_EXPORT_ROWS } from "./export-request.js";
 
 const REPORT_TYPES = ["maintenance", "service", "repair", "other"];
 const reportEnabledSchema = z.object({ enabled: z.boolean() });
@@ -68,7 +69,8 @@ export function createReportsRouter({
   const service = createReportsService({ prisma });
   const moduleKey = moduleContext?.moduleKey ?? "runly.fleet";
 
-  app.get(
+  app.on(
+    ["GET", "POST"],
     "/fleet/reports/export",
     requirePermission("fleet.reports.read"),
     async (c) => {
@@ -77,14 +79,19 @@ export function createReportsRouter({
         const reportType = String(c.req.query("type") ?? "maintenance")
           .trim()
           .toLowerCase();
+        const ids = await readExportIds(c);
         const [result, companyName] = await Promise.all([
           service.listReports({
+            search: c.req.query("search"),
+            status: c.req.query("status"),
+            ids,
+            maxPageSize: MAX_EXPORT_ROWS,
             companyId,
             reportType: REPORT_TYPES.includes(reportType)
               ? reportType
               : undefined,
             page: 1,
-            pageSize: 5000,
+            pageSize: MAX_EXPORT_ROWS,
           }),
           resolveCompanyName({ prisma, companyId }),
         ]);
