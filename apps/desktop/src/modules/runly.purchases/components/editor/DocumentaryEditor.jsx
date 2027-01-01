@@ -90,7 +90,7 @@ export function DocumentaryEditor({ kind, meta, can, caps, inventoryIds = [], so
 
   return (
     <div className="min-h-dvh space-y-5 p-4 pb-24 md:p-6 md:pb-24">
-      <PageHeader eyebrow={`${meta.singular} · Control documental`} title={kind === 'orders' ? 'Registrar orden de compra' : 'Registrar factura'} onBack={leave}
+      <PageHeader context="Control documental" title={kind === 'orders' ? 'Registrar orden de compra' : 'Registrar factura'} onBack={leave}
         description="Solo el folio o un nombre es obligatorio. Lo demás es opcional y se puede completar después." />
 
       <form onSubmit={(e) => { e.preventDefault(); submit() }} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">

@@ -58,6 +58,16 @@ Includes corner radii and button shapes from the approved proposal, and the floa
 
 Gaps found in phase 2: gap above the page header; floating chat button covers content; HR/Users/Roles list titles are not links yet; large solid badges and nested boxes inside module components.
 
+Verified: 2026-12-31 (ui and desktop tests; lint; web build; browser run in the test company at 1680, 1440 and 390 px)
+
+- [x] Split view in Fleet and every page-mode `RunlyCrudView` screen with record links.
+- [x] One-line page header, no gap under the top bar, `context` for useful labels.
+- [x] Buttons and toolbar controls `rounded-md` / `rounded-sm`; POS and Home keep their shapes.
+- [x] Chat bubble docked in the footer on desktop.
+- [x] HR, Users and Roles list titles are links.
+- [ ] Split view in the Inventory, HR and Users detail screens (they wrap `RecordSplitView` themselves).
+- [ ] Large solid badges and nested boxes inside module components.
+
 ## Phase 4 — Inventory features to shared components
 
 ## Phase 5 — Remaining modules, retire duplicated components

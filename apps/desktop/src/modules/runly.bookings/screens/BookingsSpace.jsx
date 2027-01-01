@@ -77,7 +77,7 @@ export default function BookingsSpace() {
     <PageShell>
       <BackButton onClick={() => navigate(bookingsPath('/spaces'))} label="Mis sistemas" />
       <PageHeader
-        eyebrow={`Reservaciones · ${ROLE[role] ?? ''}`}
+        context={ROLE[role]}
         title={s.name}
         description={`${MODE[s.mode]} · ${s.timezone}${s.enabled ? '' : ' · Desactivado'}`}
         actions={(

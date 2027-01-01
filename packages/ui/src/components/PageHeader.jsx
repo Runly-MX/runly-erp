@@ -2,6 +2,8 @@ import { ArrowLeft } from "lucide-react";
 import { cn } from "../lib/utils.js";
 import { PageHeaderCollapsing } from "./PageHeaderCollapsing.jsx";
 
+// context           what this screen belongs to when the breadcrumb does not
+//                   say it (event, course, role); drawn before the description.
 // collapseOnScroll  shrinks into one thin row (back, title, actions) while
 //                   the content scrolls; full header again at the top.
 //                   Default: on for detail/form screens (headers with
@@ -14,7 +16,8 @@ import { PageHeaderCollapsing } from "./PageHeaderCollapsing.jsx";
 export function PageHeader({
   eyebrow,
   title,
-  description,
+  description: descriptionProp,
+  context = null,
   actions,
   compact,
   onBack,
@@ -25,11 +28,17 @@ export function PageHeader({
   sticky,
   collapsed,
 }) {
+  const description = context ? (
+    <>
+      <span className="mr-2 font-medium text-[hsl(var(--foreground))]">{context}</span>
+      {descriptionProp}
+    </>
+  ) : descriptionProp;
   const autoCollapse = collapseOnScroll === undefined && Boolean(onBack);
   if (collapseOnScroll || autoCollapse) {
     return (
       <PageHeaderCollapsing
-        eyebrow={eyebrow} title={title} description={description} actions={actions} compact={compact}
+        title={title} description={description} actions={actions} compact={compact}
         onBack={onBack} backLabel={backLabel} loading={loading} sticky={sticky ?? autoCollapse} collapsed={collapsed} className={className}
       />
     );
@@ -49,6 +58,7 @@ export function PageHeader({
   if (compact) {
     return (
       <div
+        data-page-header=""
         className={cn(
           "flex items-center justify-between gap-4 pb-4",
           className,
@@ -56,9 +66,9 @@ export function PageHeader({
       >
         <div className="min-w-0">
           {backButton}
-          {eyebrow && (
+          {(context || eyebrow) && (
             <p className="text-xs text-[hsl(var(--muted-foreground))] mb-0.5 truncate">
-              {eyebrow}
+              {context || eyebrow}
             </p>
           )}
           {loading ? (
@@ -78,36 +88,33 @@ export function PageHeader({
     );
   }
 
+  // `eyebrow` is not drawn here: it names the module, which the breadcrumb already does.
   return (
     <div
+      data-page-header=""
       className={cn(
-        "flex flex-col gap-4 pb-6 sm:flex-row sm:items-start sm:justify-between",
+        "flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between",
         className,
       )}
     >
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 flex-1">
         {backButton}
-        {eyebrow && (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[hsl(var(--muted-foreground))]">
-            {eyebrow}
-          </p>
-        )}
         {loading ? (
-          <div className="space-y-1.5">
-            <div className="h-7 w-44 rounded-lg bg-[hsl(var(--muted))] animate-pulse" />
-            <div className="h-4 w-56 rounded bg-[hsl(var(--muted))] animate-pulse opacity-70" />
-          </div>
+          <div className="h-7 w-44 rounded-md bg-[hsl(var(--muted))] animate-pulse" />
         ) : (
-          <>
-            <h1 className="text-2xl font-bold tracking-tight text-[hsl(var(--foreground))]">
+          <div className="flex min-w-0 flex-col gap-x-3 sm:flex-row sm:items-baseline">
+            <h1 className="min-w-0 text-xl font-bold tracking-tight text-[hsl(var(--foreground))] sm:max-w-[60%] sm:shrink-0 sm:truncate">
               {title}
             </h1>
             {description && (
-              <p className="max-w-2xl text-sm text-[hsl(var(--muted-foreground))] leading-relaxed">
+              <p
+                className="min-w-0 text-sm text-[hsl(var(--muted-foreground))] sm:truncate"
+                title={typeof description === "string" ? description : undefined}
+              >
                 {description}
               </p>
             )}
-          </>
+          </div>
         )}
       </div>
       {actions && (

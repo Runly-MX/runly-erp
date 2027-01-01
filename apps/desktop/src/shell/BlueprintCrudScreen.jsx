@@ -323,9 +323,9 @@ export function BlueprintCrudScreen() {
   const goToRecordPath = useCrudNavigate();
 
   const handleNavigate = useCallback(
-    ({ mode, recordId }) => {
+    ({ mode, recordId, replace = false }) => {
       // A sheet sits over its list: no history entry, so Back never reopens a closed one.
-      goToRecordPath(navigationTarget({ moduleKey, routeInfo, mode, recordId, isSheetMode }), { replace: isSheetMode });
+      goToRecordPath(navigationTarget({ moduleKey, routeInfo, mode, recordId, isSheetMode }), { replace: replace || isSheetMode });
     },
     [
       goToRecordPath,
@@ -565,7 +565,7 @@ export function BlueprintCrudScreen() {
       {/* List-mode header: only shown for the main listing view, not form/detail/edit.
           RunlyCrudView renders its own compact header for create/detail/edit modes. */}
       {usesCrudLayout && routeInfo.initialMode === "list" && (
-        <div className="p-4 md:p-6 pb-0 space-y-4">
+        <div className="px-4 md:px-6 space-y-4">
           <PageHeader
             eyebrow={moduleName || undefined}
             title={pageTitle}

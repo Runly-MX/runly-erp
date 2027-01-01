@@ -56,7 +56,7 @@ export default function PurchasesDashboard() {
 
   return (
     <div className="min-h-dvh space-y-5 p-4 pb-24 md:p-6 md:pb-24">
-      <PageHeader eyebrow={caps.documentary ? 'Compras · Control documental' : presetName ? `Compras · flujo ${presetName.toLowerCase()}` : 'Compras'} title="Inicio"
+      <PageHeader context={caps.documentary ? 'Control documental' : presetName ? `Flujo ${presetName.toLowerCase()}` : null} title="Inicio"
         description={caps.documentary ? 'Órdenes y facturas registradas como referencias, y los inventarios que amparan.' : 'Lo que espera a tu rol, cómo va el proceso y lo último que se movió.'}
         actions={<NewPurchaseButton />} />
 

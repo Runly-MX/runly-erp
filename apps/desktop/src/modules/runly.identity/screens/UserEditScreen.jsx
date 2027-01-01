@@ -151,7 +151,7 @@ export default function UserEditScreen() {
       <PageHeader
         onBack={() => navigate("/app/m/runly.identity/identity/users")}
         backLabel="Usuarios"
-        eyebrow="Editar usuario"
+        context={user?.displayName ? "Editar usuario" : null}
         title={user?.displayName || "Editar usuario"}
         actions={
           <Button variant="outline" onClick={() => navigate(`/app/m/runly.identity/identity/users/${userId}`)}>

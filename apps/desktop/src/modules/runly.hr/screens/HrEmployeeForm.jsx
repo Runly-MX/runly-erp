@@ -78,7 +78,7 @@ export default function HrEmployeeForm({ employeeId }) {
       <PageHeader
         onBack={() => navigate(isEdit ? `/app/m/runly.hr/hr/employees/${employeeId}` : '/app/m/runly.hr/hr/employees')}
         backLabel={isEdit ? 'Colaborador' : 'Colaboradores'}
-        eyebrow={isEdit ? 'Editar colaborador' : 'Recursos Humanos'}
+        context={isEdit ? 'Editar colaborador' : null}
         title={isEdit ? (fullName || 'Editar colaborador') : 'Nuevo colaborador'}
         description={isEdit ? undefined : 'Completa la información del colaborador'}
       />

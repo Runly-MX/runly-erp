@@ -48,6 +48,8 @@
   --radius-xl: 0.875rem;
   --radius-2xl: 1.5rem;
   --radius-3xl: 1.5rem;
+  --button-radius: var(--radius-xl);
+  --button-radius-sm: var(--radius-lg);
 
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));

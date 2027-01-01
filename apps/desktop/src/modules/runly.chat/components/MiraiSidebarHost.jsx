@@ -181,7 +181,7 @@ export function MiraiSidebarHost() {
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }}
           style={tabStyle}
           className={[
-            "group fixed z-40 touch-none select-none justify-start gap-0 overflow-hidden bg-[hsl(var(--background))]/90 px-3 text-[hsl(var(--muted-foreground))] shadow-md backdrop-blur hover:gap-2 hover:bg-[hsl(var(--muted))] hover:px-4 hover:text-[hsl(var(--foreground))] hover:shadow-lg",
+            "group fixed z-40 touch-none select-none justify-start gap-0 overflow-hidden bg-[hsl(var(--background))]/90 px-1 text-[hsl(var(--muted-foreground))] shadow-md backdrop-blur hover:gap-2 hover:bg-[hsl(var(--muted))] hover:px-4 hover:text-[hsl(var(--foreground))] hover:shadow-lg",
             tab.drag
               ? "cursor-grabbing rounded-full shadow-xl"
               : [

@@ -17,3 +17,5 @@ export { shouldUsePageMode, normalizeToFilterBarFilters, normalizeToFilterMenuSp
 export { CostsSummaryPanel } from "./CostsSummaryPanel.jsx";
 export { fetchSignedUrl, fetchUserAvatarSignedUrl } from "./runly-detail-hero.jsx";
 export { DynamicFieldsSection } from "./DynamicFieldsSection.jsx";
+export { RecordSplitView } from "./RecordSplitView.jsx";
+export { RecordListPane } from "./RecordListPane.jsx";

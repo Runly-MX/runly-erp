@@ -145,7 +145,7 @@ export default function LmsPlayer() {
           compact
           onBack={back}
           backLabel={preview && canManageCourses ? 'Volver al editor' : 'Curso'}
-          eyebrow={freePreview ? 'Vista previa gratuita' : preview ? 'Vista previa' : 'Aprendizaje'}
+          context={freePreview ? 'Vista previa gratuita' : preview ? 'Vista previa' : null}
           title={data.course?.title ?? 'Curso'}
           className="shrink-0 border-[hsl(var(--border))] px-4 pt-3 pb-3 sm:px-6"
           actions={(

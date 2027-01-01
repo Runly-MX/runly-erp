@@ -230,6 +230,7 @@ export default function HrScreen() {
         }
       />
       <RunlyTable
+        rowHref={(row) => `/app/m/runly.hr/hr/employees/${row.id}`}
         {...buildHrEmployeesTableProps({
           blueprint: HR_EMPLOYEES_BLUEPRINT,
           token,

@@ -217,6 +217,7 @@ export default function UsersScreen() {
           token={token}
           companyId={activeCompanyId}
           apiBaseUrl={API_BASE_URL}
+          rowHref={(row) => `/app/m/runly.identity/identity/users/${row.id}`}
           onView={(row) => navigate(`/app/m/runly.identity/identity/users/${row.id}`)}
           onEdit={
             canUpdateUsers

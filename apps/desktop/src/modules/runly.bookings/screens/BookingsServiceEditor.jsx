@@ -99,7 +99,7 @@ function ServiceEditorForm({ space, service, resources, linkedIds, canManageCata
         onSubmit={submit}
         onBack={() => leave(back)}
         backLabel="Servicios"
-        eyebrow={`Reservaciones · ${space.name}`}
+        context={space.name}
         title={service ? `Editar ${service.name}` : 'Nuevo servicio'}
         description="Lo que tus clientes pueden reservar, cuánto dura y quién lo atiende."
         aside={<ServiceSummary form={form} chosen={chosen} missing={missing} timezone={space.timezone} />}

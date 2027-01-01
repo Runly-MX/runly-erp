@@ -8,7 +8,6 @@ const EASE = "duration-200 ease-out motion-reduce:transition-none";
 // title, actions) once the content scrolls past a small threshold, and grows
 // back at the top. See PageHeader.jsx for the props.
 export function PageHeaderCollapsing({
-  eyebrow,
   title,
   description,
   actions,
@@ -24,7 +23,7 @@ export function PageHeaderCollapsing({
   const scroll = useScrollCollapse({ enabled: !external, reserve: sticky });
   const collapsed = external ? controlled : scroll.collapsed;
 
-  // Eyebrow and description fade and collapse to nothing (inert so their
+  // The description fades and collapse to nothing (inert so their
   // controls leave the tab order while hidden).
   const fold = (extra) =>
     cn(
@@ -36,24 +35,25 @@ export function PageHeaderCollapsing({
 
   return (
     <>
-      {external ? null : <div ref={scroll.sentinelRef} aria-hidden="true" className="pointer-events-none" />}
+      {external ? null : <div ref={scroll.sentinelRef} aria-hidden="true" className="pointer-events-none my-0!" />}
       <header
         ref={scroll.targetRef}
+        data-page-header=""
         data-collapsed={collapsed ? "" : undefined}
         className={cn(
           "flex gap-x-4 gap-y-3 border-b border-transparent bg-[hsl(var(--background))]/95 backdrop-blur",
           "transition-[padding,box-shadow,border-color]",
           EASE,
           sticky && "sticky top-0 z-20",
-          compact ? "pb-4" : "pb-6",
+          "pb-4",
           collapsed
             ? "flex-row items-center justify-between"
-            : cn("flex-col", compact ? "sm:flex-row sm:items-center sm:justify-between" : "sm:flex-row sm:items-start sm:justify-between"),
+            : "flex-col sm:flex-row sm:items-center sm:justify-between",
           className,
           collapsed && "py-2 shadow-sm border-[hsl(var(--border))]",
         )}
       >
-        <div className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-x-3", collapsed ? "gap-y-0" : "gap-y-1")}>
+        <div className={cn("flex min-w-0 flex-1 flex-wrap gap-x-3", collapsed || compact ? "items-center" : "items-baseline", collapsed ? "gap-y-0" : "gap-y-1")}>
           {onBack ? (
             <div className={collapsed ? "shrink-0" : "basis-full"}>
               <button
@@ -66,18 +66,6 @@ export function PageHeaderCollapsing({
               </button>
             </div>
           ) : null}
-          {eyebrow ? (
-            <div className={fold()} inert={collapsed}>
-              <p
-                className={cn(
-                  "truncate text-[hsl(var(--muted-foreground))]",
-                  compact ? "text-xs" : "text-[11px] font-semibold uppercase tracking-[0.2em]",
-                )}
-              >
-                {eyebrow}
-              </p>
-            </div>
-          ) : null}
           {loading ? (
             <div className={cn("rounded-lg bg-[hsl(var(--muted))] animate-pulse", collapsed ? "h-5 w-32" : "h-7 w-44")} />
           ) : (
@@ -87,15 +75,15 @@ export function PageHeaderCollapsing({
                 EASE,
                 collapsed
                   ? "flex-1 basis-0 truncate text-base font-semibold"
-                  : cn("basis-full", compact ? "truncate text-xl font-semibold" : "text-2xl font-bold"),
+                  : cn("text-xl", compact ? "basis-full truncate font-semibold" : "basis-full font-bold sm:max-w-[60%] sm:basis-auto sm:truncate"),
               )}
             >
               {title}
             </h1>
           )}
           {description && !loading ? (
-            <div className={fold("text-sm leading-relaxed text-[hsl(var(--muted-foreground))]")} inert={collapsed}>
-              <div className="max-w-2xl">{description}</div>
+            <div className={fold(cn("text-sm leading-relaxed text-[hsl(var(--muted-foreground))]", !compact && "sm:basis-0 sm:flex-1"))} inert={collapsed}>
+              <div className={compact ? "max-w-2xl" : "sm:truncate"} title={typeof description === "string" ? description : undefined}>{description}</div>
             </div>
           ) : null}
         </div>

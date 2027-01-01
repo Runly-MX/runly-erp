@@ -87,7 +87,7 @@ export default function LmsCandidateRecord() {
   return (
     <PageShell>
       <PageHeader
-        onBack={back} backLabel="Resultados" eyebrow={record.assessment.title} title={record.participant.name}
+        onBack={back} backLabel="Resultados" context={record.assessment.title} title={record.participant.name}
         description={(
           <span className="inline-flex flex-wrap items-center gap-2">
             <Badge variant={status.variant}>{status.label}</Badge>

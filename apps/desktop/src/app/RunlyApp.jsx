@@ -351,7 +351,8 @@ export function RunlyApp() {
             </div>
             {showFooter && (
               <BrandFooter
-                className="hidden lg:flex"
+                // Room for the docked chat bubble at the right end.
+                className="hidden lg:flex [@media(pointer:fine)]:pr-[4.5rem]"
                 editionName={RUNLY_EDITION_NAME}
                 tip={helpTip}
                 activeModuleKey={activeModule?.key ?? moduleKeyFromPath}
@@ -414,7 +415,7 @@ export function RunlyApp() {
         <MiraiGameHost />
         <ChatQuickActionsHost />
         {/* Floating widgets never cover the POS counter, kitchen or tables. */}
-        {!isPos && <FloatingChatHub />}
+        {!isPos && <FloatingChatHub hasFooter={showFooter} />}
         {!isPos && <QuickNotesWidget />}
         {!isPos && <CornerMenu />}
       </div>

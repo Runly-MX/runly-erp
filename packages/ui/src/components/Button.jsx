@@ -5,7 +5,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "../lib/utils.js";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-(--button-radius,var(--radius-md)) text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -32,10 +32,10 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-10 sm:h-9 px-4 py-2",
-        sm: "h-7 rounded-lg px-3 text-xs",
-        lg: "h-11 rounded-xl px-6 text-base",
+        sm: "h-7 rounded-(--button-radius-sm,var(--radius-sm)) px-3 text-xs",
+        lg: "h-11 px-6 text-base",
         icon: "h-11 w-11 sm:h-9 sm:w-9",
-        "icon-sm": "h-7 w-7 rounded-lg",
+        "icon-sm": "h-7 w-7",
       },
     },
     compoundVariants: [

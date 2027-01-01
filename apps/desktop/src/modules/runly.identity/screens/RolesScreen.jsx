@@ -92,6 +92,7 @@ export default function RolesScreen() {
           companyId={activeCompanyId}
           apiBaseUrl={API_BASE_URL}
           suppressToolbarCreate
+          recordHref={(id) => `/app/m/runly.identity/identity/roles/${id}`}
           refreshSignal={refreshSignal}
           onNavigate={({ recordId }) => {
             if (recordId) navigate(`/app/m/runly.identity/identity/roles/${recordId}`);

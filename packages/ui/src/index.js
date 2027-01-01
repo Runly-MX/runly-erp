@@ -389,6 +389,8 @@ export {
   RunlyForm,
   RunlyDetail,
   RunlyCrudView,
+  RecordSplitView,
+  RecordListPane,
   RunlyCardView,
   RunlyDashboard,
   RunlyPage,

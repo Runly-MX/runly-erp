@@ -107,9 +107,10 @@ export function RecordHeader({
 
   return (
     <>
-    {collapseOnScroll && sticky ? <div ref={scroll.sentinelRef} aria-hidden="true" className="pointer-events-none" /> : null}
+    {collapseOnScroll && sticky ? <div ref={scroll.sentinelRef} aria-hidden="true" className="pointer-events-none my-0!" /> : null}
     <header
       ref={scroll.targetRef}
+      data-record-header=""
       data-collapsed={collapsed ? "" : undefined}
       className={cn(
         "border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/90 backdrop-blur",

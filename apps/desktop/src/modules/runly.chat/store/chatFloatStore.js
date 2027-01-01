@@ -46,8 +46,9 @@ export const useChatFloatStore = create(
     }),
     {
       name: "runly-chat-float",
-      version: 1,
-      migrate: (state) => ({ edge: state.edge, yPx: state.yPx, hidden: state.hidden }),
+      version: 2,
+      // v2: saved heights are dropped once so the smaller bubble starts in its new default place.
+      migrate: (state, version) => ({ edge: state.edge, yPx: version < 2 ? null : state.yPx, hidden: state.hidden }),
       partialize: (s) => ({ edge: s.edge, yPx: s.yPx, hidden: s.hidden }),
     },
   ),

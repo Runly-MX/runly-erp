@@ -44,7 +44,7 @@ function TriggerButton({ count, onClick, className, ...props }) {
       onClick={onClick}
       aria-label={`Filtros${count > 0 ? ` (${count} activos)` : ''}`}
       className={cn(
-        'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors md:h-9',
+        'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-(--button-radius,var(--radius-md)) border px-3 text-sm font-medium transition-colors md:h-9',
         count > 0
           ? 'border-(--brand-primary) bg-(--brand-soft) text-[hsl(var(--foreground))]'
           : 'border-[hsl(var(--border))] bg-card text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]',

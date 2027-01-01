@@ -694,6 +694,8 @@ For the visual identity rules (glass tiers, radius/z-index scales, brand-token u
 | `RunlyCrudView` `detailExtras(record)` | Returns the `extras` for the record page: `{ summary, activity, related }`, passed to `RunlyDetail`. |
 | `RunlyDetail` `onFill` and `extras` | `onFill` opens the edit form and enables the "Sin llenar" buttons, the alert edit actions and adding files. `extras` is `{ summary, activity, related }`. |
 | `RecordHeader` `titleOnScroll` | Prop for the title shown in the sticky record header. |
+| `RecordSplitView` + `RecordListPane` | List of records beside the open one when the content area is at least 1180 px wide. `RunlyCrudView` (page mode with `recordHref`) uses them by itself; `splitView={false}` opts out. Shares the saved search, filters and sort of `RunlyTable`. |
+| `PageHeader` `context` | What the screen belongs to when the breadcrumb does not say it (event, course, role). `eyebrow` is no longer drawn in the default and collapsing layouts. |
 | `DocumentsPanel` | Documents list panel |
 | `ImageViewer` | Image lightbox |
 | `ThemedEmojiPicker` | Emoji picker themed with Runly tokens (native emojis, compact grid of ~9 per row at 300px, no preview). Props: `onEmojiClick(emojiData)` (`emojiData.emoji` is the character), `width`, `height`, `className`, `style`, `dark` (force a theme; defaults to following the app). Scrolls correctly inside a `Popover` opened from a `Dialog`/`Sheet`. Use it instead of importing `emoji-picker-react` directly (the library is lazy-loaded on first render). |

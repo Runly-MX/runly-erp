@@ -28,55 +28,11 @@ import {
   resolveFormMode,
 } from "./renderer-adapters.js";
 import { buildApiHeaders } from "../lib/apiHeaders.js";
+import { getApiPath, isActionVisible, joinUrl, replacePathTokens, resolveIdFromRow } from "./crud-view-utils.js";
+import { RecordSplitView } from "./RecordSplitView.jsx";
+import { RecordListPane } from "./RecordListPane.jsx";
 
 const MODES = new Set(["list", "create", "detail", "edit"]);
-
-function joinUrl(baseUrl, apiPath) {
-  const base = String(baseUrl ?? "")
-    .trim()
-    .replace(/\/+$/, "");
-  const path = String(apiPath ?? "").trim();
-  if (!path.startsWith("/")) return `${base}/${path}`;
-  return `${base}${path}`;
-}
-
-function getApiPath(blueprint) {
-  const schema = blueprint?.schema ?? {};
-  return typeof schema.apiPath === "string" ? schema.apiPath.trim() : "";
-}
-
-function resolveIdFromRow(row) {
-  if (!row || typeof row !== "object") return null;
-  return row.id ?? row.recordId ?? row.uuid ?? row.ID ?? null;
-}
-
-
-function replacePathTokens(pathTemplate, tokenMap) {
-  let path = String(pathTemplate ?? "");
-  for (const [key, value] of Object.entries(tokenMap ?? {})) {
-    const safeValue = encodeURIComponent(String(value ?? ""));
-    path = path.replace(new RegExp(`:${key}\\b`, "g"), safeValue);
-  }
-  return path;
-}
-
-function isActionVisible(action, record) {
-  const rule = action?.visibleWhen;
-  if (!rule || !record || typeof record !== "object") return true;
-  const fieldName = String(rule.field ?? "").trim();
-  if (!fieldName) return true;
-  const value = record[fieldName];
-  if (Object.prototype.hasOwnProperty.call(rule, "equals")) {
-    return value === rule.equals;
-  }
-  if (Object.prototype.hasOwnProperty.call(rule, "notEquals")) {
-    return value !== rule.notEquals;
-  }
-  if (Array.isArray(rule.in)) {
-    return rule.in.includes(value);
-  }
-  return true;
-}
 
 export const RunlyCrudView = forwardRef(function RunlyCrudView({
   tableBlueprint,
@@ -118,6 +74,8 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
   shareContent = null,
   // (record) => { summary, activity, related } nodes for the record tabs.
   detailExtras = null,
+  // Wide screens show the list beside the record (needs recordHref and an onNavigate that follows the URL).
+  splitView = true,
 }, ref) {
   const runtimeFetch = useRuntimeFetch();
   const tableApiPath = getApiPath(tableBlueprint);
@@ -183,9 +141,12 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
     onNavigateRef.current?.({ mode, recordId: activeRecordId ?? null });
   }, [activeRecordId, mode]);
 
+  // Only the latest read wins when records are switched quickly.
+  const fetchSeqRef = useRef(0);
   const fetchRecord = useCallback(
     async (nextRecordId, { silent = false } = {}) => {
       if (!tableApiPath || !nextRecordId) return;
+      const seq = ++fetchSeqRef.current;
       if (!silent) setLoadingRecord(true);
       setRecordError("");
       try {
@@ -206,17 +167,18 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
           throw new Error(message);
         }
         const payload = await response.json();
+        if (seq !== fetchSeqRef.current) return;
         setRecordData(payload?.data ?? null);
       } catch (err) {
         // A failed background refresh keeps what is on screen.
-        if (!silent) {
+        if (!silent && seq === fetchSeqRef.current) {
           setRecordData(null);
           setRecordError(
             err instanceof Error ? err.message : "No se pudo cargar el registro.",
           );
         }
       } finally {
-        if (!silent) setLoadingRecord(false);
+        if (seq === fetchSeqRef.current) setLoadingRecord(false);
       }
     },
     [runtimeFetch, apiBaseUrl, tableApiPath, token, companyId],
@@ -525,7 +487,26 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
             </>
           )}
 
-          {mode === "detail" && currentDetailBlueprint && (() => {
+          {mode === "detail" && currentDetailBlueprint && (
+            <RecordSplitView
+              enabled={splitView && recordHeader && Boolean(recordHref) && Boolean(onNavigate)}
+              storageKey={module?.key ?? tableApiPath.split("/")[1] ?? "records"}
+              pane={(onHide) => (
+                <RecordListPane
+                  blueprint={tableWithSelects}
+                  token={token}
+                  companyId={companyId}
+                  apiBaseUrl={apiBaseUrl}
+                  activeId={activeRecordId}
+                  recordHref={recordHref}
+                  // Replace: Back returns to the list, not to the previous record.
+                  onSelect={(id) => onNavigateRef.current?.({ mode: "detail", recordId: id, replace: true })}
+                  onHide={onHide}
+                  refreshSignal={refreshSignal + externalRefreshSignal}
+                />
+              )}
+            >
+            {(showListAction) => {
             const heroEnabled = Boolean(currentDetailBlueprint?.schema?.hero);
             const detailActions = (
               <DetailActionBar
@@ -566,6 +547,7 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
               (recordData ? resolveRowLabel(recordData) : null)
                 ?? (currentDetailBlueprint?.schema?.title ?? currentDetailBlueprint?.title ?? "Detalle");
             const recordActions = [
+              ...(showListAction ? [showListAction] : []),
               ...(currentFormBlueprint
                 ? [{ key: "edit", label: "Editar", variant: "default", onClick: () => setMode("edit") }]
                 : []),
@@ -643,7 +625,9 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                   ))}
               </>
             );
-          })()}
+            }}
+            </RecordSplitView>
+          )}
 
           {mode === "edit" && currentFormBlueprint && (
             <>

@@ -26,7 +26,7 @@ export function useCrudNavigate() {
 
 export function useCrudRoute(basePath) {
   const go = useCrudNavigate()
-  const handleNavigate = useCallback(({ mode, recordId }) => go(crudPath(basePath, mode, recordId)), [basePath, go])
+  const handleNavigate = useCallback(({ mode, recordId, replace }) => go(crudPath(basePath, mode, recordId), { replace }), [basePath, go])
   const recordHref = useCallback((id) => `${basePath}/${id}`, [basePath])
   return { handleNavigate, recordHref }
 }

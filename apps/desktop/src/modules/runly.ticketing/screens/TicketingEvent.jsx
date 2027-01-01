@@ -63,7 +63,7 @@ function EventScreen({ eventId }) {
     <PageShell>
       <BackButton onClick={() => navigate(ticketingPath('/events'))} label="Mis eventos" />
       <PageHeader
-        eyebrow={`Boletos · ${ROLE[e.role] ?? ''}`}
+        context={ROLE[e.role]}
         title={e.title}
         description={[e.venue, e.timezone?.replaceAll('_', ' ')].filter(Boolean).join(' · ')}
         actions={(

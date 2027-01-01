@@ -60,7 +60,7 @@ function OrderScreen({ event, order, onBack }) {
   return (
     <PageShell>
       <BackButton onClick={onBack} label="Órdenes" />
-      <PageHeader eyebrow={`Boletos · ${event.title}`} title={`Orden ${order.reference}`} description={session ? formatDateTime(session.startsAt, tz) : undefined}
+      <PageHeader context={event.title} title={`Orden ${order.reference}`} description={session ? formatDateTime(session.startsAt, tz) : undefined}
         actions={<OrderStatus status={order.status} size="md" />} />
 
       {pending ? <PendingPayment order={order} event={event} canCharge={canCharge} canAct={canAct} onCharge={() => navigate(`/app/m/runly.pos/pos/caja?boletos=${order.id}`)} onIssued={setCredentials} /> : null}

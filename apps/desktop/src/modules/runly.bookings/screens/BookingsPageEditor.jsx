@@ -67,7 +67,7 @@ function PageEditorForm({ space, page, services }) {
         onSubmit={submit}
         onBack={() => leave(back)}
         backLabel="Reservas online"
-        eyebrow={`Reservaciones · ${space.name}`}
+        context={space.name}
         title={page ? `Editar ${page.title}` : 'Nueva página pública'}
         description="Lo que verán tus clientes al reservar. Si cambias las políticas, deberán aceptarlas de nuevo."
         aside={<PagePreview form={form} services={active} spacePublished={Boolean(space.published)} />}

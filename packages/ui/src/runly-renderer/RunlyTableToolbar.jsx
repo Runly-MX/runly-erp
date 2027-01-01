@@ -80,7 +80,7 @@ export function RunlyTableToolbar({
           <Button
             variant="outline"
             size="sm"
-            className="relative h-9 gap-1.5 px-3 text-xs"
+            className="relative h-9 gap-1.5 rounded-(--button-radius-sm,var(--radius-md)) px-3 text-xs"
             onClick={onOpenColumnConfig}
             title="Configurar columnas"
           >
@@ -135,7 +135,7 @@ export function RunlyTableToolbar({
           <Button
             variant="ghost"
             size="sm"
-            className="h-9 w-9 p-0"
+            className="h-9 w-9 rounded-(--button-radius-sm,var(--radius-md)) p-0"
             onClick={onReload}
             title="Recargar"
           >

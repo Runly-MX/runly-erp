@@ -163,7 +163,7 @@ export default function LmsAssessmentActivityEditor() {
   return (
     <PageShell>
       <PageHeader
-        onBack={leave} backLabel="Evaluación" eyebrow={assessment.title}
+        onBack={leave} backLabel="Evaluación" context={assessment.title}
         title={form.title.trim() || activity.title}
         description={(
           <span className="inline-flex flex-wrap items-center gap-2">

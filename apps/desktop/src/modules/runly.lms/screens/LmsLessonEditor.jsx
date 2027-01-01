@@ -127,7 +127,7 @@ export default function LmsLessonEditor() {
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[hsl(var(--background))]">
         <PageHeader
           collapseOnScroll collapsed={headerScroll.collapsed}
-          compact onBack={back} backLabel="Curso" eyebrow={course?.title ?? 'Curso'}
+          compact onBack={back} backLabel="Curso" context={course?.title}
           title={form.title.trim() || (isNew ? 'Nueva lección' : lesson?.title ?? 'Lección')}
           description={(
             <span className="inline-flex flex-wrap items-center gap-2">

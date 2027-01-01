@@ -244,7 +244,7 @@ export default function ContactFormScreen() {
         collapsed={headerScroll.collapsed}
         onBack={() => navigate(LIST_PATH)}
         backLabel="Contactos"
-        eyebrow={isEdit ? "Editar contacto" : "Runly Contacts"}
+        context={isEdit ? "Editar contacto" : null}
         title={isEdit ? contact?.name ?? "Editar contacto" : "Nuevo contacto"}
         actions={
           isEdit ? (
