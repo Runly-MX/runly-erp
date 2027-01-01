@@ -314,3 +314,66 @@ export const updateInsurancePolicySchema = z.object({
   message: 'La fecha de vencimiento debe ser igual o posterior al inicio de vigencia.',
   path: ['expiry_date'],
 })
+
+// ── Bitácora ────────────────────────────────────────────────────────────────
+
+const LOG_MAX_KM = 5_000_000
+const odometerSchema = z.number().int('El odómetro va en kilómetros enteros.').min(0).max(LOG_MAX_KM)
+const logText = (max) => z.string().trim().max(max).nullish().transform((v) => v || null)
+const logMoment = z.string().datetime({ offset: true }).refine(
+  (v) => new Date(v).getTime() <= Date.now() + 5 * 60_000,
+  { message: 'La fecha no puede estar en el futuro.' },
+)
+const logBase = {
+  vehicle_id: z.string().uuid(),
+  occurred_at: logMoment,
+  odometer_km: odometerSchema,
+  notes: logText(2000),
+}
+
+// The kind decides which columns an entry may carry; the rest are dropped.
+export const logEntrySchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...logBase,
+    kind: z.literal('fuel'),
+    driver_id: z.string().uuid().nullish(),
+    liters: z.number().positive().max(5000),
+    total_cost: z.number().min(0).max(10_000_000).nullish(),
+    full_tank: z.boolean().default(true),
+    missed_previous: z.boolean().default(false),
+    station: logText(160),
+    receipt_file_asset_id: z.string().uuid().nullish(),
+  }),
+  z.object({
+    ...logBase,
+    kind: z.literal('trip'),
+    driver_id: z.string().uuid(),
+    destination: logText(300),
+    ended_at: logMoment.nullish(),
+    end_odometer_km: odometerSchema.nullish(),
+  }),
+  z.object({ ...logBase, kind: z.literal('reading') }),
+]).superRefine((v, ctx) => {
+  if (v.kind !== 'trip') return
+  if ((v.ended_at == null) !== (v.end_odometer_km == null)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['end_odometer_km'], message: 'Indica la fecha y el odómetro de llegada.' })
+    return
+  }
+  if (v.ended_at && new Date(v.ended_at) < new Date(v.occurred_at)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ended_at'], message: 'La llegada no puede ser antes de la salida.' })
+  }
+  if (v.end_odometer_km != null && v.end_odometer_km < v.odometer_km) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['end_odometer_km'], message: 'El odómetro de llegada no puede ser menor que el de salida.' })
+  }
+})
+
+export const finishTripSchema = z.object({ ended_at: logMoment, end_odometer_km: odometerSchema, notes: logText(2000) })
+
+export const logQuerySchema = z.object({
+  from: isoDateSchema,
+  to: isoDateSchema,
+  vehicle_id: z.string().uuid().optional(),
+  driver_id: z.string().uuid().optional(),
+  kind: z.enum(['fuel', 'trip', 'reading']).optional(),
+}).refine((v) => v.from <= v.to, { message: 'El periodo termina antes de empezar.' })
+  .refine((v) => new Date(v.to) - new Date(v.from) <= 731 * 86_400_000, { message: 'El periodo puede ser de hasta dos años.' })

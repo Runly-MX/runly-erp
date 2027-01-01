@@ -1,10 +1,13 @@
 // Aggregates for the Flota landing page: status mix, insurance and licence
 // expirations, upcoming maintenance, spend and a ranked list of rule-based
 // insights ("alertas inteligentes"). Pure reads, scoped to one company.
+import { createFleetLogService } from "./log-service.js";
+import { fuelStretches } from "./log-stats.js";
 import { isTableNotFoundError } from "./service-helpers.js";
 
 const SOON_DAYS = 30;
 const SERVICE_SOON_DAYS = 14;
+const SERVICE_SOON_KM = 500;
 const RECURRENT_FAILURES = 3;
 const MONEY_ANOMALY_FACTOR = 1.5;
 const MONEY_ANOMALY_MIN = 2000;
@@ -43,6 +46,23 @@ export function buildInsights(d) {
       title: `${plural(soon.length, "mantenimiento próximo", "mantenimientos próximos")} (${SERVICE_SOON_DAYS} días)`,
       detail: soon.slice(0, 3).map((m) => `${m.plate} en ${m.daysLeft} d`).join(", "),
       href: vehicleHref(soon[0].vehicleId),
+    });
+  }
+  const kmDue = d.serviceKmDue ?? [];
+  if (kmDue.length) {
+    out.push({
+      id: "service-km", severity: kmDue.some((m) => m.kmLeft < 0) ? "critical" : "warning", icon: "Gauge",
+      title: plural(kmDue.length, "servicio pendiente por kilometraje", "servicios pendientes por kilometraje"),
+      detail: kmDue.slice(0, 3).map((m) => (m.kmLeft < 0 ? `${m.plate} (pasado por ${money(-m.kmLeft)} km)` : `${m.plate} (faltan ${money(m.kmLeft)} km)`)).join(", "),
+      href: vehicleHref(kmDue[0].vehicleId),
+    });
+  }
+  for (const v of d.highConsumption ?? []) {
+    out.push({
+      id: `consumption-${v.vehicleId}`, severity: "warning", icon: "Fuel",
+      title: `${v.plate} consume más de lo normal`,
+      detail: `Su última medición fue de ${v.kmPerLiter.toFixed(1)} km/L y suele dar ${v.usualKmPerLiter.toFixed(1)}. Revisa el motor, las llantas o el ticket.`,
+      href: vehicleHref(v.vehicleId),
     });
   }
   for (const v of d.recurrentFailures) {
@@ -130,6 +150,37 @@ export function buildInsights(d) {
 }
 
 export function createFleetDashboardService({ prisma }) {
+  // From the logbook: services whose next odometer is near or past, and units
+  // whose latest measured consumption is well below their own average.
+  async function logbookAlerts(companyId) {
+    const [odometers, services, fuel] = await Promise.all([
+      createFleetLogService({ prisma }).currentOdometers(companyId),
+      prisma.$queryRaw`
+        SELECT DISTINCT ON (r.vehicle_id) r.vehicle_id::text AS "vehicleId", fv.plate, r.next_service_odometer AS "nextKm"
+        FROM fleet_report r
+        JOIN fleet_vehicle fv ON fv.id = r.vehicle_id AND fv.company_id = r.company_id AND fv.enabled = true AND fv.status <> 'retired'
+        WHERE r.company_id = ${companyId}::uuid AND r.enabled = true AND r.next_service_odometer IS NOT NULL
+        ORDER BY r.vehicle_id, r.report_date DESC, r.created_at DESC`,
+      prisma.$queryRaw`
+        SELECT e.id::text, e.vehicle_id::text, fv.plate, e.occurred_at, e.odometer_km, e.liters::float8 AS liters, e.full_tank, e.missed_previous
+        FROM fleet_log_entry e
+        JOIN fleet_vehicle fv ON fv.id = e.vehicle_id AND fv.company_id = e.company_id AND fv.enabled = true AND fv.status <> 'retired'
+        WHERE e.company_id = ${companyId}::uuid AND e.enabled AND e.kind = 'fuel' AND e.occurred_at >= now() - interval '12 months'`,
+    ]);
+    const kmOf = new Map(odometers.map((o) => [o.vehicle_id, o.odometer_km]));
+    return {
+      serviceKmDue: services
+        .filter((r) => kmOf.has(r.vehicleId))
+        .map((r) => ({ ...r, kmLeft: r.nextKm - kmOf.get(r.vehicleId) }))
+        .filter((r) => r.kmLeft <= SERVICE_SOON_KM)
+        .sort((a, b) => a.kmLeft - b.kmLeft),
+      highConsumption: [...Map.groupBy(fuel, (e) => e.vehicle_id)]
+        .map(([vehicleId, loads]) => ({ vehicleId, plate: loads[0].plate, ...fuelStretches(loads).at(-1) }))
+        .filter((v) => v.high)
+        .slice(0, 3),
+    };
+  }
+
   async function getDashboard({ companyId, months = 12 }) {
     const span = Math.min(24, Math.max(3, Number(months) || 12));
 
@@ -239,6 +290,8 @@ export function createFleetDashboardService({ prisma }) {
         FROM fleet_report WHERE company_id = ${companyId}::uuid AND enabled = true`, [{ drafts: 0, openRepairs: 0 }]),
     ]);
 
+    const logbook = await safe(logbookAlerts(companyId), { serviceKmDue: [], highConsumption: [] });
+
     const byStatus = Object.fromEntries(statusRows.map((r) => [r.status, r.count]));
     const vehiclesTotal = statusRows.reduce((sum, r) => sum + r.count, 0);
     const insuranceExpired = insuranceRows.filter((p) => p.daysLeft < 0).length;
@@ -280,6 +333,7 @@ export function createFleetDashboardService({ prisma }) {
       },
       maintenanceDue: dueRows,
       recurrentFailures: failureRows,
+      ...logbook,
       topCostVehicles: topCostRows,
       costTrend: { recent: trendRows[0]?.recent ?? 0, baseline: trendRows[0]?.baseline ?? 0 },
     };

@@ -10,6 +10,7 @@ import DriverAssignedVehicleCell from "../modules/runly.fleet/components/DriverA
 import VehicleImageCell from "../modules/runly.fleet/components/VehicleImageCell.jsx";
 import InsuranceBadgeCell from "../modules/runly.fleet/components/InsuranceBadgeCell.jsx";
 import FleetVehicleHistorySection from "../modules/runly.fleet/components/FleetVehicleHistorySection.jsx";
+import VehicleLogSection from "../modules/runly.fleet/components/VehicleLogSection.jsx";
 
 import LeadStatusBadge from "../modules/runly.growth/components/LeadStatusBadge.jsx";
 import LeadPriorityBadge from "../modules/runly.growth/components/LeadPriorityBadge.jsx";
@@ -76,6 +77,7 @@ componentRegistry.register(
   "runly.fleet:HistorySection",
   FleetVehicleHistorySection,
 );
+componentRegistry.register("runly.fleet:VehicleLogSection", VehicleLogSection);
 
 componentRegistry.register("runly.growth:LeadStatusBadge", LeadStatusBadge);
 componentRegistry.register("runly.growth:LeadPriorityBadge", LeadPriorityBadge);

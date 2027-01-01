@@ -40,3 +40,12 @@ test("cost spike needs both a baseline and a material amount", () => {
   d.costTrend = { recent: 9000, baseline: 3000 };
   assert.ok(buildInsights(d).some((i) => i.id === "cost-spike"));
 });
+
+test("the logbook adds services by kilometres and high consumption", () => {
+  const d = base();
+  d.serviceKmDue = [{ vehicleId: "a", plate: "AAA", kmLeft: -120 }];
+  d.highConsumption = [{ vehicleId: "b", plate: "BBB", kmPerLiter: 6.2, usualKmPerLiter: 9 }];
+  const out = buildInsights(d);
+  assert.deepEqual([out[0].id, out[0].severity], ["service-km", "critical"]);
+  assert.ok(out.some((i) => i.id === "consumption-b"));
+});

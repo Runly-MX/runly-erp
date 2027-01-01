@@ -1,12 +1,12 @@
 import { useNavigate } from "react-router-dom";
 import { Skeleton, cn } from "@runly/ui";
 import {
-  CalendarClock, ChevronRight, CircleCheck, IdCard, ShieldAlert, ShieldCheck, ShieldOff,
+  CalendarClock, ChevronRight, CircleCheck, Fuel, Gauge, IdCard, ShieldAlert, ShieldCheck, ShieldOff,
   Sparkles, TrendingUp, TriangleAlert, UserX, Wrench,
 } from "lucide-react";
 import { Panel } from "../../../runly.inventory/components/dashboard/dashboard-theme.jsx";
 
-const ICONS = { Wrench, CalendarClock, TriangleAlert, TrendingUp, ShieldAlert, ShieldCheck, ShieldOff, IdCard, UserX, CircleCheck };
+const ICONS = { Fuel, Gauge, Wrench, CalendarClock, TriangleAlert, TrendingUp, ShieldAlert, ShieldCheck, ShieldOff, IdCard, UserX, CircleCheck };
 
 const SEVERITY = {
   critical: { label: "Urgente", dot: "bg-red-500", chip: "bg-red-500/12 text-red-600 dark:text-red-400", icon: "text-red-500" },

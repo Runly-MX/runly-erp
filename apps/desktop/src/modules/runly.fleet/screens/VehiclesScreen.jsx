@@ -12,6 +12,7 @@ import { useMiraiRecordContext } from "../../runly.chat/lib/miraiPageContext";
 import { FLEET_VEHICLE_MODEL_FORM_BLUEPRINT, FLEET_CATALOG_INLINE_BLUEPRINTS } from "./CatalogsScreen.jsx";
 import { DRIVER_QUICK_FORM_BLUEPRINT } from "./DriversScreen.jsx";
 import { useFleetLive } from "../hooks/useFleetLive.js";
+import { useLogPermissions } from "../hooks/useFleetLog.js";
 import { useCrudRoute } from '../../../hooks/useCrudRoute.js'
 import { useRecordViewDesign } from '../../../hooks/useRecordViewDesign.jsx'
 import { RecordTasks } from '../../../components/RecordTasks.jsx'
@@ -618,6 +619,16 @@ const VEHICLE_DETAIL = {
         },
       },
       {
+        id: "logbook",
+        type: "component",
+        label: "Bitácora",
+        icon: "Route",
+        column: "full",
+        tab: "logbook",
+        bare: true,
+        component: "runly.fleet:VehicleLogSection",
+      },
+      {
         id: "history",
         type: "component",
         label: "Actividad",
@@ -644,6 +655,11 @@ const VEHICLE_DETAIL = {
       { label: "Desactivar", permission: "fleet.vehicles.delete" },
     ],
   },
+};
+
+const VEHICLE_DETAIL_WITHOUT_LOG = {
+  ...VEHICLE_DETAIL,
+  schema: { ...VEHICLE_DETAIL.schema, sections: VEHICLE_DETAIL.schema.sections.filter((s) => s.id !== "logbook") },
 };
 
 function parseModeAndId(wildcard) {
@@ -686,7 +702,8 @@ export default function VehiclesScreen() {
   });
 
   const { handleNavigate, recordHref } = useCrudRoute(BASE_PATH);
-  const design = useRecordViewDesign(initialMode === 'detail' ? VEHICLE_DETAIL.key : null, VEHICLE_DETAIL);
+  const { read: canReadLog } = useLogPermissions();
+  const design = useRecordViewDesign(initialMode === 'detail' ? VEHICLE_DETAIL.key : null, canReadLog ? VEHICLE_DETAIL : VEHICLE_DETAIL_WITHOUT_LOG);
 
   return (
     <div className="p-4 md:p-6 space-y-6 min-h-dvh">

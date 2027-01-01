@@ -2841,6 +2841,26 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
         request(`/fleet/reports/${encodeURIComponent(id)}`, {
           headers: withAuthHeaders(token),
         }),
+      log: {
+        list: (params, token) =>
+          request(`/fleet/log${toQueryString(params)}`, { headers: withAuthHeaders(token) }),
+        summary: (params, token) =>
+          request(`/fleet/log/summary${toQueryString(params)}`, { headers: withAuthHeaders(token) }),
+        options: (token) =>
+          request("/fleet/log/options", { headers: withAuthHeaders(token) }),
+        get: (id, token) =>
+          request(`/fleet/log/${encodeURIComponent(id)}`, { headers: withAuthHeaders(token) }),
+        create: (data, token) =>
+          request("/fleet/log", { method: "POST", headers: withAuthHeaders(token), body: JSON.stringify(data) }),
+        update: (id, data, token) =>
+          request(`/fleet/log/${encodeURIComponent(id)}`, { method: "PATCH", headers: withAuthHeaders(token), body: JSON.stringify(data) }),
+        finish: (id, data, token) =>
+          request(`/fleet/log/${encodeURIComponent(id)}/finish`, { method: "POST", headers: withAuthHeaders(token), body: JSON.stringify(data) }),
+        remove: (id, token) =>
+          request(`/fleet/log/${encodeURIComponent(id)}`, { method: "DELETE", headers: withAuthHeaders(token) }),
+        export: (params, token) =>
+          requestBlob(`/fleet/log/export${toQueryString(params)}`, { headers: withAuthHeaders(token) }),
+      },
     },
     purchases: (() => {
       // kind: cases | requests | quotes | orders | receipts | invoices

@@ -12,6 +12,7 @@ import { createCatalogsRouter } from "./catalogs-routes.js";
 import { createReportsRouter } from "./reports-routes.js";
 import { createInsuranceRouter } from "./insurance-routes.js";
 import { createFleetDashboardRouter } from "./dashboard-routes.js";
+import { createFleetLogRouter } from "./log-routes.js";
 import { buildVehiclesExcelBuffer } from "./fleet-export-service.js";
 import { resolveCompanyName } from "../../services/pdf-branding-service.js";
 import { readExportIds, MAX_EXPORT_ROWS } from "./export-request.js";
@@ -481,6 +482,7 @@ export default function createFleetRouter({
     createInsuranceRouter({ prisma, requirePermission, moduleContext }),
   );
   app.route("", createFleetDashboardRouter({ prisma, requirePermission }));
+  app.route("", createFleetLogRouter({ prisma, requirePermission }));
 
   return app;
 }

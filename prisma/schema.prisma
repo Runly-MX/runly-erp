@@ -2574,6 +2574,33 @@ model FleetReportDocument {
   @@map("fleet_report_document")
 }
 
+model FleetLogEntry {
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  companyId           String    @db.Uuid @map("company_id")
+  vehicleId           String    @db.Uuid @map("vehicle_id")
+  driverId            String?   @db.Uuid @map("driver_id")
+  kind                String
+  occurredAt          DateTime  @db.Timestamptz(6) @map("occurred_at")
+  odometerKm          Int       @map("odometer_km")
+  endedAt             DateTime? @db.Timestamptz(6) @map("ended_at")
+  endOdometerKm       Int?      @map("end_odometer_km")
+  destination         String?
+  liters              Decimal?  @db.Decimal(10, 3)
+  fullTank            Boolean   @default(true) @map("full_tank")
+  missedPrevious      Boolean   @default(false) @map("missed_previous")
+  totalCost           Decimal?  @db.Decimal(12, 2) @map("total_cost")
+  station             String?
+  receiptFileAssetId  String?   @db.Uuid @map("receipt_file_asset_id")
+  notes               String?
+  createdByProfileId  String?   @db.Uuid @map("created_by_profile_id")
+  enabled             Boolean   @default(true)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+
+  @@index([companyId, occurredAt(sort: Desc)])
+  @@index([vehicleId, occurredAt(sort: Desc)])
+  @@map("fleet_log_entry")
+}
 model FleetInsurancePolicy {
   id               String    @id @default(uuid(7)) @db.Uuid
   companyId        String    @db.Uuid @map("company_id")

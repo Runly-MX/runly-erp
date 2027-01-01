@@ -727,6 +727,31 @@ export const PERMISSION_CATALOG = {
     order: 63,
   },
 
+  "fleet.log.read": {
+    displayNameEs: "Ver la bitácora de vehículos",
+    descriptionEs: "Permite ver odómetros, cargas de combustible y viajes, y descargar sus reportes.",
+    groupKey: "fleet",
+    order: 64,
+  },
+  "fleet.log.create": {
+    displayNameEs: "Registrar en la bitácora",
+    descriptionEs: "Permite registrar cargas, dar salida y recibir vehículos.",
+    groupKey: "fleet",
+    order: 65,
+  },
+  "fleet.log.update": {
+    displayNameEs: "Corregir la bitácora",
+    descriptionEs: "Permite corregir registros de la bitácora.",
+    groupKey: "fleet",
+    order: 66,
+  },
+  "fleet.log.delete": {
+    displayNameEs: "Eliminar registros de la bitácora",
+    descriptionEs: "Permite eliminar registros de la bitácora.",
+    groupKey: "fleet",
+    order: 67,
+  },
+
   "hr.access": {
     displayNameEs: "Acceder a recursos humanos",
     descriptionEs: "Permite entrar al módulo de recursos humanos.",

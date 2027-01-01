@@ -249,6 +249,11 @@
         "text": "Tipos, marcas y modelos reutilizables al dar de alta."
       },
       {
+        "icon": "Route",
+        "title": "Bitácora de uso y combustible",
+        "text": "Quién usó cada vehículo, cuánto recorrió y cuánto consumió."
+      },
+      {
         "icon": "Wrench",
         "title": "Reportes de mantenimiento",
         "text": "Servicio, reparación y otros eventos por vehículo."

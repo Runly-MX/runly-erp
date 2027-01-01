@@ -6,6 +6,7 @@ Runly Flota administra los vehículos de tu compañía: quien los maneja, sus se
 
 - **Resumen**: la pantalla de inicio. Muestra el estado de la flota, alertas inteligentes (mantenimientos vencidos o próximos, fallas recurrentes, gasto que sube, pólizas y licencias por vencer), el gasto mensual y los próximos vencimientos. Se actualiza sola cuando alguien más hace cambios.
 - **Vehículos**: el catálogo de vehículos de la empresa.
+- **Bitácora**: quién usó cada vehículo, su odómetro, las cargas de combustible y su rendimiento, con reportes en PDF y Excel.
 - **Seguros**: pólizas de seguro asociadas a cada vehículo.
 - **Reportes**: mantenimiento, servicio, reparación u otros eventos registrados por vehículo.
 - **Choferes**: personas asignadas a manejar los vehículos, con su licencia.

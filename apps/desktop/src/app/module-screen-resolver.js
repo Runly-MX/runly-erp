@@ -99,6 +99,7 @@ export function resolveScreen(screenMap, requestedModuleKey, subPath, blueprintS
   }
   if (moduleKey === "runly.fleet") {
     if (subPath === "/" || subPath === "/summary") return screenMap["runly.fleet:/summary"] ?? null;
+    if (subPath === "/logbook") return screenMap["runly.fleet:/logbook"] ?? null;
     if (subPath === "/vehicles" || subPath === "/vehicles/new") return screenMap["runly.fleet:/vehicles"] ?? null;
     if (subPath.startsWith("/vehicles/")) return screenMap["runly.fleet:/vehicles/:id"] ?? null;
     if (subPath === "/drivers" || subPath === "/drivers/new") return screenMap["runly.fleet:/drivers"] ?? null;

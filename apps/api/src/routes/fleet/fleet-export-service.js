@@ -13,7 +13,7 @@ function fmtDate(d) {
   });
 }
 
-function applyHeaderStyle(row) {
+export function applyHeaderStyle(row) {
   row.font = { bold: true, color: { argb: "FF0F172A" }, size: 10 };
   row.fill = {
     type: "pattern",
@@ -29,7 +29,7 @@ function applyHeaderStyle(row) {
   });
 }
 
-function applyAutoFilter(sheet) {
+export function applyAutoFilter(sheet) {
   if (!sheet.lastRow) return;
   const colCount = sheet.columns.length;
   if (colCount === 0) return;
@@ -39,7 +39,7 @@ function applyAutoFilter(sheet) {
 
 // Stamps the workbook's document metadata with the real company as author.
 // "Runly ERP" only appears as a discreet description, never as the creator.
-function applyWorkbookIdentity(wb, companyName) {
+export function applyWorkbookIdentity(wb, companyName) {
   const name = String(companyName ?? "").trim() || "Runly ERP";
   wb.creator = name;
   wb.lastModifiedBy = name;

@@ -651,7 +651,7 @@ export const runlyLedgerManifest = createModuleManifest({
 export const runlyFleetManifest = createModuleManifest({
   key: "runly.fleet",
   name: "Flota",
-  version: "0.6.0",
+  version: "0.7.0",
   kind: MODULE_KINDS.CORE,
   core: true,
   uninstallable: false,
@@ -682,6 +682,7 @@ export const runlyFleetManifest = createModuleManifest({
       "fleet.report_part",
       "fleet.report_document",
       "fleet.insurance_policy",
+      "fleet.log_entry",
     ],
     ownedTables: [
       "fleet_vehicle",
@@ -695,6 +696,7 @@ export const runlyFleetManifest = createModuleManifest({
       "fleet_report_part",
       "fleet_report_document",
       "fleet_insurance_policy",
+      "fleet_log_entry",
     ],
     ownedEntities: ["Vehicle"],
     sharedEntities: ["Company", "AuditLog"],
@@ -721,6 +723,10 @@ export const runlyFleetManifest = createModuleManifest({
     { key: "fleet.insurance.create", name: "Crear pólizas de seguro" },
     { key: "fleet.insurance.update", name: "Editar pólizas de seguro" },
     { key: "fleet.insurance.delete", name: "Desactivar pólizas de seguro" },
+    { key: "fleet.log.read", name: "Ver la bitácora de vehículos" },
+    { key: "fleet.log.create", name: "Registrar en la bitácora" },
+    { key: "fleet.log.update", name: "Corregir la bitácora" },
+    { key: "fleet.log.delete", name: "Eliminar registros de la bitácora" },
   ],
   acl: {
     module: "fleet.access",
@@ -745,6 +751,10 @@ export const runlyFleetManifest = createModuleManifest({
       "fleet.insurance.create": "fleet.insurance.create",
       "fleet.insurance.update": "fleet.insurance.update",
       "fleet.insurance.delete": "fleet.insurance.delete",
+      "fleet.log.read": "fleet.log.read",
+      "fleet.log.create": "fleet.log.create",
+      "fleet.log.update": "fleet.log.update",
+      "fleet.log.delete": "fleet.log.delete",
     },
     models: {
       Vehicle: {
@@ -813,6 +823,12 @@ export const runlyFleetManifest = createModuleManifest({
         update: "fleet.insurance.update",
         delete: "fleet.insurance.delete",
       },
+      LogEntry: {
+        read: "fleet.log.read",
+        create: "fleet.log.create",
+        update: "fleet.log.update",
+        delete: "fleet.log.delete",
+      },
     },
   },
   blueprints: [
@@ -875,6 +891,13 @@ export const runlyFleetManifest = createModuleManifest({
       icon: "Truck",
       layout: "main",
       permissionKey: "fleet.vehicles.read",
+    },
+    {
+      label: "Bitácora",
+      path: "/app/m/runly.fleet/logbook",
+      icon: "Route",
+      layout: "main",
+      permissionKey: "fleet.log.read",
     },
     {
       label: "Seguros",

@@ -211,6 +211,9 @@ const SCREEN_MAP = {
   "runly.fleet:/summary": lazy(
     () => import("../modules/runly.fleet/screens/FleetSummaryScreen.jsx"),
   ),
+  "runly.fleet:/logbook": lazy(
+    () => import("../modules/runly.fleet/screens/LogbookScreen.jsx"),
+  ),
   "runly.fleet:/vehicles": lazy(
     () => import("../modules/runly.fleet/screens/VehiclesScreen.jsx"),
   ),
