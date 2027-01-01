@@ -72,7 +72,7 @@ export function PageHeader({
             </p>
           )}
           {loading ? (
-            <div className="h-6 w-40 rounded-lg bg-[hsl(var(--muted))] animate-pulse" />
+            <div className="h-6 w-40 rounded-lg skeleton relative" />
           ) : (
             <h1 className="text-xl font-semibold tracking-tight text-[hsl(var(--foreground))] truncate">
               {title}
@@ -100,7 +100,7 @@ export function PageHeader({
       <div className="min-w-0 flex-1">
         {backButton}
         {loading ? (
-          <div className="h-7 w-44 rounded-md bg-[hsl(var(--muted))] animate-pulse" />
+          <div className="h-7 w-44 rounded-md skeleton relative" />
         ) : (
           <div className="flex min-w-0 flex-col gap-x-3 sm:flex-row sm:items-baseline">
             <h1 className="min-w-0 text-xl font-bold tracking-tight text-[hsl(var(--foreground))] sm:max-w-[60%] sm:shrink-0 sm:truncate">

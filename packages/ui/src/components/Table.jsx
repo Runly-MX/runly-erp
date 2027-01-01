@@ -51,9 +51,9 @@ const TableRow = forwardRef(function TableRow({ className, ...props }, ref) {
     <tr
       ref={ref}
       className={cn(
-        'border-b border-[hsl(var(--border))] transition-colors',
-        'hover:bg-[hsl(var(--muted))]/50',
-        'data-[state=selected]:bg-[hsl(var(--muted))]',
+        'border-b border-[hsl(var(--border))]/70 transition-colors',
+        'hover:bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)]',
+        'data-[state=selected]:bg-[color-mix(in_srgb,var(--brand-primary)_10%,transparent)]',
         className
       )}
       {...props}
@@ -66,7 +66,7 @@ const TableHead = forwardRef(function TableHead({ className, ...props }, ref) {
     <th
       ref={ref}
       className={cn(
-        'h-9 px-4 text-left align-middle font-medium text-[hsl(var(--muted-foreground))]',
+        'h-11 px-4 text-left align-middle text-xs font-semibold text-[hsl(var(--muted-foreground))]',
         '[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         className
       )}
@@ -80,7 +80,7 @@ const TableCell = forwardRef(function TableCell({ className, ...props }, ref) {
     <td
       ref={ref}
       className={cn(
-        'px-4 py-3 align-middle',
+        'px-4 py-3.5 align-middle',
         '[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         className
       )}

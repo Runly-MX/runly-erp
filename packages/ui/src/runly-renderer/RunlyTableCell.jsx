@@ -34,7 +34,7 @@ export function RunlyTableCell({
   const value = getByPath(row, col.field);
   const colHref = col.hrefTemplate ? replacePathTokens(col.hrefTemplate, row) : null;
   const hasColumnHref = Boolean(colHref) && !hasUnresolvedPathToken(colHref);
-  const linkClass = "text-left font-medium hover:underline focus:outline-none focus-visible:underline";
+  const linkClass = "text-left font-semibold hover:underline focus:outline-none focus-visible:underline";
   let cellContent;
   if (col.component && componentRegistry) {
     const Comp = componentRegistry.resolve(col.component);

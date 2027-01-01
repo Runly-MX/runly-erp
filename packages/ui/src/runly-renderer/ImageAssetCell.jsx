@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as LucideIcons from "lucide-react";
 import { AdvancedFileViewer } from "../components/AdvancedFileViewer.jsx";
 import { buildApiHeaders } from "../lib/apiHeaders.js";
@@ -26,11 +26,11 @@ function joinUrl(baseUrl, apiPath) {
 // company-scoped file entity the generic route above can resolve.
 // Optional `column.avatarLabelField`: row field used to render initials
 // instead of a generic icon when there's no photo at all.
-// `variant`: "thumb" (table cell, default), "avatar" (list rows, 40px) or
-// "cover" (full-width card cover; shows a placeholder instead of "—").
+// `variant`: "thumb" (table cell, default), "avatar" (list rows, 48px) or
+// "cover" (full-width card cover). Without a photo: tinted placeholder.
 const VARIANT_CLS = {
-  thumb: "h-9 w-9 rounded-lg border border-[hsl(var(--border))]",
-  avatar: "h-10 w-10 shrink-0 rounded-xl border border-[hsl(var(--border))]",
+  thumb: "h-11 w-11 rounded-lg",
+  avatar: "h-12 w-12 shrink-0 rounded-lg",
   cover: "aspect-4/3 w-full",
 };
 
@@ -49,6 +49,7 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
   // Covers first show a tiny blurred version, then swap in the sharper one.
   const [lowRes, setLowRes] = useState(false);
   const [imageReady, setImageReady] = useState(false);
+  const failedFor = useRef(null);
   const [viewRef, inView] = useInView();
   const [open, setOpen] = useState(false);
   const [viewerLoading, setViewerLoading] = useState(false);
@@ -166,10 +167,6 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
 
   const avatarLabel = column?.avatarLabelField ? row?.[column.avatarLabelField] : null;
 
-  if (!fileAssetId && !avatarUserId && !avatarLabel && !icon && variant === "thumb") {
-    return <span className="text-xs text-[hsl(var(--muted-foreground))]">—</span>;
-  }
-
   // An own FileAsset opens its files; an avatar fallback opens the
   // full-resolution avatar through the dedicated signed-url route.
   const clickable = Boolean(fileAssetId || (avatarUserId && thumbUrl));
@@ -182,10 +179,12 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
         onClick={handleOpen}
         disabled={!clickable}
         aria-busy={viewerLoading || undefined}
-        className={`relative inline-flex items-center justify-center overflow-hidden bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] enabled:hover:border-[hsl(var(--ring))] ${VARIANT_CLS[variant] ?? VARIANT_CLS.thumb}`}
-        aria-label="Ver imagen"
+        className={`relative inline-flex items-center justify-center overflow-hidden after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-black/[0.06] dark:after:ring-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ${thumbUrl || thumbLoading ? "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]" : "media-placeholder"} ${VARIANT_CLS[variant] ?? VARIANT_CLS.thumb}`}
+        aria-label={clickable ? "Ver imagen" : "Sin imagen"}
       >
-        {thumbLoading || viewerLoading ? (
+        {thumbLoading ? (
+          <span className="skeleton absolute! inset-0" aria-hidden="true" />
+        ) : viewerLoading ? (
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
         ) : thumbUrl ? (
           <img
@@ -194,12 +193,21 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
             loading="lazy"
             decoding="async"
             onLoad={() => setImageReady(true)}
+            onError={() => {
+              // shortcut: no resized copy (photo too large for the image proxy), so the
+              // full original loads once; drop it when uploads store their own thumbnail.
+              const first = failedFor.current !== fileAssetId;
+              failedFor.current = fileAssetId;
+              setLowRes(false);
+              if (first && fileAssetId) resolveSignedUrl(fileAssetId).then(setThumbUrl);
+              else setThumbUrl(null);
+            }}
             className={`h-full w-full object-cover transition duration-300 ${imageReady ? "opacity-100" : "opacity-0"} ${lowRes ? "scale-105 blur-md" : ""}`}
           />
         ) : avatarLabel ? (
           <span className="text-[11px] font-semibold">{initialsFromName(avatarLabel)}</span>
         ) : (
-          <PlaceholderIcon className={variant === "cover" ? "h-8 w-8 opacity-40" : "h-4 w-4"} aria-hidden="true" />
+          <PlaceholderIcon className={variant === "cover" ? "h-16 w-16 opacity-80" : "h-5 w-5"} strokeWidth={variant === "cover" ? 1.1 : 1.75} aria-hidden="true" />
         )}
       </button>
 

@@ -1,5 +1,6 @@
 import { Checkbox } from "../components/Checkbox.jsx";
 import { Skeleton } from "../components/Skeleton.jsx";
+import { RecordContextMenu } from "../components/RecordContextMenu.jsx";
 import { ActionMenu } from "../components/ActionMenu.jsx";
 import { resolveColorHex } from "./runly-form-utils.js";
 import { lucideByName } from "./field-icons.js";
@@ -14,14 +15,15 @@ import { formatCellText, getByPath, pickCardColumns } from "./table-card-columns
 
 export function RunlyListSkeleton() {
   return (
-    <div className="rounded-md glass-shell-flat overflow-clip">
+    <div className="rounded-xl glass-shell-flat overflow-clip">
       {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={`sk-list-${i}`}
+          style={{ opacity: 1 - i * 0.13 }}
           className="flex items-center gap-3 px-4 py-4 border-b border-[hsl(var(--border))] last:border-0"
         >
           <Skeleton className="h-4 w-4 rounded shrink-0" />
-          <Skeleton className="h-10 w-10 rounded-xl shrink-0" />
+          <Skeleton className="h-12 w-12 rounded-lg shrink-0" />
           <div className="shrink-0 w-48 space-y-1.5">
             <Skeleton className="h-4 w-36" />
             <Skeleton className="h-3 w-20" />
@@ -69,7 +71,7 @@ export function RunlyListView({
   const facts = [...details, footerStart, footerEnd].filter(Boolean);
 
   return (
-    <div className="rounded-md glass-shell-flat overflow-clip">
+    <div className="rounded-xl glass-shell-flat overflow-clip">
       {rows.map((row, rowIndex) => {
         const id = getRowId(row, rowIndex);
         const isSelected = selectedIds.has(id);
@@ -101,7 +103,7 @@ export function RunlyListView({
             <img
               src={getByPath(row, image.field)}
               alt={title}
-              className="h-10 w-10 rounded-xl shrink-0 object-cover"
+              className="h-12 w-12 rounded-lg shrink-0 object-cover"
             />
           );
         } else {
@@ -109,12 +111,11 @@ export function RunlyListView({
           const Icon = iconName ? lucideByName(iconName) : null;
           media = (
             <div
-              className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
-              style={{ backgroundColor: tint ? `${tint}26` : "hsl(var(--muted))" }}
+              className="media-placeholder h-12 w-12 rounded-lg flex items-center justify-center shrink-0"
+              style={tint ? { background: `${tint}26`, color: tint } : undefined}
             >
-              {Icon ? <Icon className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" /> : <span
-                className="text-sm font-semibold"
-                style={{ color: tint ?? "hsl(var(--muted-foreground))" }}
+              {Icon ? <Icon className="h-5 w-5" aria-hidden="true" /> : <span
+                className="text-base font-semibold"
               >
                 {title !== "—" ? title.charAt(0).toUpperCase() : "#"}
               </span>}
@@ -123,10 +124,10 @@ export function RunlyListView({
         }
 
         return (
+          <RecordContextMenu key={id} items={menuItems} title={title}>
           <div
-            key={id}
             {...rowOpenProps(onRowOpen, row, rowHref?.(row))}
-            className={`flex items-center gap-3 px-4 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))] border-b border-[hsl(var(--border))] last:border-0 hover:bg-[hsl(var(--muted))]/30 transition-colors${isSelected ? " bg-primary/5" : ""}`}
+            className={`flex items-center gap-3 px-4 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))] border-b border-[hsl(var(--border))] last:border-0 hover:bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)] transition-colors${isSelected ? " bg-[color-mix(in_srgb,var(--brand-primary)_10%,transparent)]" : ""}`}
           >
             <Checkbox
               checked={isSelected}
@@ -142,7 +143,7 @@ export function RunlyListView({
                 row={row}
                 href={rowHref?.(row)}
                 onView={onView}
-                className="block w-full truncate text-left text-sm font-semibold text-[hsl(var(--foreground))] hover:underline focus:outline-none focus-visible:underline"
+                className="block w-full truncate text-left text-[15px] font-semibold tracking-tight text-[hsl(var(--foreground))] hover:underline focus:outline-none focus-visible:underline"
                 title={title}
               >
                 {title}
@@ -196,6 +197,7 @@ export function RunlyListView({
               </div>
             )}
           </div>
+          </RecordContextMenu>
         );
       })}
     </div>

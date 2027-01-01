@@ -123,6 +123,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuRadioGroup,
 } from "./components/DropdownMenu.jsx";
+export { RecordContextMenu } from "./components/RecordContextMenu.jsx";
 export {
   ContextMenu,
   ContextMenuTrigger,

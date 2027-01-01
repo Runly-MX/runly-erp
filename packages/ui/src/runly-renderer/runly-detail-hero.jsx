@@ -2,6 +2,7 @@
 // photos and composes RecordHero. Kept out of RunlyDetail.jsx (file budget).
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as LucideIcons from "lucide-react";
+import { photoEntries } from "../components/attachments/PhotoMenu.jsx";
 import { Button } from "../components/Button.jsx";
 import { StatusPill } from "../components/StatusPill.jsx";
 import { AdvancedFileViewer } from "../components/AdvancedFileViewer.jsx";
@@ -11,7 +12,7 @@ import { buildKeyFacts, replacePathTokens } from "./detail-presentation.js";
 import { statusColor } from "./record-summary.js";
 import { STATUS_LABELS } from "./detail-values.jsx";
 import { buildApiHeaders } from "../lib/apiHeaders.js";
-import { coverTexts, orderPhotos } from "../lib/attachment-order.js";
+import { coverTexts, galleryDrop, orderPhotos } from "../lib/attachment-order.js";
 import { toast } from "sonner";
 
 function joinUrl(baseUrl, apiPath) {
@@ -201,19 +202,56 @@ export function HeroContainer({
   const index = selected.recordId === recordId && selected.index < files.length ? selected.index : 0;
   const select = (next) => setSelected({ recordId, index: next });
   const shownFile = files[index];
-  const shownIsCover = files.some((file) => file.isCover) ? shownFile?.isCover : shownFile?.fileAssetId === imageAssetId;
+  const coverId = (files.find((file) => file.isCover) ?? files.find((file) => file.fileAssetId === imageAssetId))?.id ?? null;
   const texts = coverTexts(coverConfig?.coverLabel);
-  const setCover = async () => {
-    const path = replacePathTokens(coverConfig.coverPath, { id: recordId }).replace(":docId", encodeURIComponent(shownFile.id));
-    const res = await fetch(joinUrl(apiBaseUrl, path), { method: "PATCH", headers: buildApiHeaders(token, companyId) }).catch(() => null);
-    if (!res?.ok) {
-      toast.error(parseJsonSafe(await res?.text())?.error ?? "No se pudo actualizar la portada.");
-      return;
-    }
-    setLoaded({ recordId, files: orderPhotos(files.map((file) => ({ ...file, isCover: file.id === shownFile.id })), imageAssetId) });
+  const patch = async (template, docId, body, fallback) => {
+    const path = replacePathTokens(template, { id: recordId }).replace(":docId", encodeURIComponent(docId ?? ""));
+    const res = await fetch(joinUrl(apiBaseUrl, path), {
+      method: "PATCH",
+      headers: buildApiHeaders(token, companyId, body ? { "Content-Type": "application/json" } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    }).catch(() => null);
+    if (res?.ok) return true;
+    toast.error(parseJsonSafe(await res?.text())?.error ?? fallback);
+    return false;
+  };
+  const saveCover = (file) => patch(coverConfig.coverPath, file.id, null, "No se pudo actualizar la portada.");
+  // The files tab and this gallery reload from the server.
+  const announceChange = () => window.dispatchEvent(new Event("runly:files-changed"));
+  const setCover = async (target) => {
+    if (!(await saveCover(target))) return;
+    setLoaded({ recordId, files: orderPhotos(files.map((file) => ({ ...file, isCover: file.id === target.id })), imageAssetId) });
     select(0);
-    // The files tab and this gallery reload from the server.
-    window.dispatchEvent(new Event("runly:files-changed"));
+    announceChange();
+  };
+  const canCover = (file) => Boolean(coverConfig?.coverPath && file && !file.external && file.id !== coverId);
+  // Shown at once; put back if the server refuses.
+  const reorder = async (from, to) => {
+    const drop = galleryDrop(files, from, to, Boolean(coverConfig.coverPath));
+    if (!drop) return;
+    setLoaded({ recordId, files: drop.files });
+    select(Math.max(0, drop.files.findIndex((file) => file.id === shownFile?.id)));
+    const saved =
+      (!drop.cover || (await saveCover(drop.cover))) &&
+      (await patch(coverConfig.reorderPath, null, { items: drop.order }, "No se pudo guardar el orden de las fotos."));
+    if (!saved) {
+      setLoaded((current) => (current.recordId === recordId ? { recordId, files } : current));
+      select(index);
+    }
+    // Also after a failure: the cover may have been saved without the order.
+    announceChange();
+  };
+  const onReorder = coverConfig?.reorderPath ? reorder : null;
+  const menuFor = (file, position) => {
+    const skip = files[0]?.external ? 1 : 0;
+    return photoEntries({
+      onOpen: () => setViewer(position),
+      coverLabel: texts.action,
+      onSetCover: canCover(file) ? () => setCover(file) : null,
+      index: position - skip,
+      count: files.length - skip,
+      onMove: onReorder && !file.external ? (to) => onReorder(position, to + skip) : null,
+    });
   };
   // No own photo: fall back to the linked user's avatar.
   const showAvatar = !loading && files.length === 0 && Boolean(avatarUserId);
@@ -298,9 +336,21 @@ export function HeroContainer({
         onSelect={select}
         onOpen={setViewer}
         onAddPhotos={onAddPhotos}
-        onSetCover={coverConfig?.coverPath && shownFile && !shownFile.external && !shownIsCover ? setCover : null}
+        onSetCover={canCover(shownFile) ? () => setCover(shownFile) : null}
         coverAction={texts.action}
-        onImageError={(file, variant) => setUrls((prev) => ({ ...prev, [`${file.fileAssetId}:${variant}`]: null }))}
+        coverPill={texts.pill}
+        coverId={coverId}
+        onReorder={onReorder}
+        menuFor={menuFor}
+        onImageError={async (file, variant) => {
+          // No resized copy: the original, once.
+          const key = `${file.fileAssetId}:${variant}`;
+          const fallback = `${key}:fallback`;
+          const first = !requested.current.has(fallback);
+          requested.current.add(fallback);
+          const url = first ? await fetchSignedUrl(apiBaseUrl, token, file.fileAssetId, companyId, signedUrlPath) : null;
+          setUrls((prev) => ({ ...prev, [key]: url }));
+        }}
       />
     );
   } else if (layout === "square") {
@@ -323,11 +373,14 @@ export function HeroContainer({
   } else {
     media = (
       <div className="min-w-0 space-y-2">
-        <div className="flex h-[150px] items-center justify-center rounded-md bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
-          <Icon size={56} aria-hidden="true" />
+        <div
+          className="media-placeholder flex h-[180px] items-center justify-center rounded-xl"
+        >
+          <Icon size={64} strokeWidth={1.25} aria-hidden="true" />
         </div>
         {onAddPhotos ? (
-          <Button type="button" variant="ghost" size="sm" className="w-full rounded-sm" onClick={onAddPhotos}>
+          <Button type="button" variant="outline" size="sm" className="w-full gap-2" onClick={onAddPhotos}>
+            <LucideIcons.ImagePlus className="h-4 w-4" aria-hidden="true" />
             Agregar fotos
           </Button>
         ) : null}

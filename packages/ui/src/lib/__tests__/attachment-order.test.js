@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyOrder, coverTexts, moveItem, orderPhotos, reorderPayload } from "../attachment-order.js";
+import { applyOrder, coverTexts, galleryDrop, moveItem, orderPhotos, reorderPayload } from "../attachment-order.js";
 
 const items = [{ associationId: "a" }, { associationId: "doc" }, { associationId: "b" }, { associationId: "c" }];
 
@@ -27,4 +27,30 @@ test("orderPhotos: marked cover, then declared image, unless an order was saved"
 test("coverTexts", () => {
   assert.deepEqual(coverTexts(), { action: "Usar como portada", pill: "Portada" });
   assert.deepEqual(coverTexts("Foto de perfil"), { action: "Usar como foto de perfil", pill: "Perfil" });
+});
+
+const photos = [{ id: "a", isCover: true }, { id: "b" }, { id: "c" }];
+const idsOf = (list) => list.map((x) => x.id);
+
+test("galleryDrop: dropping on or dragging from position 0 changes the cover", () => {
+  const up = galleryDrop(photos, 2, 0, true);
+  assert.deepEqual(idsOf(up.files), ["c", "a", "b"]);
+  assert.equal(up.cover.id, "c");
+  assert.deepEqual(up.files.map((x) => x.isCover), [true, false, false]);
+  assert.equal(galleryDrop(photos, 0, 2, true).cover.id, "b");
+});
+
+test("galleryDrop: other moves, or no cover support, only save the order", () => {
+  assert.equal(galleryDrop(photos, 2, 1, true).cover, null);
+  const plain = galleryDrop(photos, 2, 0, false);
+  assert.equal(plain.cover, null);
+  assert.deepEqual(plain.order, [{ id: "c", sortOrder: 0 }, { id: "a", sortOrder: 1 }, { id: "b", sortOrder: 2 }]);
+});
+
+test("galleryDrop: an external image never moves and is replaced by a drop on it", () => {
+  const list = [{ id: "x", external: true }, { id: "a" }, { id: "b" }];
+  assert.equal(galleryDrop(list, 0, 1, true), null);
+  assert.equal(galleryDrop(list, 1, 0, false), null);
+  assert.deepEqual(idsOf(galleryDrop(list, 2, 0, true).files), ["b", "a"]);
+  assert.deepEqual(idsOf(galleryDrop(list, 2, 1, true).order), ["b", "a"]);
 });

@@ -119,7 +119,7 @@ export function FolderTreeDock({ dock, children, ...panel }) {
         aria-label={panel.title ?? 'Carpetas'}
         style={{ width: 'var(--tree-w)' }}
         className={cn(
-          'sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-md border border-[hsl(var(--border))] p-2.5',
+          'sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto surface-card rounded-xl p-2.5',
           'transition-[opacity,transform] ease-out motion-reduce:transition-none',
           dockOpen ? 'translate-x-0 opacity-100 duration-240' : '-translate-x-3 opacity-0 duration-180',
         )}

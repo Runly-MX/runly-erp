@@ -713,6 +713,10 @@ For the visual identity rules (glass tiers, radius/z-index scales, brand-token u
 | `RunlyCrudView` `listBlueprint` | TABLE for the list beside the record when it is not `tableBlueprint`. |
 | `useRecordViewDesign(viewKey, blueprint, { canDesign?, extraFields? })` | Desktop only (`apps/desktop/src/hooks/useRecordViewDesign.jsx`): "Personalizar vista" for a record screen. Returns `{ blueprint, action, dialog, view, open }`. Register the key in `DETAIL_VIEWS` (`apps/api/src/routes/detail-views-routes.js`); `write: null` = company admins only. |
 | `StatusCounters` | Row of counters that filter the list below. Props: `items` `[{ value, label, count, color?, percent? }]`, `active`, `onSelect(value)`, `isLoading`, `skeletonCount`. TABLE blueprints use `schema.counters` instead. |
+| `RecordContextMenu` | Right-click on a card or row opens the same actions as its "..." button. Already inside `RunlyTable`, cards, list and grid; links, inputs and selected text keep the browser menu. |
+| `menuIconFor(label)` | Icon for a menu item from its Spanish verb ("Editar", "Mover"...). `DropdownMenuItem`, `ContextMenuItem` and `ActionMenu` use it when the item is plain text; pass your own icon to override it. |
+| `RunlyCardSkeleton` | Loading shape of one record card. Use `DetailSkeleton` for a record page and `FormSkeleton` for a form; never a bare "Cargando...". |
+| Glass material (CSS classes) | `surface-card` is translucent glass inside the shell, over the ambient light of the module colour; do not paint a solid background over it. `surface-lift` raises a clickable card on hover, `glass-chip` / `glass-chip-light` are labels over photos, `media-placeholder` is the tinted box for a record without a photo, `skeleton` is the loading shimmer. Blur is only for surfaces that float (menus, sheets, headers with content under them). POS keeps its own look. |
 | `PageHeader` `context` | What the screen belongs to when the breadcrumb does not say it (event, course, role). `eyebrow` is no longer drawn in the default and collapsing layouts. |
 | `DocumentsPanel` | Documents list panel |
 | `ImageViewer` | Image lightbox |

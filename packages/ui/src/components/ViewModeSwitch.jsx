@@ -28,12 +28,19 @@ export function ViewModeSwitch({
     onChange(mode);
   }
 
+  const shown = modes.filter((mode) => VIEW_META[mode]);
+  const index = shown.indexOf(value);
   return (
-    <div className="inline-flex rounded-(--button-radius,var(--radius-md)) border border-[hsl(var(--border))] bg-card overflow-hidden shrink-0">
-      {modes.map((mode) => {
-        const meta = VIEW_META[mode];
-        if (!meta) return null;
-        const { Icon, label } = meta;
+    <div className="relative inline-flex shrink-0 rounded-(--button-radius,var(--radius-md)) bg-[hsl(var(--foreground))]/[0.07] p-0.5">
+      {index >= 0 ? (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0.5 left-0.5 rounded-sm bg-[hsl(var(--card))] shadow-[0_1px_3px_rgba(15,23,42,0.18),0_0_0_1px_rgba(15,23,42,0.04)] transition-transform duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none dark:bg-[hsl(var(--foreground))]/20"
+          style={{ width: `calc((100% - 0.25rem) / ${shown.length})`, transform: `translateX(${index * 100}%)` }}
+        />
+      ) : null}
+      {shown.map((mode) => {
+        const { Icon, label } = VIEW_META[mode];
         const active = value === mode;
         return (
           <button
@@ -44,10 +51,10 @@ export function ViewModeSwitch({
             aria-label={label}
             aria-pressed={active}
             className={cn(
-              "h-10 w-10 sm:h-9 sm:w-9 flex items-center justify-center transition-colors duration-150",
+              "relative h-9 w-10 sm:h-8 sm:w-9 flex items-center justify-center rounded-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]",
               active
-                ? "bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]"
-                : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]/60 hover:text-[hsl(var(--foreground))]",
+                ? "text-(--brand-primary)"
+                : "text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]",
             )}
           >
             <Icon className="h-4 w-4" />

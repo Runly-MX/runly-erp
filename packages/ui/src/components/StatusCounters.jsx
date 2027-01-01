@@ -3,7 +3,8 @@ import { cn } from "../lib/utils.js";
 
 const NEUTRAL = "hsl(var(--muted-foreground))";
 
-// One compact row of counters above a list; each one is a filter toggle.
+// Counters above a list, like the smart lists of iOS Reminders: big figure,
+// name below, and its share of the total as a thin bar. Each one is a filter toggle.
 //   items  [{ value, label, count, color?, percent? }]
 //   active value of the applied filter; onSelect(value) on click
 export function StatusCounters({ items = [], active = null, onSelect, isLoading = false, skeletonCount = 4, className }) {
@@ -11,13 +12,13 @@ export function StatusCounters({ items = [], active = null, onSelect, isLoading 
     <div
       role="group"
       aria-label="Contadores"
-      className={cn("flex h-10 shrink-0 items-center gap-2 overflow-x-auto px-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}
+      className={cn("-mx-1 flex shrink-0 items-stretch gap-2.5 overflow-x-auto px-1 pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}
     >
       {isLoading
-        ? Array.from({ length: skeletonCount }).map((_, i) => <Skeleton key={i} className="h-9 w-28 shrink-0 rounded-md" />)
+        ? Array.from({ length: skeletonCount }).map((_, i) => <Skeleton key={i} className="h-[4.25rem] w-36 shrink-0 rounded-xl" />)
         : items.map((item) => {
             const pressed = active === item.value;
-            const color = item.color ?? NEUTRAL;
+            const color = item.color ?? (pressed ? "var(--brand-primary)" : NEUTRAL);
             return (
               <button
                 key={item.value}
@@ -25,15 +26,26 @@ export function StatusCounters({ items = [], active = null, onSelect, isLoading 
                 aria-pressed={pressed}
                 onClick={() => onSelect?.(item.value)}
                 className={cn(
-                  "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 text-xs pointer-coarse:h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]",
-                  !pressed && "hover:bg-[hsl(var(--muted))]/50",
+                  "surface-card surface-lift relative flex h-[4.25rem] min-w-32 shrink-0 flex-col justify-center overflow-hidden whitespace-nowrap rounded-xl px-4 text-left active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]",
                 )}
-                style={pressed ? { borderColor: color, backgroundColor: `color-mix(in srgb, ${color} 12%, hsl(var(--card)))` } : undefined}
+                style={pressed ? {
+                  borderColor: `color-mix(in srgb, ${color} 55%, transparent)`,
+                  background: `color-mix(in srgb, ${color} 15%, hsl(var(--card) / 0.85))`,
+                } : undefined}
               >
-                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-                <span className="text-[hsl(var(--muted-foreground))]">{item.label}</span>
-                <span className="text-sm font-semibold tabular-nums text-[hsl(var(--foreground))]">{item.count}</span>
-                {item.percent != null ? <span className="tabular-nums text-[hsl(var(--muted-foreground))]">{item.percent}%</span> : null}
+                <span className="flex items-baseline gap-2">
+                  <span className="text-[1.375rem] font-bold leading-7 tracking-tight tabular-nums text-[hsl(var(--foreground))]">{item.count}</span>
+                  {item.percent != null ? <span className="text-xs tabular-nums text-[hsl(var(--muted-foreground))]">{item.percent}%</span> : null}
+                </span>
+                <span className={cn("flex items-center gap-1.5 text-xs", pressed ? "font-semibold text-[hsl(var(--foreground))]" : "text-[hsl(var(--muted-foreground))]")}>
+                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                  {item.label}
+                </span>
+                {item.percent != null ? (
+                  <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-[hsl(var(--foreground))]/5">
+                    <span className="block h-full rounded-r-full" style={{ width: `${item.percent}%`, backgroundColor: color }} />
+                  </span>
+                ) : null}
               </button>
             );
           })}

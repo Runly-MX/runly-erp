@@ -90,6 +90,16 @@ html {
      value just reuses --glass-bg-strong unchanged. */
   --glass-bg-shell: rgba(228, 232, 238, 0.96);
   --surface-card-shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
+  --panel-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.66) 100%);
+  --panel-edge: rgba(255, 255, 255, 0.95);
+  --panel-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.065),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 14px 34px -18px rgba(15, 23, 42, 0.22);
+  --panel-shadow-lift:
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 26px 48px -20px rgba(15, 23, 42, 0.34);
   --topbar-height: 3.5rem;
   /* Exposed as custom properties so JS (MessageActionSheet positioning) can
      read the device safe-area insets without a probe element. */
@@ -133,10 +143,20 @@ html {
     --glass-blur: 0px;
     --glass-bg: rgba(255, 255, 255, 0.98);
     --glass-bg-strong: #fff;
+    --panel-bg: #fff;
   }
   .dark {
     --glass-bg: rgba(15, 23, 42, 0.98);
     --glass-bg-strong: rgb(15, 23, 42);
+    --panel-bg: rgb(15, 23, 42);
+  }
+  .glass-chip {
+    backdrop-filter: none !important;
+    background: rgb(15, 23, 42) !important;
+  }
+  .glass-chip-light {
+    backdrop-filter: none !important;
+    background: hsl(var(--card)) !important;
   }
   .glass-viewer {
     backdrop-filter: none !important;
@@ -190,6 +210,16 @@ html {
   --glass-glow-brand: rgba(253, 96, 22, 0.42);
   --glass-bg-shell: var(--glass-bg-strong);
   --surface-card-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  --panel-bg: linear-gradient(180deg, rgba(148, 163, 184, 0.15) 0%, rgba(148, 163, 184, 0.08) 100%);
+  --panel-edge: rgba(255, 255, 255, 0.1);
+  --panel-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.3),
+    0 18px 40px -20px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --panel-shadow-lift:
+    0 0 0 1px rgba(0, 0, 0, 0.3),
+    0 30px 54px -20px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 @layer utilities {
@@ -487,6 +517,95 @@ html {
     box-shadow: var(--surface-card-shadow);
   }
 
+  /* Inside the ERP shell the page has soft light in the module's colour, so the
+     same containers become glass: translucent body, a bright edge where light
+     catches it and a long soft shadow. Still no backdrop-filter: the light
+     behind is already smooth, so a blur would look the same and bring back the
+     seams described above. Only floating surfaces blur. */
+  html:not([data-airflow]) .app-shell-root {
+    background-image:
+      radial-gradient(60rem 38rem at 88% -6%, color-mix(in srgb, var(--brand-primary) 17%, transparent), transparent 72%),
+      radial-gradient(52rem 40rem at 30% 108%, color-mix(in srgb, var(--brand-primary) 11%, transparent), transparent 70%),
+      radial-gradient(40rem 30rem at 42% 6%, color-mix(in oklch, var(--brand-primary) 9%, hsl(217 80% 70% / 0.12)), transparent 70%);
+  }
+  html.dark:not([data-airflow]) .app-shell-root {
+    background-image:
+      radial-gradient(60rem 38rem at 88% -6%, color-mix(in srgb, var(--brand-primary) 20%, transparent), transparent 72%),
+      radial-gradient(52rem 40rem at 30% 108%, color-mix(in srgb, var(--brand-primary) 13%, transparent), transparent 70%);
+  }
+  html:not([data-airflow]) .app-shell-root :is(.surface-card, .glass-shell-flat) {
+    background: var(--panel-bg);
+    border-color: var(--panel-edge);
+    box-shadow: var(--panel-shadow);
+  }
+  html:not([data-airflow]) .app-shell-root .surface-card[data-selected] {
+    border-color: var(--brand-primary);
+    background: color-mix(in srgb, var(--brand-primary) 9%, hsl(var(--card) / 0.8));
+  }
+  /* Opens a record: rises a little under the pointer, gives under the press. */
+  .surface-lift {
+    transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 260ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    html:not([data-airflow]) .app-shell-root .surface-lift:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--panel-shadow-lift);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .surface-lift,
+    html:not([data-airflow]) .app-shell-root .surface-lift:hover {
+      transform: none;
+    }
+  }
+
+  /* Small frosted controls and labels placed over a photo: readable on any image. */
+  .glass-chip {
+    color: #fff;
+    background: rgba(15, 23, 42, 0.46);
+    backdrop-filter: blur(14px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+  .glass-chip-light {
+    background: hsl(var(--card) / 0.82);
+    backdrop-filter: blur(14px) saturate(180%);
+    border: 1px solid hsl(0 0% 100% / 0.5);
+    box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.3);
+  }
+  .dark .glass-chip-light {
+    border-color: hsl(0 0% 100% / 0.14);
+  }
+
+  /* No photo yet: the record's icon over a wash of the module's colour. */
+  .media-placeholder {
+    color: color-mix(in srgb, var(--brand-primary) 72%, hsl(var(--foreground)));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--brand-primary) 20%, transparent), color-mix(in srgb, var(--brand-primary) 6%, transparent));
+  }
+
+  /* Placeholder while loading: light travels across it. */
+  .skeleton {
+    background: hsl(var(--foreground) / 0.075);
+    overflow: hidden;
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(100deg, transparent 20%, hsl(0 0% 100% / 0.75) 50%, transparent 80%);
+    animation: runly-sheen 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  .dark .skeleton::after {
+    background: linear-gradient(100deg, transparent 20%, hsl(0 0% 100% / 0.1) 50%, transparent 80%);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton::after {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
   .glass-tinted {
     backdrop-filter: blur(var(--glass-blur));
     background: var(--glass-tint);
@@ -540,6 +659,10 @@ body,
 }
 
 /* ── Auth atmosphere keyframes (setup wizard + login backdrop) ──────────── */
+@keyframes runly-sheen {
+  60%, 100% { transform: translateX(100%); }
+}
+
 @keyframes authDriftA {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
   50% { transform: translate3d(6%, -8%, 0) scale(1.14); }

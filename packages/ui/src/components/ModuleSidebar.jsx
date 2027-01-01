@@ -121,7 +121,7 @@ export function ModuleSidebar({
           className={cn(
             "w-full flex items-center gap-2.5 px-2.5 h-9 rounded-lg text-sm",
             "transition-colors duration-150 cursor-pointer outline-none overflow-hidden",
-            "hover:bg-[hsl(var(--muted))]",
+            "hover:bg-[hsl(var(--foreground))]/[0.05]",
             "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]",
             isActive
               ? "text-[hsl(var(--foreground))] font-semibold"
@@ -130,10 +130,10 @@ export function ModuleSidebar({
           style={
             isActive
               ? {
-                  borderLeft: `3px solid ${module.color}`,
-                  backgroundColor: `${module.color}2e`,
+                  backgroundColor: `${module.color}26`,
+                  boxShadow: `inset 0 0 0 1px ${module.color}2e`,
                 }
-              : { borderLeft: "3px solid transparent" }
+              : undefined
           }
         >
           <NavIcon
@@ -177,7 +177,7 @@ export function ModuleSidebar({
           className={cn(
             "w-full flex items-center gap-2.5 px-2.5 h-9 rounded-lg text-sm",
             "transition-colors duration-150 cursor-pointer outline-none overflow-hidden",
-            "hover:bg-[hsl(var(--muted))]",
+            "hover:bg-[hsl(var(--foreground))]/[0.05]",
             "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]",
             isGroupActive && (!isOpen || collapsed)
               ? "text-[hsl(var(--foreground))] font-medium"
@@ -186,10 +186,10 @@ export function ModuleSidebar({
           style={
             isGroupActive && (!isOpen || collapsed)
               ? {
-                  borderLeft: `3px solid ${module.color}`,
-                  backgroundColor: `${module.color}2e`,
+                  backgroundColor: `${module.color}26`,
+                  boxShadow: `inset 0 0 0 1px ${module.color}2e`,
                 }
-              : { borderLeft: "3px solid transparent" }
+              : undefined
           }
         >
           <NavIcon
@@ -341,7 +341,7 @@ export function ModuleSidebar({
   return (
     <aside
       className={cn(
-        "flex flex-col shrink-0 bg-surface-2 border-r border-[hsl(var(--border))] overflow-hidden",
+        "flex flex-col shrink-0 bg-surface-2 lg:bg-[hsl(var(--surface-2))]/55 border-r border-[hsl(var(--border))]/70 overflow-hidden",
         contained
           ? "h-full w-full"
           : cn(
@@ -463,7 +463,7 @@ export function ModuleSidebar({
             className={cn("space-y-0.5", index > 0 && (segment.label && !collapsed ? "mt-4" : "mt-2 border-t border-[hsl(var(--border))] pt-2"))}
           >
             {segment.label && !collapsed ? (
-              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+              <p className="px-2.5 pb-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">
                 {segment.label}
               </p>
             ) : null}

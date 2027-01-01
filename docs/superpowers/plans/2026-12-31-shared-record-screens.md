@@ -89,6 +89,20 @@ Verified: 2026-12-31 (ui, desktop, module-compiler, fleet, inventory, HR and fil
 - [ ] Ledger, Projects, Calendar, Chat external inbox, Identity, Growth, Attendance and the nested boxes in Fleet reports.
 - [ ] Related strip ("Del mismo tipo") and touch checks on a real device.
 
+## Phase 5b — Glass material pass
+
+The first phases drifted to a flat, solid look. Runly is iOS-like glass, so the shared pieces were redone before continuing with more modules.
+
+Verified: 2027-01-01 (ui and desktop tests; lint; web build; browser run in the test company: Fleet, Inventory, Users, Catalog in light and dark; HR, Contacts, Purchases, Ledger, Projects, Home and POS in light; Fleet at 390 px)
+
+- [x] Glass cards over the module colour; headers turn to glass when content passes under them.
+- [x] Larger cards, list rows, tables and counters; tinted box for records without a photo.
+- [x] Photos dragged with the mouse in the record gallery and in the files tab, with a visible cue; order saved.
+- [x] Menus with icons; right-click on a card or row opens its actions.
+- [x] Shimmer skeletons shaped like the table, cards, side list and record page.
+- [x] Photos too large for the image proxy show the original instead of a grey box.
+- [ ] Long-press drag on a real touch device; side-stripe cards in Ledger and Projects (with their modules).
+
 ## Rollback Notes
 
 Each phase is a small set of commits; revert them. Phase 4 adds `20270317000000_fleet_document_order` (new columns only); deploys must run it before the new API starts, and a code revert can leave it in place.

@@ -199,7 +199,7 @@ function EntryList({ query, changeLabels, emptyMessage }) {
   if (query.loading && query.items.length === 0) {
     return (
       <div className="space-y-3 py-2">
-        {[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-[hsl(var(--muted))]" />)}
+        {[0, 1, 2].map((i) => <div key={i} className="h-12 skeleton relative rounded-xl" />)}
       </div>
     );
   }

@@ -231,7 +231,7 @@ export function AvatarCropDialog({
           ) : error ? (
             <p className="py-10 text-sm text-[hsl(var(--destructive))]">{error}</p>
           ) : (
-            <div className="h-60 w-full animate-pulse rounded-lg bg-[hsl(var(--muted))]" />
+            <div className="h-60 w-full skeleton relative rounded-lg" />
           )}
         </div>
 

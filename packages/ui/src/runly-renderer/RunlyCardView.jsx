@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Eye, ImageIcon, FileText, Pencil, Trash2 } from "lucide-react";
 import { initialsFromName } from "./runly-detail-hero.jsx";
 import { Checkbox } from "../components/Checkbox.jsx";
+import { Skeleton } from "../components/Skeleton.jsx";
+import { RecordContextMenu } from "../components/RecordContextMenu.jsx";
 import { ActionMenu } from "../components/ActionMenu.jsx";
 import { ImageAssetCell } from "./ImageAssetCell.jsx";
 import { rowOpenProps } from "./row-open.js";
@@ -16,14 +18,42 @@ import { formatCellText, getByPath, pickCardColumns } from "./table-card-columns
 function CardAvatar({ url, title, tint }) {
   const [failed, setFailed] = useState(false);
   if (url && !failed) {
-    return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-11 w-11 shrink-0 rounded-md border border-[hsl(var(--border))] object-cover" />;
+    return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-14 w-14 shrink-0 rounded-xl object-cover" />;
   }
   return (
     <div
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-sm font-semibold"
-      style={{ backgroundColor: tint ? `${tint}26` : "hsl(var(--muted))", color: tint ?? "hsl(var(--muted-foreground))" }}
+      className="media-placeholder flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-base font-semibold"
+      style={tint ? { background: `${tint}26`, color: tint } : undefined}
     >
       {title && title !== "—" ? initialsFromName(title) : "#"}
+    </div>
+  );
+}
+
+const CARD_GRID = "grid gap-3 grid-cols-2 sm:gap-5 sm:grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))]";
+
+// Same shape as the cards it stands for; later ones fade out.
+export function RunlyCardSkeleton({ cover = true, count = 8 }) {
+  return (
+    <div className={CARD_GRID} aria-busy="true" aria-label="Cargando">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="surface-card flex flex-col rounded-2xl p-1.5" style={{ opacity: Math.max(0.35, 1 - i * 0.09) }}>
+          {cover ? <Skeleton className="aspect-4/3 w-full rounded-xl" /> : null}
+          <div className="space-y-3 p-3">
+            <div className="flex items-center gap-3">
+              {cover ? null : <Skeleton className="h-14 w-14 shrink-0 rounded-xl" />}
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-3/5" />
+                <Skeleton className="h-3 w-2/5" />
+              </div>
+            </div>
+            <div className="flex gap-1.5">
+              <Skeleton className="h-5 w-20 rounded-md" />
+              <Skeleton className="h-5 w-24 rounded-md" />
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -66,7 +96,7 @@ export function RunlyCardView({
   const image = avatarMode ? null : imageColumn;
 
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+    <div className={CARD_GRID}>
       {rows.map((row, rowIndex) => {
         const id = getRowId ? getRowId(row, rowIndex) : (row?.id != null ? String(row.id) : `card-${rowIndex}`);
         const isSelected = selectedIds.has(id);
@@ -107,23 +137,20 @@ export function RunlyCardView({
             checked={isSelected}
             onCheckedChange={() => onToggleSelect(id)}
             aria-label="Seleccionar"
-            className="shrink-0 bg-[hsl(var(--background))]/80"
+            className={`h-5 w-5 shrink-0 bg-[hsl(var(--card))]/85 ${image && !isSelected && selectedIds.size === 0 ? "opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100" : ""}`}
           />
         ) : null;
         const menu = menuItems.length > 0 ? <ActionMenu items={menuItems} label="Acciones del registro" /> : null;
 
         return (
+          <RecordContextMenu key={id} items={menuItems} title={title}>
           <div
-            key={id}
             {...rowOpenProps(onRowOpen, row, rowHref?.(row))}
-            className={`surface-card group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] flex flex-col overflow-hidden rounded-md border transition-[border-color,background-color] duration-150 hover:bg-[hsl(var(--muted))]/20${
-              isSelected
-                ? " border-primary bg-primary/5"
-                : " border-[hsl(var(--border))] hover:border-[hsl(var(--border))]/60"
-            }`}
+            data-selected={isSelected || undefined}
+            className="surface-card surface-lift group flex flex-col rounded-2xl p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
           >
             {image ? (
-              <div className="relative border-b border-[hsl(var(--border))]/50">
+              <div className="relative overflow-hidden rounded-xl">
                 {image.type === "image-asset" ? (
                   <ImageAssetCell
                     variant="cover"
@@ -138,23 +165,23 @@ export function RunlyCardView({
                 ) : imageUrl ? (
                   <ImageUrlCell src={imageUrl} alt={title} className="aspect-4/3 w-full object-cover" buttonClassName="w-full" />
                 ) : (
-                  <div className="flex aspect-4/3 w-full items-center justify-center bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
-                    <ImageIcon className="h-8 w-8 opacity-40" aria-hidden="true" />
+                  <div className="media-placeholder flex aspect-4/3 w-full items-center justify-center">
+                    <ImageIcon className="h-16 w-16 opacity-80" strokeWidth={1.1} aria-hidden="true" />
                   </div>
                 )}
                 {selectBox && <div className="absolute left-3 top-3">{selectBox}</div>}
                 {statusPill && (
-                  <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[70%] rounded-sm bg-[hsl(var(--card))]">{statusPill}</div>
+                  <div className="pointer-events-none absolute bottom-2 left-2 glass-chip-light flex max-w-[70%] rounded-full [&>span]:rounded-full [&>span]:bg-transparent! [&>span]:px-2.5 [&>span]:py-1">{statusPill}</div>
                 )}
                 {photoCounter && (
-                  <div className="pointer-events-none absolute bottom-2 right-2 rounded-sm bg-[hsl(var(--card))] px-1.5 py-0.5">{photoCounter}</div>
+                  <div className="pointer-events-none glass-chip absolute bottom-2 right-2 rounded-full px-2 py-1 [&_span]:text-white">{photoCounter}</div>
                 )}
               </div>
             ) : effectiveColor ? (
-              <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: effectiveColor }} />
+              <div className="mx-3 mt-2 h-1.5 w-10 shrink-0 rounded-full" style={{ backgroundColor: effectiveColor }} />
             ) : null}
 
-            <div className="flex flex-1 flex-col gap-2 p-3 sm:gap-3 sm:p-4">
+            <div className="flex flex-1 flex-col gap-2 p-2.5 sm:gap-3 sm:p-3.5">
               <div className="flex items-start gap-2">
                 {!image && selectBox && <div className="mt-0.5">{selectBox}</div>}
                 {avatarMode && (
@@ -169,7 +196,7 @@ export function RunlyCardView({
                     row={row}
                     href={rowHref?.(row)}
                     onView={onView}
-                    className="block w-full truncate text-left text-[15px] font-semibold text-[hsl(var(--foreground))] hover:underline focus:outline-none focus-visible:underline"
+                    className="block w-full truncate text-left text-base font-semibold tracking-tight text-[hsl(var(--foreground))] hover:underline focus:outline-none focus-visible:underline"
                     title={title}
                   >
                     {title}
@@ -222,6 +249,7 @@ export function RunlyCardView({
               )}
             </div>
           </div>
+          </RecordContextMenu>
         );
       })}
     </div>

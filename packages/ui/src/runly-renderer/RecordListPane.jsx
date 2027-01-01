@@ -26,11 +26,11 @@ function Thumb({ model, row, token, apiBaseUrl, companyId }) {
     );
   }
   const src = image ? getByPath(row, image.field) : null;
-  if (src) return <img src={src} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />;
+  if (src) return <img src={src} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />;
   const Icon = icon ? lucideByName(icon) : null;
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[hsl(var(--muted))] text-sm font-semibold text-[hsl(var(--muted-foreground))]">
-      {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : title.charAt(0).toUpperCase()}
+    <span className="media-placeholder flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-base font-semibold">
+      {Icon ? <Icon className="h-5 w-5" aria-hidden="true" /> : title.charAt(0).toUpperCase()}
     </span>
   );
 }
@@ -120,10 +120,10 @@ export function RecordListPane({
     <aside
       aria-label="Lista de registros"
       onKeyDown={handleKeyDown}
-      className={cn("sticky top-3 mt-3 flex w-80 shrink-0 flex-col overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))]", className)}
+      className={cn("surface-card sticky top-3 mt-3 flex w-[21rem] shrink-0 flex-col overflow-hidden rounded-2xl", className)}
       style={{ height: "calc(100dvh - var(--topbar-height, 0px) - var(--sat, 0px) - var(--shell-footer-height, 0px) - 2.25rem)" }}
     >
-      <div className="flex shrink-0 items-center gap-1 border-b border-[hsl(var(--border))] p-2">
+      <div className="flex shrink-0 items-center gap-1 border-b border-[hsl(var(--border))]/70 p-2.5">
         <SearchInput value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
           placeholder={schema.searchPlaceholder ?? "Buscar..."} className="min-w-0 flex-1" />
         <Button variant="ghost" size="icon-sm" onClick={onHide} aria-label="Ocultar lista" title="Ocultar lista">
@@ -135,15 +135,15 @@ export function RecordListPane({
         {!loading && !error && rows.length === 0 ? (
           <p className="p-3 text-sm text-[hsl(var(--muted-foreground))]">Sin resultados.</p>
         ) : null}
-        <ul>
+        <ul className="space-y-0.5 p-2">
           {rows.map((row) => {
             const model = buildListRow(row, columns, schema);
             if (model.id === null) return null;
             const current = String(model.id) === String(activeId);
             return (
               <li key={model.id} className={cn(
-                "relative flex items-start gap-2 border-b border-[hsl(var(--border))] px-3 py-2",
-                current ? "bg-[hsl(var(--muted))]" : "hover:bg-[hsl(var(--muted))]/50",
+                "relative flex items-center gap-3 rounded-lg p-2.5 transition-colors duration-150",
+                current ? "bg-[color-mix(in_srgb,var(--brand-primary)_15%,transparent)]" : "hover:bg-[hsl(var(--foreground))]/5",
               )}>
                 <div className="pointer-events-none" inert>
                   <Thumb model={model} row={row} token={token} apiBaseUrl={apiBaseUrl} companyId={companyId} />
@@ -159,7 +159,7 @@ export function RecordListPane({
                       event.preventDefault();
                       if (!current) onSelect(model.id);
                     }}
-                    className="block truncate text-sm font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[hsl(var(--ring))]"
+                    className="block truncate text-[15px] font-semibold tracking-tight after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[hsl(var(--ring))]"
                   >
                     {model.title}
                   </a>
@@ -177,9 +177,16 @@ export function RecordListPane({
           })}
         </ul>
         {loading ? (
-          <div className="space-y-2 p-3">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
+          <div className="space-y-0.5 p-2" aria-hidden="true">
+            {Array.from({ length: rows.length ? 2 : 8 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 p-2.5" style={{ opacity: 1 - i * 0.11 }}>
+                <Skeleton className="h-12 w-12 shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-3/5" />
+                  <Skeleton className="h-3.5 w-2/5" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : rows.length < total ? (
           <div className="p-2">

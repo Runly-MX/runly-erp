@@ -10,7 +10,7 @@ import { PageHeader } from "../components/PageHeader.jsx";
 import { RecordHeader } from "../components/RecordHeader.jsx";
 import { RecordShareDialog } from "../components/RecordShareDialog.jsx";
 import { recordShareUrl } from "../lib/record-share.js";
-import { FormSkeleton } from "../components/Skeleton.jsx";
+import { DetailSkeleton, FormSkeleton } from "../components/Skeleton.jsx";
 import { ConfirmDialog } from "../components/ConfirmDialog.jsx";
 import {
   Sheet,
@@ -393,7 +393,7 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
 
   const renderRecordLoadingOrError = () => {
     if (loadingRecord) {
-      return <FormSkeleton />;
+      return mode === "detail" ? <DetailSkeleton kpis={0} mainCards={2} asideCards={1} /> : <FormSkeleton />;
     }
     if (recordError) {
       return (

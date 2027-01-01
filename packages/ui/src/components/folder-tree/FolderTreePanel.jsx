@@ -147,7 +147,7 @@ export function FolderTreePanel({
       ) : null}
       {loading ? (
         <div className="space-y-1.5 p-1" aria-busy="true" aria-label="Cargando carpetas">
-          {[0, 1, 2, 3].map((i) => <div key={i} className="h-7 animate-pulse rounded-md bg-[hsl(var(--muted))]" style={{ width: `${90 - i * 12}%` }} />)}
+          {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton relative h-7 rounded-md" style={{ width: `${90 - i * 12}%` }} />)}
         </div>
       ) : (
         <TooltipProvider delayDuration={300} skipDelayDuration={150}>

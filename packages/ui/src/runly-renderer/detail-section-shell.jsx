@@ -26,7 +26,7 @@ export function DetailSectionShell({ section, className, children, copyText }) {
       {SectionIcon ? (
         <SectionIcon className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
       ) : null}
-      <h2 className="min-w-0 truncate text-sm font-semibold text-[hsl(var(--foreground))]">
+      <h2 className="min-w-0 truncate text-[15px] font-semibold tracking-tight text-[hsl(var(--foreground))]">
         {section.title}
       </h2>
     </>
@@ -44,10 +44,10 @@ export function DetailSectionShell({ section, className, children, copyText }) {
     </button>
   ) : null;
 
-  const header = cn("flex min-h-11 items-center gap-2 px-4", isOpen && "border-b border-[hsl(var(--border))]");
+  const header = cn("flex min-h-12 items-center gap-2 px-5", isOpen && "pt-1");
 
   return (
-    <div className={cn("min-w-0 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] [overflow-wrap:anywhere]", className)}>
+    <div className={cn("surface-card min-w-0 rounded-2xl [overflow-wrap:anywhere]", className)}>
       {section.title ? (
         collapsible ? (
           <div className={header}>
@@ -74,7 +74,7 @@ export function DetailSectionShell({ section, className, children, copyText }) {
           </div>
         )
       ) : null}
-      {isOpen ? <div className="p-4">{children}</div> : null}
+      {isOpen ? <div className={cn("px-5 pb-5", section.title ? "pt-1" : "pt-5")}>{children}</div> : null}
     </div>
   );
 }

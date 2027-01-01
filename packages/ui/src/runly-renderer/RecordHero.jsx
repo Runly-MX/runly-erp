@@ -40,7 +40,7 @@ function Fact({ fact, data, renderValue, copyOnDoubleClick, filterBy, onFilterBy
   return (
     <div className="min-w-0">
       <dt className="text-xs text-[hsl(var(--muted-foreground))]">{fact.label}</dt>
-      <dd className="flex min-w-0 items-center gap-1 text-sm font-semibold tabular-nums text-[hsl(var(--foreground))] [overflow-wrap:anywhere]">
+      <dd className="mt-0.5 flex min-w-0 items-center gap-1 text-[15px] font-semibold tabular-nums text-[hsl(var(--foreground))] [overflow-wrap:anywhere]">
         {value}
         {fact.copyable && !fact.empty ? (
           <button
@@ -74,11 +74,11 @@ function AlertRow({ alert, onFill }) {
   const Icon = alert.tone === "info" ? Info : AlertTriangle;
   const action = alert.action?.edit && !onFill ? null : alert.action;
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-      <span className={cn("inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium", ALERT_TONES[alert.tone] ?? ALERT_TONES.warn)}>
-        <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-        {alert.label}
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[hsl(var(--foreground))]/[0.035] p-2.5">
+      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", ALERT_TONES[alert.tone] ?? ALERT_TONES.warn)}>
+        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       </span>
+      <span className="text-sm font-semibold text-[hsl(var(--foreground))]">{alert.label}</span>
       {alert.detail ? <span className="min-w-0 text-sm text-[hsl(var(--muted-foreground))]">{alert.detail}</span> : null}
       {action ? (
         action.href ? (
@@ -114,13 +114,13 @@ export function RecordHero({
 }) {
   const wrap = (node) => (copyOnDoubleClick && node ? <CopyOnDoubleClick>{node}</CopyOnDoubleClick> : node);
   return (
-    <section className="@container rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
-      <div className={cn("grid grid-cols-1 gap-5", COLUMNS[layout])}>
+    <section className="surface-card @container rounded-2xl p-3 @3xl:p-4">
+      <div className={cn("grid grid-cols-1 gap-5 @3xl:gap-7", COLUMNS[layout])}>
         {media}
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-4 @3xl:py-1">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="min-w-0 text-2xl font-bold tracking-tight text-[hsl(var(--foreground))] [overflow-wrap:anywhere]">{wrap(title)}</h1>
+              <h1 className="min-w-0 text-[1.75rem] font-bold leading-9 tracking-[-0.02em] text-[hsl(var(--foreground))] [overflow-wrap:anywhere]">{wrap(title)}</h1>
               {status}
             </div>
             {subtitle ? <p className="text-sm text-[hsl(var(--muted-foreground))]">{wrap(subtitle)}</p> : null}
@@ -134,7 +134,7 @@ export function RecordHero({
             </dl>
           ) : null}
           {alerts.length ? (
-            <ul className={cn("divide-y divide-[hsl(var(--border))] rounded-md border border-[hsl(var(--border))]", facts.length > 0 && "mt-auto")}>
+            <ul className={cn("space-y-1.5", facts.length > 0 && "mt-auto")}>
               {alerts.map((alert) => <AlertRow key={alert.label} alert={alert} onFill={onFill} />)}
             </ul>
           ) : null}

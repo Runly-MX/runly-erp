@@ -20,12 +20,12 @@ function responsiveColsClass(count) {
 
 function StatBody({ item }) {
   return (
-    <div className="flex h-full min-w-0 flex-col justify-center gap-0.5 px-4 py-3">
+    <div className="flex h-full min-w-0 flex-col justify-center gap-1 px-5 py-4">
       <span className="flex items-center gap-1.5 text-xs text-[hsl(var(--muted-foreground))]">
         <StatIcon name={item.icon} className="h-3 w-3 shrink-0" />
         {item.label}
       </span>
-      <span className="truncate text-base font-semibold tabular-nums text-[hsl(var(--foreground))]">
+      <span className="truncate text-xl font-bold tracking-tight tabular-nums text-[hsl(var(--foreground))]">
         {item.value}
       </span>
       {item.hint ? <span className="text-xs text-[hsl(var(--muted-foreground))]">{item.hint}</span> : null}
@@ -66,12 +66,12 @@ export function StatStrip({ items, className, bare = false }) {
     );
   }
 
-  // The 1px gaps over a border-coloured background are the dividers; items grow,
-  // so a wrapped last row is always filled.
+  // Each cell paints its own right and bottom hairline; the outer ones fall
+  // outside the card and are clipped. Items grow, so a wrapped last row is filled.
   return (
-    <div className={cn("flex flex-wrap gap-px overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--border))]", className)}>
+    <div className={cn("surface-card flex flex-wrap overflow-hidden rounded-xl", className)}>
       {list.map((item) => {
-        const cell = "min-w-0 grow basis-[40%] bg-[hsl(var(--card))] sm:basis-40";
+        const cell = "min-w-0 grow basis-[40%] shadow-[1px_1px_0_0_hsl(var(--border))] sm:basis-40";
         return item.href ? (
           <a key={item.key} href={item.href} className={cn(LINK_CLASS, cell, "transition-colors hover:bg-[hsl(var(--muted))]")}>
             <StatBody item={item} />

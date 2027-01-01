@@ -149,6 +149,15 @@ export function AttachmentsPanel({
     };
   }, [controller.associatedItems, controller.resolveSignedUrl]);
 
+  // No resized copy (photo too large for the image proxy): the original, once.
+  const originalTriedRef = useRef(new Set());
+  const handleThumbError = async ({ fileAssetId }) => {
+    const first = !originalTriedRef.current.has(fileAssetId);
+    originalTriedRef.current.add(fileAssetId);
+    const url = first ? await controller.resolveSignedUrl(fileAssetId).catch(() => null) : null;
+    setThumbUrlsByAssetId((prev) => ({ ...prev, [fileAssetId]: url }));
+  };
+
   const handleFilesPicked = async (filesLike) => {
     await controller.queueFiles(filesLike, {
       documentType: documentType.trim(),
@@ -445,6 +454,7 @@ export function AttachmentsPanel({
             coverTextsValue={coverTexts(config?.coverLabel)}
             onSetCover={controller.setCover}
             onMove={handleMovePhoto}
+            onThumbError={handleThumbError}
           />
         )}
       </div>

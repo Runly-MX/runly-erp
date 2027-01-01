@@ -33,6 +33,24 @@ export function orderPhotos(images, declaredId = null) {
   return cover ? [cover, ...images.filter((file) => file.fileAssetId !== cover.fileAssetId)] : images;
 }
 
+// A thumbnail dropped in the record gallery. With covers, first photo = cover, so
+// any move from or to position 0 renames it. `external` (a declared image that is
+// not attached) never moves; a photo dropped on it replaces it.
+export function galleryDrop(files, from, to, hasCover) {
+  const source = files[from];
+  const target = files[to];
+  if (from === to || !source || !target || source.external || (target.external && !hasCover)) return null;
+  let next = moveItem(files, from, to);
+  let cover = null;
+  if (hasCover && (from === 0 || to === 0)) {
+    next = next.filter((file) => !file.external).map((file) => ({ ...file, isCover: false }));
+    cover = next[0];
+    cover.isCover = true;
+  }
+  const order = reorderPayload(next.filter((file) => !file.external).map((file) => ({ associationId: file.id })));
+  return { files: next, cover, order };
+}
+
 // `label` is config.coverLabel, e.g. "Foto de perfil".
 export function coverTexts(label) {
   if (!label) return { action: "Usar como portada", pill: "Portada" };

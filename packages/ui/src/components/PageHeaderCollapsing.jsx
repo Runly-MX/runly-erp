@@ -41,7 +41,7 @@ export function PageHeaderCollapsing({
         data-page-header=""
         data-collapsed={collapsed ? "" : undefined}
         className={cn(
-          "flex gap-x-4 gap-y-3 border-b border-transparent bg-[hsl(var(--background))]/95 backdrop-blur",
+          "flex gap-x-4 gap-y-3 border-b border-transparent",
           "transition-[padding,box-shadow,border-color]",
           EASE,
           sticky && "sticky top-0 z-20",
@@ -50,7 +50,8 @@ export function PageHeaderCollapsing({
             ? "flex-row items-center justify-between"
             : "flex-col sm:flex-row sm:items-center sm:justify-between",
           className,
-          collapsed && "py-2 shadow-sm border-[hsl(var(--border))]",
+          (collapsed || (sticky && scroll.stuck)) && "border-[hsl(var(--border))]/60 bg-[hsl(var(--background))]/70 shadow-sm backdrop-blur-xl backdrop-saturate-150",
+          collapsed && "py-2",
         )}
       >
         <div className={cn("flex min-w-0 flex-1 flex-wrap gap-x-3", collapsed || compact ? "items-center" : "items-baseline", collapsed ? "gap-y-0" : "gap-y-1")}>
@@ -67,7 +68,7 @@ export function PageHeaderCollapsing({
             </div>
           ) : null}
           {loading ? (
-            <div className={cn("rounded-lg bg-[hsl(var(--muted))] animate-pulse", collapsed ? "h-5 w-32" : "h-7 w-44")} />
+            <div className={cn("rounded-lg skeleton relative", collapsed ? "h-5 w-32" : "h-7 w-44")} />
           ) : (
             <h1
               className={cn(

@@ -26,14 +26,14 @@ export function EmptyState({
   }
 
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-[hsl(var(--border))] px-6 py-14 text-center', className)}>
+    <div className={cn('flex flex-col items-center justify-center gap-4 surface-card rounded-2xl px-6 py-16 text-center', className)}>
       {Icon && (
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[hsl(var(--muted))]">
-          <Icon className="h-7 w-7 text-[hsl(var(--muted-foreground))]" />
+        <div className="media-placeholder flex h-20 w-20 items-center justify-center rounded-2xl">
+          <Icon className="h-9 w-9" strokeWidth={1.4} aria-hidden="true" />
         </div>
       )}
       <div className="space-y-1.5">
-        <p className="text-sm font-semibold text-[hsl(var(--foreground))]">{title}</p>
+        <p className="text-base font-semibold tracking-tight text-[hsl(var(--foreground))]">{title}</p>
         {description && (
           <p className="max-w-md text-sm text-[hsl(var(--muted-foreground))] leading-relaxed sm:max-w-lg">{description}</p>
         )}

@@ -2,6 +2,7 @@ import { forwardRef } from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronRight, Circle } from 'lucide-react'
 import { cn, mergeRefs } from '../lib/utils.js'
+import { menuIconFor } from '../lib/menu-icons.js'
 import { useIsolatedScrollRef } from '../hooks/useIsolatedScroll.js'
 import { keepFocusInOpenDialog } from '../lib/menuFocus.js'
 
@@ -21,8 +22,8 @@ const DropdownMenuSubTrigger = forwardRef(function DropdownMenuSubTrigger(
       ref={ref}
       className={cn(
         'flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-sm outline-none',
-        'focus:bg-[hsl(var(--muted))]',
-        'data-[state=open]:bg-[hsl(var(--muted))]',
+        'focus:bg-[hsl(var(--foreground))]/[0.07]',
+        'data-[state=open]:bg-[hsl(var(--foreground))]/[0.07]',
         inset && 'pl-8',
         className
       )}
@@ -45,7 +46,7 @@ const DropdownMenuSubContent = forwardRef(function DropdownMenuSubContent(
     <DropdownMenuPrimitive.SubContent
       ref={ref}
       className={cn(
-        'z-50 min-w-[8rem] overflow-hidden rounded-xl glass-floating p-1',
+        'z-50 min-w-[8rem] overflow-hidden rounded-xl glass-floating p-1.5 origin-(--radix-dropdown-menu-content-transform-origin) duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] data-[state=closed]:duration-150 motion-reduce:animate-none',
         'data-[state=open]:animate-in data-[state=closed]:animate-out',
         'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
@@ -77,7 +78,7 @@ const DropdownMenuContent = forwardRef(function DropdownMenuContent(
         className={cn(
           // Width follows the longest item (a fixed w-N from the caller becomes a minimum),
           // so an option never breaks into two lines.
-          'z-50 min-w-[8rem] w-max max-w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl glass-floating p-1',
+          'z-50 min-w-[8rem] w-max max-w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl glass-floating p-1.5 origin-(--radix-dropdown-menu-content-transform-origin) duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] data-[state=closed]:duration-150 motion-reduce:animate-none',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
@@ -92,22 +93,26 @@ const DropdownMenuContent = forwardRef(function DropdownMenuContent(
 })
 
 const DropdownMenuItem = forwardRef(function DropdownMenuItem(
-  { className, inset, ...props },
+  { className, inset, children, ...props },
   ref
 ) {
+  // A plain-text action gets the icon of its verb (Editar, Duplicar, Eliminar...).
+  const Icon = menuIconFor(children)
   return (
     <DropdownMenuPrimitive.Item
       ref={ref}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm outline-none transition-colors',
-        'focus:bg-[hsl(var(--muted))] focus:text-[hsl(var(--foreground))]',
+        'relative flex cursor-default select-none items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm outline-none pointer-coarse:min-h-11',
+        'focus:bg-[hsl(var(--foreground))]/[0.07] focus:text-[hsl(var(--foreground))]',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         '[&>svg]:size-4 [&>svg]:shrink-0',
         inset && 'pl-8',
         className
       )}
       {...props}
-    />
+    >
+      {Icon ? <><Icon className="opacity-70" aria-hidden="true" />{children}</> : children}
+    </DropdownMenuPrimitive.Item>
   )
 })
 
@@ -120,7 +125,7 @@ const DropdownMenuCheckboxItem = forwardRef(function DropdownMenuCheckboxItem(
       ref={ref}
       className={cn(
         'relative flex cursor-default select-none items-center rounded-lg py-1.5 pl-8 pr-2 text-sm outline-none transition-colors',
-        'focus:bg-[hsl(var(--muted))]',
+        'focus:bg-[hsl(var(--foreground))]/[0.07]',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className
       )}
@@ -146,7 +151,7 @@ const DropdownMenuRadioItem = forwardRef(function DropdownMenuRadioItem(
       ref={ref}
       className={cn(
         'relative flex cursor-default select-none items-center rounded-lg py-1.5 pl-8 pr-2 text-sm outline-none transition-colors',
-        'focus:bg-[hsl(var(--muted))]',
+        'focus:bg-[hsl(var(--foreground))]/[0.07]',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className
       )}
@@ -186,7 +191,7 @@ const DropdownMenuSeparator = forwardRef(function DropdownMenuSeparator(
   return (
     <DropdownMenuPrimitive.Separator
       ref={ref}
-      className={cn('-mx-1 my-1 h-px bg-[hsl(var(--border))]', className)}
+      className={cn('mx-2 my-1.5 h-px bg-[hsl(var(--foreground))]/10', className)}
       {...props}
     />
   )

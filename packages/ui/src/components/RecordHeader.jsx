@@ -115,14 +115,16 @@ export function RecordHeader({
       data-record-header=""
       data-collapsed={collapsed ? "" : undefined}
       className={cn(
-        "border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/90 backdrop-blur",
+        "border-b border-transparent",
         // One constant height with titleOnScroll, so the content never jumps.
         titleOnScroll ? "py-2" : "py-3",
         collapseOnScroll && "transition-[padding,box-shadow] duration-200 ease-out motion-reduce:transition-none",
         sticky && "sticky top-0 z-20",
-        bleed && "-mx-4 px-4 md:-mx-6 md:px-6",
+        // Its glass needs some air around the text; on phones the page margin is enough.
+        bleed ? "-mx-4 px-4 md:-mx-6 md:px-6" : "-mx-2 rounded-b-xl px-2 md:-mx-3 md:px-3",
         className,
-        collapsed && (titleOnScroll ? "shadow-sm" : "py-1.5 shadow-sm"),
+        scroll.stuck && "border-[hsl(var(--border))]/60 bg-[hsl(var(--background))]/70 shadow-sm backdrop-blur-xl backdrop-saturate-150",
+        collapsed && !titleOnScroll && "py-1.5",
       )}
     >
       {!titleOnScroll && crumbNav ? (

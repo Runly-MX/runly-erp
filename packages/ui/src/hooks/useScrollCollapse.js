@@ -15,6 +15,8 @@ import { COLLAPSE_SETTLE_MS, findScrollParent, nextCollapsed } from "../lib/scro
 // changes margins while scrolling (that moved content under the finger on iOS).
 export function useScrollCollapse({ enabled = true } = {}) {
   const [collapsed, setCollapsed] = useState(false);
+  // Content is passing under the sticky header, collapsed or not (short pages never collapse).
+  const [stuck, setStuck] = useState(false);
   const [sentinel, setSentinel] = useState(null);
   const [target, setTarget] = useState(null);
   const collapsedRef = useRef(false);
@@ -34,6 +36,7 @@ export function useScrollCollapse({ enabled = true } = {}) {
     const evaluate = () => {
       frame = 0;
       if (!scroller) return;
+      setStuck(scroller.scrollTop > 4);
       const headerHeight = target ? target.getBoundingClientRect().height : 0;
       if (!collapsedRef.current && headerHeight) expandedHeight.current = headerHeight;
       // While the collapse/expand transition runs, ignore the layout it causes.
@@ -60,5 +63,5 @@ export function useScrollCollapse({ enabled = true } = {}) {
     };
   }, [enabled, sentinel, target]);
 
-  return { sentinelRef, targetRef, collapsed: enabled && collapsed };
+  return { sentinelRef, targetRef, collapsed: enabled && collapsed, stuck: enabled && stuck };
 }

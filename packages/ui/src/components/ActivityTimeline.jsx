@@ -282,7 +282,7 @@ export function ActivityTimeline({
         {[0, 1, 2, 3].map((i) => (
           <div
             key={i}
-            className="h-14 rounded-xl bg-[hsl(var(--muted))] animate-pulse"
+            className="h-14 rounded-xl skeleton relative"
           />
         ))}
       </div>

@@ -17,7 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from "../components/Table.jsx";
-import { RunlyCardView } from "./RunlyCardView.jsx";
+import { RunlyCardSkeleton, RunlyCardView } from "./RunlyCardView.jsx";
+import { RecordContextMenu } from "../components/RecordContextMenu.jsx";
 import { RunlyFolderTable } from "./RunlyFolderTable.jsx";
 import { RunlyListSkeleton, RunlyListView } from "./RunlyListView.jsx";
 import { RunlyTableToolbar } from "./RunlyTableToolbar.jsx";
@@ -579,10 +580,10 @@ function RunlyTableView({
 
     if (loading) {
       return (
-        <div className="rounded-md glass-shell-flat overflow-clip">
+        <div className="rounded-xl glass-shell-flat overflow-clip">
           <Table>
             <TableHeader>
-              <TableRow className="bg-[hsl(var(--muted))]/40 hover:bg-[hsl(var(--muted))]/40">
+              <TableRow className="hover:bg-transparent">
                 <TableHead className="w-10" />
                 {visibleColumns.map((col) => (
                   <TableHead key={col.key}>{col.label}</TableHead>
@@ -592,13 +593,16 @@ function RunlyTableView({
             </TableHeader>
             <TableBody>
               {Array.from({ length: 7 }).map((_, i) => (
-                <TableRow key={`sk-${i}`}>
+                <TableRow key={`sk-${i}`} className="hover:bg-transparent" style={{ opacity: 1 - i * 0.12 }}>
                   <TableCell>
                     <Skeleton className="h-4 w-4 rounded" />
                   </TableCell>
-                  {visibleColumns.map((col) => (
+                  {visibleColumns.map((col, j) => (
                     <TableCell key={`sk-${col.key}-${i}`}>
-                      <Skeleton className="h-4 w-full" />
+                      {col.type === "image" || col.type === "image-asset"
+                        ? <Skeleton className="h-11 w-11" />
+                        // Uneven widths read as text; equal bars read as a broken table.
+                        : <Skeleton className="h-4" style={{ width: `${45 + ((i * 17 + j * 29) % 40)}%` }} />}
                     </TableCell>
                   ))}
                   <TableCell>
@@ -616,10 +620,10 @@ function RunlyTableView({
     if (statusView) return statusView;
 
     return (
-      <div className="rounded-md glass-shell-flat overflow-clip">
+      <div className="rounded-xl glass-shell-flat overflow-clip">
         <Table {...resize.tableProps(visibleColumns.map((c) => c.key), 88)}>
           <TableHeader>
-            <TableRow className="bg-[hsl(var(--muted))]/40 hover:bg-[hsl(var(--muted))]/40">
+            <TableRow className="hover:bg-transparent">
               <TableHead className="w-10">
                 <Checkbox
                   checked={
@@ -661,15 +665,12 @@ function RunlyTableView({
             {rows.map((row, rowIndex) => {
               const id = getRowId(row, rowIndex);
               const isSelected = selectedIds.has(id);
-              const zebraClass =
-                !isSelected && rowIndex % 2 === 1
-                  ? "bg-[hsl(var(--muted))]/20"
-                  : undefined;
+              const menuItems = rowMenuItems(row);
               return (
+                <RecordContextMenu key={id} items={menuItems}>
                 <TableRow
-                  key={id}
-                  data-selected={isSelected || undefined}
-                  className={rowOpenHandler ? `${zebraClass ?? ""} cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]` : zebraClass}
+                  data-state={isSelected ? "selected" : undefined}
+                  className={rowOpenHandler ? `cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]` : undefined}
                   {...rowOpenProps(rowOpenHandler, row, rowHref?.(row))}
                 >
                   <TableCell>
@@ -697,11 +698,12 @@ function RunlyTableView({
                   ))}
                   <TableCell>
                     <ActionMenu
-                      items={rowMenuItems(row)}
+                      items={menuItems}
                       label="Acciones del registro"
                     />
                   </TableCell>
                 </TableRow>
+                </RecordContextMenu>
               );
             })}
           </TableBody>
@@ -743,26 +745,7 @@ function RunlyTableView({
   const renderCardGridView = () => {
     if (loading) {
       return (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div
-              key={`sk-card-${i}`}
-              className="rounded-xl border border-[hsl(var(--border))] p-4 space-y-3"
-            >
-              <div className="flex items-start gap-3">
-                <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
-                </div>
-              </div>
-              <div className="border-t border-[hsl(var(--border))]/50 pt-2.5 space-y-1.5">
-                <Skeleton className="h-3 w-full" />
-                <Skeleton className="h-3 w-2/3" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <RunlyCardSkeleton cover={schema.cardMedia !== "avatar" && visibleColumns.some((c) => c.type === "image" || c.type === "image-asset")} />
       );
     }
 
