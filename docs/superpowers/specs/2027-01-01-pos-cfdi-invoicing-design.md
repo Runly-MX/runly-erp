@@ -81,7 +81,7 @@ Phase 1 touches money on every surface (web, Windows, Android, Edge). Existing r
 ## To confirm in phase 0
 
 With the store's accountant:
-1. Regime, and whether it already issues the global invoice, how often and by when. Secondary sources cite rule 2.7.1.21 of the 2026 RMF
+1. Regime, and whether it already issues the global invoice, how often and by when. Secondary sources cite the global invoice rule (chapter 2.7.1) of the 2026 RMF
    and disagree on the deadline (24 or 72 hours); the official text was not checked, nor the 2027 RMF.
 2. Whether IEPS must be itemised and on which products.
 3. How to invoice a sale that is already in a global invoice.
