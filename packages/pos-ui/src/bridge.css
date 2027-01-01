@@ -313,3 +313,6 @@
   .topbar:has(.status[data-off]) { flex-wrap: wrap; } .app .topbar .status[data-off] { order: 3; flex: 1 0 100%; justify-content: center; min-height: 34px; padding: 0 12px; } .topbar .status[data-off] span { display: inline; }
   .stage:has(.status[data-off]) .catalog { padding-top: 162px; } .stage:has(.status[data-off]) > .opening { padding-top: 110px; }
 }
+/* Quantity of a product sold by weight, volume or length: the keypad of the charge, full-width field and answers */
+.qty-ask { display: grid; gap: 8px; flex: none; } .app .qty-ask > input { width: 100%; font-size: 22px; font-weight: 650; } .app .qty-ask .keypad button { min-height: 50px; background: var(--sunken); box-shadow: none; } .qty-ask > .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .app .qty-ask > .row button { width: 100%; }
+@media not all and (any-pointer: coarse) { .qty-ask .keypad { display: none; } }

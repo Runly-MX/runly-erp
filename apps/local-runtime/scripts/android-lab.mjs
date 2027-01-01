@@ -34,7 +34,7 @@ const B = await startRealBackend({ products: 20 })
 const apiPort = new URL(B.apiUrl).port
 // Playwright cannot attach to an Android WebView (no browser-context management), so this is a minimal CDP client:
 // Runtime.evaluate over the page target's WebSocket, which is all the lab needs.
-let sku, ws, msgId = 0; const pending = new Map()
+let sku, KG, ws, msgId = 0; const pending = new Map()
 const cdp = (method, params = {}) => new Promise((res, rej) => { const id = ++msgId; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })) })
 const page = {
   async evaluate(fn, args) {
@@ -96,6 +96,11 @@ try {
   await cards.connect(B.company.id, B.users.admin, { provider: 'MERCADO_PAGO', accessToken: SIM_TOKEN })
   await cards.assign(B.company.id, B.users.admin, (await B.db.posCardReader.findFirst({ where: { companyId: B.company.id, externalId: SIM_READER } })).id, T1)
   sku = (await B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[3] } })).sku
+  // An item sold by weight, with the stock this register may sell.
+  KG = await B.uuid()
+  await B.db.catalogProduct.create({ data: { id: KG, companyId: B.company.id, categoryId: (await B.db.catalogCategory.findFirst({ where: { companyId: B.company.id } })).id, productType: 'SIMPLE', name: 'Tomate a granel', slug: 'kg-001', sku: 'KG-001', barcode: '990000000001', price: 89.9, currency: 'MXN', stock: 25, trackStock: true, quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.010' } })
+  await B.db.catalogStockBalance.create({ data: { companyId: B.company.id, productId: KG, outletId: B.outletA, scope: 'OUTLET', quantity: 25 } })
+  step('S1. lab setup: 5 kg assigned to the Android terminal', await admin('/pos/commercial/quotas', { outletId: B.outletA, terminalId: T1, productId: KG, quantity: '5', requestId: await B.uuid() }) === 200)
   step('S0. lab setup: device series for the Android terminal', await admin('/pos/commercial/series', { outletId: B.outletA, terminalId: T1, code: 'LAB-AND', issuer: 'DEVICE' }) === 200)
 
 } catch (e) { failed = true; console.log('FAIL setup', String(e).slice(0, 300)) }
@@ -251,6 +256,32 @@ try {
   await inv('sync_run', { baseUrl: B.apiUrl, real: true })
   const matched = await until(() => B.db.posCardCharge.findFirst({ where: { companyId: B.company.id, kind: 'CHARGE', paymentId: { not: null } } }), 20000)
   step('A20. a card charge on the connected terminal: the amount travels alone, the cancel button is on screen in both positions, the approval closes the sale and the central matches it', !!offered && wait?.in && waitP?.in && !!paid && !!matched && mp.sim.orders.size === 1, JSON.stringify({ offered, wait, waitP, paid, matched: !!matched, orders: mp.sim.orders.size }))
+  // rc.23: a sale by weight without internet, typed on the phone's own screen; the central keeps the three decimals and the stock.
+  B.faults.offline = true
+  await press('#chargebox .btn-primary'); await page.evaluate(() => window.runlyPos.clear?.()); await sleep(500)
+  await page.evaluate(() => { window.runlyScan.engine.submit({ raw: '990000000001', origin: 'CAMERA', transport: 'CAMERA' }) }) // not awaited: it ends when the quantity is typed
+  const askQty = await until(() => has('input[aria-label="Cantidad de Tomate a granel en kilogramos"]'), 10000); await sleep(400); shot('weight')
+  const rows = () => page.evaluate(() => document.querySelectorAll('.qty-ask').length)
+  await page.evaluate(async () => { const it = await window.runlyPosQty.byCode('990000000001'); window.runlyPos.pick(it) }); await sleep(900) // its tile tapped again: still one row
+  const single = await rows()
+  await page.evaluate(() => { for (const b of document.querySelector('input[aria-label^="Cantidad de Tomate"]').closest('.panel').querySelectorAll('button')) b.dataset.k = b.getAttribute('aria-label') || b.textContent })
+  // On its side and on a tablet the field and "Agregar" must stay within reach too.
+  const reach = {}, both = () => page.evaluate(() => [document.querySelector('.qty-ask input'), document.querySelector('.qty-ask [data-k="Agregar"]')].every((e) => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e }))
+  adb('shell', 'settings', 'put', 'system', 'user_rotation', '1'); await until(() => page.evaluate(() => innerWidth > innerHeight), 10000); await sleep(900); reach.side = await both(); shot('weight-landscape')
+  adb('shell', 'settings', 'put', 'system', 'user_rotation', '0'); adb('shell', 'wm', 'size', '2000x3200'); await sleep(2500); reach.tablet = await both(); shot('weight-tablet')
+  adb('shell', 'settings', 'put', 'system', 'user_rotation', '1'); await sleep(1800); reach.tabletSide = await both(); shot('weight-tablet-landscape')
+  adb('shell', 'settings', 'put', 'system', 'user_rotation', '0'); adb('shell', 'wm', 'size', 'reset'); await sleep(2500)
+  const typed = []; for (const k of ['0', 'Punto decimal', '8', '5']) typed.push(await tap(`[data-k="${k}"]`))
+  const kgKeyboard = keyboard(); shot('weight-typed'); typed.push(await tap('[data-k="Agregar"]'))
+  const total = await until(() => page.evaluate(() => { const t = document.getElementById('total').dataset.amount; return t !== '0.00' && t }), 8000); shot('weight-line')
+  const folded = await page.evaluate(() => !document.getElementById('cart').hasAttribute('data-open')) && Boolean((await has('#cartbar .btn-pay'))?.in)
+  const wc = await page.evaluate(() => window.runlyPos.current.cartId)
+  const wp = (await cartCmd('prepare', { cartId: wc, expectedTotal: total })).v, wa = randomUUID()
+  await T('chargeBegin', { attemptId: wa, cartId: wc, hash: wp?.preparedHash })
+  const ws1 = await T('charge', { attemptId: wa, payments: [{ method: 'CASH', tendered: '100.00' }] })
+  B.faults.offline = false; await inv('sync_run', { baseUrl: B.apiUrl, real: true })
+  const kgLine = await until(() => B.db.posOrderLine.findFirst({ where: { productId: KG } }), 15000), kgLeft = await B.db.catalogStockBalance.findFirst({ where: { productId: KG, outletId: B.outletA } })
+  step('A24. sale by weight without internet: 0.850 kg typed on the phone costs 76.42, and the central receives it and lowers the stock to 24.150', !!askQty?.in && typed.every(Boolean) && single === 1 && reach.side && reach.tablet && reach.tabletSide && !kgKeyboard && folded && total === '76.42' && ws1.ok && kgLine?.quantity.toString() === '0.85' && kgLine.quantityUnit === 'KG' && kgLine.totalAmount.toString() === '76.42' && kgLeft.quantity.toString() === '24.15', JSON.stringify({ askQty, single, reach, typed, kgKeyboard, folded, total, e: ws1.e ?? ws1.v?.reason, line: kgLine && [kgLine.quantity, kgLine.quantityUnit, kgLine.totalAmount], left: kgLeft?.quantity }))
   // rc.21: the app notices that the phone lost its network, and that it came back.
   const says = () => page.evaluate(() => document.getElementById('statusBtn').textContent)
   adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable'); const off = await until(async () => /^Sin internet/.test(await says()), 15000), offText = await says(); shot('offline')

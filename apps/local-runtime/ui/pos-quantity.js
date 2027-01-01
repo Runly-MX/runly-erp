@@ -2,7 +2,8 @@
 // (pos_cart: add / addWeight / quoteLine); this file shows state, asks for an explicit quantity and sends intents. A scan or a scale
 // reading never adds a quantity or confirms a charge by itself: the operator presses "Agregar" (or applies a shown weight).
 (() => {
-  const { money: fmt } = window.RunlyPosUI
+  const { money: fmt, keypad } = window.RunlyPosUI
+  let close = null // the open capture row: there is never more than one, and it does not outlive its sale
   const P = window.runlyPos
   const $ = (id) => document.getElementById(id)
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
@@ -34,13 +35,17 @@
     const [q, ss] = await Promise.all([P.cart('quotas', {}).catch(() => null), scales()])
     const quota = (q?.quotas ?? []).find((x) => x.itemId === item.id)
     return new Promise((resolve) => {
-      const row = el('div', { className: 'panel' }); row.dataset.scanSensitive = '1' // a reader never types into, nor answers, this row
-      const input = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: `Cantidad en ${unit.short}` }); input.setAttribute('aria-label', `Cantidad de ${item.name} en ${unit.name}s`)
+      const row = el('div', { className: 'panel qty-ask' }); row.dataset.scanSensitive = '1' // a reader never types into, nor answers, this row
+      const input = el('input', { type: 'text', inputMode: matchMedia('(pointer: coarse)').matches ? 'none' : 'decimal', autocomplete: 'off', placeholder: `Cantidad en ${unit.short}` }); input.setAttribute('aria-label', `Cantidad de ${item.name} en ${unit.name}s`)
       const info = el('div', { className: 'sub', textContent: `${item.name} · $${fmt(item.price ?? (item.priceMinor / 100).toFixed(2))} por ${unit.short} · mínimo ${item.quantityMin ?? '1'} ${unit.short} · incremento ${item.quantityStep ?? '1'} ${unit.short}` })
       const avail = el('div', { className: 'sub', textContent: quota ? `Disponible en esta caja: ${quota.availableText} ${unit.short}` : 'Disponible: sin cupo vigente' })
       const amount = el('div', { className: 'sub', textContent: 'Importe: --' })
       const msg = el('div', { className: 'sub' })
-      const done = (v) => { row.remove(); resolve(v) }
+      // On a phone the ticket is folded away: it opens while the quantity is asked, and folds back after.
+      close?.()
+      const cart = $('cart'), folded = !cart.hasAttribute('data-open'); cart.setAttribute('data-open', '')
+      const dismiss = () => done(null)
+      const done = (v) => { if (close === dismiss) close = null; row.remove(); if (folded) cart.removeAttribute('data-open'); resolve(v) }
       let timer = null
       const preview = () => { clearTimeout(timer); timer = setTimeout(async () => {
         const t = clean(input.value); if (!t) { amount.textContent = 'Importe: --'; return }
@@ -53,11 +58,11 @@
         const r = await P.run('add', { cartId: c.cartId, itemId: item.id, qty: t }); if (r) { P.render(r); done(r) }
       }
       input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add() } if (e.key === 'Escape') done(null) }
-      const keys = el('div', { className: 'row' })
-      for (const k of ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '<']) keys.append(btn(k === '<' ? 'Borrar' : k, () => { input.value = k === '<' ? input.value.slice(0, -1) : input.value + k; preview(); input.focus() }))
+      const keys = keypad((k) => { input.value = k === 'back' ? input.value.slice(0, -1) : input.value + k; preview(); input.focus() })
       const actions = el('div', { className: 'row' }, btn('Agregar', add, false), btn('Cancelar', () => done(null)))
       row.append(info, avail, input, amount, msg, keys, actions)
       if (item.quantityUnit === 'KG' && ss.length) row.append(weighing(c, item, ss, (r) => { P.render(r); done(r) }, msg))
+      close = dismiss
       $('lines').after(row); input.focus()
     })
   }
@@ -92,5 +97,5 @@
     const r = await invoke('local_catalog_search', { query: code, limit: 5 }).catch(() => null)
     return (r?.items ?? []).find((i) => i.sku === code || i.barcode === code) ?? null
   }
-  window.runlyPosQty = { capture, byCode, isMeasured, UNIT }
+  window.runlyPosQty = { capture, byCode, isMeasured, UNIT, close: () => close?.() }
 })()

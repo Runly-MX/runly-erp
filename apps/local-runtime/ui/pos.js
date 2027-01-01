@@ -48,6 +48,7 @@
   $('saleHead').onclick = () => $('saleHead').toggleAttribute('data-full')
   let selLine = null // line whose actions are open (AirFlow: one selected line, arrows move it)
   function render(c) {
+    if (c?.cartId !== current?.cartId) window.runlyPosQty?.close()
     current = c
     $('cartTitle').textContent = c ? (c.customer?.name ?? 'Público en general') : 'Sin venta' // the customer leads, never the internal cart id
     $('saleHead').title = $('cartTitle').textContent // full name on hover; a tap shows it whole when a narrow panel cuts it

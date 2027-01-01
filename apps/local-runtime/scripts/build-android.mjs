@@ -6,7 +6,8 @@
 // Distribution AAB (F08): node scripts/build-android.mjs --aab [--targets aarch64,x86_64] [--version X] [--out <dir>]
 //   Needs RUNLY_ANDROID_SIGNING = absolute path of a properties file OUTSIDE the repository with storeFile (absolute, outside
 //   the repository too), keyAlias and, preferably not in the file, the passwords in RUNLY_ANDROID_STORE_PASSWORD and
-//   RUNLY_ANDROID_KEY_PASSWORD. Nothing secret is printed or written into the repository. Output: <out>/Runly POS_<ver>_release.aab
+//   RUNLY_ANDROID_KEY_PASSWORD. Nothing secret is printed or written into the repository. Output: <out>/Runly POS_<ver>_release.aab,
+//   the same build as an installable APK (Runly-POS_<ver>_<abi>.apk, for stores that install outside Google Play)
 //   and aab-artifacts.json (default <out> = dist/android-<ver>; an existing aab-artifacts.json is never overwritten).
 // versionCode comes from android-version-code.mjs (strictly increasing; Tauri's default repeated 11000 for every 0.11.0-rc.N).
 import { spawnSync } from 'node:child_process'
@@ -155,21 +156,24 @@ if (runlySigningFile != null) {
     run(join(NDK, 'toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-strip.exe'), ['--strip-debug', join(jniRoot, abi, 'librunly_local_runtime_lib.so')], TAURI)
   }
   const props = [`-PabiList=${targets.map((x) => ABIS[x][0]).join(',')}`, `-ParchList=${targets.map((x) => ABIS[x][3]).join(',')}`, `-PtargetList=${targets.join(',')}`]
-  run(process.platform === 'win32' ? '.\\gradlew.bat' : './gradlew', ['bundleUniversalRelease', '-x', 'rustBuildUniversalRelease', ...props, '--rerun-tasks'], gen)
+  run(process.platform === 'win32' ? '.\\gradlew.bat' : './gradlew', ['bundleUniversalRelease', 'assembleUniversalRelease', '-x', 'rustBuildUniversalRelease', ...props, '--rerun-tasks'], gen)
   const built = join(gen, 'app/build/outputs/bundle/universalRelease/app-universal-release.aab')
   if (!existsSync(built)) { console.error('[build-android] the AAB was not produced'); process.exit(1) }
   const out = resolve(flag('--out') ?? join(ROOT, 'dist', `android-${version}`))
   if (existsSync(join(out, 'aab-artifacts.json'))) { console.error(`[build-android] ${out} already holds an AAB candidate: not overwritten`); process.exit(2) }
   mkdirSync(out, { recursive: true })
   const name = `Runly POS_${version}_release.aab`; cpSync(built, join(out, name))
+  const apk = join(gen, 'app/build/outputs/apk/universal/release/app-universal-release.apk')
+  if (!existsSync(apk)) { console.error('[build-android] the signed APK was not produced'); process.exit(1) } // unsigned output has another name
+  const apkName = `Runly-POS_${version}_${targets.map((x) => ABIS[x][3]).join('-')}.apk`; cpSync(apk, join(out, apkName))
   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin') : 'C:/Program Files/Android/Android Studio/jbr/bin'
   const cert = spawnSync(join(java, 'keytool'), ['-printcert', '-jarfile', join(out, name)], { encoding: 'utf8' }).stdout ?? ''
-  const bytes = readFileSync(join(out, name))
+  const artifact = (kind, file) => { const bytes = readFileSync(join(out, file)); return { kind, name: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') } }
   const git = (a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim()
   const manifest = { product: 'Runly POS', identifier: 'mx.runly.pos', version, versionCode, variant: 'android-release-aab', abis: targets.map((x) => ABIS[x][0]),
     signer: { sha256: cert.match(/SHA256:\s*([0-9A-F:]+)/)?.[1] ?? null, owner: cert.match(/Owner:\s*(.+)/)?.[1]?.trim() ?? null },
     distributable: 'only when signed with the owner upload key and uploaded by the owner', commit: git(['rev-parse', 'HEAD']), dirty: git(['status', '--porcelain', '--', '.']) !== '',
-    builtAt: new Date().toISOString(), artifacts: [{ kind: 'aab', name, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }] }
+    builtAt: new Date().toISOString(), artifacts: [artifact('aab', name), artifact('apk', apkName)] }
   writeFileSync(join(out, 'aab-artifacts.json'), JSON.stringify(manifest, null, 2))
   console.log(JSON.stringify(manifest, null, 2))
 }
