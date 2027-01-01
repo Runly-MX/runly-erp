@@ -42,7 +42,7 @@ export default function MobileTransactionList({ rows, canEdit, onEdit, onDelete,
                 {row.concepto || row.referencia}
               </div>
             )}
-            <div className="text-[11px] text-[hsl(var(--muted-foreground))] mt-1 font-mono">
+            <div className="text-xs text-[hsl(var(--muted-foreground))] mt-1 font-mono">
               Saldo: {fmtDecimal(row.saldo_actual)}
             </div>
           </div>

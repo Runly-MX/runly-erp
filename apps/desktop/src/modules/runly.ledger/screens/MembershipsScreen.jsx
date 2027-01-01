@@ -8,7 +8,7 @@ import { LogOut, FolderOpen, Landmark, Check, X, Clock } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
-import { LedgerStatStrip } from '../components/LedgerStatCard.jsx'
+import { LedgerListSkeleton, LedgerStatStrip } from '../components/LedgerStatCard.jsx'
 
 const API_BASE = getApiUrl()
 
@@ -83,11 +83,7 @@ export default function MembershipsScreen() {
   }
 
   if (isLoading) {
-    return (
-      <div className="p-4 md:p-6 space-y-3">
-        {[1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-[hsl(var(--muted))] animate-pulse" />)}
-      </div>
-    )
+    return <LedgerListSkeleton stats={3} cards={3} />
   }
 
   if (isError) return <ErrorState description="No se pudieron cargar las membresias." onRetry={refetch} />

@@ -223,7 +223,7 @@ export default function GanttView({ projectId, onTaskClick, canEdit = true }) {
       {dated.length === 0 ? (
         <EmptyState icon={CalendarOff} title="Ninguna tarea tiene fecha" description="Arrastra una tarea de «Sin fecha» al calendario, o ponle fecha de inicio o de entrega." />
       ) : (
-        <div className="relative min-h-0 flex-1 overflow-auto overscroll-contain" data-testid="gantt-scroll">
+        <div className="surface-card relative m-3 min-h-0 flex-1 overflow-auto overscroll-contain rounded-xl" data-testid="gantt-scroll">
           <div className="flex" style={{ width: LIST_WIDTH + width, minHeight: HEADER_HEIGHT + bodyHeight }}>
             <div className="sticky left-0 z-20 shrink-0 border-r border-[hsl(var(--border))] bg-[hsl(var(--card))]" style={{ width: LIST_WIDTH }}>
               <div className="sticky top-0 z-30 flex items-end border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 pb-2 text-xs font-medium text-[hsl(var(--muted-foreground))]" style={{ height: HEADER_HEIGHT }}>Tarea</div>

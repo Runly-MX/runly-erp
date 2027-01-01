@@ -62,7 +62,7 @@ export default function DeletedTransactionsSheet({ accountId, currency, open, on
         <div className="flex-1 overflow-auto px-1 py-3 space-y-2">
           {isLoading && (
             <div className="space-y-2">
-              {[1, 2, 3].map((i) => <div key={i} className="h-12 rounded-lg bg-[hsl(var(--muted))] animate-pulse" />)}
+              {[1, 2, 3].map((i) => <div key={i} className="h-12 rounded-lg skeleton relative" />)}
             </div>
           )}
 

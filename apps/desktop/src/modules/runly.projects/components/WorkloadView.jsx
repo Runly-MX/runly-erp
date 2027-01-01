@@ -65,7 +65,7 @@ export default function WorkloadView({ projectId, userId, onTaskClick }) {
   return (
     <div className="h-full overflow-auto p-4">
       <div className="min-w-max">
-        <div className="grid items-end gap-x-1" style={{ gridTemplateColumns: `14rem repeat(${data.weeks.length}, minmax(7.5rem, 1fr)) 7rem` }}>
+        <div className="surface-card grid items-end gap-x-1 rounded-xl p-3" style={{ gridTemplateColumns: `14rem repeat(${data.weeks.length}, minmax(7.5rem, 1fr)) 7rem` }}>
           <span />
           {data.weeks.map((week) => <span key={week} className="px-2 pb-2 text-xs font-medium text-[hsl(var(--muted-foreground))]">Semana del {weekLabel(week)}</span>)}
           <span className="px-2 pb-2 text-xs font-medium text-[hsl(var(--muted-foreground))]">Sin fecha</span>

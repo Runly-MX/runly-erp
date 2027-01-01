@@ -5,7 +5,7 @@ import {
   SelectField,
   ConfirmDialog,
   Checkbox,
-  LoadingState,
+  Skeleton,
   Table,
   TableHeader,
   TableBody,
@@ -22,6 +22,7 @@ import {
   useProjectMembers,
 } from "../hooks/useProjectsData";
 import { personName, AssigneeChip, StackedAssignees } from "../lib/AssigneeChip.jsx";
+import { PRIORITY_COLORS, PRIORITY_CHIP, OVERDUE_CHIP } from "../lib/taskStyles.js";
 
 const PRIORITY_OPTIONS = [
   { value: "__all__", label: "Todas" },
@@ -33,10 +34,10 @@ const PRIORITY_OPTIONS = [
 ];
 
 const PRIORITY_BADGE = {
-  URGENT: { label: "Urgente", cls: "bg-red-500/20 text-red-400" },
-  HIGH: { label: "Alta", cls: "bg-orange-500/20 text-orange-400" },
-  MEDIUM: { label: "Media", cls: "bg-blue-500/20 text-blue-400" },
-  LOW: { label: "Baja", cls: "bg-slate-500/20 text-slate-400" },
+  URGENT: { label: "Urgente", cls: PRIORITY_COLORS.URGENT },
+  HIGH: { label: "Alta", cls: PRIORITY_COLORS.HIGH },
+  MEDIUM: { label: "Media", cls: PRIORITY_COLORS.MEDIUM },
+  LOW: { label: "Baja", cls: PRIORITY_COLORS.LOW },
   NONE: { label: "Normal", cls: "bg-muted text-muted-foreground" },
 };
 
@@ -207,17 +208,23 @@ export default function ListView({
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto">
-          {isLoading && <LoadingState message="Cargando tareas..." />}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3">
+          {isLoading && (
+            <div aria-busy="true" aria-label="Cargando" className="surface-card space-y-2 rounded-xl p-3">
+              {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-11" />)}
+            </div>
+          )}
           {!isLoading && filtered.length === 0 && (
             <EmptyState
               title="Sin tareas"
               description="No hay tareas que coincidan con los filtros."
             />
           )}
+          {/* The card is the scroll box (not Table's wrapper), so the header can stick to it. */}
           {filtered.length > 0 && (
+            <div className="surface-card min-h-0 overflow-auto rounded-xl [&>div]:overflow-visible">
             <Table className="text-sm" {...resize.tableProps(["select", "task", "assignee", "priority", "start", "due", "status"])}>
-              <TableHeader className="sticky top-0 bg-background border-b border-border z-10">
+              <TableHeader className="sticky top-0 bg-[hsl(var(--background))]/90 backdrop-blur border-b border-border z-10">
                 <tr>
                   <th className="px-3 py-2 w-8" {...resize.headerProps("select")}>
                     <Checkbox
@@ -228,27 +235,27 @@ export default function ListView({
                       onCheckedChange={toggleAll}
                     />
                   </th>
-                  <th className="relative text-left px-4 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wide" {...resize.headerProps("task")}>
+                  <th className="relative text-left px-4 py-2 text-xs font-medium text-muted-foreground" {...resize.headerProps("task")}>
                     Tarea
                   <ColumnResizeHandle {...resize.handleProps("task")} />
                   </th>
-                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wide w-36" {...resize.headerProps("assignee")}>
+                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground w-36" {...resize.headerProps("assignee")}>
                     Asignado
                   <ColumnResizeHandle {...resize.handleProps("assignee")} />
                   </th>
-                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wide w-24" {...resize.headerProps("priority")}>
+                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground w-24" {...resize.headerProps("priority")}>
                     Prioridad
                   <ColumnResizeHandle {...resize.handleProps("priority")} />
                   </th>
-                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wide w-24" {...resize.headerProps("start")}>
+                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground w-24" {...resize.headerProps("start")}>
                     Inicio
                   <ColumnResizeHandle {...resize.handleProps("start")} />
                   </th>
-                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wide w-24" {...resize.headerProps("due")}>
+                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground w-24" {...resize.headerProps("due")}>
                     Vence
                   <ColumnResizeHandle {...resize.handleProps("due")} />
                   </th>
-                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wide w-40" {...resize.headerProps("status")}>
+                  <th className="relative text-left px-3 py-2 text-xs font-medium text-muted-foreground w-40" {...resize.headerProps("status")}>
                     Estado
                   <ColumnResizeHandle {...resize.handleProps("status")} />
                   </th>
@@ -272,10 +279,10 @@ export default function ListView({
                       }}
                       tabIndex={0}
                       role="button"
-                      className="border-b border-border hover:bg-muted/50 focus-visible:outline-none focus-visible:bg-muted/50 cursor-pointer transition-colors"
+                      className="border-b border-border last:border-0 hover:bg-[var(--brand-primary)]/[0.06] focus-visible:outline-none focus-visible:bg-[var(--brand-primary)]/[0.06] cursor-pointer transition-colors motion-reduce:transition-none"
                     >
                       <td
-                        className="px-3 py-2.5 w-8"
+                        className="px-3 py-3 w-8"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <Checkbox
@@ -283,12 +290,12 @@ export default function ListView({
                           onCheckedChange={() => toggleRow(task.id)}
                         />
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-3">
                         <div
                           className={[
                             "flex items-center gap-2",
                             task.parentTaskId
-                              ? "pl-3 border-l-2 border-indigo-400/50"
+                              ? "pl-5"
                               : "",
                           ].join(" ")}
                         >
@@ -300,7 +307,7 @@ export default function ListView({
                           )}
                           <div className="min-w-0">
                             {task.taskNumber != null && (
-                              <span className="text-[10px] text-muted-foreground font-mono block">
+                              <span className="text-[11px] text-muted-foreground tabular-nums block">
                                 T-{task.taskNumber}
                               </span>
                             )}
@@ -336,28 +343,28 @@ export default function ListView({
                           />
                         </div>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-3">
                         <StackedAssignees
                           assignees={task.assignees}
                           fallback={task.assignee}
                         />
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-3">
                         <span
-                          className={`text-xs rounded-full px-2 py-0.5 ${priority.cls}`}
+                          className={`${PRIORITY_CHIP} ${priority.cls}`}
                         >
                           {priority.label}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-muted-foreground">
+                      <td className="px-3 py-3 text-xs text-muted-foreground tabular-nums">
                         {formatDate(task.startDate)}
                       </td>
                       <td
-                        className={`px-3 py-2.5 text-xs ${overdue ? "text-red-400 font-medium" : "text-muted-foreground"}`}
+                        className="px-3 py-3 text-xs text-muted-foreground tabular-nums"
                       >
-                        {formatDate(task.dueDate)}
+                        <span className={overdue ? OVERDUE_CHIP : undefined}>{formatDate(task.dueDate)}</span>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-3">
                         {status && (
                           <span
                             className="text-xs rounded-full px-2 py-0.5 border whitespace-nowrap"
@@ -375,6 +382,7 @@ export default function ListView({
                 })}
               </TableBody>
             </Table>
+            </div>
           )}
         </div>
 

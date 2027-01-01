@@ -374,14 +374,15 @@ export function HeroContainer({
     media = (
       <div className="min-w-0 space-y-2">
         <div
-          className="media-placeholder flex h-[180px] items-center justify-center rounded-xl"
+          className="media-placeholder flex aspect-square items-center justify-center rounded-xl @3xl:aspect-auto @3xl:h-[180px]"
         >
-          <Icon size={64} strokeWidth={1.25} aria-hidden="true" />
+          <Icon className="h-2/5 max-h-16 w-2/5 max-w-16" strokeWidth={1.25} aria-hidden="true" />
         </div>
         {onAddPhotos ? (
-          <Button type="button" variant="outline" size="sm" className="w-full gap-2" onClick={onAddPhotos}>
+          <Button type="button" variant="outline" size="sm" className="w-full gap-2 px-1" onClick={onAddPhotos} aria-label="Agregar fotos">
             <LucideIcons.ImagePlus className="h-4 w-4" aria-hidden="true" />
-            Agregar fotos
+            <span className="@xl:hidden">Fotos</span>
+            <span className="hidden @xl:inline">Agregar fotos</span>
           </Button>
         ) : null}
       </div>

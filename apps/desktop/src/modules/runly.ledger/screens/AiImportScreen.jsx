@@ -240,14 +240,14 @@ export default function AiImportScreen() {
                 <div className="hidden sm:block flex-1 min-h-0 border border-[hsl(var(--border))] rounded-xl overflow-auto">
                   <table className="w-full text-xs border-collapse">
                     <thead className="sticky top-0 z-10">
-                      <tr className="bg-[hsl(var(--muted))] border-b border-[hsl(var(--border))]">
-                        <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] w-32">Fecha</th>
-                        <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] w-24">Número</th>
-                        <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] min-w-40">Nombre</th>
-                        <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] w-32">Referencia</th>
-                        <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] min-w-36">Concepto</th>
-                        <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] w-28">Monto</th>
-                        <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] min-w-48">Estado</th>
+                      <tr className="h-11 border-b border-[hsl(var(--border))]">
+                        <th className="px-3 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))] w-32">Fecha</th>
+                        <th className="px-3 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))] w-24">Número</th>
+                        <th className="px-3 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))] min-w-40">Nombre</th>
+                        <th className="px-3 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))] w-32">Referencia</th>
+                        <th className="px-3 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))] min-w-36">Concepto</th>
+                        <th className="px-3 py-2.5 text-right text-xs font-semibold text-[hsl(var(--muted-foreground))] w-28">Monto</th>
+                        <th className="px-3 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))] min-w-48">Estado</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -342,7 +342,7 @@ export default function AiImportScreen() {
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <span className="block text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] mb-0.5">Fecha</span>
+                            <span className="block text-xs text-[hsl(var(--muted-foreground))] mb-0.5">Fecha</span>
                             <Input
                               value={row.fecha ?? ''}
                               onChange={(e) => updateRow(row.tempId, { fecha: e.target.value })}
@@ -350,7 +350,7 @@ export default function AiImportScreen() {
                             />
                           </div>
                           <div>
-                            <span className="block text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] mb-0.5">Número</span>
+                            <span className="block text-xs text-[hsl(var(--muted-foreground))] mb-0.5">Número</span>
                             <Input
                               value={row.numero ?? ''}
                               onChange={(e) => updateRow(row.tempId, { numero: e.target.value })}
@@ -358,7 +358,7 @@ export default function AiImportScreen() {
                             />
                           </div>
                           <div>
-                            <span className="block text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] mb-0.5">Referencia</span>
+                            <span className="block text-xs text-[hsl(var(--muted-foreground))] mb-0.5">Referencia</span>
                             <Input
                               value={row.referencia ?? ''}
                               onChange={(e) => updateRow(row.tempId, { referencia: e.target.value })}
@@ -366,7 +366,7 @@ export default function AiImportScreen() {
                             />
                           </div>
                           <div>
-                            <span className="block text-[10px] uppercase tracking-wide text-[hsl(var(--muted-foreground))] mb-0.5">Concepto</span>
+                            <span className="block text-xs text-[hsl(var(--muted-foreground))] mb-0.5">Concepto</span>
                             <Input
                               value={row.concepto ?? ''}
                               onChange={(e) => updateRow(row.tempId, { concepto: e.target.value })}

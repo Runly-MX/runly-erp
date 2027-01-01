@@ -227,7 +227,7 @@ export default function ProjectsScreen() {
         {/* Project list sidebar */}
         <aside
           className={[
-            "w-60 shrink-0 border-r border-border flex flex-col bg-background",
+            "w-60 shrink-0 border-r border-border flex flex-col bg-background lg:bg-[hsl(var(--card))]/40",
             "transition-transform duration-200 ease-in-out",
             // Mobile: fixed drawer — avoids overflow-x-clip clipping on the main scroll container
             "fixed top-14 left-0 bottom-0 z-20",
@@ -239,7 +239,7 @@ export default function ProjectsScreen() {
           ].join(" ")}
         >
           <div className="flex items-center justify-between px-3 pt-4 pb-2">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <span className="text-sm font-semibold">
               Proyectos
             </span>
             <button type="button"
@@ -267,17 +267,18 @@ export default function ProjectsScreen() {
                     closeSidebar();
                   }}
                   className={[
-                    "w-full text-left px-2 py-1.5 rounded text-sm flex items-center gap-2 transition-colors",
+                    "w-full text-left px-2.5 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors motion-reduce:transition-none",
                     isActive
-                      ? "bg-primary/15 text-foreground font-semibold"
+                      ? "text-foreground font-semibold"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   ].join(" ")}
+                  style={isActive ? { background: `color-mix(in srgb, ${p.color ?? "#6366f1"} 14%, transparent)` } : undefined}
                 >
                   <span
-                    className="inline-flex w-5 h-5 rounded items-center justify-center shrink-0"
+                    className="inline-flex w-6 h-6 rounded-md items-center justify-center shrink-0"
                     style={{ background: p.color ?? "#6366f1" }}
                   >
-                    <ProjIcon size={11} className="text-white" />
+                    <ProjIcon size={13} className="text-white" />
                   </span>
                   <span className="truncate flex-1">{p.name}</span>
                 </button>
@@ -340,7 +341,7 @@ export default function ProjectsScreen() {
                 {/* Project icon + name */}
                 <ProjectBadge project={selectedProject} />
                 <div className="flex-1 min-w-0">
-                  <h1 className="text-sm font-semibold leading-tight truncate">
+                  <h1 className="text-base font-bold leading-tight truncate">
                     {selectedProject.name}
                   </h1>
                 </div>
@@ -464,7 +465,7 @@ export default function ProjectsScreen() {
                 </DropdownMenu>
 
                 {/* View switcher */}
-                <div role="group" aria-label="Vista" className="order-last flex w-full gap-0.5 border border-border rounded-md p-0.5 sm:order-0 sm:w-auto">
+                <div role="group" aria-label="Vista" className="order-last flex w-full gap-0.5 rounded-lg bg-[hsl(var(--foreground))]/[0.05] p-0.5 sm:order-0 sm:w-auto">
                   {VIEWS.map(({ key, label, Icon }) => (
                     <button type="button"
                       key={key}
@@ -473,13 +474,13 @@ export default function ProjectsScreen() {
                       aria-label={label}
                       aria-pressed={activeView === key}
                       className={[
-                        "flex flex-1 items-center justify-center gap-1 px-2 py-1 rounded text-xs transition-colors min-h-9 sm:flex-none sm:min-h-0",
+                        "flex flex-1 items-center justify-center gap-1 px-2 py-1 rounded-md text-xs transition-colors motion-reduce:transition-none min-h-9 sm:flex-none sm:min-h-0",
                         activeView === key
-                          ? "bg-background text-foreground shadow-sm ring-1 ring-border/60 font-medium"
-                          : "text-muted-foreground hover:text-foreground",
+                          ? "surface-card text-foreground font-medium"
+                          : "border border-transparent text-muted-foreground hover:text-foreground",
                       ].join(" ")}
                     >
-                      <Icon size={13} />
+                      <Icon size={13} aria-hidden />
                       <span className="hidden md:inline">{label}</span>
                     </button>
                   ))}
@@ -580,7 +581,7 @@ function ProjectBadge({ project }) {
   const ProjIcon = getProjectIcon(project.icon);
   return (
     <span
-      className="w-6 h-6 rounded flex items-center justify-center shrink-0"
+      className="w-6 h-6 rounded-md flex items-center justify-center shrink-0"
       style={{ background: project.color ?? "#6366f1" }}
     >
       <ProjIcon size={13} className="text-white" />

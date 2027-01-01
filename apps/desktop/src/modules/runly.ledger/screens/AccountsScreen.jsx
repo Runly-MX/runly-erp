@@ -18,7 +18,7 @@ import { getApiUrl } from '../../../lib/runtimeConfig.js'
 import { useAccountList, useLedgerSQLite } from '../hooks/use-ledger-queries.js'
 import AccountCard from '../components/AccountCard.jsx'
 import { splitCurrency } from '../lib/account-visuals.js'
-import { LedgerStatStrip } from '../components/LedgerStatCard.jsx'
+import { LedgerListSkeleton, LedgerStatStrip } from '../components/LedgerStatCard.jsx'
 
 const API_BASE = getApiUrl()
 
@@ -184,13 +184,7 @@ export default function AccountsScreen() {
   }
 
   if (isLoading) {
-    return (
-      <div className="p-4 md:p-6 space-y-3">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="h-16 rounded-lg bg-[hsl(var(--muted))] animate-pulse" />
-        ))}
-      </div>
-    )
+    return <LedgerListSkeleton stats={4} cards={3} />
   }
 
   if (allError) {
@@ -435,14 +429,14 @@ export default function AccountsScreen() {
 function AccountList({ accounts, groups, viewMode, onSelect, onEdit, onGroupClick }) {
   if (viewMode === 'table') {
     return (
-      <div className="rounded-xl border border-[hsl(var(--border))] overflow-hidden">
+      <div className="surface-card overflow-hidden rounded-xl">
         <table className="w-full text-sm border-collapse">
           <thead>
-            <tr className="bg-[hsl(var(--muted))] border-b border-[hsl(var(--border))]">
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Cuenta</th>
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] hidden sm:table-cell">Banco</th>
-              <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Etiquetas</th>
-              <th className="px-4 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Saldo</th>
+            <tr className="h-11 border-b border-[hsl(var(--border))]">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))]">Cuenta</th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))] hidden sm:table-cell">Banco</th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))]">Etiquetas</th>
+              <th className="px-4 py-2.5 text-right text-xs font-semibold text-[hsl(var(--muted-foreground))]">Saldo</th>
             </tr>
           </thead>
           <tbody>
@@ -452,7 +446,7 @@ function AccountList({ accounts, groups, viewMode, onSelect, onEdit, onGroupClic
                 <tr
                   key={account.id}
                   onClick={() => onSelect(account.id)}
-                  className="border-b border-[hsl(var(--border)/0.5)] last:border-b-0 hover:bg-[hsl(var(--muted)/0.4)] transition-colors cursor-pointer"
+                  className="border-b border-[hsl(var(--border)/0.5)] last:border-b-0 cursor-pointer transition-colors hover:bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)]"
                 >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -495,7 +489,7 @@ function AccountList({ accounts, groups, viewMode, onSelect, onEdit, onGroupClic
                       currency: account.currency ?? 'MXN',
                       minimumFractionDigits: 2,
                     })}
-                    <span className="ml-1 text-[10px] font-semibold text-[hsl(var(--muted-foreground))]">{account.currency}</span>
+                    <span className="ml-1 text-xs font-semibold text-[hsl(var(--muted-foreground))]">{account.currency}</span>
                   </td>
                 </tr>
               )

@@ -6,8 +6,8 @@ import { DragHandle, RegisterDndContext, useSortableRow } from './SortableRegist
 import { AmountInput } from './AmountInput.jsx'
 import { fmtDecimal, toDateValue } from '../lib/spreadsheet-helpers.js'
 
-const colClass = 'px-2 py-0 h-8 text-xs border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] rounded w-full'
-const thClass = 'px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] text-left whitespace-nowrap border-b border-[hsl(var(--border))] bg-[hsl(var(--muted))] select-none'
+const colClass = 'px-2 py-0 h-10 text-[13px] border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] rounded w-full'
+const thClass = 'h-10 px-2 text-xs font-semibold text-[hsl(var(--muted-foreground))] text-left whitespace-nowrap border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/85 backdrop-blur-md select-none'
 const tdClass = 'border-b border-[hsl(var(--border)/0.5)] p-0 align-middle'
 
 // Desktop spreadsheet-style register: inline-editable grid with keyboard
@@ -89,7 +89,7 @@ export default function DesktopTransactionTable({
               id={row.id}
               dragDisabled={dragDisabled || row._pending}
               onBlur={(event) => handleRowBlur(event, row, rowIdx)}
-              className={`hover:bg-[hsl(var(--muted)/0.4)] odd:bg-[hsl(var(--muted)/0.12)] transition-colors ${hiddenByFilter ? 'hidden' : ''}`}
+              className={`transition-colors hover:bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)] ${hiddenByFilter ? 'hidden' : ''}`}
             >
               {(handleProps) => (<>
               <td className={`${tdClass} px-0.5`}>
@@ -367,7 +367,7 @@ export default function DesktopTransactionTable({
       </tbody>
       {rows.length > 0 && (
         <tfoot>
-          <tr className="bg-[hsl(var(--muted))] font-semibold">
+          <tr className="h-10 bg-[hsl(var(--foreground))]/[0.035] font-semibold">
             <td className={`${tdClass} text-right border-b-0`} colSpan={8}>
               Totales
             </td>
@@ -404,7 +404,7 @@ function SortTh({ col, label, className = '', sort, onSort }) {
         type="button"
         onClick={() => onSort?.(col)}
         title={`Ordenar por ${label}`}
-        className={`flex h-full w-full items-center gap-1 px-2 py-1.5 uppercase tracking-wide transition-colors hover:text-[hsl(var(--foreground))] ${right ? 'justify-end' : ''} ${active ? 'text-[hsl(var(--foreground))]' : ''}`}
+        className={`flex h-full w-full items-center gap-1 px-2 transition-colors hover:text-[hsl(var(--foreground))] ${right ? 'justify-end' : ''} ${active ? 'text-[hsl(var(--foreground))]' : ''}`}
       >
         {label}
         <Icon size={11} className={active ? 'text-(--brand-primary)' : 'opacity-40'} />

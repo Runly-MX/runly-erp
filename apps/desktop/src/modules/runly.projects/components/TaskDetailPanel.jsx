@@ -522,7 +522,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
 
                 {/* Multi-assignee manager */}
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2 block">
+                  <label className="text-xs font-medium text-muted-foreground mb-2 block">
                     Asignado a
                   </label>
                   <div className="flex flex-wrap gap-1.5 mb-2">
@@ -590,7 +590,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
                 {/* Dependencias */}
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                    <span className="text-xs font-medium text-muted-foreground">
                       Dependencias
                     </span>
                     <button
@@ -736,7 +736,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
                 {/* Campos personalizados */}
                 {fieldValues.length > 0 && (
                   <div>
-                    <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3 block">
+                    <label className="text-xs font-medium text-muted-foreground mb-3 block">
                       Campos
                     </label>
                     <div className="space-y-3">
@@ -789,7 +789,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
 
                         return (
                           <div key={fid}>
-                            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1 block">
+                            <label className="text-xs font-medium text-muted-foreground mb-1 block">
                               {field.name}
                             </label>
                             <Input
@@ -814,7 +814,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
 
                 {/* Subtareas */}
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2 block">
+                  <label className="text-xs font-medium text-muted-foreground mb-2 block">
                     Subtareas ({subtasks.length})
                   </label>
                   <div className="space-y-0.5">
@@ -847,7 +847,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
 
                 {/* Archivos */}
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2 block">
+                  <label className="text-xs font-medium text-muted-foreground mb-2 block">
                     Archivos
                   </label>
                   <AttachmentsPanel
@@ -864,7 +864,7 @@ export default function TaskDetailPanel({ projectId, taskId, onClose, onOpenTask
 
                 {/* Actividad + Comentarios (feed cronologico) */}
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3 block">
+                  <label className="text-xs font-medium text-muted-foreground mb-3 block">
                     Actividad
                   </label>
 

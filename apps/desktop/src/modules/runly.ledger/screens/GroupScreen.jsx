@@ -12,7 +12,7 @@ import {
 } from '@runly/ui'
 import { Plus, UserPlus, Trash2, Landmark, Link2, Unlink2, Pencil, FolderOpen, Users } from 'lucide-react'
 import AccountCard from '../components/AccountCard.jsx'
-import { LedgerStatStrip } from '../components/LedgerStatCard.jsx'
+import { LedgerListSkeleton, LedgerStatStrip } from '../components/LedgerStatCard.jsx'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
@@ -238,11 +238,7 @@ export default function GroupScreen() {
   }
 
   if (isLoading) {
-    return (
-      <div className="p-4 md:p-6 space-y-3">
-        {[1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-[hsl(var(--muted))] animate-pulse" />)}
-      </div>
-    )
+    return <LedgerListSkeleton stats={2} cards={3} />
   }
 
   if (isError || !group) return <ErrorState description="No se pudo cargar el grupo." onRetry={refetch} />

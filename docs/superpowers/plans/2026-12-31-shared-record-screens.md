@@ -86,7 +86,10 @@ Verified: 2026-12-31 (ui, desktop, module-compiler, fleet, inventory, HR and fil
 - [x] Catalog, Contacts and Purchases on the shared list, status counters and list-beside-record; duplicated stat card, document card and document columns removed. Verified: 2027-01-01 (browser at 1680, 1366 and 390 px, Purchases in both economic modes, unit tests, lint, web build).
 - [x] Badges and status pills use soft tints everywhere; round counters stay round; lists open stacked on phones; `schema.defaultFilters` and column `text`. Verified: 2027-01-01 (unit tests, browser).
 - [x] Breadcrumb picks the longest matching section (browser); contacts typed as supplier appear in Purchases suppliers (live API). Verified: 2027-01-01.
-- [ ] Ledger, Projects, Calendar, Chat external inbox, Identity, Growth, Attendance and the nested boxes in Fleet reports.
+- [x] Ledger and Projects on the glass material: cards, register, summary, board, list, week, Gantt and overview; `Card` variants `solid` and `interactive` are glass everywhere. Verified: 2027-01-01 (unit tests, lint, web build, browser light and dark; 390 px for the account list, groups and board).
+- [x] A task dropped at the top of an empty board column stays there (it used to go back). Verified: 2027-01-01 (unit test, browser both ways).
+- [x] Record values are not broken across lines; a record without a photo keeps a small tile beside its title. Verified: 2027-01-01 (browser, 390 to 1918 px).
+- [ ] Calendar, Chat external inbox, Growth, Attendance and the nested boxes in Fleet reports.
 - [ ] Related strip ("Del mismo tipo") and touch checks on a real device.
 
 ## Phase 5b — Glass material pass
@@ -101,7 +104,7 @@ Verified: 2027-01-01 (ui and desktop tests; lint; web build; browser run in the 
 - [x] Menus with icons; right-click on a card or row opens its actions.
 - [x] Shimmer skeletons shaped like the table, cards, side list and record page.
 - [x] Photos too large for the image proxy show the original instead of a grey box.
-- [ ] Long-press drag on a real touch device; side-stripe cards in Ledger and Projects (with their modules).
+- [ ] Long-press drag on a real touch device.
 
 ## Rollback Notes
 

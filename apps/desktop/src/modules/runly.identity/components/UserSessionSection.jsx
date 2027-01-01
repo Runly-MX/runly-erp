@@ -33,9 +33,10 @@ function ConfirmationBadge({ value }) {
 
 function Field({ label, children }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+    // A value that does not fit beside its label goes below it, unbroken.
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2 text-sm">
       <span className="text-[hsl(var(--muted-foreground))]">{label}</span>
-      <span className="text-right text-[hsl(var(--foreground))]">{children}</span>
+      <span className="min-w-fit text-[hsl(var(--foreground))]">{children}</span>
     </div>
   );
 }
@@ -58,7 +59,7 @@ export default function UserSessionSection({ data, token }) {
     return (
       <div className="space-y-2 p-1">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-6 rounded-lg bg-[hsl(var(--muted))] animate-pulse" />
+          <div key={i} className="skeleton relative h-6 rounded-lg" />
         ))}
       </div>
     );
@@ -82,7 +83,7 @@ export default function UserSessionSection({ data, token }) {
     <div className="divide-y divide-[hsl(var(--border))]">
       <Field label="Último inicio de sesión">
         {info.lastSignInAt
-          ? `${formatRelative(info.lastSignInAt)} — ${formatDateTime(info.lastSignInAt)}`
+          ? `${formatDateTime(info.lastSignInAt)} (${formatRelative(info.lastSignInAt)})`
           : "Nunca"}
       </Field>
       <Field label="Cuenta creada en Supabase">

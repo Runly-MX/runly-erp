@@ -307,11 +307,11 @@ export default function ImportWizard() {
               <div className="flex-1 min-h-0 border border-[hsl(var(--border))] rounded-xl overflow-auto">
                 <table className="w-full text-xs border-collapse">
                   <thead className="sticky top-0 z-10">
-                    <tr className="bg-[hsl(var(--muted))] border-b border-[hsl(var(--border))]">
-                      <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Fecha</th>
-                      <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Nombre</th>
-                      <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Deposito</th>
-                      <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Retiro</th>
+                    <tr className="h-11 border-b border-[hsl(var(--border))]">
+                      <th className="px-3 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))]">Fecha</th>
+                      <th className="px-3 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))]">Nombre</th>
+                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-[hsl(var(--muted-foreground))]">Deposito</th>
+                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-[hsl(var(--muted-foreground))]">Retiro</th>
                     </tr>
                   </thead>
                   <tbody>

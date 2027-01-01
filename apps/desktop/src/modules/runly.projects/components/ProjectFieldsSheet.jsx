@@ -198,7 +198,7 @@ export default function ProjectFieldsSheet({ projectId, open, onOpenChange }) {
               onSubmit={handleCreate}
               className="space-y-3 pt-2 border-t border-border"
             >
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              <p className="text-xs font-medium text-muted-foreground">
                 Nuevo campo
               </p>
               <Input

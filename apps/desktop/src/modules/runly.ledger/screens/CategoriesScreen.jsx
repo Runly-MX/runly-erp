@@ -224,7 +224,7 @@ export default function CategoriesScreen() {
       {isLoading && (
         <div className="space-y-2 mt-4">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-10 rounded-lg bg-[hsl(var(--muted)/0.4)] animate-pulse" />
+            <div key={i} className="h-10 rounded-lg skeleton relative" />
           ))}
         </div>
       )}
@@ -250,9 +250,9 @@ export default function CategoriesScreen() {
         <Card variant="solid" className="rounded-xl mt-4 p-0 overflow-hidden">
           <table className="w-full text-sm border-collapse">
             <thead>
-              <tr className="bg-[hsl(var(--muted))] border-b border-[hsl(var(--border))]">
-                <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Nombre</th>
-                <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Tipo</th>
+              <tr className="h-11 border-b border-[hsl(var(--border))]">
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))]">Nombre</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))]">Tipo</th>
                 <th className="px-4 py-2.5 w-48" />
               </tr>
             </thead>
@@ -260,7 +260,7 @@ export default function CategoriesScreen() {
               {system.length > 0 && (
                 <>
                   <tr className="bg-[hsl(var(--muted)/0.4)]">
-                    <td colSpan={3} className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+                    <td colSpan={3} className="px-4 py-1.5 text-xs font-semibold text-[hsl(var(--muted-foreground))]">
                       Sistema
                     </td>
                   </tr>
@@ -270,7 +270,7 @@ export default function CategoriesScreen() {
               {personal.length > 0 && (
                 <>
                   <tr className="bg-[hsl(var(--muted)/0.4)]">
-                    <td colSpan={3} className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+                    <td colSpan={3} className="px-4 py-1.5 text-xs font-semibold text-[hsl(var(--muted-foreground))]">
                       Mis categorias
                     </td>
                   </tr>
@@ -286,15 +286,15 @@ export default function CategoriesScreen() {
         <Card variant="solid" className="rounded-xl mt-4 p-0 overflow-hidden">
           <table className="w-full text-sm border-collapse">
             <thead>
-              <tr className="bg-[hsl(var(--muted))] border-b border-[hsl(var(--border))]">
-                <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Nombre</th>
-                <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Tipo</th>
+              <tr className="h-11 border-b border-[hsl(var(--border))]">
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))]">Nombre</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-[hsl(var(--muted-foreground))]">Tipo</th>
                 <th className="px-4 py-2.5 w-48" />
               </tr>
             </thead>
             <tbody>
               <tr className="bg-[hsl(var(--muted)/0.4)]">
-                <td colSpan={3} className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+                <td colSpan={3} className="px-4 py-1.5 text-xs font-semibold text-[hsl(var(--muted-foreground))]">
                   Desactivadas
                 </td>
               </tr>

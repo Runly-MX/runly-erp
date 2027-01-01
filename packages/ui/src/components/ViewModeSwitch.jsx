@@ -31,7 +31,7 @@ export function ViewModeSwitch({
   const shown = modes.filter((mode) => VIEW_META[mode]);
   const index = shown.indexOf(value);
   return (
-    <div className="relative inline-flex shrink-0 rounded-(--button-radius,var(--radius-md)) bg-[hsl(var(--foreground))]/[0.07] p-0.5">
+    <div className="relative inline-flex w-fit shrink-0 rounded-(--button-radius,var(--radius-md)) bg-[hsl(var(--foreground))]/[0.07] p-0.5">
       {index >= 0 ? (
         <span
           aria-hidden="true"

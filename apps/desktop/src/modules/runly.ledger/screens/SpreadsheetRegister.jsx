@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOfflineStatus } from '@runly/offline'
 import { toast } from 'sonner'
 import { Layers, SearchX, Tag, Plus, Wallet, ArrowDownLeft, ArrowUpRight, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react'
-import { Button, ConfirmDialog, EmptyState, ErrorState, SearchInput, Combobox, DateRangeFilter, ViewModeSwitch, getStoredViewMode, useIsMobile } from '@runly/ui'
+import { Button, ConfirmDialog, EmptyState, ErrorState, SearchInput, Skeleton, Combobox, DateRangeFilter, ViewModeSwitch, getStoredViewMode, useIsMobile } from '@runly/ui'
 import { useAuth } from '../../../auth/AuthProvider'
 import { useAccountTransactions, useAccountSummary, useLedgerSQLite } from '../hooks/use-ledger-queries.js'
 import { useTransactionMutations } from '../hooks/useTransactionMutations.js'
@@ -149,7 +149,7 @@ export default function SpreadsheetRegister({
       minWidth={220}
       dropHeight={320}
       className="w-auto"
-      triggerClassName="h-8 min-h-8 w-auto max-w-56 rounded-full py-0 pl-2.5 pr-2 text-xs"
+      triggerClassName="h-8 min-h-8 w-auto max-w-56 rounded-md py-0 pl-2.5 pr-2 text-xs"
     />
   )
   const typeFilter = multiFilter('tipo', 'Tipo', Tag, typeOptions)
@@ -256,13 +256,13 @@ export default function SpreadsheetRegister({
   if (isLoading) {
     return (
       <div className="flex flex-col">
-        <div className="flex items-center justify-between px-3 py-2 border-b border-[hsl(var(--border))]">
-          <div className="h-3.5 w-24 rounded bg-[hsl(var(--muted))] animate-pulse" />
-          <div className="h-7 w-20 rounded-lg bg-[hsl(var(--muted))] animate-pulse" />
+        <div className="grid gap-3 px-4 pt-4 sm:grid-cols-3 sm:px-6">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[88px] rounded-2xl" />)}
         </div>
-        <div className="p-3 space-y-2">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="h-9 rounded bg-[hsl(var(--muted)/0.4)] animate-pulse" />
+        <div className="px-4 pt-3 sm:px-6"><Skeleton className="h-9 w-full max-w-xl rounded-md" /></div>
+        <div className="surface-card mx-4 mb-5 mt-3 space-y-5 rounded-xl p-4 sm:mx-6">
+          {Array.from({ length: 9 }).map((_, i) => (
+            <Skeleton key={i} className="h-4" style={{ width: `${96 - (i % 4) * 9}%` }} />
           ))}
         </div>
       </div>
@@ -286,12 +286,12 @@ export default function SpreadsheetRegister({
       }
     >
       {statItems.length > 0 && !fullscreen && (
-        <div className="px-3 pt-3">
+        <div className="px-4 pt-4 sm:px-6">
           <LedgerStatStrip items={statItems} />
         </div>
       )}
 
-      <div className="flex flex-col gap-2 px-3 py-2 border-b border-[hsl(var(--border))] sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:px-6">
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <span className="hidden sm:inline text-xs text-[hsl(var(--muted-foreground))] shrink-0 whitespace-nowrap">
             {countLabel}
@@ -402,7 +402,7 @@ export default function SpreadsheetRegister({
         className={
           fullscreen
             ? 'flex-1 min-h-0 overflow-auto'
-            : `${mobileTable ? 'overflow-auto max-h-[calc(100dvh-5rem)]' : 'overflow-x-auto'} sm:overflow-auto sm:max-h-[calc(100dvh-5rem)]`
+            : `surface-card mx-4 mb-5 rounded-xl sm:mx-6 ${mobileTable ? 'overflow-auto max-h-[calc(100dvh-5rem)]' : 'overflow-x-auto'} sm:overflow-auto sm:max-h-[calc(100dvh-5rem)]`
         }
       >
         {hasMore && (

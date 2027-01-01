@@ -183,10 +183,11 @@ export default function WeekView({ projectId, onTaskClick }) {
       {drag && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-50 max-w-[14rem] -translate-x-1/2 -translate-y-[140%] truncate rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2.5 py-1.5 text-xs font-medium shadow-xl"
-          style={{ left: Math.min(Math.max(drag.x, 96), window.innerWidth - 96), top: drag.y, borderLeft: `3px solid ${drag.item.status?.color ?? "#6366f1"}` }}
+          className="pointer-events-none fixed z-50 flex max-w-[14rem] -translate-x-1/2 -translate-y-[140%] items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2.5 py-1.5 text-xs font-medium shadow-xl"
+          style={{ left: Math.min(Math.max(drag.x, 96), window.innerWidth - 96), top: drag.y }}
         >
-          {drag.item.title}
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: drag.item.status?.color ?? "#6366f1" }} />
+          <span className="truncate">{drag.item.title}</span>
         </div>
       )}
 

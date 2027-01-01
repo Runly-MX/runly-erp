@@ -1,3 +1,4 @@
+import { taskDropTarget } from '../lib/kanbanDrop.js'
 import { useState } from 'react'
 import {
   DndContext, closestCenter, PointerSensor, TouchSensor, KeyboardSensor,
@@ -8,23 +9,16 @@ import {
   useSortable, sortableKeyboardCoordinates, arrayMove,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Plus, GripVertical, AlertCircle, CornerDownRight, Layers, Lock, RefreshCw, Paperclip, ArrowRight } from 'lucide-react'
+import { Plus, GripVertical, AlertCircle, CornerDownRight, Layers, Lock, RefreshCw, Paperclip, ArrowRight, ExternalLink } from 'lucide-react'
 import {
-  Input,
+  Input, Skeleton, RecordContextMenu,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from '@runly/ui'
 import { toast } from 'sonner'
 import { useStatuses, useTasks, useMoveTask, useCreateTask, useReorderStatuses } from '../hooks/useProjectsData'
 import { AssigneeAvatar, StackedAssignees } from '../lib/AssigneeChip.jsx'
 import { SortableColumn, AddColumn, COLUMN_DRAG_PREFIX } from './KanbanColumnParts.jsx'
-
-const PRIORITY_COLORS = {
-  URGENT: 'bg-red-500/20 text-red-400 border-red-500/30',
-  HIGH: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
-  MEDIUM: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  LOW: 'bg-slate-500/20 text-slate-400 border-slate-500/30',
-  NONE: '',
-}
+import { PRIORITY_COLORS, PRIORITY_CHIP, OVERDUE_CHIP } from '../lib/taskStyles.js'
 
 const PRIORITY_LABELS = {
   URGENT: 'Urgente', HIGH: 'Alta', MEDIUM: 'Media', LOW: 'Baja', NONE: '',
@@ -48,21 +42,24 @@ function formatDate(d) {
   return parseDateSafe(d).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
 }
 
-function TaskCard({ task, done, statusColor, onClick, isDragging, statuses, currentStatusId, onMove }) {
+function TaskCard({ task, done, onClick, isDragging, statuses, currentStatusId, onMove }) {
   const { listeners, setNodeRef, transform, transition } = useSortable({ id: task.id })
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.4 : 1,
-    borderLeftColor: statusColor ? `${statusColor}99` : undefined,
-    borderLeftWidth: statusColor ? '3px' : undefined,
   }
   const otherStatuses = statuses?.filter((s) => s.id !== currentStatusId) ?? []
+  const menuItems = [
+    { label: 'Abrir', icon: ExternalLink, onClick: () => onClick(task.id) },
+    ...otherStatuses.map((s) => ({ label: `Mover a ${s.name}`, icon: ArrowRight, onClick: () => onMove(task.id, s.id) })),
+  ]
   return (
+    <RecordContextMenu items={menuItems} title={task.title}>
     <div
       ref={setNodeRef}
       style={style}
-      className="group bg-background border border-border rounded p-2.5 cursor-pointer hover:border-accent-foreground/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent transition-colors"
+      className="group surface-card surface-lift relative cursor-pointer rounded-xl p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--brand-primary)"
       onClick={() => onClick(task.id)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -73,28 +70,29 @@ function TaskCard({ task, done, statusColor, onClick, isDragging, statuses, curr
       tabIndex={0}
       role="button"
     >
-      <div className="flex items-start gap-1.5">
-        {/* Grip handle: listeners only here so the card body stays scrollable on mobile */}
-        <span
-          {...listeners}
-          className="mt-0.5 opacity-30 md:opacity-0 md:group-hover:opacity-100 cursor-grab active:cursor-grabbing text-muted-foreground touch-none p-0.5 -m-0.5 shrink-0"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <GripVertical size={14} />
-        </span>
-        {task.parentTaskId && (
-          <CornerDownRight size={10} className="text-indigo-400/70 mt-0.5 shrink-0" />
+      {/* Grip handle: listeners only here so the card body stays scrollable on mobile */}
+      <span
+        {...listeners}
+        // A held grip starts a drag; it must not also long-press open the card menu.
+        onPointerDown={(e) => { listeners?.onPointerDown?.(e); e.stopPropagation(); }}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
+        className="absolute right-1.5 top-1.5 rounded-md p-1.5 opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-30 cursor-grab active:cursor-grabbing text-muted-foreground touch-none transition-opacity motion-reduce:transition-none"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <GripVertical size={14} />
+      </span>
+      <div className="min-w-0 pr-6">
+        {(task.taskNumber != null || task.parentTaskId) && (
+          <span className="mb-0.5 flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
+            {task.parentTaskId && <CornerDownRight size={10} className="shrink-0" />}
+            {task.taskNumber != null && `T-${task.taskNumber}`}
+          </span>
         )}
-        <div className="flex-1 min-w-0">
-          {task.taskNumber != null && (
-            <span className="text-[10px] text-muted-foreground font-mono block mb-0.5">T-{task.taskNumber}</span>
-          )}
-          <span className="text-sm leading-snug line-clamp-2">{task.title}</span>
-        </div>
+        <span className="text-sm font-medium leading-snug line-clamp-2">{task.title}</span>
       </div>
-      <div className="flex items-center gap-1.5 mt-2 ml-4">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {task.priority !== 'NONE' && (
-          <span className={`text-xs border rounded px-1 ${PRIORITY_COLORS[task.priority]}`}>
+          <span className={`${PRIORITY_CHIP} ${PRIORITY_COLORS[task.priority]}`}>
             {PRIORITY_LABELS[task.priority]}
           </span>
         )}
@@ -123,13 +121,13 @@ function TaskCard({ task, done, statusColor, onClick, isDragging, statuses, curr
         <StackedAssignees assignees={task.assignees} fallback={task.assignee} />
         <div className="flex items-center gap-1 ml-auto">
           {task.startDate && (
-            <span className="text-xs text-muted-foreground">{formatDate(task.startDate)}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{formatDate(task.startDate)}</span>
           )}
           {task.startDate && task.dueDate && (
             <span className="text-xs text-muted-foreground">→</span>
           )}
           {task.dueDate && (
-            <span className={`text-xs ${isOverdue(task.dueDate, done) ? 'text-red-400 font-medium' : 'text-muted-foreground'}`}>
+            <span className={`text-xs tabular-nums ${isOverdue(task.dueDate, done) ? OVERDUE_CHIP : 'text-muted-foreground'}`}>
               {isOverdue(task.dueDate, done) && <AlertCircle size={10} className="inline mr-0.5" />}
               {formatDate(task.dueDate)}
             </span>
@@ -164,22 +162,20 @@ function TaskCard({ task, done, statusColor, onClick, isDragging, statuses, curr
         </div>
       </div>
     </div>
+    </RecordContextMenu>
   )
 }
 
-function TaskCardPreview({ task, done, statusColor }) {
+function TaskCardPreview({ task, done }) {
   return (
-    <div
-      className="bg-background border border-border rounded p-2.5"
-      style={{ borderLeftColor: statusColor ? `${statusColor}99` : undefined, borderLeftWidth: statusColor ? '3px' : undefined }}
-    >
+    <div className="surface-card rounded-xl p-3">
       {task.taskNumber != null && (
-        <span className="text-[10px] text-muted-foreground font-mono block mb-0.5">T-{task.taskNumber}</span>
+        <span className="text-[11px] text-muted-foreground tabular-nums block mb-0.5">T-{task.taskNumber}</span>
       )}
-      <span className="text-sm leading-snug line-clamp-2">{task.title}</span>
+      <span className="text-sm font-medium leading-snug line-clamp-2">{task.title}</span>
       <div className="flex items-center gap-1.5 mt-2">
         {task.priority !== 'NONE' && (
-          <span className={`text-xs border rounded px-1 ${PRIORITY_COLORS[task.priority]}`}>
+          <span className={`${PRIORITY_CHIP} ${PRIORITY_COLORS[task.priority]}`}>
             {PRIORITY_LABELS[task.priority]}
           </span>
         )}
@@ -191,7 +187,7 @@ function TaskCardPreview({ task, done, statusColor }) {
         )}
         <StackedAssignees assignees={task.assignees} fallback={task.assignee} />
         {task.dueDate && (
-          <span className={`text-xs ml-auto ${isOverdue(task.dueDate, done) ? 'text-red-400 font-medium' : 'text-muted-foreground'}`}>
+          <span className={`text-xs ml-auto tabular-nums ${isOverdue(task.dueDate, done) ? OVERDUE_CHIP : 'text-muted-foreground'}`}>
             {formatDate(task.dueDate)}
           </span>
         )}
@@ -225,18 +221,33 @@ function QuickCreateInput({ statusId, projectId, onDone }) {
   )
 }
 
-function DroppableColumn({ id, children }) {
-  const { setNodeRef } = useDroppable({ id })
+function DroppableColumn({ id, taskIds, children }) {
+  const { setNodeRef, isOver, over } = useDroppable({ id })
+  // The column tray (KanbanColumnParts) tints itself while it holds this marker.
+  const isTarget = isOver || taskIds.includes(over?.id)
   return (
-    <div ref={setNodeRef} className="flex-1 bg-muted/50 rounded-lg p-2 space-y-2 min-h-30 overflow-y-auto">
+    <div ref={setNodeRef} data-drop-target={isTarget || undefined} className="flex-1 space-y-2 min-h-30 overflow-y-auto p-1 -m-1">
       {children}
     </div>
   )
 }
 
+function BoardSkeleton() {
+  return (
+    <div className="flex gap-4 p-4 h-full overflow-hidden" aria-busy="true" aria-label="Cargando">
+      {[3, 2, 4, 2].map((cards, column) => (
+        <div key={column} className="w-72 shrink-0 space-y-2 rounded-2xl bg-[hsl(var(--foreground))]/[0.035] p-2">
+          <Skeleton className="h-6 w-32" />
+          {Array.from({ length: cards }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function KanbanView({ projectId, onTaskClick, showSubtasks = false }) {
-  const { data: statusesData } = useStatuses(projectId)
-  const { data: tasksData } = useTasks(projectId, {
+  const { data: statusesData, isLoading: statusesLoading } = useStatuses(projectId)
+  const { data: tasksData, isLoading: tasksLoading } = useTasks(projectId, {
     ...(showSubtasks ? { include_subtasks: 'true' } : { parentTaskId: 'null' }),
   })
   const statuses = [...(statusesData?.data ?? statusesData ?? [])].sort((a, b) => a.position - b.position)
@@ -266,6 +277,8 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
   // Columns only collide with columns, tasks only with tasks and column drop zones.
   function collisionDetection(args) {
     const isColumn = String(args.active.id).startsWith(COLUMN_DRAG_PREFIX)
+    const target = isColumn ? null : taskDropTarget(args, tasksByStatus)
+    if (target) return target
     return closestCenter({
       ...args,
       droppableContainers: args.droppableContainers.filter(
@@ -312,6 +325,8 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
     ? statuses.find((s) => `${COLUMN_DRAG_PREFIX}${s.id}` === activeId)
     : null
 
+  if (statusesLoading || tasksLoading) return <BoardSkeleton />
+
   return (
     <DndContext
       sensors={sensors}
@@ -328,7 +343,7 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
           const colTasks = tasksByStatus[status.id] ?? []
           return (
             <SortableColumn key={status.id} status={status} count={colTasks.length} projectId={projectId}>
-              <DroppableColumn id={status.id}>
+              <DroppableColumn id={status.id} taskIds={colTasks.map((t) => t.id)}>
                 <SortableContext
                   items={colTasks.map((t) => t.id)}
                   strategy={verticalListSortingStrategy}
@@ -337,7 +352,6 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
                     <TaskCard
                       key={task.id}
                       task={task}
-                      statusColor={status.color}
                       done={status.isDone}
                       onClick={onTaskClick}
                       isDragging={task.id === activeId}
@@ -352,6 +366,11 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
                     />
                   ))}
                 </SortableContext>
+                {colTasks.length === 0 && quickCreate !== status.id && (
+                  <div className="rounded-xl border border-dashed border-[hsl(var(--border))] px-3 py-4 text-center text-xs text-muted-foreground">
+                    Arrastra una tarea aquí
+                  </div>
+                )}
                 {quickCreate === status.id ? (
                   <QuickCreateInput
                     statusId={status.id}
@@ -361,7 +380,7 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
                 ) : (
                   <button type="button"
                     onClick={() => setQuickCreate(status.id)}
-                    className="w-full text-left text-xs text-muted-foreground hover:text-foreground py-1 px-1 rounded transition-colors flex items-center gap-1"
+                    className="w-full text-left text-xs text-muted-foreground hover:text-foreground hover:bg-[hsl(var(--foreground))]/[0.06] py-2 px-2 rounded-lg transition-colors motion-reduce:transition-none flex items-center gap-1"
                   >
                     <Plus size={12} />
                     Agregar tarea
@@ -378,17 +397,17 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
         {activeColumn && (() => {
           const colTasks = tasksByStatus[activeColumn.id] ?? []
           return (
-            <div className="w-72 rotate-2 scale-[1.02] cursor-grabbing flex flex-col rounded-lg shadow-2xl ring-1 ring-border bg-background p-1 max-h-[75vh]">
+            <div className="w-72 rotate-2 scale-[1.02] cursor-grabbing flex flex-col rounded-2xl shadow-2xl bg-background p-2 max-h-[75vh]">
               <div className="flex items-center gap-2 mb-2 px-2 pt-1.5">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: activeColumn.color }} />
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground truncate flex-1">
+                <span className="text-sm font-semibold text-foreground truncate flex-1">
                   {activeColumn.name}
                 </span>
-                <span className="text-xs text-muted-foreground">{colTasks.length}</span>
+                <span className="rounded-md bg-[hsl(var(--foreground))]/[0.06] px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">{colTasks.length}</span>
               </div>
-              <div className="bg-muted/50 rounded-lg p-2 space-y-2 overflow-hidden">
+              <div className="space-y-2 overflow-hidden">
                 {colTasks.slice(0, 6).map((t) => (
-                  <TaskCardPreview key={t.id} task={t} done={activeColumn.isDone} statusColor={activeColumn.color} />
+                  <TaskCardPreview key={t.id} task={t} done={activeColumn.isDone} />
                 ))}
                 {colTasks.length > 6 && (
                   <div className="text-xs text-muted-foreground px-1">+{colTasks.length - 6} mas</div>
@@ -402,8 +421,8 @@ export default function KanbanView({ projectId, onTaskClick, showSubtasks = fals
           )
         })()}
         {activeTask && (
-          <div className="bg-background border border-accent-foreground/30 rounded p-2.5 shadow-xl text-sm w-64">
-            {activeTask.title}
+          <div className="w-64 rotate-2 cursor-grabbing rounded-xl shadow-2xl backdrop-blur-xl">
+            <TaskCardPreview task={activeTask} done={statuses.find((s) => s.id === activeTask.statusId)?.isDone} />
           </div>
         )}
       </DragOverlay>

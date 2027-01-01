@@ -82,7 +82,7 @@ export default function MembersPanel({ open, onOpenChange, projectId }) {
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
             {/* Current members list */}
             <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3">
+              <p className="text-xs font-medium text-muted-foreground mb-3">
                 Miembros ({members.length})
               </p>
               <div className="space-y-2">
@@ -120,7 +120,7 @@ export default function MembersPanel({ open, onOpenChange, projectId }) {
 
             {/* Add member */}
             <div className="border-t border-border pt-5">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3">
+              <p className="text-xs font-medium text-muted-foreground mb-3">
                 Agregar miembro
               </p>
               <div className="space-y-3">

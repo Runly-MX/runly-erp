@@ -22,14 +22,15 @@ export function TaskChip({ task, day, dragging, onPointerDown, onOpen, compact =
       onContextMenu={(e) => e.preventDefault()}
       title={task.title}
       className={cx(
-        "flex min-w-0 cursor-pointer select-none items-center gap-1.5 border-l-[3px] bg-[hsl(var(--muted))]/60 px-1.5 text-left text-xs transition-opacity [-webkit-touch-callout:none] hover:bg-[hsl(var(--muted))]",
+        "flex min-w-0 cursor-pointer select-none items-center gap-1.5 px-1.5 text-left text-xs transition-[opacity,filter] motion-reduce:transition-none [-webkit-touch-callout:none] hover:brightness-95 dark:hover:brightness-125",
         compact ? "py-0.5" : "py-1 [@media(pointer:coarse)]:py-1.5",
-        continuesLeft ? "rounded-l-none" : "rounded-l-sm",
-        continuesRight ? "rounded-r-none" : "rounded-r-sm",
+        continuesLeft ? "rounded-l-none" : "rounded-l-md",
+        continuesRight ? "rounded-r-none" : "rounded-r-md",
         dragging && "opacity-30",
       )}
-      style={{ borderLeftColor: color }}
+      style={{ background: `color-mix(in srgb, ${color} 16%, transparent)` }}
     >
+      <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />
       <span className={cx("truncate", task.status?.isDone && "text-[hsl(var(--muted-foreground))] line-through")}>{task.title}</span>
     </div>
   );
@@ -51,15 +52,16 @@ export default function WeekDayCell({ day, today, tasks, maxVisible, dropTarget,
       aria-label={`${label.weekday} ${label.number}, ${tasks.length} ${tasks.length === 1 ? "tarea" : "tareas"}`}
       onClick={() => onOpenDay(day)}
       onKeyDown={(e) => { if (e.key === "Enter") onOpenDay(day); }}
+      // Inside the shell .surface-card wins over bg utilities; data-selected is its brand tint.
+      data-selected={isToday || dropTarget || undefined}
       className={cx(
-        "group/day relative flex min-h-0 min-w-0 cursor-pointer flex-col gap-1 overflow-hidden rounded-md border bg-[hsl(var(--card))] p-1.5 transition-colors",
-        dropTarget ? "border-(--brand-primary) bg-(--brand-primary)/10 ring-2 ring-(--brand-primary)/40" :"border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))]/30",
-        isPast && !dropTarget && "bg-[hsl(var(--muted))]/20",
+        "group/day surface-card surface-lift relative flex min-h-0 min-w-0 cursor-pointer flex-col gap-1 overflow-hidden rounded-xl p-2",
+        dropTarget && "outline-2 outline-(--brand-primary)",
       )}
     >
       <div className="flex shrink-0 items-center gap-1.5">
-        <span className={cx("text-[11px] font-medium uppercase", isToday ? "text-(--brand-primary)" : "text-[hsl(var(--muted-foreground))]")}>{label.weekday}</span>
-        <span className={cx("flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm font-semibold", isToday ? "bg-(--brand-primary) text-white" : isPast ? "text-[hsl(var(--muted-foreground))]" : "")}>{label.number}</span>
+        <span className={cx("text-xs font-medium", isToday ? "text-(--brand-primary)" : "text-[hsl(var(--muted-foreground))]", isPast && "opacity-60")}>{label.weekday}</span>
+        <span className={cx("flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm font-semibold tabular-nums", isToday ? "bg-(--brand-primary) text-white" : isPast ? "text-[hsl(var(--muted-foreground))] opacity-60" : "")}>{label.number}</span>
         {open > 0 && <span className="ml-auto text-[10px] tabular-nums text-[hsl(var(--muted-foreground))]">{open}</span>}
         <button
           type="button"
@@ -70,7 +72,7 @@ export default function WeekDayCell({ day, today, tasks, maxVisible, dropTarget,
           <Plus size={14} aria-hidden />
         </button>
       </div>
-      <div className="flex min-h-0 flex-col gap-0.5">
+      <div className={cx("flex min-h-0 flex-col gap-0.5", isPast && "opacity-60")}>
         {visible.map((task) => (
           <TaskChip key={task.id} task={task} day={day} dragging={draggingId === task.id} onPointerDown={onChipPointerDown} onOpen={onOpenTask} />
         ))}

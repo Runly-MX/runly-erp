@@ -9,7 +9,7 @@ import { Plus, FolderOpen, ChevronRight, Users, Landmark } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../../auth/AuthProvider'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
-import { LedgerStatStrip } from '../components/LedgerStatCard.jsx'
+import { LedgerListSkeleton, LedgerStatStrip } from '../components/LedgerStatCard.jsx'
 
 const API_BASE = getApiUrl()
 
@@ -55,11 +55,7 @@ export default function GroupsScreen() {
   const groups = data?.data ?? []
 
   if (isLoading) {
-    return (
-      <div className="p-4 md:p-6 space-y-3">
-        {[1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-[hsl(var(--muted))] animate-pulse" />)}
-      </div>
-    )
+    return <LedgerListSkeleton stats={3} cards={3} />
   }
 
   if (isError) return <ErrorState description="No se pudieron cargar los grupos." onRetry={refetch} />
@@ -104,25 +100,23 @@ export default function GroupsScreen() {
               <Card
                 key={group.id}
                 variant="interactive"
-                className="rounded-xl p-4 flex flex-col gap-2 border-l-4 border-(--brand-primary)/40 hover:border-(--brand-primary)"
+                className="flex items-center gap-4 p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
                 onClick={() => navigate(`/app/m/runly.ledger/groups/${group.id}`)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && navigate(`/app/m/runly.ledger/groups/${group.id}`)}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
-                    <FolderOpen size={16} />
-                  </div>
-                  <ChevronRight size={16} className="text-[hsl(var(--muted-foreground))] shrink-0 mt-2" />
+                <div className="media-placeholder flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
+                  <FolderOpen size={20} aria-hidden="true" />
                 </div>
-                <div className="min-w-0">
-                  <div className="font-semibold text-sm truncate">{group.name}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[15px] font-semibold">{group.name}</div>
                   <div className="text-xs text-[hsl(var(--muted-foreground))] mt-0.5">
                     {group.member_count} miembro{Number(group.member_count) !== 1 ? 's' : ''} · {group.account_count} cuenta{Number(group.account_count) !== 1 ? 's' : ''}
                   </div>
                 </div>
-                <Badge variant="secondary" className="w-fit capitalize text-[10px] px-1.5 py-0 h-4">{group.my_role}</Badge>
+                <Badge variant="secondary" className="shrink-0 capitalize">{group.my_role}</Badge>
+                <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-[hsl(var(--muted-foreground))]" />
               </Card>
             ))}
           </div>

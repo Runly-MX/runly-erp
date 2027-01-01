@@ -58,7 +58,7 @@ export function SortableColumn({ status, count, projectId, children }) {
   }
 
   return (
-    <div ref={setNodeRef} style={style} className="w-72 min-w-64 flex flex-col">
+    <div ref={setNodeRef} style={style} className="w-72 min-w-64 flex flex-col rounded-2xl bg-[hsl(var(--foreground))]/[0.035] p-2 transition-colors motion-reduce:transition-none has-[[data-drop-target]]:bg-(--brand-primary)/10">
       <div className="flex items-center gap-1 mb-2 px-1">
         <button
           type="button"
@@ -83,11 +83,11 @@ export function SortableColumn({ status, count, projectId, children }) {
             className="h-7 text-xs flex-1"
           />
         ) : (
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground truncate flex-1">
+          <span className="text-sm font-semibold text-foreground truncate flex-1">
             {status.name}
           </span>
         )}
-        <span className="text-xs text-muted-foreground">{count}</span>
+        <span className="rounded-md bg-[hsl(var(--foreground))]/[0.06] px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">{count}</span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -168,7 +168,7 @@ export function AddColumn({ projectId }) {
   return (
     <div className="w-72 min-w-64">
       {open ? (
-        <form onSubmit={submit} className="bg-muted/50 rounded-lg p-2 space-y-2">
+        <form onSubmit={submit} className="bg-[hsl(var(--foreground))]/[0.035] rounded-2xl p-2 space-y-2">
           <Input
             autoFocus
             value={name}
@@ -189,7 +189,7 @@ export function AddColumn({ projectId }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="w-full flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted/50 rounded-lg px-3 py-2.5 transition-colors"
+          className="w-full flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground bg-[hsl(var(--foreground))]/[0.035] hover:bg-[hsl(var(--foreground))]/[0.07] rounded-lg px-3 py-2.5 transition-colors motion-reduce:transition-none"
         >
           <Plus size={14} />
           Nueva columna

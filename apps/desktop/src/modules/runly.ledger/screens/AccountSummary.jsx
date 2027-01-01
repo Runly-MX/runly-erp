@@ -7,7 +7,7 @@ import {
   Tooltip, Legend, ResponsiveContainer,
 } from 'recharts'
 import { Wallet, TrendingUp, ArrowDownLeft, ArrowUpRight, LineChart, PieChart as PieChartIcon, BarChart3, Layers, CalendarRange } from 'lucide-react'
-import { ErrorState, Card } from '@runly/ui'
+import { ErrorState, Card, Skeleton } from '@runly/ui'
 import { useAccountSummary } from '../hooks/use-ledger-queries.js'
 import { LedgerStatCard } from '../components/LedgerStatCard.jsx'
 
@@ -123,14 +123,14 @@ function KpiCard({ label, value, currency, icon, tone }) {
       label={label}
       icon={icon}
       tone={tone}
-      value={<span className="font-mono">{fmt(value, currency)}</span>}
+      value={<span className="tabular-nums">{fmt(value, currency)}</span>}
     />
   )
 }
 
-function Section({ title, icon: Icon, children, aside }) {
+function Section({ title, icon: Icon, children, aside, className = '' }) {
   return (
-    <Card variant="solid" className="rounded-xl p-5">
+    <Card className={`p-5 ${className}`}>
       <div className="flex items-center gap-2.5 mb-5">
         {Icon && (
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-(--brand-soft) text-(--brand-primary)">
@@ -161,14 +161,14 @@ export default function AccountSummary({ accountId, currency = 'MXN', dateFrom, 
       <div className="p-6 space-y-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[1, 2, 3, 4].map((index) => (
-            <div key={index} className="h-[72px] rounded-xl bg-[hsl(var(--muted))] animate-pulse" />
+            <Skeleton key={index} className="h-[72px] rounded-2xl" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2 h-64 rounded-xl bg-[hsl(var(--muted))] animate-pulse" />
-          <div className="h-64 rounded-xl bg-[hsl(var(--muted))] animate-pulse" />
+          <Skeleton className="lg:col-span-2 h-64 rounded-2xl" />
+          <Skeleton className="h-64 rounded-2xl" />
         </div>
-        <div className="h-48 rounded-xl bg-[hsl(var(--muted))] animate-pulse" />
+        <Skeleton className="h-48 rounded-2xl" />
       </div>
     )
   }
@@ -246,15 +246,16 @@ export default function AccountSummary({ accountId, currency = 'MXN', dateFrom, 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {areaData.length > 1 && (
             <Section
+              className="lg:col-span-2"
               title="Saldo en el tiempo"
               icon={LineChart}
               aside={(
-                <span className="text-xs font-mono font-bold text-(--brand-primary) bg-(--brand-soft) px-2.5 py-1 rounded-full">
+                <span className="text-sm font-bold tabular-nums text-[hsl(var(--foreground))]">
                   {fmt(kpis.current_balance, currency)}
                 </span>
               )}
             >
-              <div className="lg:col-span-2">
+              <div>
                 <ResponsiveContainer width="100%" height={210}>
                   <AreaChart data={areaData} margin={{ top: 4, right: 8, left: 0, bottom: 36 }}>
                     <defs>
@@ -298,7 +299,7 @@ export default function AccountSummary({ accountId, currency = 'MXN', dateFrom, 
           )}
 
           {pieData.length > 0 && (
-            <Section title="Distribucion" icon={PieChartIcon}>
+            <Section title="Distribución" icon={PieChartIcon}>
               <ResponsiveContainer width="100%" height={210}>
                 <PieChart>
                   <Pie

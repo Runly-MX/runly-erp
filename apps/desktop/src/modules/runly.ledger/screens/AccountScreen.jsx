@@ -311,7 +311,7 @@ export default function AccountScreen() {
           loading={accountLoading}
           title={
             <span className="inline-flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
+              <span className="media-placeholder flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
                 <Landmark size={18} />
               </span>
               {account?.name ?? "Cuenta"}
@@ -333,14 +333,13 @@ export default function AccountScreen() {
           actions={
             account && (
               <div className="flex items-center gap-3">
-                <div className="text-right">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
-                    Saldo actual
+                {/* The other tabs already open with the balance. */}
+                {activeTab === "acceso" && (
+                  <div className="text-right">
+                    <div className="text-xs text-[hsl(var(--muted-foreground))]">Saldo actual</div>
+                    <div className="text-xl font-bold tabular-nums">{fmtCurrency(account.current_balance, account.currency)}</div>
                   </div>
-                  <div className="text-xl font-bold tabular-nums text-(--brand-primary)">
-                    {fmtCurrency(account.current_balance, account.currency)}
-                  </div>
-                </div>
+                )}
                 {canEdit && (
                   <Button variant="outline" size="sm" onClick={openEdit}>
                     <Pencil size={12} /> Editar

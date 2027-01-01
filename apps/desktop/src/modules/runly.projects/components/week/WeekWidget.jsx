@@ -123,10 +123,10 @@ export default function WeekWidget({ mode, onModeChange, start, today, tasks, pe
       aria-label={`Widget: ${WIDGET_MODES[index].label}`}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
-      className="flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden rounded-md border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--surface-2))] p-1.5"
+      className="flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden rounded-xl border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--surface-2))] p-1.5"
     >
       <div className="flex shrink-0 items-center justify-between gap-1">
-        <span className="truncate text-[11px] font-medium uppercase text-[hsl(var(--muted-foreground))]">{WIDGET_MODES[index].label}</span>
+        <span className="truncate text-xs font-medium text-[hsl(var(--muted-foreground))]">{WIDGET_MODES[index].label}</span>
         <div role="tablist" aria-label="Vista del widget" className="flex items-center">
           {WIDGET_MODES.map((m, i) => (
             <button key={m.key} type="button" role="tab" aria-selected={i === index} aria-label={m.label} onClick={() => onModeChange(m.key)} className="flex h-6 w-5 items-center justify-center">

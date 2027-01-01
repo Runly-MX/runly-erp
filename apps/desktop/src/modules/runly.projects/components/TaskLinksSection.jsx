@@ -45,7 +45,7 @@ export function TaskLinksSection({ projectId, taskId, canEdit = true }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Vinculado a</span>
+        <span className="text-xs font-medium text-muted-foreground">Vinculado a</span>
         {canEdit && (
           <button
             type="button"

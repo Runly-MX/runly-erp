@@ -4,12 +4,12 @@
 // visually distinct at a glance, without inventing any account data.
 
 const AVATAR_PALETTE = [
-  { bg: 'bg-blue-500/15', fg: 'text-blue-600 dark:text-blue-400', border: 'border-blue-500/60' },
-  { bg: 'bg-violet-500/15', fg: 'text-violet-600 dark:text-violet-400', border: 'border-violet-500/60' },
-  { bg: 'bg-amber-500/15', fg: 'text-amber-600 dark:text-amber-400', border: 'border-amber-500/60' },
-  { bg: 'bg-emerald-500/15', fg: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-500/60' },
-  { bg: 'bg-rose-500/15', fg: 'text-rose-600 dark:text-rose-400', border: 'border-rose-500/60' },
-  { bg: 'bg-cyan-500/15', fg: 'text-cyan-600 dark:text-cyan-400', border: 'border-cyan-500/60' },
+  { bg: 'bg-blue-500/15', fg: 'text-blue-600 dark:text-blue-400' },
+  { bg: 'bg-violet-500/15', fg: 'text-violet-600 dark:text-violet-400' },
+  { bg: 'bg-amber-500/15', fg: 'text-amber-600 dark:text-amber-400' },
+  { bg: 'bg-emerald-500/15', fg: 'text-emerald-600 dark:text-emerald-400' },
+  { bg: 'bg-rose-500/15', fg: 'text-rose-600 dark:text-rose-400' },
+  { bg: 'bg-cyan-500/15', fg: 'text-cyan-600 dark:text-cyan-400' },
 ]
 
 export function pickAvatarStyle(seed) {

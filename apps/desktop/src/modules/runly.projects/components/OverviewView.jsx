@@ -2,7 +2,7 @@
 // status, per person, estimated vs logged hours by week and the next milestones. Spec
 // docs/superpowers/specs/2026-10-26-projects-depth-design.md, section 3.
 import { personName } from "../lib/AssigneeChip";
-import { ErrorState, LoadingState } from "@runly/ui";
+import { ErrorState, Skeleton } from "@runly/ui";
 import { Flag, TriangleAlert } from "lucide-react";
 import { useProjectOverview } from "../hooks/useProjectsData";
 import { formatDuration } from "../lib/timeFormat";
@@ -12,8 +12,8 @@ const percent = (part, total) => (total > 0 ? Math.min(100, Math.round((part / t
 
 function Card({ title, children, className = "" }) {
   return (
-    <section aria-label={title} className={`rounded-md border border-[hsl(var(--border))] p-4 ${className}`}>
-      <h3 className="mb-3 text-sm font-medium">{title}</h3>
+    <section aria-label={title} className={`surface-card rounded-2xl p-5 ${className}`}>
+      <h3 className="mb-3 text-[15px] font-semibold">{title}</h3>
       {children}
     </section>
   );
@@ -29,7 +29,20 @@ function Meter({ value, label, over = false }) {
 
 export default function OverviewView({ projectId, onTaskClick }) {
   const { data, isLoading, isError, refetch } = useProjectOverview(projectId);
-  if (isLoading) return <LoadingState />;
+  if (isLoading) return (
+    <div className="h-full overflow-auto p-4">
+      <div aria-busy="true" aria-label="Cargando" className="mx-auto grid max-w-6xl gap-4 md:grid-cols-2">
+        {["", "", "md:col-span-2", "", ""].map((span, i) => (
+          <div key={i} className={`surface-card space-y-3 rounded-2xl p-5 ${span}`}>
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-8 w-20" />
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
   if (isError || !data) return <ErrorState title="No se pudo cargar el resumen" onRetry={refetch} />;
 
   const { progress, overdue, byStatus, people, weeks, milestones } = data;
@@ -39,9 +52,10 @@ export default function OverviewView({ projectId, onTaskClick }) {
 
   return (
     <div className="h-full overflow-auto p-4">
-      <div className="mx-auto grid max-w-5xl gap-4 md:grid-cols-2">
+      <div className="mx-auto grid max-w-6xl gap-4 md:grid-cols-2">
         <Card title="Avance">
-          <p className="mb-2 text-sm"><span className="font-medium tabular-nums">{progress.tasksDone} de {progress.tasksTotal}</span> <span className="text-[hsl(var(--muted-foreground))]">tareas terminadas ({taskShare}%)</span></p>
+          <p className="text-3xl font-bold tabular-nums">{taskShare}%</p>
+          <p className="mb-2 text-sm"><span className="font-medium tabular-nums">{progress.tasksDone} de {progress.tasksTotal}</span> <span className="text-[hsl(var(--muted-foreground))]">tareas terminadas</span></p>
           <Meter value={taskShare} label="Tareas terminadas" />
           <p className="mb-2 mt-4 text-sm"><span className="font-medium tabular-nums">{formatDuration(progress.loggedMinutes)}</span> <span className="text-[hsl(var(--muted-foreground))]">{progress.estimatedMinutes > 0 ? `registradas de ${formatDuration(progress.estimatedMinutes)} estimadas` : "registradas"}</span></p>
           {progress.estimatedMinutes > 0 && <Meter value={percent(progress.loggedMinutes, progress.estimatedMinutes)} label="Horas registradas contra las estimadas" over={hoursOver} />}
@@ -49,7 +63,12 @@ export default function OverviewView({ projectId, onTaskClick }) {
         </Card>
 
         <Card title="Por estado">
-          {byStatus.length === 0 ? <p className="text-sm text-[hsl(var(--muted-foreground))]">Aún no hay tareas.</p> : (
+          {byStatus.length === 0 ? <p className="text-sm text-[hsl(var(--muted-foreground))]">Aún no hay tareas.</p> : (<>
+            <div aria-hidden className="mb-3 flex h-2 gap-px overflow-hidden rounded-full bg-[hsl(var(--muted))]">
+              {byStatus.filter((status) => status.count > 0).map((status) => (
+                <span key={status.id} style={{ flexGrow: status.count, background: status.color ?? "hsl(var(--muted-foreground))" }} />
+              ))}
+            </div>
             <ul className="space-y-2">
               {byStatus.map((status) => (
                 <li key={status.id} className="flex items-center gap-2 text-sm">
@@ -59,7 +78,7 @@ export default function OverviewView({ projectId, onTaskClick }) {
                 </li>
               ))}
             </ul>
-          )}
+          </>)}
         </Card>
 
         <Card title="Por persona" className="md:col-span-2">

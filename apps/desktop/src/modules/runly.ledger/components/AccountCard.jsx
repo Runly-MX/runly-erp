@@ -1,6 +1,6 @@
 // apps/desktop/src/modules/runly.ledger/components/AccountCard.jsx
 import {
-  Card, Badge,
+  Card, Badge, RecordContextMenu,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '@runly/ui'
 import { Landmark, FolderOpen, MoreVertical, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
@@ -39,22 +39,29 @@ export default function AccountCard({ account, group, onSelect, actions = [], on
   })
   const monthlyKpis = summaryData?.kpis
 
+  const menuItems = actions.map(({ label, icon, onSelect: run, destructive }) => ({
+    label, icon, variant: destructive ? 'destructive' : undefined, onClick: () => run(account),
+  }))
+
   return (
+    <RecordContextMenu title={account.name} items={[{ label: 'Abrir cuenta', onClick: () => onSelect(account.id) }, ...menuItems]}>
     <Card
       variant="interactive"
-      className={`group flex flex-col gap-3 rounded-xl p-5 border-l-4 ${avatar.border} hover:border-(--brand-primary)/50`}
+      className="group relative isolate flex flex-col gap-4 overflow-hidden p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
       onClick={() => onSelect(account.id)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => e.key === 'Enter' && onSelect(account.id)}
     >
+      {/* The bank's colour as light behind the glass. */}
+      <span aria-hidden="true" className={`pointer-events-none absolute -right-12 -top-16 -z-10 h-44 w-44 rounded-full blur-3xl ${avatar.bg}`} />
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-start gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0">
           <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${avatar.bg} ${avatar.fg}`}>
             <Landmark size={20} />
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-sm truncate">{account.name}</div>
+            <div className="truncate text-[15px] font-semibold">{account.name}</div>
             <div className="text-xs text-[hsl(var(--muted-foreground))] truncate">
               {account.bank}
               {account.account_number && ` · •••• ${String(account.account_number).slice(-4)}`}
@@ -94,23 +101,23 @@ export default function AccountCard({ account, group, onSelect, actions = [], on
       </div>
 
       <div>
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] mb-0.5">
+        <div className="text-xs text-[hsl(var(--muted-foreground))]">
           Saldo actual
         </div>
         <div className="flex items-baseline gap-1 flex-wrap">
-          <span className="font-mono text-2xl font-bold tabular-nums tracking-tight">{intPart}</span>
-          <span className="font-mono text-sm font-semibold text-[hsl(var(--muted-foreground))] tabular-nums">.{decPart}</span>
-          <span className="text-[10px] font-semibold text-[hsl(var(--muted-foreground))] ml-0.5">{account.currency}</span>
+          <span className="text-[1.75rem] font-bold leading-9 tracking-tight tabular-nums">{intPart}</span>
+          <span className="text-base font-semibold text-[hsl(var(--muted-foreground))] tabular-nums">.{decPart}</span>
+          <span className="ml-0.5 text-xs font-medium text-[hsl(var(--muted-foreground))]">{account.currency}</span>
         </div>
       </div>
 
       {monthlyKpis && (
-        <div className="grid grid-cols-2 gap-2 rounded-lg bg-[hsl(var(--muted)/0.5)] px-3 py-2">
+        <div className="grid grid-cols-2 gap-4 border-t border-[hsl(var(--foreground))]/[0.07] pt-3">
           <div className="flex items-center gap-1.5 min-w-0">
             <ArrowDownLeft size={13} className="text-success shrink-0" />
             <div className="min-w-0">
-              <div className="text-[9px] uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Ingresos mes</div>
-              <div className="text-xs font-semibold tabular-nums text-success truncate">
+              <div className="text-xs text-[hsl(var(--muted-foreground))]">Ingresos del mes</div>
+              <div className="text-sm font-semibold tabular-nums text-success truncate">
                 {fmtShort(monthlyKpis.total_deposito, account.currency)}
               </div>
             </div>
@@ -118,8 +125,8 @@ export default function AccountCard({ account, group, onSelect, actions = [], on
           <div className="flex items-center gap-1.5 min-w-0">
             <ArrowUpRight size={13} className="text-destructive shrink-0" />
             <div className="min-w-0">
-              <div className="text-[9px] uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Egresos mes</div>
-              <div className="text-xs font-semibold tabular-nums text-destructive truncate">
+              <div className="text-xs text-[hsl(var(--muted-foreground))]">Egresos del mes</div>
+              <div className="text-sm font-semibold tabular-nums text-destructive truncate">
                 {fmtShort(monthlyKpis.total_retiro, account.currency)}
               </div>
             </div>
@@ -128,7 +135,7 @@ export default function AccountCard({ account, group, onSelect, actions = [], on
       )}
 
       {(account.role || account.group_id) && (
-        <div className="flex items-center gap-2 flex-wrap border-t border-[hsl(var(--border)/0.6)] -mx-5 px-5 pt-3 mt-1">
+        <div className="mt-auto flex flex-wrap items-center gap-2">
           {account.role && (
             <Badge variant="outline" className="capitalize text-[10px] px-1.5 py-0 h-5">{account.role}</Badge>
           )}
@@ -148,5 +155,6 @@ export default function AccountCard({ account, group, onSelect, actions = [], on
         </div>
       )}
     </Card>
+    </RecordContextMenu>
   )
 }

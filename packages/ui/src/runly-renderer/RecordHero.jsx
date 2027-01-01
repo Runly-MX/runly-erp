@@ -9,8 +9,9 @@ import { ColorValue } from "./ColorValue.jsx";
 
 const COLUMNS = {
   gallery: "@3xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]",
-  square: "@3xl:grid-cols-[auto_minmax(0,1fr)]",
-  empty: "@3xl:grid-cols-[200px_minmax(0,1fr)]",
+  square: "@xl:grid-cols-[auto_minmax(0,1fr)]",
+  // Without a photo the tile stays small beside the title, also on a phone.
+  empty: "grid-cols-[88px_minmax(0,1fr)] gap-4 @xl:grid-cols-[140px_minmax(0,1fr)] @3xl:grid-cols-[200px_minmax(0,1fr)]",
 };
 
 // Key facts line up in columns (two, or three when there is room). A value that
@@ -120,7 +121,7 @@ export function RecordHero({
   const wrap = (node) => (copyOnDoubleClick && node ? <CopyOnDoubleClick>{node}</CopyOnDoubleClick> : node);
   return (
     <section className="surface-card @container rounded-2xl p-3 @3xl:p-4">
-      <div className={cn("grid grid-cols-1 gap-5 @3xl:gap-7", COLUMNS[layout])}>
+      <div className={cn("grid grid-cols-1 gap-5", COLUMNS[layout], "@3xl:gap-7")}>
         {media}
         <div className="flex min-w-0 flex-col gap-4 @3xl:py-1">
           <div className="space-y-1">
