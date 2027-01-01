@@ -4,7 +4,7 @@ import { StatusPill } from "../components/StatusPill.jsx";
 import { AlertPills } from "../components/AlertPills.jsx";
 import { formatTableDate } from "../lib/utils.js";
 import { stripMarkdown } from "./renderer-adapters.js";
-import { joinFields, resolveAlerts, statusColor } from "./record-summary.js";
+import { joinFields, resolveAlerts, resolveRecordIcon, statusColor } from "./record-summary.js";
 import { RecordTitleLink } from "./RecordTitleLink.jsx";
 import { ImageAssetCell } from "./ImageAssetCell.jsx";
 import { ImageUrlCell } from "./ImageUrlCell.jsx";
@@ -28,6 +28,7 @@ export function RunlyTableCell({
   onView,
   rowHref,
   alerts,
+  cardIcon = null,
   resized,
 }) {
   const value = getByPath(row, col.field);
@@ -98,6 +99,7 @@ export function RunlyTableCell({
         apiBaseUrl={apiBaseUrl}
         companyId={companyId}
         column={col}
+        icon={resolveRecordIcon(cardIcon, row)}
       />
     );
   } else if (col.type === "markdown") {

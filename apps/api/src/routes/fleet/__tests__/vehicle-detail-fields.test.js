@@ -43,6 +43,7 @@ describe("fleet getVehicle detail fields", () => {
     const { sql } = prisma.seen[0];
     assert.match(sql, /cover_image_file_asset_id/);
     assert.match(sql, /driver_photo_asset_id/);
+    assert.match(sql, /last_insurance_expiry_date/);
     // cover image must be scoped by company + enabled + image mime, like the list query
     assert.match(sql, /fleet_vehicle_document/);
     assert.match(sql, /mime_type.{0,20}ILIKE .{0,10}image/i);

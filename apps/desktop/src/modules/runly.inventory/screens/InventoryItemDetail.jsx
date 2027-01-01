@@ -126,6 +126,7 @@ export default function InventoryItemDetail() {
     <div className="px-4 pb-6 md:px-6 space-y-6 min-h-dvh">
       <RecordHeader
         bleed
+        titleOnScroll
         crumbs={[
           { label: 'Inventario', onClick: () => navigate('/app/m/runly.inventory/inventory') },
           { label: itemLabel(item) },
@@ -155,8 +156,10 @@ export default function InventoryItemDetail() {
           else navigate(url)
         }}
         onEdit={readOnly ? undefined : () => navigate(`/app/m/runly.inventory/inventory/${id}/edit`)}
+        onFill={readOnly ? undefined : () => navigate(`/app/m/runly.inventory/inventory/${id}/edit`)}
         fieldActions={fieldActions}
-        mainExtra={<><ComponentsCard itemId={id} itemName={item.name} readOnly={readOnly} /><CustodyRelatedCard itemId={id} /><ConnectionSections targetType="inventory_item" targetId={id} /><RecordTasks type="inventory_item" id={id} /></>}
+        mainExtra={<><ComponentsCard itemId={id} itemName={item.name} readOnly={readOnly} /><CustodyRelatedCard itemId={id} /><ConnectionSections targetType="inventory_item" targetId={id} /></>}
+        extras={{ activity: <RecordTasks type="inventory_item" id={id} /> }}
         asideExtra={<CanvasReferences moduleKey="runly.inventory" entityType="inventory_item" entityId={id} />}
         heroActions={false}
       />

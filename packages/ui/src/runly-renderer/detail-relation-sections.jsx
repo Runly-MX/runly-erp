@@ -280,20 +280,15 @@ export function RelationCardSection({ section, data, apiBaseUrl, token, companyI
           {subtitles.join(" · ")}
         </p>
       ) : null}
-      {href ? (
-        <p className="text-xs text-[hsl(var(--muted-foreground))]">
-          Ir al detalle relacionado
-        </p>
-      ) : null}
     </div>
   );
 
   return (
-    <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-3 transition-colors hover:border-[hsl(var(--ring))]">
+    <div>
       <div className="flex items-start gap-3">
         {media}
         {href ? (
-          <a href={href} className="block min-w-0 flex-1">
+          <a href={href} className="block min-w-0 flex-1 rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">
             {inner}
           </a>
         ) : (

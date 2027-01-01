@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   File,
   FileArchive,
@@ -24,17 +25,19 @@ export function getKindIcon(kind) {
 }
 
 export function FileVisual({ file, previewUrl, className = "", onClick = null }) {
+  const [brokenUrl, setBrokenUrl] = useState(null);
   const kind = getFileKind(file);
   const Icon = getKindIcon(kind);
   const accent = getKindAccent(kind);
 
-  if (kind === "image" && previewUrl) {
+  if (kind === "image" && previewUrl && previewUrl !== brokenUrl) {
     return (
       <img
         src={previewUrl}
         alt={file?.originalName ?? "Archivo"}
         className={`${className || "h-10 w-10 rounded object-cover"} ${onClick ? "cursor-pointer" : ""}`}
         onClick={onClick}
+        onError={() => setBrokenUrl(previewUrl)}
       />
     );
   }

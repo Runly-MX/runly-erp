@@ -8,7 +8,8 @@ import { rowOpenProps } from "./row-open.js";
 import { RecordTitleLink } from "./RecordTitleLink.jsx";
 import { StatusPill } from "../components/StatusPill.jsx";
 import { AlertPills } from "../components/AlertPills.jsx";
-import { joinFields, resolveAlerts, statusColor } from "./record-summary.js";
+import { joinFields, resolveAlerts, resolveRecordIcon, statusColor } from "./record-summary.js";
+import { ColorValue } from "./ColorValue.jsx";
 import { ImageUrlCell } from "./ImageUrlCell.jsx";
 import { formatCellText, getByPath, pickCardColumns } from "./table-card-columns.js";
 
@@ -129,6 +130,7 @@ export function RunlyCardView({
                     value={getByPath(row, image.field)}
                     row={row}
                     column={image}
+                    icon={resolveRecordIcon(card?.icon, row)}
                     token={token}
                     apiBaseUrl={apiBaseUrl}
                     companyId={companyId}
@@ -192,7 +194,9 @@ export function RunlyCardView({
                         <dt className="truncate text-xs text-[hsl(var(--muted-foreground))]">
                           {col.label}
                         </dt>
-                        <dd className="truncate text-xs text-[hsl(var(--foreground))]" title={text}>{text}</dd>
+                        <dd className="truncate text-xs text-[hsl(var(--foreground))]" title={text}>
+                          {col.type === "color" ? <ColorValue value={getByPath(row, col.field)} /> : text}
+                        </dd>
                       </div>
                     );
                   })}

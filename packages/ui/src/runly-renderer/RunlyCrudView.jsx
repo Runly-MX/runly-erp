@@ -116,6 +116,8 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
   recordHref = null,
   // (record) => node with the record's links without an account, or null.
   shareContent = null,
+  // (record) => { summary, activity, related } nodes for the record tabs.
+  detailExtras = null,
 }, ref) {
   const runtimeFetch = useRuntimeFetch();
   const tableApiPath = getApiPath(tableBlueprint);
@@ -597,6 +599,7 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                     title={detailTitle}
                     subtitle={heroEnabled ? null : (currentDetailBlueprint?.schema?.title ?? currentDetailBlueprint?.title ?? null)}
                     actions={recordActions}
+                    titleOnScroll={heroEnabled}
                     share={recordData ? {
                       title: detailTitle,
                       url: recordHref ? recordHref(activeRecordId) : undefined,
@@ -634,6 +637,8 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                       componentRegistry={componentRegistry}
                       onBack={heroEnabled && !recordHeader ? goToList : undefined}
                       heroActions={heroEnabled ? (recordHeader ? false : detailActions) : undefined}
+                      onFill={currentFormBlueprint ? () => setMode("edit") : undefined}
+                      extras={detailExtras?.(recordData)}
                     />
                   ))}
               </>
@@ -798,6 +803,8 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                           token={token}
                 companyId={companyId}
                           apiBaseUrl={apiBaseUrl}
+                          onFill={currentFormBlueprint ? () => setMode("edit") : undefined}
+                          extras={detailExtras?.(recordData)}
                           onEdit={
                             currentFormBlueprint
                               ? () => setMode("edit")

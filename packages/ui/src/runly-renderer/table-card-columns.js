@@ -2,6 +2,7 @@
 // grid views, so both pick the same title/photo/status columns.
 import { stripMarkdown } from "./renderer-adapters.js";
 import { formatTableDate } from "../lib/utils.js";
+import { colorName } from "../lib/color-name.js";
 
 const STATUS_LABELS = {
   active: "Activo",
@@ -88,5 +89,6 @@ export function formatCellText(col, row) {
     return opt?.label ?? renderValue(value);
   }
   if (col.type === "markdown") return stripMarkdown(value);
+  if (col.type === "color" && String(value ?? "").startsWith("#")) return colorName(value) ?? String(value);
   return renderValue(value);
 }

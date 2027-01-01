@@ -28,6 +28,8 @@ import {
 // collapseOnScroll  default on (with sticky): once the content scrolls, the
 //   breadcrumb and subtitle fold away and the header becomes one thin row.
 //   Pass false to keep the full header.
+// titleOnScroll  for screens whose content already opens with the title: crumbs
+//   and actions share one row, and the title takes the crumbs' place on scroll.
 export function RecordHeader({
   crumbs = [],
   title,
@@ -38,6 +40,7 @@ export function RecordHeader({
   sticky = true,
   bleed = false,
   collapseOnScroll = true,
+  titleOnScroll = false,
   className,
 }) {
   const scroll = useScrollCollapse({ enabled: collapseOnScroll && sticky, reserve: true });
@@ -70,6 +73,38 @@ export function RecordHeader({
     </DropdownMenuItem>
   );
 
+  const crumbNav = crumbs.length > 0 ? (
+    <nav aria-label="Ruta" className={cn("flex min-w-0 flex-wrap items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]", !titleOnScroll && "mb-1")}>
+      {crumbs.map((crumb, index) => {
+        const last = index === crumbs.length - 1;
+        const interactive = !last && (crumb.onClick || crumb.href);
+        const text = "max-w-[16rem] truncate";
+        return (
+          <span key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-1">
+            {index > 0 ? <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
+            {interactive ? (
+              <a
+                href={crumb.href ?? "#"}
+                onClick={(event) => {
+                  if (!crumb.onClick) return;
+                  event.preventDefault();
+                  crumb.onClick();
+                }}
+                className={cn(text, "hover:text-[hsl(var(--foreground))] hover:underline")}
+              >
+                {crumb.label}
+              </a>
+            ) : (
+              <span className={cn(text, last && "text-[hsl(var(--foreground))]")} aria-current={last ? "page" : undefined}>
+                {crumb.label}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </nav>
+  ) : null;
+
   return (
     <>
     {collapseOnScroll && sticky ? <div ref={scroll.sentinelRef} aria-hidden="true" className="pointer-events-none" /> : null}
@@ -77,67 +112,53 @@ export function RecordHeader({
       ref={scroll.targetRef}
       data-collapsed={collapsed ? "" : undefined}
       className={cn(
-        "border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/90 py-3 backdrop-blur",
+        "border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/90 backdrop-blur",
+        // One constant height with titleOnScroll, so the content never jumps.
+        titleOnScroll ? "py-2" : "py-3",
         collapseOnScroll && "transition-[padding,box-shadow] duration-200 ease-out motion-reduce:transition-none",
         sticky && "sticky top-0 z-20",
         bleed && "-mx-4 px-4 md:-mx-6 md:px-6",
         className,
-        collapsed && "py-1.5 shadow-sm",
+        collapsed && (titleOnScroll ? "shadow-sm" : "py-1.5 shadow-sm"),
       )}
     >
-      {crumbs.length > 0 ? (
+      {!titleOnScroll && crumbNav ? (
         <div className={collapseOnScroll ? fold : undefined} inert={collapsed}>
-        <nav aria-label="Ruta" className="mb-1 flex min-w-0 flex-wrap items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]">
-          {crumbs.map((crumb, index) => {
-            const last = index === crumbs.length - 1;
-            const interactive = !last && (crumb.onClick || crumb.href);
-            const text = "max-w-[16rem] truncate";
-            return (
-              <span key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-1">
-                {index > 0 ? <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
-                {interactive ? (
-                  <a
-                    href={crumb.href ?? "#"}
-                    onClick={(event) => {
-                      if (!crumb.onClick) return;
-                      event.preventDefault();
-                      crumb.onClick();
-                    }}
-                    className={cn(text, "hover:text-[hsl(var(--foreground))] hover:underline")}
-                  >
-                    {crumb.label}
-                  </a>
-                ) : (
-                  <span className={cn(text, last && "text-[hsl(var(--foreground))]")} aria-current={last ? "page" : undefined}>
-                    {crumb.label}
-                  </span>
-                )}
-              </span>
-            );
-          })}
-        </nav>
+          {crumbNav}
         </div>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-2">
-            <h1
-              className={cn(
-                "truncate font-semibold tracking-tight text-[hsl(var(--foreground))]",
-                collapseOnScroll && "transition-[font-size,line-height] duration-200 ease-out motion-reduce:transition-none",
-                collapsed ? "text-base" : "text-xl",
-              )}
-            >
-              {title}
-            </h1>
-            {badge}
+        {titleOnScroll ? (
+          <div className="flex min-h-9 min-w-0 flex-1 items-center gap-2">
+            {collapsed ? (
+              // The page already has this heading; here it is only a visual echo.
+              <div aria-hidden="true" className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-base font-semibold tracking-tight text-[hsl(var(--foreground))]">{title}</span>
+                {badge}
+              </div>
+            ) : crumbNav}
           </div>
-          {subtitle ? (
-            <div className={collapseOnScroll ? fold : undefined} inert={collapsed}>
-              <p className="truncate text-sm text-[hsl(var(--muted-foreground))]">{subtitle}</p>
+        ) : (
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1
+                className={cn(
+                  "truncate font-semibold tracking-tight text-[hsl(var(--foreground))]",
+                  collapseOnScroll && "transition-[font-size,line-height] duration-200 ease-out motion-reduce:transition-none",
+                  collapsed ? "text-base" : "text-xl",
+                )}
+              >
+                {title}
+              </h1>
+              {badge}
             </div>
-          ) : null}
-        </div>
+            {subtitle ? (
+              <div className={collapseOnScroll ? fold : undefined} inert={collapsed}>
+                <p className="truncate text-sm text-[hsl(var(--muted-foreground))]">{subtitle}</p>
+              </div>
+            ) : null}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {collapse.map((action) => (
             <Button

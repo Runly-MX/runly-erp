@@ -1,51 +1,16 @@
-// Hero glue for RunlyDetail's opt-in presentation layer: resolves the hero image
-// signed URL client-side and composes DetailHero + StatStrip. Kept out of
-// RunlyDetail.jsx to keep that file under the repo file-size budget.
-import { useCallback, useEffect, useState } from "react";
-import { Copy } from "lucide-react";
-import { useCopyValue } from "../hooks/useCopyValue.js";
-import { Badge } from "../components/Badge.jsx";
-import { Card } from "../components/Card.jsx";
-import { DetailHero } from "../components/DetailHero.jsx";
-import { CopyOnDoubleClick } from "../components/CopyOnDoubleClick.jsx";
-import { StatStrip } from "../components/StatStrip.jsx";
+// Hero glue for RunlyDetail's opt-in presentation layer: loads the record's
+// photos and composes RecordHero. Kept out of RunlyDetail.jsx (file budget).
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as LucideIcons from "lucide-react";
+import { Button } from "../components/Button.jsx";
+import { StatusPill } from "../components/StatusPill.jsx";
 import { AdvancedFileViewer } from "../components/AdvancedFileViewer.jsx";
-import { replacePathTokens } from "./detail-presentation.js";
+import { RecordGallery } from "./RecordGallery.jsx";
+import { RecordHero } from "./RecordHero.jsx";
+import { buildKeyFacts, replacePathTokens } from "./detail-presentation.js";
+import { statusColor } from "./record-summary.js";
+import { STATUS_LABELS } from "./detail-values.jsx";
 import { buildApiHeaders } from "../lib/apiHeaders.js";
-
-// KPI value for identifiers (serial / asset number): optional monospace
-// `prominent` text, a `copyable` button and a muted `emptyLabel` placeholder.
-function KpiIdentifierValue({ item }) {
-  const copy = useCopyValue();
-  const raw = item.rawValue;
-  const empty = raw === null || raw === undefined || String(raw).trim() === "";
-  if (empty) {
-    return item.emptyLabel ? (
-      <span className="text-xs font-normal italic text-[hsl(var(--muted-foreground))]">{item.emptyLabel}</span>
-    ) : (
-      "—"
-    );
-  }
-  const value = String(raw);
-  return (
-    <span className="inline-flex max-w-full items-center gap-1">
-      <CopyOnDoubleClick text={value} className={item.prominent ? "truncate font-mono text-base font-semibold" : "truncate"}>
-        {value}
-      </CopyOnDoubleClick>
-      {item.copyable ? (
-        <button
-          type="button"
-          onClick={() => void copy(value)}
-          className="shrink-0 rounded p-0.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-          aria-label={`Copiar ${item.label}`}
-          title="Copiar"
-        >
-          <Copy className="h-3 w-3" />
-        </button>
-      ) : null}
-    </span>
-  );
-}
 
 function joinUrl(baseUrl, apiPath) {
   const base = String(baseUrl ?? "")
@@ -118,48 +83,39 @@ export async function fetchUserAvatarSignedUrl(apiBaseUrl, token, userId, compan
   }
 }
 
-// Every image attached to a record, in list order, shaped for AdvancedFileViewer.
-export async function fetchImageFiles(apiBaseUrl, token, docsPath, recordId, companyId = null) {
-  if (!docsPath || !recordId) return [];
-  try {
-    const path = replacePathTokens(docsPath, { id: recordId });
-    const res = await fetch(joinUrl(apiBaseUrl, path), { headers: buildApiHeaders(token, companyId) });
-    if (!res.ok) return [];
-    return extractArrayPayload(parseJsonSafe(await res.text()))
-      .map((item) => ({
-        id: item.id ?? item.fileAssetId ?? item.file_asset_id,
-        fileAssetId: item.fileAssetId ?? item.file_asset_id,
-        originalName: item?.fileAsset?.originalName ?? item?.file_asset?.originalName ?? item?.label ?? "Imagen",
-        mimeType: item?.fileAsset?.mimeType ?? item?.file_asset?.mimeType ?? item?.mimeType ?? "",
-        sizeBytes: item?.fileAsset?.sizeBytes ?? item?.file_asset?.sizeBytes ?? null,
-      }))
-      .filter((file) => file.fileAssetId && String(file.mimeType).toLowerCase().startsWith("image/"));
-  } catch {
-    return [];
-  }
-}
-
-export async function fetchFirstImageAssetId(apiBaseUrl, token, docsPath, recordId, companyId = null) {
+// Every file attached to a record, in list order; null when the list fails.
+async function fetchRecordFiles(apiBaseUrl, token, docsPath, recordId, companyId = null) {
   if (!docsPath || !recordId) return null;
   try {
     const path = replacePathTokens(docsPath, { id: recordId });
-    const res = await fetch(joinUrl(apiBaseUrl, path), {
-      headers: buildApiHeaders(token, companyId),
-    });
+    const res = await fetch(joinUrl(apiBaseUrl, path), { headers: buildApiHeaders(token, companyId) });
     if (!res.ok) return null;
-    const rows = extractArrayPayload(parseJsonSafe(await res.text()));
-    const images = rows.filter((row) =>
-      String(row?.fileAsset?.mimeType ?? row?.file_asset?.mimeType ?? row?.mimeType ?? "")
-        .toLowerCase()
-        .startsWith("image/"),
-    );
-    // Prefer the attachment explicitly marked as cover (AttachmentsPanel's
-    // star action); fall back to the first image if none is marked yet.
-    const image = images.find((row) => row?.isCover === true || row?.is_cover === true) ?? images[0];
-    return image?.fileAssetId ?? image?.file_asset_id ?? null;
+    return extractArrayPayload(parseJsonSafe(await res.text())).map((item) => ({
+      id: item.id ?? item.fileAssetId ?? item.file_asset_id,
+      fileAssetId: item.fileAssetId ?? item.file_asset_id,
+      originalName: item?.fileAsset?.originalName ?? item?.file_asset?.originalName ?? item?.label ?? "Imagen",
+      mimeType: item?.fileAsset?.mimeType ?? item?.file_asset?.mimeType ?? item?.mimeType ?? "",
+      sizeBytes: item?.fileAsset?.sizeBytes ?? item?.file_asset?.sizeBytes ?? null,
+      isCover: item?.isCover === true || item?.is_cover === true,
+    }));
   } catch {
     return null;
   }
+}
+
+const imagesOf = (files) =>
+  (files ?? []).filter((file) => file.fileAssetId && String(file.mimeType).toLowerCase().startsWith("image/"));
+
+// Every image attached to a record, shaped for AdvancedFileViewer.
+export async function fetchImageFiles(apiBaseUrl, token, docsPath, recordId, companyId = null) {
+  return imagesOf(await fetchRecordFiles(apiBaseUrl, token, docsPath, recordId, companyId));
+}
+
+export async function fetchFirstImageAssetId(apiBaseUrl, token, docsPath, recordId, companyId = null) {
+  // Prefer the attachment explicitly marked as cover (AttachmentsPanel's
+  // star action); fall back to the first image if none is marked yet.
+  const images = await fetchImageFiles(apiBaseUrl, token, docsPath, recordId, companyId);
+  return (images.find((file) => file.isCover) ?? images[0])?.fileAssetId ?? null;
 }
 
 export function initialsFromName(name) {
@@ -171,23 +127,30 @@ export function initialsFromName(name) {
   return `${a}${b}`.toUpperCase() || "--";
 }
 
-function HeroStatus({ heroModel, data, renderValue }) {
+function HeroStatus({ heroModel }) {
   const { statusValue, statusMap, statusOptions } = heroModel;
-  if (statusValue === null || statusValue === undefined || statusValue === "") {
-    return null;
-  }
-  if (statusOptions) {
-    return renderValue({ type: "select", options: statusOptions }, statusValue, data);
-  }
+  if (statusValue === null || statusValue === undefined || statusValue === "") return null;
+  const key = String(statusValue);
   if (statusMap) {
-    const key = String(statusValue);
-    const label = statusMap[key] ?? key;
     const positive = key === "true" || key === "active";
-    return <Badge variant={positive ? "success" : "destructive"}>{label}</Badge>;
+    return <StatusPill label={statusMap[key] ?? key} color={positive ? "#059669" : "#dc2626"} />;
   }
-  return renderValue({ type: "text" }, statusValue, data);
+  const column = { options: statusOptions ?? [] };
+  const option = column.options.find((o) => String(o?.value) === key);
+  return <StatusPill label={option?.label ?? STATUS_LABELS[key.toLowerCase()] ?? key} color={statusColor(column, key)} />;
 }
 
+// Cover first: the declared image field, else the attachment marked as cover.
+function orderPhotos(files, imageAssetId) {
+  const images = imagesOf(files);
+  const cover = imageAssetId
+    ? (images.find((file) => file.fileAssetId === imageAssetId) ??
+      { id: imageAssetId, fileAssetId: imageAssetId, originalName: "Imagen", mimeType: "image/*" })
+    : images.find((file) => file.isCover);
+  return cover ? [cover, ...images.filter((file) => file.fileAssetId !== cover.fileAssetId)] : images;
+}
+
+// Loads the record's photos (or the user avatar) for RecordHero.
 // `renderValue` is injected by RunlyDetail so the two files share one formatter.
 export function HeroContainer({
   heroModel,
@@ -199,175 +162,195 @@ export function HeroContainer({
   actions,
   renderValue,
   copyOnDoubleClick = false,
+  alerts = [],
+  filters = null,
+  onFilterByValue = null,
+  onFill = null,
+  onAddPhotos = null,
+  reloadKey = 0,
+  onFileCount = null,
 }) {
-  const [imageUrl, setImageUrl] = useState(null);
-  const [imageLoading, setImageLoading] = useState(
-    Boolean(heroModel.imageAssetId || heroModel.imageDocsPath),
-  );
-  // Set for an "own" resolvable FileAsset (imageField/imageDocsPath).
-  const [ownAssetId, setOwnAssetId] = useState(null);
-  // Set when the hero shows a user avatar fallback — opened in the viewer
-  // through the dedicated avatar signed-url route (full variant).
-  const [avatarUserId, setAvatarUserId] = useState(null);
-  const [viewerOpen, setViewerOpen] = useState(false);
-  // All the record's photos, loaded when the cover is clicked.
-  const [viewerFiles, setViewerFiles] = useState(null);
-  const [viewerIndex, setViewerIndex] = useState(0);
-  const viewerAssetId = ownAssetId ?? (avatarUserId ? `user-avatar-${avatarUserId}` : null);
-  const resolveViewerUrl = useCallback(
-    () =>
-      ownAssetId
-        ? fetchSignedUrl(apiBaseUrl, token, ownAssetId, companyId, heroModel.signedUrlPath ?? undefined)
-        : fetchUserAvatarSignedUrl(apiBaseUrl, token, avatarUserId, companyId, "full"),
-    [ownAssetId, avatarUserId, apiBaseUrl, token, companyId, heroModel.signedUrlPath],
-  );
-
-  const resolveFileUrl = useCallback(
-    (file) => fetchSignedUrl(apiBaseUrl, token, file?.fileAssetId, companyId, heroModel.signedUrlPath ?? undefined),
-    [apiBaseUrl, token, companyId, heroModel.signedUrlPath],
-  );
-
-  // Opens the viewer on the cover; when the record has more photos they are
-  // loaded first so the viewer can move through all of them.
-  const openViewer = useCallback(async () => {
-    setViewerFiles(null);
-    if (ownAssetId && heroModel.imageDocsPath && data?.id) {
-      const files = await fetchImageFiles(apiBaseUrl, token, heroModel.imageDocsPath, data.id, companyId);
-      if (files.length > 1) {
-        setViewerFiles(files);
-        setViewerIndex(Math.max(0, files.findIndex((file) => file.fileAssetId === ownAssetId)));
-      }
-    }
-    setViewerOpen(true);
-  }, [ownAssetId, heroModel.imageDocsPath, data?.id, apiBaseUrl, token, companyId]);
+  const { imageAssetId, imageDocsPath, avatarUserId } = heroModel;
+  const recordId = data?.id ?? null;
+  const signedUrlPath = heroModel.signedUrlPath ?? undefined;
+  const [loaded, setLoaded] = useState({ recordId: undefined, files: [] });
+  const [selected, setSelected] = useState({ recordId: null, index: 0 });
+  const [urls, setUrls] = useState({});
+  const [avatarUrl, setAvatarUrl] = useState(null);
+  const [viewer, setViewer] = useState(null);
+  const requested = useRef(new Set());
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
-      let assetId = heroModel.imageAssetId;
-      if (!assetId && heroModel.imageDocsPath) {
-        assetId = await fetchFirstImageAssetId(
-          apiBaseUrl,
-          token,
-          heroModel.imageDocsPath,
-          data?.id,
-          companyId,
-        );
-      }
-      if (!assetId) {
-        if (heroModel.avatarUserId) {
-          // Progressive: paint the small "card" variant first, then swap in
-          // the full-resolution photo once the browser has fully loaded it.
-          const userId = heroModel.avatarUserId;
-          const cardUrl = await fetchUserAvatarSignedUrl(apiBaseUrl, token, userId, companyId, "card");
-          if (cancelled) return;
-          setImageUrl(cardUrl);
-          setOwnAssetId(null);
-          setAvatarUserId(cardUrl ? userId : null);
-          setImageLoading(false);
-          if (!cardUrl) return;
-          const fullUrl = await fetchUserAvatarSignedUrl(apiBaseUrl, token, userId, companyId, "full");
-          if (cancelled || !fullUrl) return;
-          const img = new Image();
-          img.onload = () => {
-            if (!cancelled) setImageUrl(fullUrl);
-          };
-          img.src = fullUrl;
-          return;
-        }
-        setAvatarUserId(null);
-        if (!cancelled) {
-          setImageUrl(null);
-          setOwnAssetId(null);
-          setImageLoading(false);
-        }
-        return;
-      }
-      // Progressive: paint the tiny "card" variant first, then swap in the
-      // "preview" size once fully loaded; the original only loads in the viewer.
-      const pathTemplate = heroModel.signedUrlPath ?? undefined;
-      const cardUrl = await fetchSignedUrl(apiBaseUrl, token, assetId, companyId, pathTemplate, "card");
+    (async () => {
+      const files = await fetchRecordFiles(apiBaseUrl, token, imageDocsPath, recordId, companyId);
       if (cancelled) return;
-      setImageUrl(cardUrl);
-      setOwnAssetId(assetId);
-      setAvatarUserId(null);
-      setImageLoading(false);
-      const previewUrl = await fetchSignedUrl(apiBaseUrl, token, assetId, companyId, pathTemplate, "preview");
-      if (cancelled || !previewUrl) return;
-      const img = new Image();
-      img.onload = () => {
-        if (!cancelled) setImageUrl(previewUrl);
-      };
-      img.src = previewUrl;
-    }
-    load();
+      setLoaded({ recordId, files: orderPhotos(files, imageAssetId) });
+      if (files) onFileCount?.(files.length);
+    })();
     return () => {
       cancelled = true;
     };
-  }, [
-    apiBaseUrl,
-    token,
-    companyId,
-    heroModel.imageAssetId,
-    heroModel.imageDocsPath,
-    heroModel.avatarUserId,
-    data?.id,
-  ]);
+    // onFileCount is the host's setter, recreated each render: not a reason to reload.
+  }, [apiBaseUrl, token, companyId, imageDocsPath, imageAssetId, recordId, reloadKey]);
 
-  const kpiRenderItems = kpiItems.map((item) => ({
-    key: item.key,
-    label: item.label,
-    icon: item.icon,
-    href: item.href,
-    value:
-      item.prominent || item.copyable || item.emptyLabel ? (
-        <KpiIdentifierValue item={item} />
-      ) : copyOnDoubleClick ? (
-        <CopyOnDoubleClick>{renderValue({ type: item.type, options: item.options, emphasis: item.emphasis }, item.rawValue, data)}</CopyOnDoubleClick>
-      ) : (
-        renderValue({ type: item.type, options: item.options, emphasis: item.emphasis }, item.rawValue, data)
-      ),
-  }));
+  const loading = Boolean(imageDocsPath || imageAssetId) && loaded.recordId !== recordId;
+  const files = loaded.recordId === recordId ? loaded.files : [];
+  const index = selected.recordId === recordId && selected.index < files.length ? selected.index : 0;
+  const select = (next) => setSelected({ recordId, index: next });
+  // No own photo: fall back to the linked user's avatar.
+  const showAvatar = !loading && files.length === 0 && Boolean(avatarUserId);
+
+  // Progressive: the small "card" variant first, then "preview" once it has
+  // loaded; the original only loads in the viewer.
+  useEffect(() => {
+    const load = async (assetId, variant) => {
+      const key = `${assetId}:${variant}`;
+      if (requested.current.has(key)) return;
+      requested.current.add(key);
+      const url = await fetchSignedUrl(apiBaseUrl, token, assetId, companyId, signedUrlPath, variant === "original" ? undefined : variant);
+      if (!url) return;
+      const publish = () => setUrls((prev) => ({ ...prev, [key]: url }));
+      if (variant === "card") {
+        publish();
+        return;
+      }
+      const img = new Image();
+      img.onload = publish;
+      // No resized copy (e.g. a photo too large for the image proxy): use the original.
+      if (variant === "preview") img.onerror = () => load(assetId, "original");
+      img.src = url;
+    };
+    for (const file of files.slice(0, 5)) load(file.fileAssetId, "card");
+    const current = files[index];
+    if (current) {
+      load(current.fileAssetId, "card");
+      load(current.fileAssetId, "preview");
+    }
+  }, [files, index, apiBaseUrl, token, companyId, signedUrlPath]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setAvatarUrl(null);
+    if (!showAvatar) return undefined;
+    (async () => {
+      const cardUrl = await fetchUserAvatarSignedUrl(apiBaseUrl, token, avatarUserId, companyId, "card");
+      if (cancelled || !cardUrl) return;
+      setAvatarUrl(cardUrl);
+      const fullUrl = await fetchUserAvatarSignedUrl(apiBaseUrl, token, avatarUserId, companyId, "full");
+      if (cancelled || !fullUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        if (!cancelled) setAvatarUrl(fullUrl);
+      };
+      img.src = fullUrl;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showAvatar, avatarUserId, apiBaseUrl, token, companyId]);
+
+  const resolveViewerUrl = useCallback(
+    (file) =>
+      file?.avatarUserId
+        ? fetchUserAvatarSignedUrl(apiBaseUrl, token, file.avatarUserId, companyId, "full")
+        : fetchSignedUrl(apiBaseUrl, token, file?.fileAssetId, companyId, signedUrlPath),
+    [apiBaseUrl, token, companyId, signedUrlPath],
+  );
+
+  // Person records and a lone image field get a square photo; attached photos a gallery.
+  const square = Boolean(avatarUserId && !files.length) || Boolean(!imageDocsPath && imageAssetId);
+  let layout = "empty";
+  if (square) layout = "square";
+  else if (files.length || loading) layout = "gallery";
+
+  const title = heroModel.title;
+  const urlOf = (file) => (file ? (urls[`${file.fileAssetId}:preview`] ?? urls[`${file.fileAssetId}:original`] ?? urls[`${file.fileAssetId}:card`] ?? null) : null);
+  const Icon = LucideIcons[heroModel.fallbackIcon] ?? LucideIcons.FileText;
+
+  let media;
+  if (layout === "gallery") {
+    media = (
+      <RecordGallery
+        title={title}
+        files={files}
+        index={index}
+        loading={loading}
+        mainUrl={urlOf(files[index])}
+        thumbUrls={Object.fromEntries(files.slice(0, 5).map((file) => [file.fileAssetId, urls[`${file.fileAssetId}:card`]]))}
+        onSelect={select}
+        onOpen={setViewer}
+        onAddPhotos={onAddPhotos}
+        onImageError={(file, variant) => setUrls((prev) => ({ ...prev, [`${file.fileAssetId}:${variant}`]: null }))}
+      />
+    );
+  } else if (layout === "square") {
+    const squareUrl = files.length ? urlOf(files[index]) : avatarUrl;
+    media = (
+      <button
+        type="button"
+        disabled={!squareUrl}
+        onClick={() => setViewer(0)}
+        aria-label={`Ampliar foto de ${title || "este registro"}`}
+        className="flex h-[180px] w-[180px] items-center justify-center overflow-hidden rounded-md bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] enabled:cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+      >
+        {squareUrl ? (
+          <img src={squareUrl} alt={`Foto 1 de ${title || "este registro"}`} className="h-full w-full object-cover" />
+        ) : (
+          <Icon size={56} aria-hidden="true" />
+        )}
+      </button>
+    );
+  } else {
+    media = (
+      <div className="min-w-0 space-y-2">
+        <div className="flex h-[150px] items-center justify-center rounded-md bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
+          <Icon size={56} aria-hidden="true" />
+        </div>
+        {onAddPhotos ? (
+          <Button type="button" variant="ghost" size="sm" className="w-full rounded-sm" onClick={onAddPhotos}>
+            Agregar fotos
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+
+  const viewerFiles = files.length
+    ? files
+    : [{ id: `user-avatar-${avatarUserId}`, avatarUserId, originalName: title || "Imagen", mimeType: "image/*" }];
 
   return (
-    <Card
-      variant="shell-flat"
-      className="overflow-hidden"
-      style={
-        heroModel.accentHex
-          ? {
-              backgroundImage: `radial-gradient(circle at 15% 20%, color-mix(in srgb, ${heroModel.accentHex} 12%, transparent), transparent 60%)`,
-            }
-          : undefined
-      }
-    >
-      <DetailHero
-        bare
-        title={heroModel.title}
+    <>
+      <RecordHero
+        layout={layout}
+        media={media}
+        title={title}
+        status={<HeroStatus heroModel={heroModel} />}
         subtitle={heroModel.subtitle}
-        statusNode={
-          <HeroStatus heroModel={heroModel} data={data} renderValue={renderValue} />
-        }
-        imageUrl={imageUrl}
-        imageLoading={imageLoading}
-        fallbackIcon={heroModel.fallbackIcon}
-        accentHex={heroModel.accentHex}
-        chips={heroModel.chips}
         actions={actions}
+        facts={buildKeyFacts(heroModel, kpiItems, data, alerts.flatMap((alert) => alert.covers ?? []))}
+        filters={filters}
+        onFilterByValue={onFilterByValue}
+        alerts={alerts}
+        data={data}
+        renderValue={renderValue}
         copyOnDoubleClick={copyOnDoubleClick}
-        onImageClick={viewerAssetId ? openViewer : null}
+        onFill={onFill}
       />
-      {kpiRenderItems.length > 0 ? <StatStrip bare items={kpiRenderItems} /> : null}
-      {viewerAssetId ? (
+      {viewer !== null ? (
         <AdvancedFileViewer
-          open={viewerOpen}
-          onOpenChange={setViewerOpen}
-          files={viewerFiles ?? [{ id: viewerAssetId, fileAssetId: ownAssetId, originalName: heroModel.title || "Imagen", mimeType: "image/*" }]}
-          activeIndex={viewerFiles ? viewerIndex : 0}
-          onIndexChange={viewerFiles ? setViewerIndex : () => {}}
-          onResolveSignedUrl={viewerFiles ? resolveFileUrl : resolveViewerUrl}
+          open
+          onOpenChange={(open) => !open && setViewer(null)}
+          files={viewerFiles}
+          activeIndex={viewer}
+          onIndexChange={setViewer}
+          onResolveSignedUrl={resolveViewerUrl}
+          onResolveImageVariant={(file, variant) =>
+            file?.fileAssetId ? fetchSignedUrl(apiBaseUrl, token, file.fileAssetId, companyId, signedUrlPath, variant).catch(() => null) : null
+          }
         />
       ) : null}
-    </Card>
+    </>
   );
 }

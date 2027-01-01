@@ -95,6 +95,7 @@ export default function UserDetailScreen() {
     <div className="px-4 pb-6 md:px-6 space-y-6 min-h-dvh">
       <RecordHeader
         bleed
+        titleOnScroll
         crumbs={[
           { label: "Usuarios", onClick: () => navigate(listPath) },
           { label: userQuery.isLoading ? "Cargando..." : userLabel },
@@ -126,6 +127,7 @@ export default function UserDetailScreen() {
         blueprint={IDENTITY_USER_DETAIL}
         data={user}
         loading={userQuery.isLoading}
+        onFill={canUpdate ? () => navigate(`${listPath}/${userId}/edit`) : undefined}
         token={token}
         companyId={activeCompanyId}
         apiBaseUrl={API_BASE}

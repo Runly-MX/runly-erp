@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ImageIcon } from "lucide-react";
+import * as LucideIcons from "lucide-react";
 import { AdvancedFileViewer } from "../components/AdvancedFileViewer.jsx";
 import { buildApiHeaders } from "../lib/apiHeaders.js";
 import { cachedUrl, useInView } from "../lib/lazy-media.js";
@@ -34,7 +34,9 @@ const VARIANT_CLS = {
   cover: "aspect-4/3 w-full",
 };
 
-export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, column, variant = "thumb" }) {
+export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, column, variant = "thumb", icon = null }) {
+  // `icon`: lucide name (schema.card.icon) shown instead of the generic picture.
+  const PlaceholderIcon = (icon && LucideIcons[icon]) || LucideIcons.ImageIcon;
   const fileAssetId = value ? String(value) : null;
   const revision = row?.[column?.revisionField] ?? row?.contentRevision ?? row?.updatedAt ?? '';
   const resolveThumbnail = column?.resolveThumbnail;
@@ -164,7 +166,7 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
 
   const avatarLabel = column?.avatarLabelField ? row?.[column.avatarLabelField] : null;
 
-  if (!fileAssetId && !avatarUserId && !avatarLabel && variant === "thumb") {
+  if (!fileAssetId && !avatarUserId && !avatarLabel && !icon && variant === "thumb") {
     return <span className="text-xs text-[hsl(var(--muted-foreground))]">—</span>;
   }
 
@@ -197,7 +199,7 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
         ) : avatarLabel ? (
           <span className="text-[11px] font-semibold">{initialsFromName(avatarLabel)}</span>
         ) : (
-          <ImageIcon className={variant === "cover" ? "h-8 w-8 opacity-40" : "h-4 w-4"} aria-hidden="true" />
+          <PlaceholderIcon className={variant === "cover" ? "h-8 w-8 opacity-40" : "h-4 w-4"} aria-hidden="true" />
         )}
       </button>
 

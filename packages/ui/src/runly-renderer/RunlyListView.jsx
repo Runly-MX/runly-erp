@@ -7,7 +7,8 @@ import { rowOpenProps } from "./row-open.js";
 import { RecordTitleLink } from "./RecordTitleLink.jsx";
 import { StatusPill } from "../components/StatusPill.jsx";
 import { AlertPills } from "../components/AlertPills.jsx";
-import { joinFields, resolveAlerts, statusColor } from "./record-summary.js";
+import { joinFields, resolveAlerts, resolveRecordIcon, statusColor } from "./record-summary.js";
+import { ColorValue } from "./ColorValue.jsx";
 import { formatCellText, getByPath, pickCardColumns } from "./table-card-columns.js";
 
 export function RunlyListSkeleton() {
@@ -88,6 +89,7 @@ export function RunlyListView({
               value={getByPath(row, image.field)}
               row={row}
               column={image}
+              icon={resolveRecordIcon(card?.icon, row)}
               token={token}
               apiBaseUrl={apiBaseUrl}
               companyId={companyId}
@@ -164,7 +166,9 @@ export function RunlyListView({
                       <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">
                         {col.label}
                       </p>
-                      <p className="truncate text-xs text-[hsl(var(--foreground))]" title={text}>{text}</p>
+                      <p className="truncate text-xs text-[hsl(var(--foreground))]" title={text}>
+                        {col.type === "color" ? <ColorValue value={getByPath(row, col.field)} /> : text}
+                      </p>
                     </div>
                   );
                 })}

@@ -2,7 +2,7 @@
 // URL tokens, cell formatting). Split out to keep RunlyTable under the
 // 1000-line file limit.
 import { normalizeSpanishLabel } from "./renderer-adapters.js";
-import { resolveColorHex } from "./runly-form-utils.js";
+import { ColorValue } from "./ColorValue.jsx";
 
 export { DEFAULT_PAGE_SIZE } from "../lib/page-size.js";
 
@@ -283,18 +283,6 @@ export function renderValue(value) {
 export function ColorCell({ value }) {
   if (!value || value === "—")
     return <span className="text-muted-foreground">—</span>;
-  const hex = resolveColorHex(value);
-  const displayName = value.startsWith("#") ? value : value;
-  return (
-    <span className="flex items-center gap-1.5">
-      {hex && (
-        <span
-          className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-border shadow-sm"
-          style={{ backgroundColor: hex }}
-        />
-      )}
-      <span>{displayName}</span>
-    </span>
-  );
+  return <ColorValue value={value} />;
 }
 

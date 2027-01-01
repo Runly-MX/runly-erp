@@ -660,6 +660,11 @@ export function AdvancedFileViewerBase({
                           alt={file?.originalName ?? "Archivo"}
                           draggable={false}
                           onLoad={(e) => t.setNaturalSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+                          // The resized copy can fail (photo too large for the image proxy): show the original.
+                          onError={() => {
+                            if (imageSrc !== contentUrl || !file?.id) return;
+                            setVariantUrls((prev) => ({ ...prev, content: { ...prev.content, [file.id]: null } }));
+                          }}
                           className="block [-webkit-touch-callout:none]"
                           style={{ width: "100%", height: "100%", maxWidth: "none" }}
                         />

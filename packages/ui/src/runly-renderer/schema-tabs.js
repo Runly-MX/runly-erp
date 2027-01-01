@@ -33,3 +33,38 @@ export function firstTabWithError(sections, tabs, errors) {
   const failing = tabsWithErrors(sections, tabs, errors);
   return tabs?.find((tab) => failing.has(tab.key))?.key ?? null;
 }
+
+const RECORD_TABS = [
+  { key: "summary", label: "Resumen" },
+  { key: "files", label: "Fotos y archivos" },
+  { key: "activity", label: "Actividad" },
+  { key: "related", label: "Relacionados" },
+];
+
+function recordTabOfSection(section) {
+  if (RECORD_TABS.some((tab) => tab.key === section?.tab)) return section.tab;
+  const type = section?.type;
+  if (type === "attachments" || type === "documents") return "files";
+  if (type === "audit") return "activity";
+  if (
+    type === "component" &&
+    (["history", "activity", "comments"].includes(section.id) || ["History", "MessageSquare"].includes(section.icon))
+  ) {
+    return "activity";
+  }
+  return type === "relation-list" ? "related" : "summary";
+}
+
+// Tabs of a record page: declared `schema.tabs` win; otherwise a hero record
+// groups its sections by kind (`schema.recordTabs: false` opts out).
+export function resolveRecordTabs(schema, sections, { hasRelatedExtra = false, hasActivityExtra = false } = {}) {
+  const declared = resolveSchemaTabs(schema);
+  if (declared.length) return { tabs: declared, derived: false, tabOf: (section) => tabOfSection(section, declared) };
+  const none = { tabs: [], derived: false, tabOf: () => null };
+  if (!schema?.hero || schema.recordTabs === false) return none;
+  const used = new Set((sections ?? []).map(recordTabOfSection));
+  if (hasRelatedExtra) used.add("related");
+  if (hasActivityExtra) used.add("activity");
+  const tabs = RECORD_TABS.filter((tab) => used.has(tab.key));
+  return tabs.length > 1 ? { tabs, derived: true, tabOf: recordTabOfSection } : none;
+}

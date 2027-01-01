@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { firstTabWithError, resolveSchemaTabs, tabOfSection, tabsWithErrors } from "../schema-tabs.js";
+import { firstTabWithError, resolveRecordTabs, resolveSchemaTabs, tabOfSection, tabsWithErrors } from "../schema-tabs.js";
 
 const TABS = [{ key: "general", label: "General" }, { key: "docs", label: "Documentos" }];
 
@@ -14,6 +14,27 @@ test("sections without a known tab fall into the first tab", () => {
   assert.equal(tabOfSection({ tab: "docs" }, TABS), "docs");
   assert.equal(tabOfSection({ tab: "missing" }, TABS), "general");
   assert.equal(tabOfSection({}, []), null);
+});
+
+test("resolveRecordTabs: declared tabs win, else hero records group sections by kind", () => {
+  const sections = [
+    { type: "fields" },
+    { type: "attachments" },
+    { type: "component", id: "x", icon: "MessageSquare" },
+    { type: "relation-list" },
+    { type: "fields", tab: "related" },
+  ];
+  assert.equal(resolveRecordTabs({ hero: {}, tabs: TABS }, sections).derived, false);
+  const derived = resolveRecordTabs({ hero: {} }, sections);
+  assert.deepEqual(derived.tabs.map((t) => t.key), ["summary", "files", "activity", "related"]);
+  assert.deepEqual(sections.map(derived.tabOf), ["summary", "files", "activity", "related", "related"]);
+  assert.deepEqual(resolveRecordTabs({}, sections).tabs, []);
+  assert.deepEqual(resolveRecordTabs({ hero: {}, recordTabs: false }, sections).tabs, []);
+  assert.deepEqual(resolveRecordTabs({ hero: {} }, [{ type: "fields" }]).tabs, []);
+  assert.deepEqual(
+    resolveRecordTabs({ hero: {} }, [{ type: "fields" }], { hasRelatedExtra: true }).tabs.map((t) => t.label),
+    ["Resumen", "Relacionados"],
+  );
 });
 
 test("error helpers find the tabs holding invalid fields in tab order", () => {

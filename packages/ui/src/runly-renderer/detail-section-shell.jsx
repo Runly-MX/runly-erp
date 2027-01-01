@@ -1,6 +1,6 @@
 // packages/ui/src/runly-renderer/detail-section-shell.jsx
 //
-// Card + title header for one RunlyDetail section. When the section is
+// Panel + title header for one RunlyDetail section. When the section is
 // `collapsible`, the header becomes a toggle; `defaultCollapsed: "mobile"`
 // starts collapsed only on small screens (long lists like permission trees).
 import { useState } from "react";
@@ -24,11 +24,11 @@ export function DetailSectionShell({ section, className, children, copyText }) {
   const titleContent = (
     <>
       {SectionIcon ? (
-        <SectionIcon className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
+        <SectionIcon className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
       ) : null}
-      <h4 className="text-sm font-semibold text-[hsl(var(--foreground))]">
+      <h2 className="min-w-0 truncate text-sm font-semibold text-[hsl(var(--foreground))]">
         {section.title}
-      </h4>
+      </h2>
     </>
   );
 
@@ -38,27 +38,29 @@ export function DetailSectionShell({ section, className, children, copyText }) {
       aria-label={`Copiar ${section.title ?? "sección"}`}
       title="Copiar todo"
       onClick={() => void copy(copyText)}
-      className="ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] pointer-coarse:h-11 pointer-coarse:w-11"
+      className="ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] motion-reduce:transition-none pointer-coarse:h-11 pointer-coarse:w-11"
     >
       <Copy className="h-3.5 w-3.5" />
     </button>
   ) : null;
 
+  const header = cn("flex min-h-11 items-center gap-2 px-4", isOpen && "border-b border-[hsl(var(--border))]");
+
   return (
-    <div className={cn("glass-shell-flat min-w-0 [overflow-wrap:anywhere] rounded-xl px-5 py-4", isOpen && "space-y-4", className)}>
+    <div className={cn("min-w-0 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] [overflow-wrap:anywhere]", className)}>
       {section.title ? (
         collapsible ? (
-          <div className={cn("flex items-center gap-2", isOpen && "pb-3 border-b border-[hsl(var(--border))]")}>
+          <div className={header}>
             <button
               type="button"
               onClick={() => setCollapsed((c) => !c)}
               aria-expanded={isOpen}
-              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"
             >
               {titleContent}
               <ChevronDown
                 className={cn(
-                  "ml-auto h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))] transition-transform duration-150",
+                  "ml-auto h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]",
                   isOpen && "rotate-180",
                 )}
               />
@@ -66,13 +68,13 @@ export function DetailSectionShell({ section, className, children, copyText }) {
             {copyButton ? <span className="[&>button]:ml-0">{copyButton}</span> : null}
           </div>
         ) : (
-          <div className="pb-3 border-b border-[hsl(var(--border))] flex items-center gap-2">
+          <div className={header}>
             {titleContent}
             {copyButton}
           </div>
         )
       ) : null}
-      {isOpen ? children : null}
+      {isOpen ? <div className="p-4">{children}</div> : null}
     </div>
   );
 }

@@ -21,7 +21,8 @@ export const HR_EMPLOYEE_DETAIL = {
     apiPath: '/hr/employees',
     layout: 'two-column',
     hero: {
-      titleField: 'firstName',
+      // The screen composes it: the API only sends first and last name.
+      titleField: 'fullName',
       subtitleFields: ['jobTitle', 'department'],
       statusField: 'status',
       statusMap: STATUS_LABEL_MAP,
@@ -57,7 +58,7 @@ export const HR_EMPLOYEE_DETAIL = {
           { field: 'employmentType', label: 'Tipo de contrato', icon: 'Briefcase', type: 'select', options: EMPLOYMENT_TYPE_OPTIONS },
           { field: 'workLocation', label: 'Ubicación de trabajo', icon: 'MapPin' },
           { field: 'hireDate', label: 'Fecha de ingreso', type: 'date', icon: 'Calendar' },
-          { field: 'terminationDate', label: 'Fecha de baja', type: 'date', icon: 'Calendar' },
+          { field: 'terminationDate', label: 'Fecha de baja', type: 'date', icon: 'Calendar', visibleWhen: { field: 'status', notEquals: 'active' } },
         ],
       },
       {
@@ -85,6 +86,7 @@ export const HR_EMPLOYEE_DETAIL = {
         label: 'Organigrama',
         icon: 'Users',
         column: 'main',
+        tab: 'related',
         component: 'runly.hr:OrgChartSection',
       },
       {
@@ -93,6 +95,7 @@ export const HR_EMPLOYEE_DETAIL = {
         label: 'Cuenta de usuario vinculada',
         icon: 'UserCheck',
         column: 'aside',
+        tab: 'summary',
         relationCard: {
           idField: 'userProfile.id',
           titleField: 'userProfile.displayName',
@@ -136,6 +139,7 @@ export const HR_EMPLOYEE_DETAIL = {
         label: 'Equipos asignados',
         icon: 'Boxes',
         column: 'aside',
+        tab: 'related',
         component: 'runly.hr:AssignedEquipmentSection',
       },
       {
@@ -144,6 +148,7 @@ export const HR_EMPLOYEE_DETAIL = {
         label: 'Asistencia',
         icon: 'Clock',
         column: 'aside',
+        tab: 'activity',
         component: 'runly.hr:AttendanceSection',
       },
       {
@@ -152,6 +157,7 @@ export const HR_EMPLOYEE_DETAIL = {
         label: 'Actividad',
         icon: 'History',
         column: 'aside',
+        tab: 'activity',
         component: 'runly.hr:HistorySection',
       },
     ],

@@ -19,6 +19,13 @@ const INSURANCE_STATUS_OPTIONS = [
   { value: 'disabled', label: 'Inactiva', color: '#64748b' },
 ]
 
+const COVERAGE_TYPE_OPTIONS = [
+  { value: 'basic', label: 'Básica' },
+  { value: 'comprehensive', label: 'Integral' },
+  { value: 'third_party', label: 'Terceros' },
+  { value: 'other', label: 'Otro' },
+]
+
 const INSURANCE_TABLE = {
   key: 'fleet.insurance_policy.table',
   kind: 'TABLE',
@@ -85,7 +92,7 @@ const INSURANCE_FORM = {
             field: 'coverage_type',
             label: 'Tipo de cobertura',
             type: 'select',
-            options: ['basic', 'comprehensive', 'third_party', 'other'],
+            options: COVERAGE_TYPE_OPTIONS,
           },
         ],
       },
@@ -133,6 +140,9 @@ const INSURANCE_DETAIL = {
         { field: 'coverage_type_label', label: 'Cobertura', icon: 'Shield' },
       ],
     },
+    alerts: [
+      { field: 'status', equals: 'expired', label: 'Póliza vencida', tone: 'bad', action: { label: 'Renovar', edit: true } },
+    ],
     kpis: [
       { label: 'Cobertura', field: 'coverage_type_label', icon: 'Shield' },
       { label: 'Prima anual', field: 'premium', type: 'currency', icon: 'DollarSign' },
@@ -147,7 +157,6 @@ const INSURANCE_DETAIL = {
           { field: 'vehicle_plate', label: 'Vehículo (matrícula)', icon: 'Truck' },
           { field: 'insurer_name', label: 'Aseguradora', icon: 'ShieldCheck' },
           { field: 'policy_number', label: 'Número de póliza', icon: 'Hash' },
-          { field: 'coverage_type', label: 'Tipo de cobertura', icon: 'Shield' },
           { field: 'status', label: 'Estado', type: 'select', options: INSURANCE_STATUS_OPTIONS, icon: 'Activity' },
         ],
       },

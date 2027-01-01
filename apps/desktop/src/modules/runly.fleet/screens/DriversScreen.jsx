@@ -160,11 +160,22 @@ const DRIVER_DETAIL = {
       imageField: 'photo_asset_id_resolved',
       fallbackIcon: 'UserRound',
     },
+    alerts: [
+      {
+        field: 'license_status', equals: 'expired', label: 'Licencia vencida', tone: 'bad',
+        detail: 'Revisa antes de la próxima salida.', action: { label: 'Actualizar licencia', edit: true },
+      },
+      {
+        field: 'license_status', equals: 'expiring', label: 'Licencia por vencer', tone: 'warn',
+        action: { label: 'Actualizar licencia', edit: true },
+      },
+    ],
     kpis: [
       { label: 'Teléfono', field: 'phone', icon: 'Phone' },
       { label: 'No. Licencia', field: 'license_number', icon: 'Hash' },
-      { label: 'Tipo licencia', field: 'license_type', icon: 'Tag' },
-      { label: 'Vencimiento', field: 'license_expiry_date', type: 'date', icon: 'CalendarDays' },
+      { label: 'Tipo de licencia', field: 'license_type', icon: 'Tag' },
+      { label: 'Vence', field: 'license_expiry_date', type: 'date', icon: 'CalendarDays' },
+      { label: 'Vehículo asignado', field: 'assigned_plate', icon: 'Truck', hrefTemplate: '/app/m/runly.fleet/vehicles/:assigned_vehicle_id' },
     ],
     sections: [
       {

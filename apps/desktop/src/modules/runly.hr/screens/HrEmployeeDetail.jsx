@@ -85,6 +85,7 @@ export default function HrEmployeeDetail({ employeeId }) {
     <div className="px-4 pb-6 md:px-6 space-y-6 min-h-dvh">
       <RecordHeader
         bleed
+        titleOnScroll
         crumbs={[
           { label: 'Colaboradores', onClick: () => navigate(listPath) },
           { label: fullName || 'Colaborador' },
@@ -108,7 +109,12 @@ export default function HrEmployeeDetail({ employeeId }) {
       />
       <RunlyDetail
         blueprint={HR_EMPLOYEE_DETAIL}
-        data={employee}
+        data={{ ...employee, fullName }}
+        onFill={canUpdate ? () => navigate(`${listPath}/${employeeId}/edit`) : undefined}
+        extras={{
+          related: <ConnectionSections targetType="hr_employee" targetId={employeeId} />,
+          activity: <RecordTasks type="hr_employee" id={employeeId} />,
+        }}
         token={token}
         companyId={activeCompanyId}
         apiBaseUrl={API_BASE}
@@ -116,8 +122,6 @@ export default function HrEmployeeDetail({ employeeId }) {
         onAttachmentsChange={() => queryClient.invalidateQueries({ queryKey: ['hr-employee', employeeId] })}
         heroActions={false}
       />
-      <ConnectionSections targetType="hr_employee" targetId={employeeId} />
-      <RecordTasks type="hr_employee" id={employeeId} />
 
       <ConfirmDialog
         open={enabledConfirm}

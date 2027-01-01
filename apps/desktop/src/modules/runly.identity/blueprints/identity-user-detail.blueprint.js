@@ -69,6 +69,7 @@ export const IDENTITY_USER_DETAIL = {
         label: "Empresas y roles",
         icon: "Building2",
         column: "aside",
+        tab: "summary",
         component: "runly.identity:MembershipsSection",
       },
       {
@@ -77,6 +78,7 @@ export const IDENTITY_USER_DETAIL = {
         label: "Actividad",
         icon: "History",
         column: "aside",
+        tab: "activity",
         component: "runly.identity:UserActivitySection",
       },
       {
@@ -85,6 +87,7 @@ export const IDENTITY_USER_DETAIL = {
         label: "Sesión (Supabase)",
         icon: "LogIn",
         column: "aside",
+        tab: "summary",
         component: "runly.identity:UserSessionSection",
       },
       // Long permission tree: full-width at the very bottom, collapsed by
@@ -96,6 +99,7 @@ export const IDENTITY_USER_DETAIL = {
         icon: "KeyRound",
         column: "full",
         defaultCollapsed: "mobile",
+        tab: "summary",
         component: "runly.identity:PermissionGrantsSection",
       },
     ],

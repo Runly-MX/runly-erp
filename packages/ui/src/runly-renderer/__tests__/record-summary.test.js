@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { joinFields, resolveAlerts, statusColor } from "../record-summary.js";
+import { joinFields, resolveAlerts, resolveRecordIcon, statusColor } from "../record-summary.js";
 import { pickCardColumns } from "../table-card-columns.js";
+
+test("resolveAlerts returns detail and a resolved action", () => {
+  const rule = (action) => [{ field: "x", blank: true, label: "L", detail: "D", action }];
+  assert.deepEqual(resolveAlerts(rule({ label: "Ver", hrefTemplate: "/a/:id" }), { id: "1", x: null })[0].action, { label: "Ver", href: "/a/1" });
+  assert.equal("action" in resolveAlerts(rule({ label: "Ver", hrefTemplate: "/a/:other" }), { x: null })[0], false);
+  assert.deepEqual(resolveAlerts(rule({ label: "Editar", edit: true }), { x: null })[0], { label: "L", tone: "warn", covers: ["x"], detail: "D", action: { label: "Editar", edit: true } });
+});
+
+test("resolveRecordIcon reads a name or a field map without accents or case", () => {
+  const config = { field: "type", map: [["camion", "Truck"], ["moto", "Bike"]], fallback: "Car" };
+  assert.equal(resolveRecordIcon("Package", {}), "Package");
+  assert.equal(resolveRecordIcon(config, { type: "CAMIÓN de carga" }), "Truck");
+  assert.equal(resolveRecordIcon(config, { type: "Sedán" }), "Car");
+  assert.equal(resolveRecordIcon(undefined, {}), null);
+});
 
 test("resolveAlerts matches equals, in and blank, and ignores unsent fields", () => {
   const rules = [
@@ -12,7 +27,7 @@ test("resolveAlerts matches equals, in and blank, and ignores unsent fields", ()
     { field: "plate", blank: true, label: "Sin placa" },
   ];
   const row = { insurance: { status: "expired" }, status: "maintenance", driver_id: null, plate: "  " };
-  assert.deepEqual(resolveAlerts(rules, row), [
+  assert.deepEqual(resolveAlerts(rules, row).map(({ covers, ...alert }) => alert), [
     { label: "Póliza vencida", tone: "bad" },
     { label: "En taller", tone: "warn" },
     { label: "Sin conductor", tone: "warn" },
@@ -49,4 +64,10 @@ test("pickCardColumns: card keys read hidden columns and never repeat a field", 
   assert.equal(picked.footerEnd.field, "plate");
   // Without card keys: the remaining visible columns, alerts excluded.
   assert.deepEqual(pickCardColumns(visible).details.map((c) => c.field), ["brand"]);
+});
+
+test("statusColor reads true/false states through their label", () => {
+  const column = { options: [{ value: true, label: "Activo" }, { value: false, label: "Inactivo" }] };
+  assert.equal(statusColor(column, true), "#059669");
+  assert.equal(statusColor(column, false), "#64748b");
 });

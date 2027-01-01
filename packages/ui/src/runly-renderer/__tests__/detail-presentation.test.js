@@ -9,7 +9,35 @@ import {
   splitSectionsByColumn,
   normalizeComponentSection,
   normalizeSectionColumn,
+  buildKeyFacts,
+  splitBlankFields,
 } from "../detail-presentation.js";
+
+test("buildKeyFacts merges chips and kpis, without repeats, title fields or silent blanks", () => {
+  const schema = {
+    hero: { titleField: "name", statusField: "status", subtitleFields: ["brand"], metaChips: [{ field: "model", label: "Modelo" }] },
+    kpis: [
+      { field: "model" }, { field: "name" }, { field: "status" }, { field: "brand" }, { field: "plate" },
+      { field: "serial", emptyLabel: "Sin serie" }, { field: "km" },
+    ],
+  };
+  const data = { name: "A", status: "active", brand: "B", model: "M", km: 0 };
+  const facts = buildKeyFacts(resolveHeroModel(schema, data), resolveKpis(schema, data), data);
+  assert.deepEqual(facts.map((f) => f.key), ["model", "serial", "km"]);
+  const covered = buildKeyFacts(resolveHeroModel(schema, data), resolveKpis(schema, data), data, ["serial"]);
+  assert.deepEqual(covered.map((f) => f.key), ["model", "km"], "an active alert already says it");
+  const many = Array.from({ length: 12 }, (_, i) => ({ key: `k${i}`, rawValue: i }));
+  assert.equal(buildKeyFacts({}, many, {}).length, 9);
+});
+
+test("splitBlankFields keeps false, 0, emptyLabel and actionable fields", () => {
+  const fields = ["a", "b", "c", "d", "e", "f"].map((name) => ({ name }));
+  fields.push({ name: "g", emptyLabel: "Sin g" }, { name: "h" });
+  const data = { a: false, b: 0, c: "", d: [], e: null, h: null };
+  const { visible, blank } = splitBlankFields(fields, data, { h: () => null });
+  assert.deepEqual(visible.map((f) => f.name), ["a", "b", "g", "h"]);
+  assert.deepEqual(blank.map((f) => f.name), ["c", "d", "e", "f"]);
+});
 
 test("getByPath reads dotted paths and tolerates gaps", () => {
   const obj = { a: { b: { c: 3 } }, x: null };
@@ -220,4 +248,9 @@ test("resolveKpis carries identifier options (copyable, prominent, emptyLabel)",
   assert.equal(kpi.copyable, true);
   assert.equal(kpi.prominent, true);
   assert.equal(kpi.emptyLabel, "Sin número de serie");
+});
+
+test("a chip shows the label of its own options, booleans included", () => {
+  const options = [{ value: true, label: "Sí" }, { value: false, label: "No" }];
+  assert.equal(buildChipList([{ field: "system", type: "select", options }], { system: true })[0].value, "Sí");
 });

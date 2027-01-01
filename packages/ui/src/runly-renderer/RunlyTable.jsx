@@ -717,6 +717,7 @@ export function RunlyTable({
                       onView={onView}
                       rowHref={rowHref}
                       alerts={schema.alerts}
+                      cardIcon={schema.card?.icon}
                       resized={resize.resized}
                     />
                   ))}

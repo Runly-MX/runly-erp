@@ -15,8 +15,10 @@ export const INVENTORY_ITEM_DETAIL = {
       titleField: 'name',
       // Tipo / Marca / Modelo are chips; identifiers and state live in the strip.
       subtitleFields: [],
-      // No availability badge: who holds the item is the "Asignado a" KPI and
-      // the administrative Estado is the first, emphasized KPI below.
+      // No availability badge: who holds the item is the "Asignado a" KPI; the
+      // badge is the administrative Estado.
+      statusField: 'adminStatus',
+      statusOptions: ADMIN_STATUSES,
       imageDocsPath: '/inventory/items/:id/files',
       fallbackIcon: 'Package',
       metaChips: [
@@ -25,8 +27,13 @@ export const INVENTORY_ITEM_DETAIL = {
         { field: 'model', label: 'Modelo', icon: 'Package' },
       ],
     },
+    alerts: [
+      // assignedToId is null (not absent) when nobody holds the item.
+      { field: 'assignedToId', blank: true, label: 'Sin asignar', tone: 'info' },
+      { field: 'adminStatus', equals: 'registration_pending', label: 'Pendiente de alta', tone: 'warn' },
+      { field: 'adminStatus', equals: 'deregistration_proposed', label: 'Propuesta de baja', tone: 'warn' },
+    ],
     kpis: [
-      { label: 'Estado', field: 'adminStatus', type: 'select', options: ADMIN_STATUSES, emphasis: true, icon: 'ClipboardList' },
       { label: 'Condición', field: 'conditionName', icon: 'Activity' },
       { label: 'Asignado a', field: 'assignedToName', icon: 'UserCheck' },
       { label: 'Folio', field: 'folio', icon: 'Hash', copyable: true, prominent: true, emptyLabel: 'Sin folio' },
@@ -73,6 +80,7 @@ export const INVENTORY_ITEM_DETAIL = {
         label: 'Geolocalización',
         icon: 'LocateFixed',
         column: 'main',
+        tab: 'summary',
         component: 'runly.inventory:GeolocationSection',
       },
       {
@@ -95,6 +103,7 @@ export const INVENTORY_ITEM_DETAIL = {
         label: 'Compras relacionadas',
         icon: 'ShoppingCart',
         column: 'main',
+        tab: 'related',
         component: 'runly.purchases:InventoryPurchaseSection',
       },
       {
@@ -123,6 +132,7 @@ export const INVENTORY_ITEM_DETAIL = {
         icon: 'SlidersHorizontal',
         column: 'main',
         visibleWhen: { field: 'hasCustomValues', truthy: true },
+        tab: 'summary',
         component: 'runly.inventory:CustomFieldsSection',
       },
       {
@@ -159,6 +169,7 @@ export const INVENTORY_ITEM_DETAIL = {
         icon: 'QrCode',
         column: 'aside',
         visibleWhen: { field: 'canReadLabels', truthy: true },
+        tab: 'summary',
         component: 'runly.inventory:LabelSection',
       },
       {
@@ -167,6 +178,7 @@ export const INVENTORY_ITEM_DETAIL = {
         label: 'Estado del activo',
         icon: 'ClipboardList',
         column: 'aside',
+        tab: 'summary',
         component: 'runly.inventory:AdminSection',
       },
       {
@@ -175,6 +187,7 @@ export const INVENTORY_ITEM_DETAIL = {
         label: 'Asignación',
         icon: 'UserCheck',
         column: 'aside',
+        tab: 'summary',
         component: 'runly.inventory:AssignmentSection',
       },
       {
@@ -183,6 +196,7 @@ export const INVENTORY_ITEM_DETAIL = {
         label: 'Actividad',
         icon: 'History',
         column: 'aside',
+        tab: 'activity',
         component: 'runly.inventory:HistorySection',
       },
       {
@@ -191,6 +205,7 @@ export const INVENTORY_ITEM_DETAIL = {
         label: 'Comentarios',
         icon: 'MessageSquare',
         column: 'aside',
+        tab: 'activity',
         component: 'runly.inventory:CommentsSection',
       },
     ],

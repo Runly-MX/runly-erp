@@ -394,6 +394,14 @@ export function createDriverService({ prisma }) {
       const rows = await prisma.$queryRaw`
         SELECT *,
                first_name || ' ' || last_name AS full_name,
+               (SELECT v.plate FROM fleet_vehicle v
+                 WHERE v.driver_id = fleet_driver.id AND v.company_id = fleet_driver.company_id AND v.enabled = true
+                 ORDER BY v.updated_at DESC NULLS LAST, v.created_at DESC NULLS LAST, v.id DESC
+                 LIMIT 1) AS assigned_plate,
+               (SELECT v.id FROM fleet_vehicle v
+                 WHERE v.driver_id = fleet_driver.id AND v.company_id = fleet_driver.company_id AND v.enabled = true
+                 ORDER BY v.updated_at DESC NULLS LAST, v.created_at DESC NULLS LAST, v.id DESC
+                 LIMIT 1) AS assigned_vehicle_id,
                COALESCE(
                  photo_asset_id,
                  (

@@ -465,6 +465,10 @@ export function createFleetService({ prisma, activityBridge }) {
              AND fip.enabled = true AND fip.expiry_date::date >= CURRENT_DATE
            ORDER BY fip.start_date DESC
            LIMIT 1) AS active_insurance_policy,
+          (SELECT MAX(fip.expiry_date::date)::text
+           FROM fleet_insurance_policy fip
+           WHERE fip.vehicle_id = fv.id AND fip.company_id = fv.company_id
+             AND fip.enabled = true) AS last_insurance_expiry_date,
           (SELECT CASE
             WHEN COUNT(*) FILTER (WHERE fip.enabled = true AND fip.expiry_date::date >= CURRENT_DATE) > 0 THEN 'active'
             WHEN COUNT(*) FILTER (WHERE fip.enabled = true AND fip.expiry_date::date < CURRENT_DATE) > 0 THEN 'expired'

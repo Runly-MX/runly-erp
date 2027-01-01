@@ -108,6 +108,7 @@ const partsSection = {
   type: 'relation-list',
   label: 'Refacciones y partes',
   column: 'main',
+  tab: 'summary',
   relationList: {
     apiPath: '/fleet/reports/:id/parts',
     idField: 'id',

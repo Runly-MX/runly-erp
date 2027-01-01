@@ -422,7 +422,7 @@ function AssociatedCard({
           {item.fileName ?? "Archivo"}
         </p>
         {metaText && (
-          <p className="truncate text-[10px] text-[hsl(var(--muted-foreground))]">
+          <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">
             {metaText}
           </p>
         )}
@@ -484,6 +484,7 @@ function AssociatedFilesList({
   canWrite,
   canRemoveItem,
   canManageCover = false,
+  canReorder = true,
   currentCoverId = null,
   onSetCover,
   onMoveImage,
@@ -495,7 +496,7 @@ function AssociatedFilesList({
       <div className="space-y-3">
         {images.length > 0 && (
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] mb-2">
+            <p className="text-xs font-semibold text-[hsl(var(--muted-foreground))] mb-2">
               Multimedia ({images.length})
             </p>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1.5">
@@ -512,8 +513,8 @@ function AssociatedFilesList({
                     canManageCover={canManageCover && !item.linked}
                     isCover={canManageCover && item.id === currentCoverId}
                     onSetCover={() => onSetCover?.(item)}
-                    canMoveUp={canManageCover && !item.linked && index > 0 && !images[index - 1].linked}
-                    canMoveDown={canManageCover && !item.linked && index < images.length - 1 && !images[index + 1].linked}
+                    canMoveUp={canReorder && canManageCover && !item.linked && index > 0 && !images[index - 1].linked}
+                    canMoveDown={canReorder && canManageCover && !item.linked && index < images.length - 1 && !images[index + 1].linked}
                     onMoveUp={() => onMoveImage?.(item, -1)}
                     onMoveDown={() => onMoveImage?.(item, 1)}
                     canRemove={canWrite && canRemoveItem(item)}
@@ -528,7 +529,7 @@ function AssociatedFilesList({
         {others.length > 0 && (
           <div>
             {images.length > 0 && (
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))] mb-2">
+              <p className="text-xs font-semibold text-[hsl(var(--muted-foreground))] mb-2">
                 Documentos ({others.length})
               </p>
             )}
@@ -556,7 +557,7 @@ function AssociatedFilesList({
 
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
+      <p className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">
         Archivos asociados
       </p>
       <div className="space-y-1.5">
@@ -597,6 +598,10 @@ export function AttachmentsPanel({
   onPendingChange,
   onControllerReady,
   canRemoveItem = () => true,
+  // false: a viewing screen may add files but neither delete nor reorder them.
+  allowRemove = true,
+  // false: do not accept files dropped anywhere on the window.
+  windowDrop = true,
   prefetchedData,
 }) {
   const controller = useAttachmentsController({
@@ -625,6 +630,7 @@ export function AttachmentsPanel({
   const [viewerIndex, setViewerIndex] = useState(0);
   const [localView, setLocalView] = useState(defaultViewMode);
   const fileInputRef = useRef(null);
+  const rootRef = useRef(null);
   const dropzonePlacement = normalizePlacement(config?.placement);
 
   useEffect(() => {
@@ -721,11 +727,13 @@ export function AttachmentsPanel({
 
   // Window-level drag detection — shows overlay when dragging anywhere on screen
   useEffect(() => {
-    if (!canChooseFiles) return;
+    if (!canChooseFiles || !windowDrop) return;
     let counter = 0;
+    // A panel in a hidden tab stays mounted but must not take drops.
+    const isHidden = () => Boolean(rootRef.current?.closest("[hidden]"));
 
     function onDragEnter(e) {
-      if (!e.dataTransfer?.types?.includes("Files")) return;
+      if (!e.dataTransfer?.types?.includes("Files") || isHidden()) return;
       counter++;
       setIsDragOver(true);
     }
@@ -734,6 +742,7 @@ export function AttachmentsPanel({
       if (counter === 0) setIsDragOver(false);
     }
     function onDrop(e) {
+      if (isHidden()) return;
       e.preventDefault();
       counter = 0;
       setIsDragOver(false);
@@ -754,7 +763,7 @@ export function AttachmentsPanel({
       window.removeEventListener("drop", onDrop);
       window.removeEventListener("dragover", onDragOver);
     };
-  }, [canChooseFiles]);
+  }, [canChooseFiles, windowDrop]);
 
   const handleRemoveAssociated = async (item) => {
     setRemovingId(item.id);
@@ -816,7 +825,7 @@ export function AttachmentsPanel({
       : "";
 
   return (
-    <div className={`${wrapperClass} ${className}`.trim()}>
+    <div ref={rootRef} className={`${wrapperClass} ${className}`.trim()}>
       {isDragOver && canChooseFiles && (
         <div className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center">
           <div className="absolute inset-4 rounded-3xl border-2 border-dashed border-[var(--brand-primary)]/50 bg-[var(--brand-primary)]/8 backdrop-blur-sm" />
@@ -911,6 +920,19 @@ export function AttachmentsPanel({
               onChange={(e) => handleFilesPicked(e.target.files)}
             />
 
+            {context === "detail" ? (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={disabled || readOnly}
+                aria-label="Seleccionar archivos adjuntos"
+                className="flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-[hsl(var(--border))] px-3 text-sm transition-colors hover:border-[var(--brand-primary)]/50 hover:bg-[var(--brand-primary)]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+              >
+                <Upload className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+                <span className="font-medium text-[hsl(var(--foreground))]">Agregar archivos</span>
+                <span className="truncate text-xs text-[hsl(var(--muted-foreground))]">Arrastra aquí o haz clic</span>
+              </button>
+            ) : (
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -932,6 +954,7 @@ export function AttachmentsPanel({
                 </span>
               </div>
             </button>
+            )}
           </div>
         )}
 
@@ -951,7 +974,7 @@ export function AttachmentsPanel({
 
         {controller.pendingItems.length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
+            <p className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">
               Archivos pendientes
             </p>
             <div className="space-y-1.5">
@@ -990,8 +1013,9 @@ export function AttachmentsPanel({
             downloadingId={downloadingId}
             removingId={removingId}
             canWrite={controller.canWrite}
-            canRemoveItem={(item) => !item.linked && canRemoveItem(item)}
+            canRemoveItem={(item) => allowRemove && !item.linked && canRemoveItem(item)}
             canManageCover={controller.canManageCover}
+            canReorder={allowRemove}
             currentCoverId={currentCoverId}
             onSetCover={handleSetCover}
             onMoveImage={handleMoveImage}

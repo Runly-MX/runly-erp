@@ -2,6 +2,7 @@
 // (hero + KPI strip + two-column body). No React, no fetching, no side effects.
 import { resolveColorHex } from "./runly-form-utils.js";
 import { formatTableDate } from "../lib/utils.js";
+import { resolveRecordIcon } from "./record-summary.js";
 
 export function getByPath(value, path) {
   if (!path || typeof path !== "string") return undefined;
@@ -59,7 +60,8 @@ export function buildChipList(chipDefs, record, fieldMap = null) {
         label: def.label ? String(def.label) : null,
         value: def.type === "date" || def.type === "datetime"
           ? formatTableDate(raw, def.type === "datetime")
-          : resolveDisplayLabel(fieldMap, def.field, raw),
+          : (Array.isArray(def.options) && def.options.find((o) => String(o.value) === String(raw))?.label) ||
+            resolveDisplayLabel(fieldMap, def.field, raw),
         type: def.type ?? "text",
         icon:
           typeof def.icon === "string" && def.icon.trim() ? def.icon.trim() : null,
@@ -99,6 +101,9 @@ export function resolveHeroModel(schema, record, fieldMap = null) {
   return {
     title: isEmpty(titleRaw) ? "" : String(titleRaw),
     subtitle,
+    titleField: hero.titleField ?? null,
+    statusField: hero.statusField ?? null,
+    subtitleFields: Array.isArray(hero.subtitleFields) ? hero.subtitleFields : [],
     statusValue,
     statusMap:
       hero.statusMap && typeof hero.statusMap === "object"
@@ -120,10 +125,7 @@ export function resolveHeroModel(schema, record, fieldMap = null) {
     // /identity/users/:id/avatar/signed-url route (see HeroContainer) since
     // it isn't a company-scoped file entity fetchSignedUrl can resolve.
     avatarUserId: isEmpty(avatarUserRaw) ? null : String(avatarUserRaw),
-    fallbackIcon:
-      typeof hero.fallbackIcon === "string" && hero.fallbackIcon.trim()
-        ? hero.fallbackIcon.trim()
-        : "FileText",
+    fallbackIcon: resolveRecordIcon(hero.fallbackIcon, record) ?? "FileText",
     accentHex: isEmpty(accentRaw) ? null : resolveColorHex(String(accentRaw)),
     chips: buildChipList(hero.metaChips, record, fieldMap),
   };
@@ -170,6 +172,47 @@ export function resolveKpis(schema, record) {
       };
     })
     .filter(Boolean);
+}
+
+const MAX_KEY_FACTS = 9;
+
+// Chips and KPIs merged into the hero's key facts: one per field, nothing the
+// title area already says, blanks only when they declare `emptyLabel`, and
+// nothing an active alert (`covered` field names) is already stating.
+export function buildKeyFacts(heroModel, kpis, data, covered = []) {
+  const seen = new Set(
+    [heroModel?.titleField, heroModel?.statusField, ...(heroModel?.subtitleFields ?? []), ...covered].filter(Boolean),
+  );
+  const items = [
+    ...(heroModel?.chips ?? []).map((chip) => ({
+      ...chip,
+      label: chip.label ?? "",
+      text: chip.value,
+      rawValue: getByPath(data, chip.key),
+      href: null,
+      preformatted: true,
+    })),
+    ...(kpis ?? []).map((kpi) => ({ ...kpi, empty: isEmpty(kpi.rawValue) })),
+  ];
+  return items
+    .filter((item) => {
+      if (seen.has(item.key) || (item.empty && !item.emptyLabel)) return false;
+      seen.add(item.key);
+      return true;
+    })
+    .slice(0, MAX_KEY_FACTS);
+}
+
+// Splits a section's visible fields into drawn and unfilled. false and 0 are values.
+export function splitBlankFields(fields, data, fieldActions = null) {
+  const visible = [];
+  const blank = [];
+  for (const field of fields) {
+    const value = data?.[field.name];
+    const isBlank = value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+    (isBlank && !field.emptyLabel && !fieldActions?.[field.name] ? blank : visible).push(field);
+  }
+  return { visible, blank };
 }
 
 // Normalizes a blueprint section's raw `column` value to what

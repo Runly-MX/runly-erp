@@ -138,6 +138,7 @@ export default function RoleEditorScreen() {
           { label: role.name },
         ]}
         title={role.name}
+        titleOnScroll
         actions={[
           { key: "back", label: "Volver a roles", icon: <ArrowLeft className="h-4 w-4" />, placement: "collapse", onClick: () => navigate(listPath) },
           {

@@ -25,6 +25,34 @@ const VEHICLE_STATUS_OPTIONS = [
   { value: "retired", label: "Retirado", color: "#dc2626" },
 ];
 
+// Shared by list and record; the list ignores detail and action.
+const VEHICLE_ALERTS = [
+  {
+    field: "insurance_status", equals: "expired", label: "Póliza vencida", tone: "bad",
+    detail: "La unidad circula sin cobertura.",
+    action: { label: "Ver pólizas", hrefTemplate: "/app/m/runly.fleet/insurance" },
+  },
+  {
+    field: "insurance_status", equals: "none", label: "Sin póliza", tone: "warn",
+    action: { label: "Agregar póliza", hrefTemplate: "/app/m/runly.fleet/insurance/new" },
+  },
+  { field: "driver_id", covers: ["driver_name"], blank: true, label: "Sin conductor", tone: "info", action: { label: "Asignar", edit: true } },
+];
+
+// First match wins: "camioneta" has to come before "camion".
+const VEHICLE_ICON = {
+  field: "vehicle_type_name",
+  map: [
+    ["camioneta", "CarFront"],
+    ["camión", "Truck"], ["camion", "Truck"], ["carga", "Truck"],
+    ["tráiler", "Truck"], ["trailer", "Truck"],
+    ["autobús", "Bus"], ["autobus", "Bus"],
+    ["van", "Van"],
+    ["moto", "Motorbike"],
+  ],
+  fallback: "Car",
+};
+
 const VEHICLE_TABLE = {
   key: "fleet.vehicle.table",
   kind: "TABLE",
@@ -37,12 +65,9 @@ const VEHICLE_TABLE = {
     statusField: "status",
     searchable: true,
     searchPlaceholder: "Buscar vehículo...",
-    alerts: [
-      { field: "insurance_status", equals: "expired", label: "Póliza vencida", tone: "bad" },
-      { field: "insurance_status", equals: "none", label: "Sin póliza", tone: "warn" },
-      { field: "driver_id", blank: true, label: "Sin conductor", tone: "info" },
-    ],
+    alerts: VEHICLE_ALERTS,
     card: {
+      icon: VEHICLE_ICON,
       subtitleFields: ["vehicle_brand_name", "vehicle_model_name", "vehicle_model_year"],
       facts: ["vehicle_type_name", "full_economic_number"],
       footer: { start: "driver_name" },
@@ -371,21 +396,20 @@ const VEHICLE_DETAIL = {
       statusOptions: VEHICLE_STATUS_OPTIONS,
       imageField: "cover_image_file_asset_id",
       imageDocsPath: "/fleet/vehicles/:id/documents",
-      fallbackIcon: "Truck",
+      fallbackIcon: VEHICLE_ICON,
       metaChips: [
-        { field: "vehicle_type_name", label: "Tipo", icon: "Layers" },
         { field: "full_economic_number", label: "No. Económico", icon: "Hash" },
+        { field: "vehicle_type_name", label: "Tipo", icon: "Layers" },
         { field: "color", label: "Color", type: "color" },
       ],
     },
+    alerts: VEHICLE_ALERTS,
     kpis: [
-      { label: "No. Económico", field: "full_economic_number", icon: "Hash" },
-      { label: "Tipo", field: "vehicle_type_name", icon: "Layers" },
-      { label: "Financiado", field: "is_financed", type: "boolean", icon: "Landmark" },
       {
         label: "Operador",
         field: "driver_name",
         icon: "UserCheck",
+        emptyLabel: "Sin asignar",
         hrefTemplate: "/app/m/runly.fleet/drivers/:driver_id",
       },
       {
@@ -399,6 +423,7 @@ const VEHICLE_DETAIL = {
         ],
         icon: "ShieldCheck",
       },
+      { label: "Póliza vence", field: "last_insurance_expiry_date", type: "date", icon: "CalendarDays" },
     ],
     sections: [
       {
@@ -406,34 +431,9 @@ const VEHICLE_DETAIL = {
         column: "main",
         columns: 2,
         fields: [
-          { field: "plate", label: "Matrícula", icon: "Hash" },
-          {
-            field: "full_economic_number",
-            label: "Número económico",
-            icon: "Hash",
-          },
           { field: "vehicle_brand_name", label: "Marca", icon: "Tag" },
           { field: "vehicle_model_name", label: "Modelo", icon: "Truck" },
           { field: "vehicle_model_year", label: "Año", icon: "CalendarDays" },
-          {
-            field: "vehicle_type_name",
-            label: "Tipo de vehículo",
-            icon: "Layers",
-          },
-        ],
-      },
-      {
-        label: "Estado y apariencia",
-        column: "main",
-        columns: 2,
-        fields: [
-          { field: "status", label: "Estado operativo", type: "select", options: VEHICLE_STATUS_OPTIONS, icon: "Activity" },
-          {
-            field: "color",
-            label: "Color del vehículo",
-            type: "color",
-            icon: "Palette",
-          },
         ],
       },
       {
@@ -494,6 +494,7 @@ const VEHICLE_DETAIL = {
         type: "relation-card",
         label: "Conductor asignado",
         column: "aside",
+        visibleWhen: { field: "driver_id", truthy: true },
         relationCard: {
           idField: "driver_id",
           titleField: "driver_name",
@@ -512,6 +513,7 @@ const VEHICLE_DETAIL = {
         type: "relation-card",
         label: "Póliza de seguro activa",
         column: "aside",
+        visibleWhen: { field: "active_insurance_policy", truthy: true },
         relationCard: {
           idField: "active_insurance_policy.id",
           titleField: "active_insurance_policy.insurer_name",
@@ -531,6 +533,7 @@ const VEHICLE_DETAIL = {
         type: "relation-list",
         label: "Historial de pólizas",
         column: "aside",
+        tab: "related",
         relationList: {
           apiPath: "/fleet/vehicles/:id/insurance",
           idField: "id",
@@ -600,6 +603,7 @@ const VEHICLE_DETAIL = {
         label: "Actividad",
         icon: "History",
         column: "aside",
+        tab: "activity",
         component: "runly.fleet:HistorySection",
       },
     ],
@@ -696,8 +700,8 @@ export default function VehiclesScreen() {
         blueprints={[FLEET_VEHICLE_MODEL_FORM_BLUEPRINT, DRIVER_QUICK_FORM_BLUEPRINT, ...FLEET_CATALOG_INLINE_BLUEPRINTS]}
         suppressToolbarCreate
         showEmptyCreate={canCreate}
+        detailExtras={(record) => ({ related: <RecordTasks type="vehicle" id={record.id} /> })}
       />
-      {initialMode === "detail" && recordId && <RecordTasks type="vehicle" id={recordId} />}
     </div>
   );
 }
