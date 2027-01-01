@@ -1,3 +1,5 @@
+import { resolveColorHex } from "./runly-form-utils.js";
+
 export function stripMarkdown(text) {
   if (text === undefined || text === null || text === "") return "—";
   return String(text)
@@ -278,7 +280,7 @@ export function normalizeToFilterMenuSpecs(normalizedFilters) {
             const value = o.value ?? o.key ?? o.id ?? "";
             const option = { value: String(value), label: String(o.label ?? o.name ?? value) };
             if (o.icon) option.icon = o.icon;
-            if (o.color) option.color = o.color;
+            if (o.color) option.color = resolveColorHex(o.color) ?? o.color;
             return option;
           }
           return { value: String(o), label: String(o) };

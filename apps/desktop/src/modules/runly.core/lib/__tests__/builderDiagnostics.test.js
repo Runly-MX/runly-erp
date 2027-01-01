@@ -16,6 +16,12 @@ test("describeDiagnostic: locates field problems with the labels the user sees",
   assert.equal(item.location, "Entidad «Visita» › campo «Nombre»");
 });
 
+test("describeDiagnostic: list problems open the Listas section", () => {
+  const definition = { entities: [{ key: "visita", label: "Visita", fields: [] }] };
+  const item = describeDiagnostic({ path: "entities[0].list.alerts[0].label", code: "REQUIRED", message: "Every alert needs a label." }, definition);
+  assert.deepEqual([item.tab, item.location, item.text], ["lists", "Entidad «Visita» › lista", "Falta el texto del aviso."]);
+});
+
 test("describeDiagnostic: unknown codes fall back to the compiler message", () => {
   const item = describeDiagnostic({ path: "views[0]", code: "SOMETHING_NEW", message: "Raw message." }, {});
   assert.equal(item.text, "Raw message.");

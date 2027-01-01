@@ -1,4 +1,5 @@
 // What a record needs shown besides its columns: alerts, joined subtitle, status colour.
+import { localIso } from "../components/date-range-shared.js";
 import { getByPath } from "./table-card-columns.js";
 import { accentFor } from "./records-view-format.js";
 import { resolveColorHex } from "./runly-form-utils.js";
@@ -7,9 +8,28 @@ import { replacePathTokens } from "./detail-presentation.js";
 const TONES = new Set(["bad", "warn", "info"]);
 const isBlankValue = (value) => value === null || (typeof value === "string" && value.trim() === "");
 
-function ruleMatches(rule, value) {
+const DAY_MS = 86_400_000;
+const dayNumber = (iso) => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;
+
+// Whole days from today to a date value: negative when it has passed. A date column travels as
+// UTC midnight and names that calendar day; a datetime counts as its local day.
+export function daysUntil(value, today = localIso(new Date())) {
+  if (isBlankValue(value) || value === undefined) return null;
+  const text = value instanceof Date ? value.toISOString() : String(value);
+  const calendarDay = /^(\d{4}-\d{2}-\d{2})(T00:00(:00(\.0+)?)?(Z|\+00:?00)?)?$/.exec(text)?.[1];
+  const day = calendarDay ?? (Number.isNaN(Date.parse(text)) ? null : localIso(new Date(text)));
+  return day ? dayNumber(day) - dayNumber(today) : null;
+}
+
+function ruleMatches(rule, value, row) {
   // A field the API did not send says nothing about the record.
   if (value === undefined) return false;
+  if (rule.unless?.field && (rule.unless.in ?? []).includes(getByPath(row, rule.unless.field))) return false;
+  if (rule.overdue === true || Number.isInteger(rule.dueWithin)) {
+    const days = daysUntil(value);
+    if (days === null) return false;
+    return rule.overdue === true ? days < 0 : days >= 0 && days <= rule.dueWithin;
+  }
   if (rule.blank === true) return isBlankValue(value);
   if (Array.isArray(rule.in)) return rule.in.includes(value);
   return Object.prototype.hasOwnProperty.call(rule, "equals") && value === rule.equals;
@@ -18,7 +38,7 @@ function ruleMatches(rule, value) {
 export function resolveAlerts(rules, row) {
   if (!Array.isArray(rules)) return [];
   return rules
-    .filter((rule) => rule?.field && rule.label && ruleMatches(rule, getByPath(row, rule.field)))
+    .filter((rule) => rule?.field && rule.label && ruleMatches(rule, getByPath(row, rule.field), row))
     .map((rule) => {
       const action = resolveAlertAction(rule.action, row);
       return {

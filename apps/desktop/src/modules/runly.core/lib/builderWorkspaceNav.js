@@ -2,7 +2,7 @@
 // editor tabs ("data", "views", ...), so diagnostics (builderDiagnostics.js) and
 // every existing deep link keep working; "overview" and "actions" are new views
 // derived from the same definition. URL: ?section=<id>&item=<key>.
-import { Blocks, Database, FormInput, GitBranch, LayoutDashboard, LayoutGrid, Link2, Menu, PanelsTopLeft, Plug, Settings2, ShieldCheck, Workflow, Zap } from "lucide-react";
+import { Blocks, Database, FormInput, GitBranch, LayoutDashboard, LayoutGrid, Link2, Menu, PanelsTopLeft, Plug, Settings2, ShieldCheck, Table2, Workflow, Zap } from "lucide-react";
 
 export const DEFAULT_SECTION = "overview";
 
@@ -14,6 +14,7 @@ export const SECTION_GROUPS = [
   { id: "design", label: "Diseño", sections: [
     { id: "data", label: "Modelos de datos", icon: Database, hint: "Entidades, campos, relaciones y reglas de datos." },
     { id: "forms", label: "Formularios", icon: FormInput, hint: "Cómo se captura y se ve cada entidad: pestañas, secciones, columnas y reglas de visibilidad." },
+    { id: "lists", label: "Listas", icon: Table2, hint: "Cómo se ve la lista de cada entidad: columnas, tarjetas, contadores, carpetas y avisos." },
     { id: "views", label: "Vistas", icon: LayoutGrid, hint: "Tableros, tarjetas, tableros kanban y paneles de indicadores." },
     { id: "pages", label: "Páginas", icon: PanelsTopLeft, hint: "Pantallas compuestas con tablas, indicadores, gráficos y botones." },
     { id: "navigation", label: "Navegación", icon: Menu, hint: "Menú de la aplicación." },
@@ -64,6 +65,7 @@ export function sectionCounts(definition) {
   return {
     data: entities.length,
     forms: entities.filter((entity) => entity.layout).length,
+    lists: entities.filter((entity) => entity.list).length,
     views: views.filter((view) => !view.generated && view.kind !== "COMPOSED").length,
     pages: views.filter((view) => view.kind === "COMPOSED").length,
     navigation: (definition?.navigation ?? []).length,

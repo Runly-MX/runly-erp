@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { compileModule, validateModuleDefinition } from '../index.js'
 import { normalizeModuleDefinition } from '../definition.js'
+import { suggestEntityList } from '../list-config.js'
+import { requiredFeatures } from '../features.js'
 
 const BASE = {
   schemaVersion: 1, key: 'custom.taller', name: 'Taller', version: '1.0.0', icon: 'Wrench', color: '#2563EB',
@@ -55,10 +57,64 @@ test('the generated table and list query follow entity.list', () => {
   assert.match(file(LIST, 'orden-service.js'), /t\.entrega ASC NULLS LAST, t\.created_at DESC, t\.id DESC/)
 })
 
-test('without entity.list the table keeps its legacy shape', () => {
+test('without entity.list the table is designed from the fields, and an empty list opts out', () => {
+  const entity = withList(undefined).entities[0]
+  assert.equal(entity.list, undefined)
+  assert.deepEqual(suggestEntityList(entity), {
+    primaryField: 'nombre', imageField: 'foto', statusField: 'estado', counters: 'estado', filters: ['estado'],
+    columns: ['nombre', 'monto', 'estado', 'entrega', 'notas'].map((field) => ({ field })),
+  })
   const table = file(undefined, 'orden.table.js')
-  assert.doesNotMatch(table, /primaryField|defaultViewMode|filters:/)
+  assert.match(table, /counters: \{"field":"estado"/)
+  assert.match(table, /card: \{"icon":"Wrench"\}/)
+  assert.match(file(undefined, 'orden.detail.js'), /hero: \{"titleField":"nombre","statusField":"estado","statusOptions":\[.*"imageField":"foto"/)
+  assert.doesNotMatch(file({}, 'orden.table.js'), /primaryField|filters:|counters|card:/)
+  assert.match(file({}, 'orden-service.js'), /SELECT COUNT\(\*\)::bigint AS total FROM/)
   assert.match(file(undefined, 'orden-service.js'), /t\.created_at DESC, t\.id DESC\n/)
+})
+
+test('counters, card and alerts reach the table and the record header', () => {
+  const list = {
+    primaryField: 'nombre', columns: [{ field: 'nombre' }], counters: 'estado', statusField: 'estado',
+    card: { icon: 'Package', facts: ['entrega'], footer: { end: 'monto' } },
+    alerts: [{ field: 'entrega', overdue: true, label: 'Entrega vencida', tone: 'bad', unless: { field: 'estado', in: ['DONE'] } }, { field: 'entrega', dueWithin: 7, label: 'Entrega próxima' }],
+  }
+  assert.deepEqual(codes(list), [])
+  const table = file(list, 'orden.table.js')
+  assert.match(table, /field: 'monto'.*defaultVisible: false/)
+  assert.doesNotMatch(table, /field: 'estado'.*defaultVisible/)
+  assert.match(table, /alerts: \[\{"field":"entrega","overdue":true/)
+  assert.match(table, /field: 'nombre'.*\n.*field: 'alerts'|"field":"nombre"[^}]*\},?\s*\{[^}]*"field":"alerts"/)
+  assert.match(file(list, 'orden.detail.js'), /"action":\{"label":"Editar","edit":true\}/)
+  // Options keep their labels everywhere, never the stored value.
+  for (const view of ['detail', 'form']) assert.match(file(list, `orden.${view}.js`), /options: \[\{\s*"value":"NEW","label":/)
+  const service = file(list, 'orden-service.js')
+  assert.match(service, /SELECT t\.estado AS value, COUNT\(\*\)::bigint AS total/)
+  const grouped = service.slice(service.indexOf('SELECT t.estado AS value'), service.indexOf('GROUP BY t.estado'))
+  assert.doesNotMatch(grouped, /estadoFilter/)
+  assert.deepEqual(requiredFeatures(withList(list)).filter((need) => need.feature === 'listDesign').length, 1)
+  assert.equal(requiredFeatures(withList(undefined)).some((need) => need.feature === 'listDesign'), false)
+})
+
+test('invalid counters, card, folders and alerts are located', () => {
+  assert.deepEqual(codes({ counters: 'nombre' }), ['LIST_FIELD_TYPE'])
+  assert.deepEqual(codes({ folders: { field: 'estado' } }), ['LIST_FIELD_TYPE'])
+  assert.deepEqual(codes({ card: { icon: 'NoExiste', facts: ['foto'] } }), ['INVALID_ICON', 'LIST_FIELD_TYPE'])
+  assert.deepEqual(codes({ alerts: [{ field: 'nombre', overdue: true, label: 'x' }] }), ['LIST_FIELD_TYPE'])
+  assert.deepEqual(codes({ alerts: [{ field: 'estado', equals: 'NOPE', label: 'x' }] }), ['LIST_UNKNOWN_OPTION'])
+  assert.deepEqual(codes({ alerts: [{ field: 'estado', equals: 'NEW', blank: true, label: 'x' }] }), ['LIST_INVALID_ALERT'])
+  assert.deepEqual(codes({ alerts: [{ field: 'entrega', dueWithin: -1, label: '' }] }), ['REQUIRED', 'LIST_INVALID_ALERT'])
+})
+
+test('folders list the related records by name', () => {
+  const definition = structuredClone(BASE)
+  definition.entities.push({ key: 'area', label: 'Área', pluralLabel: 'Áreas', fields: [{ key: 'titulo', type: 'text', label: 'Título' }] })
+  definition.entities[0].fields.push({ key: 'area', type: 'relation', label: 'Área', targetEntity: 'area' })
+  definition.entities[0].list = { primaryField: 'nombre', folders: { field: 'area' } }
+  const normalized = normalizeModuleDefinition(definition)
+  assert.deepEqual(validateModuleDefinition(normalized).errors, [])
+  const table = compileModule(normalized).files.find((item) => item.path.endsWith('orden.table.js')).content
+  assert.match(table, /folders: \{"param":"area","apiPath":"\/taller\/areas\?pageSize=100&sortBy=titulo&sortDir=asc","title":"Áreas","labelField":"titulo"\}/)
 })
 
 test('sort controls match generated request parameters and supported SQL fields', () => {

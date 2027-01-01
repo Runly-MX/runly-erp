@@ -115,7 +115,7 @@ export function ReportPartsEditor({
               key={`part-${index}`}
               className="space-y-3 py-4 first:pt-0"
             >
-              <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_8rem_10rem_auto]">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem_9rem_auto]">
                 <TextField
                   label="Descripción"
                   value={item.name}
@@ -144,9 +144,9 @@ export function ReportPartsEditor({
                   onBlur={() => finalizePart(index)}
                 />
                 <div className="flex items-end justify-between gap-2">
-                  <div className="lg:min-w-24 lg:text-right">
+                  <div className="sm:min-w-24 sm:text-right">
                     <p className="text-xs text-[hsl(var(--muted-foreground))]">Subtotal</p>
-                    <p className="flex h-9 items-center text-sm font-semibold tabular-nums lg:justify-end">
+                    <p className="flex h-9 items-center text-sm font-semibold tabular-nums sm:justify-end">
                       {formatMoney(item.subtotal)}
                     </p>
                   </div>

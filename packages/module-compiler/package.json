@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.js",
     "./layout-views": "./src/templates/layout-views.js",
+    "./list-view": "./src/templates/list-view.js",
     "./browser": "./src/browser.js",
     "./server": "./src/index.js",
     "./contracts": "./src/contracts.js",

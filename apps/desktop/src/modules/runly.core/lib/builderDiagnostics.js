@@ -19,6 +19,7 @@ export const TAB_LABELS = {
   general: "General",
   data: "Datos",
   forms: "Formularios",
+  lists: "Listas",
   views: "Vistas",
   navigation: "Navegación",
   permissions: "Permisos",
@@ -37,11 +38,25 @@ const REQUIRED_BY_PATH = [
   [/^entities$/, "El módulo necesita al menos una entidad."],
   [/^name$/, "El módulo necesita un nombre."],
   [/\.fields$/, "La entidad necesita al menos un campo."],
+  [/\.alerts\[\d+\]\.label$/, "Falta el texto del aviso."],
   [/\.label$/, "Falta el nombre visible."],
   [/\.title$/, "Falta el título."],
 ];
 
 const TEXTS = {
+  INVALID_LIST: () => "El diseño de la lista está dañado.",
+  LIST_UNKNOWN_FIELD: (m) => `La lista usa el campo${q(quoted(m))}, que ya no existe.`,
+  LIST_FIELD_TYPE: () => "La lista usa un campo de un tipo que no sirve para ese lugar.",
+  LIST_INVALID_VIEW: () => "La vista inicial de la lista no es válida.",
+  LIST_COLUMNS_RANGE: () => "La lista necesita entre 1 y 8 columnas.",
+  LIST_DUPLICATE_COLUMN: (m) => `La columna${q(quoted(m))} está repetida.`,
+  LIST_INVALID_FORMAT: () => "El formato de una columna no corresponde a su campo.",
+  LIST_FILTERS_RANGE: () => "La lista admite hasta 4 filtros de selección.",
+  LIST_INVALID_SORT: () => "El orden inicial de la lista no es válido.",
+  LIST_INVALID_CARD: () => "El diseño de la tarjeta no es válido: admite hasta 4 datos.",
+  LIST_ALERTS_RANGE: () => "La lista admite hasta 6 avisos.",
+  LIST_INVALID_ALERT: () => "Un aviso está incompleto: revisa su condición y su valor.",
+  LIST_UNKNOWN_OPTION: () => "Un aviso compara con una opción que ya no existe.",
   NOT_JSON_COMPATIBLE: () => "La definición del módulo está dañada.",
   UNSUPPORTED_SCHEMA_VERSION: () => "La versión de la definición no es compatible.",
   INVALID_MODULE_KEY: () => "La clave del módulo debe tener el formato custom.nombre en minúsculas.",
@@ -144,6 +159,7 @@ function describeLocation(path, definition) {
       const section = entity?.layout?.tabs?.[Number(sectionMatch[2])]?.sections?.[Number(sectionMatch[3])];
       parts.push(`sección «${section?.label || section?.key || Number(sectionMatch[3]) + 1}»`);
     }
+    if (/^entities\[\d+\]\.list(\.|\[|$)/.test(path)) parts.push("lista");
     if (entityMatch[2] !== undefined) {
       const field = entity?.fields?.[Number(entityMatch[2])];
       parts.push(`campo «${field?.label || field?.key || Number(entityMatch[2]) + 1}»`);
@@ -173,7 +189,9 @@ function describeLocation(path, definition) {
 export function describeDiagnostic(diagnostic, definition) {
   const path = diagnostic?.path ?? "";
   const root = /^[a-zA-Z]+/.exec(path)?.[0] ?? "";
-  const tab = /^entities\[\d+\]\.layout(\.|$)/.test(path) ? "forms" : (TAB_BY_ROOT[root] ?? "general");
+  const tab = /^entities\[\d+\]\.layout(\.|$)/.test(path) ? "forms"
+    : /^entities\[\d+\]\.list(\.|\[|$)/.test(path) ? "lists"
+    : (TAB_BY_ROOT[root] ?? "general");
   let text = null;
   if (diagnostic?.code === "REQUIRED") text = REQUIRED_BY_PATH.find(([pattern]) => pattern.test(path))?.[1] ?? "Falta un dato obligatorio.";
   else text = TEXTS[diagnostic?.code]?.(diagnostic.message) ?? null;

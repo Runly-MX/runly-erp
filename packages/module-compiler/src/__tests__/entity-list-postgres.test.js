@@ -27,7 +27,7 @@ test('generated list HTTP routes filter, sort, paginate and bind hostile input i
       ('other', '0192f000-0000-7000-8000-000000000002', true, 'Otra empresa', 0, 'abierto', NULL, NOW(), NOW())`, [company])
     const definition = {
       schemaVersion: 1, key: 'custom.listcheck', name: 'Listados', version: '1.0.0', icon: 'Package', color: '#2563EB', pwa: { shortName: 'Listados', startPath: '/productos' },
-      entities: [{ key: 'producto', label: 'Producto', fields: [{ key: 'nombre', type: 'text' }, { key: 'precio', type: 'decimal' }, { key: 'estado', type: 'select', options: ['abierto', 'cerrado'] }, { key: 'fecha', type: 'date' }], list: { defaultSort: { field: 'precio', direction: 'desc' } } }],
+      entities: [{ key: 'producto', label: 'Producto', fields: [{ key: 'nombre', type: 'text' }, { key: 'precio', type: 'decimal' }, { key: 'estado', type: 'select', options: ['abierto', 'cerrado'] }, { key: 'fecha', type: 'date' }], list: { counters: 'estado', defaultSort: { field: 'precio', direction: 'desc' } } }],
     }
     for (const file of compileModule(definition).files.filter(file => /^(api|validators)\//.test(file.path))) {
       const path = join(dir, file.path)
@@ -52,6 +52,10 @@ test('generated list HTTP routes filter, sort, paginate and bind hostile input i
     assert.deepEqual(await ids('sortBy=nombre&sortDir=desc'), ['c', 'b', 'a'])
     assert.deepEqual(await ids('estado=abierto&sortBy=precio&sortDir=asc'), ['a', 'c'])
     assert.deepEqual(await ids('search=Beta'), ['b'])
+    const counted = await list('estado=abierto')
+    assert.equal(counted.pagination.total, 2)
+    assert.deepEqual(counted.meta.counts, { abierto: 2, cerrado: 1 })
+    assert.deepEqual((await list('search=Beta')).meta.counts, { cerrado: 1 })
     const page = await list('sortBy=precio&sortDir=asc&pageSize=1&page=2')
     assert.deepEqual(page.data.map(row => row.id), ['a'])
     assert.equal(page.pagination.total, 3)

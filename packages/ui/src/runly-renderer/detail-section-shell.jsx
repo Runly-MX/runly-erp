@@ -46,6 +46,9 @@ export function DetailSectionShell({ section, className, children, copyText }) {
 
   const header = cn("flex min-h-12 items-center gap-2 px-5", isOpen && "pt-1");
 
+  // The component draws its own cards; a frame here would put boxes in a box.
+  if (section.bare) return <div className={cn("min-w-0", className)}>{children}</div>;
+
   return (
     <div className={cn("surface-card min-w-0 rounded-2xl [overflow-wrap:anywhere]", className)}>
       {section.title ? (

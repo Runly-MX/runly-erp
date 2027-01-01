@@ -58,7 +58,7 @@ export function DetailSettings({ draft, entity, readOnly, onChange, onPatchField
   );
 }
 
-export function LayoutDesignerSheet({ open, onOpenChange, moduleKey, entities = [], entity, readOnly, onSave, onPatchField }) {
+export function LayoutDesignerSheet({ open, onOpenChange, moduleKey, moduleIcon, entities = [], entity, readOnly, onSave, onPatchField }) {
   const [draft, setDraft] = useState(null);
   // Small screens switch between structure and preview; large ones show both.
   const [pane, setPane] = useState("structure");
@@ -151,7 +151,7 @@ export function LayoutDesignerSheet({ open, onOpenChange, moduleKey, entities = 
                 <Eye className="h-3.5 w-3.5" />
                 Vista previa del {target === "form" ? "formulario" : "detalle"} con datos de ejemplo
               </p>
-              <LayoutRealPreview moduleKey={moduleKey} entities={entities} entity={previewEntity} kind={target} />
+              <LayoutRealPreview moduleKey={moduleKey} icon={moduleIcon} entities={entities} entity={previewEntity} kind={target} />
             </div>
           </div>
         )}

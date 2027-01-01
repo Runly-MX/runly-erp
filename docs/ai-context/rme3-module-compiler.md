@@ -159,3 +159,11 @@ Spec: `docs/superpowers/specs/2026-10-04-builder-automations-design.md`; guía: 
 - `compileModule` genera `api/automations.js` (runtime inline: `matches`, `render`, `buildArgs`, `runRecordAutomations`, `createEventHandlers`), `api/events.js` si hay triggers de evento, y llamadas en las rutas create/update (respuesta `automations: [{ key, ok, error? }]`; un fallo no deshace el guardado). `sourceEntityId` e `idempotencyKey` se agregan solos.
 - Publicar (`publishProject`, `canGrant` = `core.modules.manage`) autoriza los servicios derivados o los devuelve en `pendingGrants`.
 - Las rutas generadas leen la empresa con `c.get('companyId')` (respaldo: `memberships[0]`).
+
+## Listas de entidad (`entities[].list`)
+
+Without `list`, `suggestEntityList(entity)` decides title, photo, status, columns, filters and counters at compile time
+(nothing is written to the definition; `list: {}` is the plain table). `templates/list-view.js#buildListSchema` builds
+the TABLE schema for both the compiler and the Builder preview, and `recordHeaderSpec` gives the same title, photo,
+status, icon and alerts to the record header. `counters`, `folders`, `card` and `alerts` require the engine feature
+`listDesign`. Reference: `docs/developers/diseno-de-pantallas.md`.

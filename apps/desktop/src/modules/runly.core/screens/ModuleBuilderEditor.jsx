@@ -44,6 +44,7 @@ const ConnectionsTab = named(() => import("../components/builder/ConnectionsTab"
 const AutomationsTab = named(() => import("../components/builder/AutomationsTab"), "AutomationsTab");
 const DataDesigner = named(() => import("../components/builder/data/DataDesigner"), "DataDesigner");
 const FormDesigner = named(() => import("../components/builder/forms/FormDesigner"), "FormDesigner");
+const ListDesigner = named(() => import("../components/builder/lists/ListDesigner"), "ListDesigner");
 const DataInspector = named(() => import("../components/builder/data/DataInspector"), "DataInspector");
 const ActionsSection = named(() => import("../components/builder/workspace/ActionsSection"), "ActionsSection");
 
@@ -319,7 +320,7 @@ export default function ModuleBuilderEditor() {
   function patchDefinition(next) {
     setDefinition((currentDefinition) => (typeof next === "function" ? next(currentDefinition) : next));
   }
-  const fullBleed = (section === "data" && dataView === "diagram") || section === "forms" || section === "pages" || section === "views" || section === "automations" || section === "actions";
+  const fullBleed = (section === "data" && dataView === "diagram") || section === "forms" || section === "lists" || section === "pages" || section === "views" || section === "automations" || section === "actions";
   const dataInspector = fullBleed && section === "data" ? (
     <Suspense fallback={<Skeleton className="h-40 w-full" />}>
       <DataInspector definition={definition} onChange={patchDefinition} publishedDefinition={project.publishedDefinition} readOnly={readOnly}
@@ -356,6 +357,8 @@ export default function ModuleBuilderEditor() {
         return <EntitiesTab definition={definition} onChange={patchDefinition} capabilities={capabilities} publishedDefinition={project.publishedDefinition} readOnly={readOnly} focusKey={item} />;
       case "forms":
         return <FormDesigner definition={definition} onChange={patchDefinition} readOnly={readOnly} entityKey={item} onSelectEntity={(key) => goSection("forms", key)} />;
+      case "lists":
+        return <ListDesigner definition={definition} onChange={patchDefinition} readOnly={readOnly} entityKey={item} onSelectEntity={(key) => goSection("lists", key)} capabilities={capabilities} />;
       case "views":
         return <ViewsTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={readOnly} projectId={id} token={token} selectedKey={item} onSelectView={(key) => navigate({ search: workspaceSearch(location.search, "views", key) }, { replace: true })} />;
       case "pages":

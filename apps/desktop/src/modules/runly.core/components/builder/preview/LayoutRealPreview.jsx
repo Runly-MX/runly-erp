@@ -59,15 +59,15 @@ function fromTestOption(field, value) {
   return field.type === "boolean" ? value === "true" : value;
 }
 
-export function LayoutRealPreview({ moduleKey, entities = [], entity, kind }) {
+export function LayoutRealPreview({ moduleKey, icon, entities = [], entity, kind }) {
   const { blueprint, record } = useMemo(() => {
     const templateEntity = toLayoutTemplateEntity(moduleKey, entity);
     // Other entities resolve relation labels and related sections.
-    const config = { key: moduleKey, entities: entities.map((item) => toLayoutTemplateEntity(moduleKey, item.key === entity.key ? entity : item)) };
+    const config = { key: moduleKey, icon, entities: entities.map((item) => toLayoutTemplateEntity(moduleKey, item.key === entity.key ? entity : item)) };
     const schema = kind === "form" ? buildLayoutFormSchema(config, templateEntity) : buildLayoutDetailSchema(config, templateEntity);
     const sample = Object.fromEntries((entity.fields ?? []).map((field) => [field.key, sampleValue(field)]));
     return { blueprint: schema ? { key: `preview.${entity.key}.${kind}`, schema: previewOnly(schema) } : null, record: sample };
-  }, [moduleKey, entities, entity, kind]);
+  }, [moduleKey, icon, entities, entity, kind]);
 
   // Test values for the fields that drive visibility rules: the form already
   // reacts to its own inputs, the detail needs these to show/hide elements.

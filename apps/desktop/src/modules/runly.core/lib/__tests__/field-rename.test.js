@@ -35,6 +35,19 @@ test("renameField updates every reference to the key in its entity", () => {
   assert.deepEqual([next.publicLinks[0].fields, next.publicLinks[0].formFields, next.publicLinks[0].linkField], [["situacion"], ["situacion"], "situacion"]);
 });
 
+test("renameField follows the key inside the list design", () => {
+  const list = {
+    primaryField: "estado", columns: [{ field: "estado" }], card: { footer: { end: "estado" } },
+    alerts: [{ field: "estado", label: "a", blank: true, unless: { field: "estado", in: ["x"] } }],
+  };
+  const definition = { entities: [{ key: "orden", fields: [{ key: "estado", type: "select" }], list }] };
+  const next = renameField(definition, "orden", "estado", "situacion").entities[0].list;
+  assert.deepEqual(
+    [next.primaryField, next.columns[0].field, next.card.footer.end, next.alerts[0].field, next.alerts[0].unless.field],
+    Array(5).fill("situacion"),
+  );
+});
+
 test("key validation and rename-with-data rule", () => {
   const entity = DEFINITION.entities[0];
   assert.equal(validateFieldKey("cliente", entity, "estado"), "Ya existe un campo con esa clave.");

@@ -4,42 +4,38 @@ import { isSameModuleRelation } from '../relations.js'
 import { isExternalRelation } from '../external-relations.js'
 import { displayType, isComputed } from '../computed.js'
 import { hasActions } from './actions-module.js'
-import { listColumns, listSchemaExtras, isListSortableField } from '../list-config.js'
+import { buildListSchema, listSchemaExtras, recordHeaderSpec, selectOptions } from './list-view.js'
 import { intelligenceDefinition } from './intelligence.js'
 
-export function generateTableView(config, entity) {
-  const slug = moduleSlug(config.key)
-  const apiPath = `/${slug}/${entity.name}s`
-  const viewKey = `${slug}.${entity.name}.table`
-  const labelPlural = entity.labelPlural || entity.label + 's'
+// One column per line with literal keys: the same text the table file always had.
+function columnSource({ field, label, sortable, primary, type, ...rest }) {
+  const parts = [`field: '${field}'`, `label: '${label}'`]
+  if (sortable !== undefined) parts.push(`sortable: ${sortable}`)
+  if (primary) parts.push('primary: true')
+  if (type) parts.push(`type: '${type}'`)
+  for (const [key, value] of Object.entries(rest)) parts.push(`${key}: ${typeof value === 'string' ? `'${value}'` : JSON.stringify(value)}`)
+  return `      { ${parts.join(', ')} },`
+}
 
-  const columnSource = (f, format, list) => {
-    if (isSameModuleRelation(f) || isExternalRelation(f)) return `      { field: '${f.name}__label', label: '${f.label || f.name}', sortable: false${list.primaryField === f.name ? ', primary: true' : ''} },`
-    if (f.type === 'file' && f.accept === 'image') {
-      return `      { field: '${f.name}', label: '${f.label || f.name}', type: 'image-asset', signedUrlPath: '${entityFilePaths(config, entity).signedUrlPath}' },`
-    }
-    // entity.list opts into badges for select fields (RunlyTable colors them).
-    const typeHint = f.type === 'select' && entity.list ? 'select' : format === 'number' ? 'number' : getColumnTypeHint(displayType(f), format)
-    const options = typeHint === 'select' ? `, options: ${JSON.stringify((f.optionDetails ?? f.options ?? []).map((o) => (typeof o === 'string' ? { value: o, label: o } : o)))}` : ''
-    const base = `      { field: '${f.name}', label: '${f.label || f.name}', sortable: ${isListSortableField(f)}${list.primaryField === f.name ? ', primary: true' : ''}`
-    return typeHint ? base + `, type: '${typeHint}'${options} },` : base + ' },'
-  }
-  const columns = listColumns(entity, { column: columnSource }).join('\n')
-  const extras = Object.entries(listSchemaExtras(entity)).map(([key, value]) => `    ${key}: ${JSON.stringify(value)},\n`).join('')
+export function generateTableView(config, entity) {
+  const schema = buildListSchema(config, entity)
+  const slug = moduleSlug(config.key)
+  const columns = schema.columns.map(columnSource).join('\n')
+  const extras = Object.entries(listSchemaExtras(config, entity)).map(([key, value]) => `    ${key}: ${JSON.stringify(value)},\n`).join('')
 
   return `import { defineView } from '@runly/module-engine'
 
 export default defineView({
-  key: '${viewKey}',
+  key: '${slug}.${entity.name}.table',
   kind: 'TABLE',
   version: '0.1.0',
   schema: {
     entity: '${entity.name}',
     intelligenceRevision: '${intelligenceDefinition(config, entity).installedRevision}',
     component: 'RunlyTable',
-    apiPath: '${apiPath}',
+    apiPath: '${schema.apiPath}',
     searchable: true,
-    searchPlaceholder: 'Buscar ${entity.label.toLowerCase()}...',
+    searchPlaceholder: '${schema.searchPlaceholder}',
 ${hasActions(entity) ? '    entityActions: true,\n' : ''}${extras}    columns: [
 ${columns}
     ],
@@ -52,7 +48,7 @@ ${columns}
       { label: 'Desactivar',  permission: '${permKey(slug, entity.name, 'delete')}' },
     ],
     emptyState: {
-      message: 'No hay ${labelPlural.toLowerCase()} registradas.',
+      message: '${schema.emptyState.message}',
     },
   },
 })
@@ -76,7 +72,7 @@ export function generateFormView(config, entity) {
       ]
       if (f.required) lines.push('        required: true')
       if (f.type === 'select' && Array.isArray(f.options)) {
-        const opts = f.options.map((o) => JSON.stringify(o)).join(', ')
+        const opts = selectOptions(f).map((o) => JSON.stringify(o)).join(', ')
         lines.push(`        options: [${opts}]`)
       }
       if (isExternalRelation(f)) {
@@ -122,6 +118,7 @@ export function generateDetailView(config, entity) {
   const slug = moduleSlug(config.key)
   const apiPath = `/${slug}/${entity.name}s`
   const viewKey = `${slug}.${entity.name}.detail`
+  const header = Object.entries(recordHeaderSpec(config, entity)).map(([key, value]) => `    ${key}: ${JSON.stringify(value)},\n`).join('')
 
   const fields = entity.fields
     .map((f) => {
@@ -130,6 +127,7 @@ export function generateDetailView(config, entity) {
       if (isSameModuleRelation(f)) return `      { field: '${f.name}__label', label: '${f.label || f.name}' },`
       if (isExternalRelation(f)) return `      { field: '${f.name}__label', label: '${f.label || f.name}', type: 'external-link', urlField: '${f.name}__url' },`
       if (f.type === 'file') return base + `, type: 'file-asset', accept: '${f.accept ?? 'any'}', signedUrlPath: '${entityFilePaths(config, entity).signedUrlPath}' },`
+      if (f.type === 'select' && Array.isArray(f.options)) return base + `, type: 'select', options: ${JSON.stringify(selectOptions(f))} },`
       return typeHint ? base + `, type: '${typeHint}' },` : base + ' },'
     })
     .join('\n')
@@ -144,7 +142,7 @@ export default defineView({
     entity: '${entity.name}',
     component: 'RunlyDetail',
     apiPath: '${apiPath}',
-    sections: [
+${header}    sections: [
       {
         label: '${entity.label}',
         columns: 2,
@@ -180,10 +178,4 @@ export default definePage({
   view: '${tableKey}',
 })
 `
-}
-
-function getColumnTypeHint(type, format) {
-  if (format === 'date' || format === 'datetime' || format === 'currency') return format
-  const map = { boolean: 'boolean', date: 'date', datetime: 'datetime', decimal: 'currency', number: 'number', color: 'color' }
-  return map[type] || null
 }

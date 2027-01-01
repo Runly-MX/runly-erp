@@ -12,11 +12,13 @@ Un módulo de Runly se usa en escritorio, en el navegador del celular y en la ap
 | Altas, bajas y consulta de registros (catálogo, bitácora administrativa) | Vistas del Constructor: TABLE, FORM, DETAIL, KANBAN, CARDS, CALENDAR, TIMELINE, REPORT |
 | Un tablero, un flujo de trabajo, una pantalla para campo o celular, una ficha rica, captura con cámara, firma o croquis | Pantalla React (`CUSTOM`) con el kit de `@runly/ui` ([Pantallas React](/documentacion/desarrolladores/pantallas-react)) |
 
-Las vistas generadas son correctas pero todas lucen igual. Si el pedido habla de cómo se debe *ver* o *usar* la pantalla, hazla en React. Un módulo puede combinar las dos cosas: las vistas generadas para administrar y una o dos pantallas React como entrada principal del menú.
+Las vistas generadas ya usan las mismas listas, tarjetas y fichas que los módulos de Runly. Si el pedido habla de cómo se debe *ver* o *usar* la pantalla, hazla en React. Un módulo puede combinar las dos cosas: las vistas generadas para administrar y una o dos pantallas React como entrada principal del menú.
 
 ## Presentación del listado (`entities[].list`)
 
-La tabla que Runly genera para cada entidad se configura con `list`, sin tocar JSON de vistas. Sin `list` se muestran los primeros 5 campos, como siempre.
+La lista que Runly genera para cada entidad se diseña en la sección **Listas** del Constructor, o con `list` en la definición.
+
+Sin `list`, Runly la diseña con tus campos: título (primer texto), foto (primer archivo de imagen), estado (el `select` llamado `estado`, o el primero), hasta 5 columnas más el estado, filtros por cada `select` y contadores por estado. Con `"list": {}` queda la tabla simple de los primeros 5 campos. El encabezado del detalle usa el mismo título, foto y estado cuando no defines otro.
 
 ```json
 "list": {
@@ -27,6 +29,13 @@ La tabla que Runly genera para cada entidad se configura con `list`, sin tocar J
   "defaultView": "cards",
   "columns": [{ "field": "monto", "format": "currency" }, { "field": "estado" }, { "field": "entrega", "format": "date" }],
   "filters": ["estado"],
+  "counters": "estado",
+  "folders": { "field": "sucursal" },
+  "card": { "icon": "Truck", "facts": ["entrega"], "footer": { "end": "monto" } },
+  "alerts": [
+    { "field": "entrega", "overdue": true, "label": "Entrega vencida", "tone": "bad", "unless": { "field": "estado", "in": ["entregado"] } },
+    { "field": "entrega", "dueWithin": 7, "label": "Entrega esta semana", "tone": "warn" }
+  ],
   "defaultSort": { "field": "entrega", "direction": "asc" }
 }
 ```
@@ -39,8 +48,25 @@ La tabla que Runly genera para cada entidad se configura con `list`, sin tocar J
 | `subtitleField` | Segunda línea en lista y tarjetas | Cualquier campo menos `file` y `json` |
 | `columns` | Columnas visibles, en orden (1 a 8). `format` es opcional | `decimal`/`number`: `currency` o `number`; `date`/`datetime`: `date` o `datetime`. Los `select` se muestran como badge con el color de su opción |
 | `filters` | Filtros rápidos sobre el listado (hasta 4) | Solo campos `select`: es lo que filtra la ruta generada |
+| `counters` | Contadores sobre la lista, uno por opción; al tocarlos filtran | Campo `select` |
+| `folders` | Panel de carpetas a la izquierda: una por registro relacionado, hasta 100. `title` es opcional | `field`: relación con otra entidad del mismo módulo |
+| `card` | `icon` cuando no hay foto (si falta, el del módulo), `facts` con hasta 4 datos y `footer` con `start` y `end` | Campos que no sean `file` ni `json` |
+| `alerts` | Avisos en la lista y en el encabezado del detalle (hasta 6) | Ver abajo |
 | `defaultSort` | Orden del listado; en empates, más recientes primero | Cualquier campo escalar o `created_at` / `updated_at`; `direction`: `asc` o `desc` |
 | `defaultView` | Vista inicial: `table`, `cards` o `grid` | El usuario puede cambiarla; Runly recuerda su elección |
+
+Cada aviso lleva `field`, `label` y **una** condición:
+
+| Condición | Se muestra cuando | Campos |
+|---|---|---|
+| `equals` / `in` | El valor es ese, o alguno de la lista | `select`, `boolean` |
+| `blank: true` | El campo está vacío | Cualquiera |
+| `overdue: true` | La fecha ya pasó | `date`, `datetime` |
+| `dueWithin: 7` | Faltan de 0 a 7 días (máximo 365) | `date`, `datetime` |
+
+`tone` es `bad`, `warn` o `info`; `detail` agrega una explicación en el detalle del registro; `unless: { field, in }` lo calla en ciertos estados (por ejemplo, una factura pagada no está vencida). Las fechas se comparan con el día de quien mira la pantalla, así que no necesitas un estado «vencido» ni una automatización para mostrarlo.
+
+`counters`, `folders`, `card` y `alerts` piden la función `listDesign` del motor: una instancia anterior rechaza el módulo en vez de ignorarlas. El diseño automático no la pide.
 
 Un `list` inválido se rechaza al validar con códigos `LIST_*` (por ejemplo `LIST_UNKNOWN_FIELD`, `LIST_INVALID_FORMAT`). El orden aplica a las rutas generadas al instalar o actualizar el módulo.
 

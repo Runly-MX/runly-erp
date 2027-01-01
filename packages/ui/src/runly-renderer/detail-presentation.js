@@ -253,5 +253,6 @@ export function normalizeComponentSection(entry, sectionIndex, title, icon) {
     icon: icon ?? null,
     column: normalizeSectionColumn(entry?.column),
     component: componentKey,
+    ...(entry.bare === true ? { bare: true } : {}),
   };
 }

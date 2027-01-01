@@ -70,8 +70,9 @@ export function RunlyListView({
   // Rows have no footer band: its fields follow the facts.
   const facts = [...details, footerStart, footerEnd].filter(Boolean);
 
+  // Widths follow the list, not the screen: a folder panel or a sidebar may leave it narrow.
   return (
-    <div className="rounded-xl glass-shell-flat overflow-clip">
+    <div className="@container rounded-xl glass-shell-flat overflow-clip">
       {rows.map((row, rowIndex) => {
         const id = getRowId(row, rowIndex);
         const isSelected = selectedIds.has(id);
@@ -137,8 +138,8 @@ export function RunlyListView({
             />
             {media}
 
-            <div className="min-w-0 flex-1 space-y-1.5 sm:w-48 sm:flex-none lg:flex lg:w-[28rem] lg:items-center lg:gap-4 lg:space-y-0">
-              <div className="min-w-0 lg:w-52 lg:shrink-0">
+            <div className="min-w-0 flex-1 space-y-1.5 @xl:w-48 @xl:flex-none @4xl:flex @4xl:w-[28rem] @4xl:items-center @4xl:gap-4 @4xl:space-y-0">
+              <div className="min-w-0 @4xl:w-52 @4xl:shrink-0">
               <RecordTitleLink
                 row={row}
                 href={rowHref?.(row)}
@@ -161,7 +162,7 @@ export function RunlyListView({
             </div>
 
             {facts.length > 0 && (
-              <div className="hidden min-w-0 flex-1 gap-x-6 gap-y-1.5 sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              <div className="hidden min-w-0 flex-1 gap-x-4 gap-y-1.5 @xl:grid @xl:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]">
                 {facts.map((col) => {
                   const text = formatCellText(col, row);
                   if (text === "—") return null;
@@ -181,7 +182,7 @@ export function RunlyListView({
 
             {/* Phones hide the facts; the card footer (date, amount) still matters there. */}
             {footerStart || footerEnd ? (
-              <div className="shrink-0 text-right text-xs tabular-nums sm:hidden">
+              <div className="shrink-0 text-right text-xs tabular-nums @xl:hidden">
                 {[footerEnd, footerStart].filter(Boolean).map((col, i) => {
                   const text = formatCellText(col, row);
                   return text === "—" ? null : (

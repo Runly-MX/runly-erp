@@ -157,7 +157,7 @@ export function FormDesigner({ definition, onChange, readOnly, entityKey, onSele
       </div>
       <div className="overflow-x-auto">
         <div className="mx-auto max-w-full" style={{ width: DEVICES.find((d) => d.id === device).width }} data-testid="form-preview">
-          <LayoutRealPreview moduleKey={definition.key} entities={entities} entity={previewEntity} kind={kind} />
+          <LayoutRealPreview moduleKey={definition.key} icon={definition.icon} entities={entities} entity={previewEntity} kind={kind} />
         </div>
       </div>
     </div>

@@ -35,6 +35,10 @@ test("resolveRecordTabs: declared tabs win, else hero records group sections by 
     resolveRecordTabs({ hero: {} }, [{ type: "fields" }], { hasRelatedExtra: true }).tabs.map((t) => t.label),
     ["Resumen", "Relacionados"],
   );
+  assert.deepEqual(
+    resolveRecordTabs({ hero: {} }, [{ type: "fields" }, { type: "component", id: "log", tab: "logbook" }]).tabs.map((t) => t.label),
+    ["Resumen", "Bitácora"],
+  );
 });
 
 test("error helpers find the tabs holding invalid fields in tab order", () => {

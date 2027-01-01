@@ -6,8 +6,8 @@
 // public links and relation fields of other entities (labelField).
 
 // Properties whose string value is a field key, and arrays of field keys.
-const REF_PROPS = new Set(["field", "titleField", "subtitleField", "statusField", "imageField", "groupBy", "aggregateField", "labelField", "linkField", "targetField", "sortField", "dateField"]);
-const REF_ARRAYS = new Set(["fields", "subtitleFields", "formFields", "columns", "searchFields", "filterFields"]);
+const REF_PROPS = new Set(["field", "titleField", "subtitleField", "statusField", "imageField", "groupBy", "aggregateField", "labelField", "linkField", "targetField", "sortField", "dateField", "primaryField", "counters", "start", "end"]);
+const REF_ARRAYS = new Set(["fields", "subtitleFields", "formFields", "columns", "searchFields", "filterFields", "facts", "filters"]);
 
 import { renameInSource } from "./formulaHelpers.js";
 
@@ -102,6 +102,7 @@ export function renameField(definition, entityKey, from, to) {
         ...entity,
         fields: entity.fields.map((field) => (field.key === from ? { ...field, key: to } : field)),
         ...(entity.layout ? { layout: renameRefs(entity.layout, from, to) } : {}),
+        ...(entity.list ? { list: renameRefs(entity.list, from, to) } : {}),
       }, from, to), entityKey, from, to);
     }
     // Relation fields of other entities that display this field.

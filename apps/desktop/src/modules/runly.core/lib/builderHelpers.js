@@ -7,6 +7,7 @@
 // convenient and non-destructive to sibling data.
 import * as LucideIcons from "lucide-react";
 import { pruneLayout } from "./layoutHelpers.js";
+import { pruneList } from "./listHelpers.js";
 
 // Turns the server's `capabilities.iconNames` (@runly/module-engine's
 // MODULE_ICON_NAMES — the exact list @runly/module-compiler's validator
@@ -142,6 +143,7 @@ export function removeField(definition, entityKey, fieldKey) {
   const fields = entity.fields.filter((f) => f.key !== fieldKey);
   const patch = { fields };
   if (entity.layout) patch.layout = pruneLayout(entity.layout, fields.map((f) => f.key));
+  if (entity.list) patch.list = pruneList(entity.list, fields);
   return updateEntity(definition, entityKey, patch);
 }
 

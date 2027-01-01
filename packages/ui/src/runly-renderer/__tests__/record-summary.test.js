@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { joinFields, resolveAlerts, resolveRecordIcon, statusColor } from "../record-summary.js";
+import { daysUntil, joinFields, resolveAlerts, resolveRecordIcon, statusColor } from "../record-summary.js";
 import { pickCardColumns } from "../table-card-columns.js";
 
 test("resolveAlerts returns detail and a resolved action", () => {
@@ -70,4 +70,19 @@ test("statusColor reads true/false states through their label", () => {
   const column = { options: [{ value: true, label: "Activo" }, { value: false, label: "Inactivo" }] };
   assert.equal(statusColor(column, true), "#059669");
   assert.equal(statusColor(column, false), "#64748b");
+});
+
+test("date alerts compare calendar days and skip the states they exclude", () => {
+  assert.equal(daysUntil("2027-01-10T00:00:00.000Z", "2027-01-10"), 0);
+  assert.equal(daysUntil("2027-01-09", "2027-01-10"), -1);
+  assert.equal(daysUntil("nada", "2027-01-10"), null);
+  const far = "2999-01-01";
+  const past = "2001-01-01";
+  const overdue = [{ field: "due", overdue: true, label: "Vencida", tone: "bad", unless: { field: "status", in: ["paid"] } }];
+  assert.equal(resolveAlerts(overdue, { due: past, status: "open" }).length, 1);
+  assert.equal(resolveAlerts(overdue, { due: past, status: "paid" }).length, 0);
+  assert.equal(resolveAlerts(overdue, { due: far }).length, 0);
+  const soon = [{ field: "due", dueWithin: 7, label: "Por vencer" }];
+  assert.equal(resolveAlerts(soon, { due: new Date().toISOString() }).length, 1);
+  for (const due of [past, far, null]) assert.equal(resolveAlerts(soon, { due }).length, 0);
 });

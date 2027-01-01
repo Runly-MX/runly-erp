@@ -83,10 +83,17 @@ export const CAR_COLORS_HEX_MAP = Object.fromEntries(
   CAR_COLORS.map((c) => [c.name.toLowerCase(), c.hex])
 );
 
+// Names a module may give an option colour (`color: "amber"`).
+const PALETTE = {
+  red: "#dc2626", orange: "#ea580c", amber: "#d97706", yellow: "#ca8a04", lime: "#65a30d", green: "#16a34a", emerald: "#059669",
+  teal: "#0d9488", cyan: "#0891b2", sky: "#0284c7", blue: "#2563eb", indigo: "#4f46e5", violet: "#7c3aed", purple: "#9333ea",
+  pink: "#db2777", rose: "#e11d48", gray: "#64748b", grey: "#64748b", slate: "#64748b",
+};
+
 export function resolveColorHex(value) {
   if (!value) return null;
   if (String(value).startsWith("#")) return String(value);
-  return CAR_COLORS_HEX_MAP[String(value).toLowerCase()] ?? null;
+  return CAR_COLORS_HEX_MAP[String(value).toLowerCase()] ?? PALETTE[String(value).toLowerCase()] ?? null;
 }
 
 export function resolveColorName(value) {

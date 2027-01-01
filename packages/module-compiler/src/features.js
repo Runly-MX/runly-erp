@@ -2,6 +2,8 @@
 // A toolchain declares what it supports in RME3_ENGINE_CONTRACT.features ({ name: version }).
 // Consumers (Developer Hub validate/import/install, MCP, Marketplace) compare instead of letting a
 // generic compile error say "unsupported type": the gap names the feature, the place and the remedy.
+import { LIST_DESIGN_KEYS } from './list-config.js'
+
 export const FEATURE_REMEDIES = Object.freeze({
   entityIntelligence: 'Actualiza el motor de la instancia para ejecutar consultas y operaciones de entidad certificadas; los módulos antiguos conservan sus rutas anteriores.',
   expressions: 'Actualiza el toolchain del ERP o quita las expresiones.',
@@ -15,6 +17,7 @@ export const FEATURE_REMEDIES = Object.freeze({
   actions: 'Quita entities[].actions o usa un toolchain con actions.',
   homeSearch: 'Quita homeSearch o usa un toolchain con homeSearch.',
   homeWidgetPulse: 'Quita pulse de homeWidgets o usa un toolchain con homeWidgetPulse.',
+  listDesign: 'Quita counters, folders, card y alerts de entities[].list o usa un toolchain con listDesign.',
   homeQueries: 'Quita homeQueries o usa un toolchain con homeQueries.',
 })
 
@@ -30,6 +33,7 @@ export function requiredFeatures(definition) {
       if (field.type === 'formula') { add('formulas', path); add('expressions', path) }
       if (field.type === 'rollup') add('rollups', path)
     })
+    if (LIST_DESIGN_KEYS.some((key) => entity.list?.[key] !== undefined)) add('listDesign', `${base}.list`)
     if (entity.uniques?.length) add('uniqueConstraints', `${base}.uniques`)
     if (entity.checks?.length) { add('checks', `${base}.checks`); add('expressions', `${base}.checks`) }
     if (entity.actions?.length) { add('actions', `${base}.actions`); add('expressions', `${base}.actions`) }

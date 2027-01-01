@@ -36,6 +36,7 @@ export function diffDefinitions(before, after) {
     if (!prev) continue
     const base = `entities.${key}`
     if (prev.label !== next.label || prev.pluralLabel !== next.pluralLabel) add({ area: 'entities', kind: 'modified', id: key, path: base, label: next.label, impact: 'visual', detail: 'Cambian las etiquetas.' })
+    if (!same(prev.list, next.list)) add({ area: 'entities', kind: 'modified', id: key, path: `${base}.list`, label: next.label, impact: 'visual', detail: 'Cambia el diseño de la lista.' })
     const fa = new Map((prev.fields ?? []).map((f) => [idOf(f), f]))
     const fb = new Map((next.fields ?? []).map((f) => [idOf(f), f]))
     for (const [id, f] of fb) {

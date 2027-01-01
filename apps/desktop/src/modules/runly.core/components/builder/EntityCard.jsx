@@ -206,6 +206,7 @@ export function EntityCard({ entity, definition, onChange, publishedDefinition, 
         open={designOpen}
         onOpenChange={setDesignOpen}
         moduleKey={definition.key}
+        moduleIcon={definition.icon}
         entities={definition.entities ?? []}
         entity={entity}
         readOnly={readOnly}

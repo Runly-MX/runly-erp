@@ -67,6 +67,7 @@ export function FileAssetField({
   camera = false,
   maxSizeMB = 10,
   filesPath,
+  uploadFields = null, // extra form fields of the upload, e.g. the record that owns the file
   signedUrlPath,
   apiBaseUrl,
   token,
@@ -99,6 +100,7 @@ export function FileAssetField({
       const formData = new FormData();
       formData.append("file", file);
       if (fieldName) formData.append("field", fieldName);
+      for (const [key, fieldValue] of Object.entries(uploadFields ?? {})) formData.append(key, fieldValue);
       const response = await fetch(joinUrl(apiBaseUrl, filesPath), {
         method: "POST",
         headers: buildApiHeaders(token, companyId),

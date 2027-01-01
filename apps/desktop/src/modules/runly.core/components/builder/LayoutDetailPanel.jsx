@@ -59,7 +59,7 @@ export function LayoutDetailPanel({ layout, entity, readOnly, onChange, onPatchF
 
       <section className="space-y-3">
         <h3 className="text-sm font-semibold">Encabezado del detalle</h3>
-        <SelectField label="Título" options={options(textFields, "Sin encabezado")} value={hero.titleField ?? NONE} disabled={readOnly} onValueChange={(value) => patchHero({ titleField: fromOption(value) })} />
+        <SelectField label="Título" options={options(textFields, "Automático (el de la lista)")} value={hero.titleField ?? NONE} disabled={readOnly} onValueChange={(value) => patchHero({ titleField: fromOption(value) })} />
         {hero.titleField && (
           <>
             <SelectField label="Subtítulo" options={options(textFields.filter((field) => field.key !== hero.titleField), "Ninguno")} value={hero.subtitleFields?.[0] ?? NONE} disabled={readOnly} onValueChange={(value) => patchHero({ subtitleFields: fromOption(value) ? [value] : undefined })} />

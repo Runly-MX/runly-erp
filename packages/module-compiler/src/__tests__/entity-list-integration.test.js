@@ -54,13 +54,18 @@ test('three distinct list presentations survive normalized definition, compilati
   assert.ok(image.signedUrlPath)
 })
 
-test('legacy entities retain automatic columns and omit list presentation extras', async () => {
-  const entities = definitions.map(({ list, ...entity }) => entity)
-  const inspected = inspectModuleZip(await archiveModule(compileModule(moduleDefinition(entities))))
-  assert.equal(inspected.valid, true, JSON.stringify(inspected.diagnostics))
-  for (const view of inspected.views.filter(view => view.kind === 'TABLE')) {
-    const entity = entities.find(item => item.key === view.schema.entity)
-    assert.deepEqual(view.schema.columns.map(column => column.field), entity.fields.slice(0, 5).map(field => field.key))
-    for (const key of ['primaryField', 'subtitleField', 'statusField', 'defaultViewMode', 'filters']) assert.equal(key in view.schema, false)
+test('entities without list arrive designed, and an empty list keeps the plain table', async () => {
+  const tables = async (strip) => {
+    const inspected = inspectModuleZip(await archiveModule(compileModule(moduleDefinition(definitions.map(strip)))))
+    assert.equal(inspected.valid, true, JSON.stringify(inspected.diagnostics))
+    return inspected.views.filter(view => view.kind === 'TABLE').map(view => view.schema)
+  }
+  for (const schema of await tables(({ list, ...entity }) => entity)) {
+    assert.equal(schema.statusField, 'estado')
+    assert.equal(schema.counters.options.length, 2)
+  }
+  for (const schema of await tables((entity) => ({ ...entity, list: {} }))) {
+    assert.deepEqual(schema.columns.map(column => column.field), definitions.find(item => item.key === schema.entity).fields.slice(0, 5).map(field => field.key))
+    for (const key of ['primaryField', 'subtitleField', 'statusField', 'defaultViewMode', 'filters', 'counters', 'card']) assert.equal(key in schema, false)
   }
 })

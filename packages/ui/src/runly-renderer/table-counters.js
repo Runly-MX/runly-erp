@@ -1,3 +1,5 @@
+import { statusColor } from "./record-summary.js";
+
 // schema.counters: { field, param?, options?, apiPath?, total? }
 export function resolveCounters(schema, columns) {
   const raw = schema?.counters;
@@ -26,7 +28,8 @@ export function buildCounterItems(counts, counters) {
       return {
         value: String(option.value),
         label: option.label,
-        color: option.color,
+        // Same colour as the status badge of the rows.
+        color: statusColor(counters, option.value) ?? undefined,
         count,
         percent: total ? Math.round((count / total) * 100) : 0,
       };

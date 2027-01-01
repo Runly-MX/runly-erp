@@ -1,6 +1,6 @@
 import { toPascal, moduleSlug } from './helpers.js'
 import { isSameModuleRelation } from '../relations.js'
-import { listOrderBy, listRequestedOrderBy } from '../list-config.js'
+import { listOrderBy, listRequestedOrderBy, resolveEntityList } from '../list-config.js'
 import { entityHasComputed, rollupParents } from '../computed.js'
 import { hasInboundRules, hasRelationsModule, outboundRelations, relationLabelSql } from './relations.js'
 
@@ -77,12 +77,14 @@ function buildListFn(pascal, table, entity, companyScoped, softDelete, firstText
   const searchFilter = firstTextField
     ? '\n      AND (${likeValue}::text IS NULL OR atlas_unaccent(t.' + firstTextField.name + ') ILIKE atlas_unaccent(${likeValue}))'
     : ''
-  const fieldFilters = selectFields
+  const counters = resolveEntityList(entity).counters
+  const selectFilters = (fields) => fields
     .map((f) => '\n      AND (${' + f.name + 'Filter}::text IS NULL OR t.' + f.name + ' = ${' + f.name + 'Filter})')
     .join('')
-    + rel.filterFields
+  const relationFilters = rel.filterFields
       .map((f) => '\n      AND (${' + f.name + 'Filter}::uuid IS NULL OR t.' + f.name + ' = ${' + f.name + 'Filter}::uuid)')
       .join('')
+  const fieldFilters = selectFilters(selectFields) + relationFilters
 
   const lines = []
   lines.push(`async function list${pascal}s({ companyId, page, pageSize, sortBy = null, sortDir = 'asc'${searchParam}${filterParams} }) {`)
@@ -105,11 +107,20 @@ function buildListFn(pascal, table, entity, companyScoped, softDelete, firstText
   lines.push('      LIMIT ${pagination.pageSize} OFFSET ${pagination.offset}')
   lines.push('    `')
   lines.push('    const count = await prisma.$queryRaw`')
-  lines.push('      SELECT COUNT(*)::bigint AS total FROM ' + table + ' t' + companyFilter + enabledFilter + searchFilter + fieldFilters)
+  // With counters, one grouped query gives the counts (ignoring their own filter) and the total.
+  lines.push(counters
+    ? '      SELECT t.' + counters + ' AS value, COUNT(*)::bigint AS total FROM ' + table + ' t' + companyFilter + enabledFilter + searchFilter + selectFilters(selectFields.filter((f) => f.name !== counters)) + relationFilters + '\n      GROUP BY t.' + counters
+    : '      SELECT COUNT(*)::bigint AS total FROM ' + table + ' t' + companyFilter + enabledFilter + searchFilter + fieldFilters)
   lines.push('    `')
   lines.push('    return [data, count]')
   lines.push('  })')
-  lines.push('  return { data: rows, pagination: { page: pagination.page, pageSize: pagination.pageSize, total: toCount(firstRow(totalRows)?.total) } }')
+  if (counters) {
+    lines.push("  const counts = Object.fromEntries(totalRows.map((row) => [row.value ?? '', toCount(row.total)]))")
+    lines.push(`  const total = ${counters}Filter === null ? Object.values(counts).reduce((sum, n) => sum + n, 0) : (counts[${counters}Filter] ?? 0)`)
+    lines.push('  return { data: rows, pagination: { page: pagination.page, pageSize: pagination.pageSize, total }, meta: { counts } }')
+  } else {
+    lines.push('  return { data: rows, pagination: { page: pagination.page, pageSize: pagination.pageSize, total: toCount(firstRow(totalRows)?.total) } }')
+  }
   lines.push('}')
   return lines.join('\n')
 }

@@ -36,6 +36,7 @@ export function firstTabWithError(sections, tabs, errors) {
 
 const RECORD_TABS = [
   { key: "summary", label: "Resumen" },
+  { key: "logbook", label: "Bitácora" },
   { key: "files", label: "Fotos y archivos" },
   { key: "activity", label: "Actividad" },
   { key: "related", label: "Relacionados" },

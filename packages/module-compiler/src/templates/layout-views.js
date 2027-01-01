@@ -3,6 +3,7 @@ import { resolveEntityLayout } from '../layout.js'
 import { isSameModuleRelation, resolveLabelField } from '../relations.js'
 import { isExternalRelation } from '../external-relations.js'
 import { displayType, isComputed } from '../computed.js'
+import { recordHeaderSpec, selectOptions } from './list-view.js'
 
 const FORM_TYPES = { textarea: 'textarea', number: 'number', decimal: 'decimal', boolean: 'boolean', select: 'select', multiselect: 'multiselect', date: 'date', datetime: 'datetime', email: 'email', phone: 'phone', relation: 'relation', file: 'file', json: 'json', markdown: 'markdown', color: 'color', richtext: 'richtext' }
 const DETAIL_TYPES = { boolean: 'boolean', date: 'date', datetime: 'datetime', decimal: 'currency', number: 'number', color: 'color', markdown: 'markdown', richtext: 'richtext', file: 'file-asset' }
@@ -54,7 +55,7 @@ export function relationLabelField(config, field) {
 export function formFieldSpec(config, entity, field) {
   const spec = { field: field.name, label: field.label || field.name, type: mapFormFieldType(field.type) }
   if (field.required) spec.required = true
-  if (field.type === 'select' && Array.isArray(field.options)) spec.options = field.options
+  if (field.type === 'select' && Array.isArray(field.options)) spec.options = selectOptions(field)
   if (isExternalRelation(field)) {
     // System entity (Flotilla, Inventario...): searched through the API's
     // relation-targets catalog, which applies the owning module's permissions.
@@ -75,6 +76,7 @@ export function detailFieldSpec(config, entity, field) {
   const spec = { field: field.name, label: field.label || field.name }
   const type = getDetailTypeHint(displayType(field))
   if (type) spec.type = type
+  if (field.type === 'select' && Array.isArray(field.options)) Object.assign(spec, { type: 'select', options: selectOptions(field) })
   if (field.type === 'file') {
     spec.accept = field.accept ?? 'any'
     spec.signedUrlPath = entityFilePaths(config, entity).signedUrlPath
@@ -185,6 +187,7 @@ export function toLayoutTemplateEntity(moduleKey, entity) {
       ...field,
       name: field.key,
       options: field.options?.map((option) => (typeof option === 'object' ? option.value : option)),
+      optionDetails: field.options,
       relatedModel: field.targetModel ?? (field.targetEntity ? `${moduleKey.split('.').pop()}.${field.targetEntity}` : undefined),
     })),
   }
@@ -240,7 +243,7 @@ export function buildLayoutDetailSchema(config, entity) {
     entity: entity.name,
     component: 'RunlyDetail',
     apiPath: entityApiPath(config, entity),
-    ...(hero ? { hero } : {}),
+    ...recordHeaderSpec(config, entity, hero),
     ...(detail.kpis?.length ? { kpis: detail.kpis.map((kpi) => ({ field: kpi.field, label: kpi.label })) } : {}),
     ...(detail.twoColumn ? { layout: 'two-column' } : {}),
     ...withTabs(layout, [...sections, auditSection(config, entity, { column: detail.twoColumn ? 'aside' : undefined, tab: sections[0]?.tab })]),
